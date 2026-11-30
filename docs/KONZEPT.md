@@ -227,7 +227,7 @@ Präfix `ld_ordo_`. Fremde Daten nur per ID ohne Fremdschlüssel (lose Kopplung)
 | 3 | Auftragsakte + Positionsstatus (State Machine), Protokoll, Auftragsliste im Leitstand ✔ (v0.2.0) |
 | 4 | Vollbild-Arbeitsplatz, Rollen und Rechte ✔ (Branch backend/arbeitsplatz) |
 | 5 | Lieferantenzuordnung + gespeicherte Lieferantenbestellungen (LieferLotse) ✔ (Branch backend/auftragsverteilung); offen: Umleiten nach Bestellung mit Storno-Mail, Status der Lieferantenbestellung aus Versandmitteilungen |
-| 6 | Proba Stufe 1 (Upload, Prüfung, Freigabe) und Freigabe-Tor |
+| 6 | Proba Stufe 1 (Upload, Prüfung, Freigabe) und Freigabe-Tor. **6a ✔** (Branch backend/freigabe-tor): Druckdaten-Hälfte – Proba-Status schaltet den Positionsstatus (`ArtworkGate`, `ArtworkSync`, `ArtworkSubscriber` auf `proba.artwork.*` inkl. `status_changed`, `ordo:order:sync --artwork`), Tor öffnet bei Proba `approved` und Zahlung `paid`/`authorized`. **Vertrag 0.1 Kundensicht ✔** (Branch contract/kundensicht, E9): Store-API Auftragsstand je Position. Offen: **6b** Zahlungs-Hälfte (Rechnungskauf/SEPA nach E1, Neuprüfung bei Zahlungseingang); Kundensicht im Frontend; Upload-Adresse je Position im Kundenkonto (von Proba) |
 | 7 | Zahlung, Termine (Vectura), Kundenmails |
 | 8 | Opus Stufe 1 (Stationen, Routing, Laufzettel) |
 | 9 | Versandarbeitsplatz (Vectura), Versandmitteilungen |
