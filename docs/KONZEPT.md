@@ -219,7 +219,13 @@ Position, z. B. Auftragsblatt, Korrekturabzug). Proba und Opus liefern ein und l
   Leitung – immer, unabhängig vom Auftragsstand. Jeder Abruf wird protokolliert. Links für Lieferanten und Kunden
   bleiben bei Proba (eigene Gültigkeit), nicht im Archiv.
 - **Suche** in der Archivsuche (8.): Bestellung, Kunde, Position, Zeitraum, Lieferant.
-- **Offen (Benutzer):** Aufbewahrungsdauer der Druckdaten und ob danach gelöscht wird; Ablageort bei der Einrichtung.
+- **Aufbewahrungs- und Löschregel (Benutzer, 2026-11-30): frei einstellbar.** Aufbewahrungsdauer in der
+  Plugin-Einstellung, je Art (`artwork`, `job_sheet`, `proof` …) getrennt überschreibbar; „unbegrenzt“ ist möglich.
+  Frist ab Abschluss des Auftrags. Nach Ablauf löscht eine geplante Aufgabe die Dateien; der Archiveintrag bleibt als
+  Nachweis (wer, wann, sha256, „gelöscht am … nach Regel …“) und der Löschlauf steht im Auftragsprotokoll. Vor dem
+  Löschen zeigt eine Liste, was beim nächsten Lauf fällig ist; einzelne Aufträge lassen sich davon ausnehmen
+  („nicht löschen“, z. B. Stammkunde mit Nachdruck).
+- **Offen (Benutzer):** Ablageort bei der Einrichtung.
 
 ## 9. Datenmodell (Entwurf)
 
@@ -279,4 +285,4 @@ Alle Punkte entschieden am 2026-11-12/13. Neue offene Fragen hier ergänzen.
 | E18 | Zuteilung (2026-11-18) | Lieferant je Position: Vorschlag aus Mensura (Schnappschuss), sonst LieferLotse-Kandidat mit höchster Priorität; ohne Kandidat bleibt das Ziel offen (Aufgabe für den Kundenservice). Ziel `supplier`/`internal` (intern = Opus, später). Änderbar in der Akte bis zur Bestellung beim Lieferanten. |
 | E19 | Rechte Zuteilung (2026-11-18) | Zuordnen, Umleiten und Senden: alle mit `ld_ordo.editor` (Chef, Kundenservice). EK je Position nur mit `ld_ordo.purchase` **und** `ld_mensura.purchase` (serverseitig). |
 | E20 | Ziel und Umleitung (2026-11-30, Proba Q19) | Je Material mehrere Lieferanten mit einem Standard, gepflegt im **LieferLotse**; die interne Produktion ist der Lieferant **„INTERN“** (im LieferLotse als intern gekennzeichnet). Ordo bestimmt den Lieferanten je Position (E18), der Mitarbeiter leitet **in Ordo** auf einen anderen Lieferanten der Liste um. Proba und Opus übernehmen das Ziel lesend (`PositionTargetProvider`, INTEGRATION.md). Ziel `internal` = Lieferant „INTERN“. |
-| E21 | Druckdaten-Archiv (2026-11-30, Proba Q21) | eigenes Modul **„Ordo Archiv“** (8a); Ablage einstellbar (Webserver, lokaler Server/Netzlaufwerk nach E4, andere); Mitarbeiter von Ordo, Proba, Opus und die Leitung haben immer Zugriff und können herunterladen; Proba und Opus liefern ein und lesen über Dienste. Link-Gültigkeit für Lieferanten/Kunden stellt Proba ein. |
+| E21 | Druckdaten-Archiv (2026-11-30, Proba Q21) | eigenes Modul **„Ordo Archiv“** (8a); Ablage einstellbar (Webserver, lokaler Server/Netzlaufwerk nach E4, andere); Mitarbeiter von Ordo, Proba, Opus und die Leitung haben immer Zugriff und können herunterladen; Proba und Opus liefern ein und lesen über Dienste. Link-Gültigkeit für Lieferanten/Kunden stellt Proba ein. Aufbewahrungs- und Löschregel frei einstellbar (je Art, auch unbegrenzt; 8a). |

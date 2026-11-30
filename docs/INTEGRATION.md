@@ -113,6 +113,7 @@ im LieferLotse: Kennzeichen „intern“ am Lieferanten „INTERN“ (dort absti
 | Lesen: `Lohndruckerei\Ordo\Archive\ArchiveProvider` | `forLineItem($lineItemId, $ctx)` / `forOrder($orderId, $ctx)` → Liste `{id, name, kind, version, sha256, size, source, createdAt}`; `stream($archiveFileId, $ctx)` → Stream für Opus (Produktion) und Proba (erneutes Senden aus dem Archiv) |
 | Herunterladen im Admin | `GET /api/_action/ld-ordo/archive/{archiveFileId}/download`, Recht `ld_ordo.archive`; Proba- und Opus-Akte verlinken dorthin. Jeder Abruf im Protokoll |
 | Links für Lieferanten/Kunden | bleiben bei Proba (eigene Gültigkeit, Q21) |
+| Aufbewahrung | frei einstellbare Lösch-Regel in Ordo (KONZEPT 8a). Gelöschte Einträge bleiben in der Liste mit `deletedAt`; `stream()` liefert dafür `null`. Ereignis `ordo.archive.deleted` (archiveFileId, lineItemId) – Proba/Opus verweisen danach nicht mehr auf die Datei |
 
 ## Opus (neu)
 
