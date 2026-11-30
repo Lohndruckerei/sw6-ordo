@@ -1,8 +1,8 @@
-import{d as c,C as d,A as s}from"./constants-JREQHd52.js";import{i as p}from"./ld-ordo-CNHOZanr.js";const{Mixin:l}=Shopware,{Criteria:a}=Shopware.Data,u={template:`
+import{d as c,C as d,A as s}from"./constants-JREQHd52.js";import{i as p}from"./ld-ordo-CF6U6nae.js";const{Mixin:l}=Shopware,{Criteria:a}=Shopware.Data,u={template:`
 <div class="lo-workspace" :class="loDesignClass">
     <header class="lo-workspace__bar">
         <span class="lo-workspace__brand">
-            <mt-icon name="regular-tasks" size="20px" />
+            <mt-icon name="regular-clipboard" size="20px" />
             {{ $tc('ld-ordo.workspace.title') }}
         </span>
         <lo-tabs

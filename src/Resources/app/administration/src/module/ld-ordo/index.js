@@ -27,7 +27,7 @@ Shopware.Module.register('ld-ordo', {
     title: 'ld-ordo.general.mainMenuItem',
     description: 'ld-ordo.general.description',
     color: COLOR,
-    icon: 'regular-tasks',
+    icon: 'regular-clipboard',
 
     routes: {
         list: {
@@ -62,7 +62,7 @@ Shopware.Module.register('ld-ordo', {
             id: 'ld-ordo',
             label: 'ld-ordo.general.mainMenuItem',
             color: COLOR,
-            icon: 'regular-tasks',
+            icon: 'regular-clipboard',
             path: 'ld.ordo.list',
             privilege: 'ld_ordo.viewer',
             position: 15,

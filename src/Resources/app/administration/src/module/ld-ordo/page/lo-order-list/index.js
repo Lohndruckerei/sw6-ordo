@@ -80,7 +80,7 @@ export default {
                 v-else-if="!isLoading"
                 :title="$tc('ld-ordo.list.emptyTitle')"
                 :subline="$tc('ld-ordo.list.emptySubline')"
-                icon="regular-tasks"
+                icon="regular-clipboard"
                 :absolute="false"
             />
         </div>

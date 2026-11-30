@@ -15,7 +15,7 @@ export default {
 <div class="lo-workspace" :class="loDesignClass">
     <header class="lo-workspace__bar">
         <span class="lo-workspace__brand">
-            <mt-icon name="regular-tasks" size="20px" />
+            <mt-icon name="regular-clipboard" size="20px" />
             {{ $tc('ld-ordo.workspace.title') }}
         </span>
         <lo-tabs
