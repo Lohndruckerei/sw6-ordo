@@ -74,9 +74,12 @@ protokolliert mit Proba-Status als Grund):
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
-**Offen an Proba (abzustimmen):** ein Ereignis auch bei Statuswechseln ohne Kundenmail (`checking`, `manual_review`,
-manuelles `approved`, `released`) – bis dahin sieht Ordo diese Wechsel erst beim nächsten Ereignis bzw. beim Abgleich
-`ordo:order:sync`.
+**Mit Proba abgestimmt (2026-11-30), dort noch umzusetzen:** `proba.artwork.status_changed` bei **jedem** echten
+Statuswechsel einer Position (auch `checking`, `manual_review`, manuelles `approved`, `released` und der erste Status beim
+Anlegen), ausgelöst nach dem Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`,
+`lineItemId`, `orderId`, `status`, `previousStatus`, dazu `reason` und `actor` (Benutzer-ID oder `system`). Kommt
+zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo hört nur darauf und liest immer neu.
+Bis es auf Proba-`main` ist, bleibt `ordo:order:sync` der Rückfall.
 
 ## Opus (neu)
 
