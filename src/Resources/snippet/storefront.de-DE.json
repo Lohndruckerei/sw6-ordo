@@ -1,0 +1,46 @@
+{
+    "ldOrdo": {
+        "progress": {
+            "label": "Auftragsstand dieser Position:",
+            "summary": "1 Position wartet auf Sie|%count% Positionen warten auf Sie",
+            "delay": "Ihr Auftrag verzögert sich, bis dieser Schritt erledigt ist.",
+            "tracking": "Sendung verfolgen:",
+            "stage": {
+                "processing": "In Bearbeitung",
+                "question": "Rückfrage",
+                "artwork_missing": "Daten fehlen",
+                "artwork_rejected": "Daten fehlerhaft",
+                "in_review": "In Prüfung",
+                "approval_needed": "Freigabe nötig",
+                "payment_open": "Zahlung offen",
+                "in_production": "In Produktion",
+                "shipped": "Versendet",
+                "delivered": "Zugestellt",
+                "cancelled": "Storniert"
+            },
+            "hint": {
+                "processing": "Wir bearbeiten Ihre Bestellung.",
+                "question": "Wir haben Ihnen eine Rückfrage per E-Mail geschickt. Bitte antworten Sie uns.",
+                "artwork_missing": "Bitte laden Sie Ihre Druckdaten hoch.",
+                "artwork_rejected": "Ihre Druckdaten lassen sich so nicht drucken. Die Gründe stehen in unserer E-Mail. Bitte laden Sie neue Daten hoch.",
+                "in_review": "Wir prüfen Ihre Druckdaten.",
+                "approval_needed": "Bitte prüfen Sie den Korrekturabzug und geben Sie ihn frei.",
+                "payment_open": "Wir starten, sobald Ihre Zahlung eingegangen ist.",
+                "in_production": "Ihre Position wird hergestellt.",
+                "shipped": "Ihre Position ist unterwegs.",
+                "delivered": "Ihre Position wurde zugestellt.",
+                "cancelled": "Diese Position wurde storniert."
+            },
+            "action": {
+                "upload": "Druckdaten hochladen",
+                "approve": "Korrekturabzug freigeben",
+                "pay": "Jetzt bezahlen"
+            },
+            "viaMail": {
+                "upload": "Den Link zum Hochladen senden wir Ihnen per E-Mail.",
+                "approve": "Den Korrekturabzug senden wir Ihnen per E-Mail.",
+                "pay": "Den Zahlungslink senden wir Ihnen per E-Mail."
+            }
+        }
+    }
+}

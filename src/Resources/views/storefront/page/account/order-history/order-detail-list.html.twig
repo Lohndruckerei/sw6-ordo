@@ -1,0 +1,14 @@
+{% sw_extends '@Storefront/storefront/page/account/order-history/order-detail-list.html.twig' %}
+
+{# Auftragsstand je Position (Ordo, Vertrag 0.1): Liste mit `order`, Ajax-Detailansicht mit `page.order`. #}
+{% block page_account_order_item_detail_line_item %}
+    {{ parent() }}
+    {% set ldOrdoProgress = order.extensions.ldOrdoProgress ?? page.order.extensions.ldOrdoProgress ?? null %}
+    {% if ldOrdoProgress and ldOrdoProgress.tracked %}
+        {% for ldOrdoPosition in ldOrdoProgress.positions %}
+            {% if ldOrdoPosition.lineItemId == lineItem.id %}
+                {% sw_include '@LdOrdo/storefront/component/ld-ordo/position-progress.html.twig' with { position: ldOrdoPosition } %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+{% endblock %}

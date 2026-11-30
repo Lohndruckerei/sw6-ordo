@@ -1,0 +1,83 @@
+{#
+    Auftragsstand einer Bestellposition im Kundenkonto (KONZEPT E9, Vertrag docs/contract 0.1).
+    Erwartet `position` (ein Eintrag aus ldOrdoProgress.positions). Rendert ein <li> für die Positionsliste der Bestellung.
+    Unbekannte Stufen zeigt es wie processing, unbekannte Aktionen wie none (ohne Knopf).
+#}
+{% block ld_ordo_position_progress %}
+    {% set ldOrdoStages = ['processing', 'question', 'artwork_missing', 'in_review', 'approval_needed', 'payment_open', 'in_production', 'shipped', 'delivered', 'cancelled'] %}
+    {% set ldOrdoStage = position.stage in ldOrdoStages ? position.stage : 'processing' %}
+    {% set ldOrdoLabel = ldOrdoStage %}
+    {% if ldOrdoStage == 'artwork_missing' and position.reason == 'rejected' %}
+        {% set ldOrdoLabel = 'artwork_rejected' %}
+    {% endif %}
+
+    {% set ldOrdoAction = position.action.type ?? 'none' %}
+    {% if ldOrdoAction not in ['upload', 'approve', 'pay'] %}
+        {% set ldOrdoAction = 'none' %}
+    {% endif %}
+    {% set ldOrdoUrl = position.action.url ?? null %}
+    {% if ldOrdoUrl and not (ldOrdoUrl starts with 'https://' or ldOrdoUrl starts with 'http://') %}
+        {% set ldOrdoUrl = null %}
+    {% endif %}
+
+    {% set ldOrdoTone = 'info' %}
+    {% if ldOrdoStage in ['question', 'artwork_missing', 'approval_needed', 'payment_open'] %}
+        {% set ldOrdoTone = 'warning' %}
+    {% elseif ldOrdoStage in ['shipped', 'delivered'] %}
+        {% set ldOrdoTone = 'success' %}
+    {% elseif ldOrdoStage == 'cancelled' %}
+        {% set ldOrdoTone = 'secondary' %}
+    {% endif %}
+
+    <li class="ld-ordo-progress ld-ordo-progress--{{ ldOrdoStage }}{{ position.blocking ? ' is-blocking' : '' }}"
+        data-ld-ordo-stage="{{ ldOrdoStage }}">
+        {% block ld_ordo_position_progress_stage %}
+            <div class="ld-ordo-progress-stage">
+                <span class="visually-hidden">{{ 'ldOrdo.progress.label'|trans|sw_sanitize }}</span>
+                <span class="badge ld-ordo-progress-badge bg-{{ ldOrdoTone }}{{ ldOrdoTone == 'warning' or ldOrdoTone == 'info' ? ' text-dark' : '' }}">
+                    {{ ('ldOrdo.progress.stage.' ~ ldOrdoLabel)|trans|sw_sanitize }}
+                </span>
+                <span class="ld-ordo-progress-hint">{{ ('ldOrdo.progress.hint.' ~ ldOrdoLabel)|trans|sw_sanitize }}</span>
+            </div>
+        {% endblock %}
+
+        {% block ld_ordo_position_progress_delay %}
+            {% if position.blocking %}
+                <p class="ld-ordo-progress-delay">{{ 'ldOrdo.progress.delay'|trans|sw_sanitize }}</p>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_ordo_position_progress_action %}
+            {% if ldOrdoAction != 'none' %}
+                <div class="ld-ordo-progress-action">
+                    {% if ldOrdoUrl %}
+                        <a class="btn btn-primary btn-sm ld-ordo-progress-button" href="{{ ldOrdoUrl|e }}">
+                            {{ ('ldOrdo.progress.action.' ~ ldOrdoAction)|trans|sw_sanitize }}
+                        </a>
+                    {% else %}
+                        <span class="ld-ordo-progress-mail">{{ ('ldOrdo.progress.viaMail.' ~ ldOrdoAction)|trans|sw_sanitize }}</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_ordo_position_progress_tracking %}
+            {% if (position.tracking ?? []) is not empty %}
+                <ul class="ld-ordo-progress-tracking list-unstyled">
+                    {% for ldOrdoParcel in position.tracking %}
+                        <li>
+                            {{ 'ldOrdo.progress.tracking'|trans|sw_sanitize }}
+                            {% if ldOrdoParcel.carrier ?? null %}{{ ldOrdoParcel.carrier|e }}{% endif %}
+                            {% set ldOrdoTrackUrl = ldOrdoParcel.url ?? null %}
+                            {% if ldOrdoTrackUrl and (ldOrdoTrackUrl starts with 'https://' or ldOrdoTrackUrl starts with 'http://') %}
+                                <a href="{{ ldOrdoTrackUrl|e }}" target="_blank" rel="noopener noreferrer">{{ ldOrdoParcel.code|e }}</a>
+                            {% else %}
+                                <span>{{ ldOrdoParcel.code|e }}</span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endblock %}
+    </li>
+{% endblock %}

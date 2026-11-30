@@ -1,0 +1,37 @@
+// Ordo: Auftragsstand je Position im Kundenkonto. Nur Anordnung; Farben kommen aus dem Theme (Bootstrap-Klassen).
+.ld-ordo-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0 0 1rem;
+    margin-top: -0.5rem;
+}
+
+.ld-ordo-progress-stage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ld-ordo-progress-delay {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.ld-ordo-progress-mail {
+    font-size: 0.875rem;
+    font-style: italic;
+}
+
+.ld-ordo-progress-tracking {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.ld-ordo-order-summary {
+    margin-left: 0.5rem;
+}

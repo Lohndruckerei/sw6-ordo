@@ -1,0 +1,46 @@
+{
+    "ldOrdo": {
+        "progress": {
+            "label": "Status of this item:",
+            "summary": "1 item is waiting for you|%count% items are waiting for you",
+            "delay": "Your order is delayed until this step is done.",
+            "tracking": "Track parcel:",
+            "stage": {
+                "processing": "Processing",
+                "question": "Question",
+                "artwork_missing": "Artwork missing",
+                "artwork_rejected": "Artwork rejected",
+                "in_review": "Under review",
+                "approval_needed": "Approval needed",
+                "payment_open": "Payment pending",
+                "in_production": "In production",
+                "shipped": "Shipped",
+                "delivered": "Delivered",
+                "cancelled": "Cancelled"
+            },
+            "hint": {
+                "processing": "We are processing your order.",
+                "question": "We have sent you a question by e-mail. Please reply to us.",
+                "artwork_missing": "Please upload your print files.",
+                "artwork_rejected": "Your print files cannot be printed as they are. The reasons are in our e-mail. Please upload new files.",
+                "in_review": "We are checking your print files.",
+                "approval_needed": "Please check the proof and approve it.",
+                "payment_open": "We will start as soon as your payment has arrived.",
+                "in_production": "Your item is being produced.",
+                "shipped": "Your item is on its way.",
+                "delivered": "Your item has been delivered.",
+                "cancelled": "This item has been cancelled."
+            },
+            "action": {
+                "upload": "Upload print files",
+                "approve": "Approve proof",
+                "pay": "Pay now"
+            },
+            "viaMail": {
+                "upload": "We will send you the upload link by e-mail.",
+                "approve": "We will send you the proof by e-mail.",
+                "pay": "We will send you the payment link by e-mail."
+            }
+        }
+    }
+}
