@@ -16,7 +16,7 @@ paths:
       summary: Auftragsstand einer Bestellung des angemeldeten Kunden
       description: |
         Kundenstufe je Position mit der nötigen Aktion (Upload, Freigabe, Bezahlen). Nur lesend.
-        Liefert nur Bestellungen des angemeldeten Kunden. Bestellungen ohne Ordo-Auftragsakte: 200 mit `tracked: false`.
+        Liefert nur Bestellungen des angemeldeten Kunden (Live-Version). Bestellungen ohne Ordo-Auftragsakte: 200 mit `tracked: false`.
       operationId: ordoOrderProgress
       parameters:
         - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }

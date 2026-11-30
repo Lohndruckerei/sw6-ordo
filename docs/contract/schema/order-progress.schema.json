@@ -16,7 +16,7 @@
     "actionRequired": {
       "type": "integer",
       "minimum": 0,
-      "description": "Anzahl der Positionen, bei denen der Kunde handeln muss (stage mit customerAction true, siehe README)."
+      "description": "Anzahl der Positionen, in question, artwork_missing, approval_needed oder payment_open (README)."
     },
     "positions": {
       "type": "array",
@@ -87,7 +87,7 @@
         "type": {
           "type": "string",
           "enum": ["none", "upload", "approve", "pay"],
-          "description": "upload bei artwork_missing, approve bei approval_needed, pay bei payment_open, sonst none."
+          "description": "upload bei artwork_missing, approve bei approval_needed, pay bei payment_open, sonst none. Neue Arten nur ergänzen (z. B. answer bei question); das Frontend zeigt unbekannte Arten wie none, ohne Knopf."
         },
         "url": {
           "type": ["string", "null"],

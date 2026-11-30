@@ -15,12 +15,12 @@ Die Aktionen selbst (Upload, Freigabe, Bezahlen) gehören Proba bzw. dem Zahlung
 
 ## Zugang
 - **Store-API** `GET /store-api/ld-ordo/account/order/{orderId}/progress` für Partnerportal und Apps
-  (angemeldeter Kunde, nur eigene Bestellungen, sonst 404).
+  (angemeldeter Kunde, nur eigene Bestellungen in der Live-Version; fremde oder unbekannte Bestellung → 404).
 - **Storefront:** Shopware 6.7 gibt den Kontext-Token nicht an HTML/JS heraus. Das Backend hängt deshalb denselben
-  Inhalt beim Laden von „Meine Bestellungen“ (`AccountOrderPageLoadedEvent`) an jede Bestellung der Seite:
-  `page.orders.elements[].extensions.ldOrdoProgress` (Struct, serialisiert wie das Schema). Das Frontend rendert
-  daraus serverseitig in Twig, ohne eigenen Aufruf. Wird die Bestelldetailansicht per Ajax nachgeladen, gilt dasselbe
-  für die dort geladene Bestellung (Ereignis wählt das Backend, Erweiterungsname bleibt `ldOrdoProgress`).
+  Inhalt als Struct `ldOrdoProgress` (serialisiert wie das Schema) an die Bestellungen der Seite; das Frontend
+  rendert daraus serverseitig in Twig, ohne eigenen Aufruf:
+  - Liste „Meine Bestellungen“ (`AccountOrderPageLoadedEvent`): `page.orders.elements[].extensions.ldOrdoProgress`
+  - Ajax-Detailansicht (`AccountOrderDetailPageLoadedEvent`): `page.order.extensions.ldOrdoProgress`
   Fehlt die Erweiterung, zeigt das Frontend nichts zusätzlich an.
 
 ## Kundenstufen
@@ -42,14 +42,20 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 - `on_hold` erscheint bewusst neutral als „In Bearbeitung“; der Sperrgrund ist intern.
 - „Kunde muss handeln“ (`actionRequired` zählt sie) = `question`, `artwork_missing`, `approval_needed`, `payment_open`.
 - Unbekannte neue Stufen zeigt das Frontend wie `processing` (so bleibt der Vertrag erweiterbar).
+- `awaiting_info` setzt auch die Automatik bei einer Proba-Rückfrage; der Kunde sieht dann ebenfalls „Rückfrage“.
 - Texte der Stufen liegen in den Storefront-Snippets des Frontends; die API liefert nur den Schlüssel.
+- `changedAt` = letzter Eintrag der State-Machine-Historie der Position (jeder Ordo-Wechsel, auch Automatik, läuft
+  über die `StateMachineRegistry`); ohne Wechsel (Status `new`) `createdAt` der Position.
 
 ## Aktion und Adresse
 - Je Position genau eine Aktion. `action.url` ist eine absolute Storefront-Adresse oder `null`.
+- Unbekannte `action.type` (später z. B. `answer` bei `question`) zeigt das Frontend wie `none`, ohne Knopf.
 - `null` heißt: Die Aktion gibt es technisch noch nicht (Proba-Kundenkonto bzw. Zahlungslink fehlt, Fahrplan
   Schritt 6/7). Das Frontend zeigt dann statt des Knopfs den Hinweis, dass der Link per Mail kommt.
 - `upload`: Adresse liefert Proba (Seite „Neue Daten hochladen“ mit signiertem Token, Proba-Vertrag 0.3
-  `artwork-link`). Der Pfad in den Beispielfällen ist nur ein Platzhalter; den echten bestimmt Proba.
+  `artwork-link`). Der Pfad in den Beispielfällen ist nur ein Platzhalter; den echten bestimmt Proba. Heute bietet
+  Proba nur signierte Mail-Links, keine Kundenkonto-Adresse je Position (`ArtworkStatusProvider`) – bis dahin bleibt
+  `url` `null` (Abstimmung mit Proba über die Hauptsitzung).
 - `approve`: kommt mit Proba Stufe 5/6 (Korrekturabzug). `pay`: Zahlungslink des Anbieters (KONZEPT E1).
 - Ordo koppelt lose: Ist Proba nicht installiert, bleibt `url` bei `upload`/`approve` `null`.
 
@@ -57,8 +63,9 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 Lieferant, Ziel intern/extern, Zuteilungsquelle, Sperrgrund, EK/Marge, Mitarbeiter, Protokoll.
 
 ## Sendungen
-`tracking` je Position, ab `shipped`. Quelle: Sendungsnummern der Lieferantenbestellung bzw. Shopware-Tracking-Codes
-der Lieferung (bis Vectura so weit ist). Ohne Zuordnung zur Position: an allen versendeten Positionen der Lieferung.
+`tracking` je Position, ab `shipped`. Bis Fahrplan-Schritt 9: Quelle `order_delivery.trackingCodes`, `url` aus der
+Tracking-URL der Versandart, `carrier` = Name der Versandart, an allen versendeten Positionen der Lieferung
+(`ld_ordo_supplier_order` speichert noch keine Sendungsnummern). Ab Vectura bzw. Versandmitteilungen je Position.
 
 ## Beispielfälle
 
@@ -70,8 +77,5 @@ der Lieferung (bis Vectura so weit ist). Ohne Zuordnung zur Position: an allen v
 | `fixtures/progress/in-produktion-und-versendet.json` | eine Position in Produktion, eine versendet mit DHL-Tracking, eine storniert |
 | `fixtures/progress/ohne-auftragsakte.json` | alte Bestellung ohne Ordo-Akte (`tracked: false`) |
 
-## Offene Fragen an das Backend
-1. Seitenerweiterung je Bestellung wie oben – passt das zum Laden in `AccountOrderPageLoadedEvent`, auch für die
-   Ajax-Detailansicht?
-2. `changedAt` aus dem letzten Eintrag der State-Machine-Historie der Position – vorhanden?
-3. Tracking je Position: reicht die Regel unter „Sendungen“ bis Schritt 9?
+Die Fragen an das Backend (Seitenerweiterung, `changedAt`, Tracking) sind geklärt und oben eingearbeitet
+(Ordo Backend, 2026-11-30).
