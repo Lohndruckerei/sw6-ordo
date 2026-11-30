@@ -16,9 +16,13 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  */
 class ArtworkSubscriber implements EventSubscriberInterface
 {
-    /** Ereignisse laut Proba-INTEGRATION.md Abschnitt 1 (auch noch nicht ausgelöste, sie schaden nicht). */
+    /**
+     * Ereignisse laut INTEGRATION.md (auch noch nicht ausgelöste, sie schaden nicht). `status_changed` kommt bei jedem
+     * Statuswechsel in Proba; die übrigen bleiben, weil die Reihenfolge nicht garantiert ist und ältere Proba-Stände
+     * `status_changed` noch nicht kennen.
+     */
     public const EVENTS = [
-        'proba.artwork.uploaded', 'proba.artwork.quick_checked', 'proba.artwork.checked', 'proba.artwork.rejected',
+        'proba.artwork.status_changed', 'proba.artwork.uploaded', 'proba.artwork.quick_checked', 'proba.artwork.checked', 'proba.artwork.rejected',
         'proba.artwork.question', 'proba.artwork.approval_requested', 'proba.artwork.awaiting', 'proba.artwork.received',
         'proba.artwork.approved', 'proba.artwork.released', 'proba.artwork.superseded',
     ];
@@ -37,16 +41,20 @@ class ArtworkSubscriber implements EventSubscriberInterface
 
     public function onArtworkEvent(object $event, string $eventName): void
     {
-        if (!$event instanceof OrderAware) {
+        $orderId = $event instanceof OrderAware ? $event->getOrderId() : null;
+        if ($orderId === null && method_exists($event, 'getArtwork')) {
+            $orderId = $event->getArtwork()['orderId'] ?? null;
+        }
+        if (!\is_string($orderId) || $orderId === '') {
             return;
         }
 
         try {
-            $this->artworkSync->syncOrder($event->getOrderId(), $eventName);
+            $this->artworkSync->syncOrder($orderId, $eventName);
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Proba-Ereignis konnte nicht ausgewertet werden', [
                 'event' => $eventName,
-                'orderId' => $event->getOrderId(),
+                'orderId' => $orderId,
                 'exception' => $e->getMessage(),
             ]);
         }
