@@ -46,7 +46,7 @@ export default {
 
         <mt-empty-state
             v-else-if="!activeArea"
-            :title="$tc('ld-ordo.workspace.noAreaTitle')"
+            :headline="$tc('ld-ordo.workspace.noAreaTitle')"
             :description="$tc('ld-ordo.workspace.noAreaText')"
             icon="regular-lock"
         />
@@ -127,7 +127,7 @@ export default {
 
             <mt-empty-state
                 v-if="!isLoading && !positions.length"
-                :title="$tc('ld-ordo.workspace.emptyTitle')"
+                :headline="$tc('ld-ordo.workspace.emptyTitle')"
                 :description="$tc('ld-ordo.workspace.emptyText')"
                 icon="regular-checkmark"
             />
