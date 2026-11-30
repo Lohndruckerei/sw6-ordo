@@ -102,7 +102,7 @@ Ordo speichert je Position schon `target` (`supplier`/`internal`), `supplierId` 
 
 Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse).
 
-**Quelle im LieferLotse (mit LieferLotse abgestimmt 2026-11-30; dort in Arbeit, Version 0.13.0 auf `main`):** Tabelle
+**Quelle im LieferLotse (mit LieferLotse abgestimmt 2026-11-30; umgesetzt in LieferLotse 0.13.0, sw6-lieferlotse `main` 52fce29; Migration hat Mensuras `material.supplier_id` als Standard übernommen):** Tabelle
 `ld_supplier_material` (Material → Lieferanten mit Standard), Dienst
 `Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider` (Service-ID = Klassenname, public):
 `forMaterial(string $materialId): array` und `forMaterials(list<string> $ids): array<materialId, …>` → immer ein Array
