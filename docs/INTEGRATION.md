@@ -100,8 +100,19 @@ Ordo speichert je Position schon `target` (`supplier`/`internal`), `supplierId` 
 | Felder | `internal`: Lieferant „INTERN“ (Kennzeichen aus dem LieferLotse) bzw. `target = internal` · `redirected`: Mitarbeiter hat vom Standard abweichend gewählt (`source = manual`) · `source`: `mensura`/`lieferlotse`/`manual` · `locked`: beim Lieferanten schon bestellt bzw. Produktion gestartet – Umleiten nur noch mit Storno |
 | Ereignis `ordo.position.target_changed` | bei jeder Zuteilung/Umleitung: `lineItemId`, `orderId`, `previousSupplierId`, `supplierId`, `internal`, `reason`, `actor`. Proba liest danach neu (wie bei 6a nur Auslöser) und sperrt bei schon erfolgter Übergabe den alten Link (L6) bzw. bietet die erneute Übergabe an |
 
-Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse). Voraussetzung
-im LieferLotse: Kennzeichen „intern“ am Lieferanten „INTERN“ (dort abstimmen).
+Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse).
+
+**Quelle im LieferLotse (Vorschlag LieferLotse über Proba, 2026-11-30, mit LieferLotse abzustimmen):** Tabelle
+`ld_supplier_material` (Material → Lieferanten mit Standard), Dienst
+`MaterialSupplierProvider::forMaterial($materialId)` → `{defaultSupplierId, suppliers[{id, name, internal, priority,
+isDefault}]}`, Feld `ld_supplier.internal`, fester Lieferant „INTERN“ (`LdLieferLotse::INTERNAL_SUPPLIER_ID`;
+entscheidend ist nur das Feld `internal`). Ordo liest:
+- **Material-ID der Position** aus dem Mensura-Schnappschuss `ld_mensura_order_line_item.material_id` (liest Ordo für den
+  Lieferantenvorschlag schon, nur wenn die Tabelle existiert); ohne Mensura-Material kein Materialbezug.
+- **Standard** in dieser Reihenfolge (Ergänzung zu E18): 1. Lieferant aus dem Mensura-Schnappschuss (der EK beruht
+  darauf), 2. `defaultSupplierId` des Materials, 3. bisheriger `SupplierResolver` (höchste Priorität), sonst Ziel offen.
+- **Umleitung:** Auswahlliste in der Akte = `suppliers` des Materials (ohne Material: Kandidaten aus `SupplierResolver`).
+- `internal` im `PositionTargetProvider` = Feld `internal` des gewählten Lieferanten.
 
 ### Ordo Archiv (Q21)
 
