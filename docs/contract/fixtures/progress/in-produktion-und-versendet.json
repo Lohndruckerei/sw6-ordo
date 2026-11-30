@@ -1,0 +1,43 @@
+{
+  "orderId": "0a1b2c3d4e5f60718293a4b5c6d7e8fc",
+  "orderNumber": "10045",
+  "tracked": true,
+  "actionRequired": 0,
+  "positions": [
+    {
+      "lineItemId": "1a000000000000000000000000000007",
+      "label": "Hartschaumplatte 5 mm, 1000 × 700 mm",
+      "quantity": 3,
+      "stage": "in_production",
+      "reason": null,
+      "blocking": false,
+      "action": { "type": "none", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-27T13:45:00+00:00"
+    },
+    {
+      "lineItemId": "1a000000000000000000000000000008",
+      "label": "Plakat DIN A1, 135 g matt, 50 Stück",
+      "quantity": 1,
+      "stage": "shipped",
+      "reason": null,
+      "blocking": false,
+      "action": { "type": "none", "url": null },
+      "tracking": [
+        { "code": "00340434161094042557", "carrier": "DHL", "url": "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=00340434161094042557" }
+      ],
+      "changedAt": "2026-11-29T16:10:00+00:00"
+    },
+    {
+      "lineItemId": "1a000000000000000000000000000009",
+      "label": "Klebefolie für Schaufenster, 1200 × 800 mm",
+      "quantity": 1,
+      "stage": "cancelled",
+      "reason": null,
+      "blocking": false,
+      "action": { "type": "none", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-26T11:00:00+00:00"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "orderId": "0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "orderNumber": "10042",
+  "tracked": true,
+  "actionRequired": 1,
+  "positions": [
+    {
+      "lineItemId": "1a000000000000000000000000000001",
+      "label": "Aluverbundplatte 3 mm, 600 × 400 mm",
+      "quantity": 2,
+      "stage": "artwork_missing",
+      "reason": "missing",
+      "blocking": true,
+      "action": { "type": "upload", "url": "http://localhost/ld-proba/daten/3f9c1e7a2b4d4c8e9a0b1c2d3e4f5a6b7c8d9e0f" },
+      "tracking": [],
+      "changedAt": "2026-11-30T08:15:00+00:00"
+    },
+    {
+      "lineItemId": "1a000000000000000000000000000002",
+      "label": "Flyer DIN A5, 4/4-farbig, 1.000 Stück",
+      "quantity": 1,
+      "stage": "in_review",
+      "reason": null,
+      "blocking": false,
+      "action": { "type": "none", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-30T08:20:00+00:00"
+    }
+  ]
+}
