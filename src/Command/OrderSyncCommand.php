@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Command;
 
+use Lohndruckerei\Ordo\Service\ArtworkSync;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Defaults;
@@ -21,6 +22,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Legt fehlende Auftragsakten an (z. B. für Bestellungen vor der Installation oder nach einem Fehler).
  * Vorhandene Akten werden nur um neue Positionen ergänzt; Status bleiben unverändert.
+ * Mit `--artwork` zusätzlich Abgleich mit dem Druckdaten-Stand aus Proba (Freigabe-Tor), z. B. nach einer Störung.
  */
 #[AsCommand(name: 'ordo:order:sync', description: 'Legt fehlende Ordo-Auftragsakten für vorhandene Bestellungen an')]
 class OrderSyncCommand extends Command
@@ -31,6 +33,7 @@ class OrderSyncCommand extends Command
     public function __construct(
         private readonly EntityRepository $orderRepository,
         private readonly OrderFileService $orderFileService,
+        private readonly ArtworkSync $artworkSync,
     ) {
         parent::__construct();
     }
@@ -38,6 +41,7 @@ class OrderSyncCommand extends Command
     protected function configure(): void
     {
         $this->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Höchstens so viele Bestellungen (neueste zuerst)', '500');
+        $this->addOption('artwork', null, InputOption::VALUE_NONE, 'Positionsstatus mit dem Druckdaten-Stand aus Proba abgleichen');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -48,13 +52,26 @@ class OrderSyncCommand extends Command
             ->addSorting(new FieldSorting('orderDateTime', FieldSorting::DESCENDING))
             ->setLimit(max(1, (int) $input->getOption('limit')));
 
+        $artwork = (bool) $input->getOption('artwork');
+        if ($artwork && !$this->artworkSync->available()) {
+            $output->writeln('Proba ist nicht installiert – Abgleich der Druckdaten übersprungen.');
+            $artwork = false;
+        }
+
         $count = 0;
+        $changed = 0;
         foreach ($this->orderRepository->searchIds($criteria, $context)->getIds() as $orderId) {
             if ($this->orderFileService->ensure((string) $orderId, $context, 'sync') !== null) {
                 ++$count;
+                if ($artwork) {
+                    $changed += $this->artworkSync->syncOrder((string) $orderId, 'sync');
+                }
             }
         }
         $output->writeln(\sprintf('%d Bestellungen geprüft, Auftragsakten angelegt bzw. ergänzt.', $count));
+        if ($artwork) {
+            $output->writeln(\sprintf('%d Positionen nach dem Druckdaten-Stand aus Proba umgeschaltet.', $changed));
+        }
 
         return Command::SUCCESS;
     }
