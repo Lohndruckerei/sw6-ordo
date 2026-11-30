@@ -102,14 +102,23 @@ Ordo speichert je Position schon `target` (`supplier`/`internal`), `supplierId` 
 
 Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse).
 
-**Quelle im LieferLotse (Vorschlag LieferLotse über Proba, 2026-11-30, mit LieferLotse abzustimmen):** Tabelle
+**Quelle im LieferLotse (mit LieferLotse abgestimmt 2026-11-30; dort in Arbeit, Version 0.13.0 auf `main`):** Tabelle
 `ld_supplier_material` (Material → Lieferanten mit Standard), Dienst
-`MaterialSupplierProvider::forMaterial($materialId)` → `{defaultSupplierId, suppliers[{id, name, internal, priority,
-isDefault}]}`, Feld `ld_supplier.internal`, fester Lieferant „INTERN“ (`LdLieferLotse::INTERNAL_SUPPLIER_ID`;
-entscheidend ist nur das Feld `internal`). Ordo liest:
+`Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider` (Service-ID = Klassenname, public):
+`forMaterial(string $materialId): array` und `forMaterials(list<string> $ids): array<materialId, …>` → immer ein Array
+`{materialId, defaultSupplierId: ?string, suppliers[{id, supplierNumber, name, internal, isDefault, priority, code}]}`;
+nur aktive Zuordnungen aktiver Lieferanten, Standard zuerst, dann Priorität. Kein (aktiver) Standard →
+`defaultSupplierId` null, kein stilles Ausweichen. `materialId` = Mensura-Material-ID (`ld_mensura_material.id`, Hex
+klein, 32 Zeichen, lose). Feld `ld_supplier.internal`; fester Lieferant „INTERN“ per Migration
+(`LdLieferLotse::INTERNAL_SUPPLIER_ID` = `fb8d3cd2c98a7e4dbdbd07537038621a`, nicht löschbar), entscheidend ist nur das
+Feld `internal`. **An interne Lieferanten sendet der LieferLotse keine Bestellungen** (`SupplierOrderService` liefert
+failure) → Ordo nimmt interne Positionen nicht in Lieferantenbestellungen auf, sie gehen an Opus. Kein eigenes
+Ereignis bei Änderung des Standards (DAL `ld_supplier_material.written/.deleted`; laufende Aufträge behalten ihren
+Lieferanten). Pflegestelle des Standards ist künftig der LieferLotse; Mensura liest ihn über den Provider, damit
+stimmen Schritt 1 und 2 unten überein (Migration übernimmt einmalig Mensuras `material.supplier_id`). Ordo liest:
 - **Material-ID der Position** aus dem Mensura-Schnappschuss `ld_mensura_order_line_item.material_id` (liest Ordo für den
   Lieferantenvorschlag schon, nur wenn die Tabelle existiert); ohne Mensura-Material kein Materialbezug.
-- **Standard** in dieser Reihenfolge (Ergänzung zu E18): 1. Lieferant aus dem Mensura-Schnappschuss (der EK beruht
+- **Standard** in dieser Reihenfolge (vom Benutzer entschieden, KONZEPT E20): 1. Lieferant aus dem Mensura-Schnappschuss (der EK beruht
   darauf), 2. `defaultSupplierId` des Materials, 3. bisheriger `SupplierResolver` (höchste Priorität), sonst Ziel offen.
 - **Umleitung:** Auswahlliste in der Akte = `suppliers` des Materials (ohne Material: Kandidaten aus `SupplierResolver`).
 - `internal` im `PositionTargetProvider` = Feld `internal` des gewählten Lieferanten.
