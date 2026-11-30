@@ -83,6 +83,37 @@ Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`
 (`user`/`customer`/`system`). Kommt zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo liest
 deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` bleibt der Abgleich nach Störungen.
 
+## Proba Stufe 5: Ziel, Umleitung, Archiv (Vorschlag Ordo, 2026-11-30)
+
+Antwort auf den Proba-Vertragsentwurf `contract/uebergabe` (docs/contract/uebergabe.md 0.2, Abschnitte 2 und 8).
+Noch nicht umgesetzt; KONZEPT E20, E21, 8a.
+
+### Ziel je Position: `PositionTargetProvider` (Q19)
+
+Ordo speichert je Position schon `target` (`supplier`/`internal`), `supplierId` und `assignmentSource`
+(`mensura`/`lieferlotse`/`manual`, AssignmentService, Schritt 5). Neu ist nur der lesende Dienst:
+
+| Was | Inhalt |
+|---|---|
+| `Lohndruckerei\Ordo\Service\PositionTargetProvider::forLineItem(string $lineItemId, Context $ctx): ?array` | `{supplierId, supplierName, internal, redirected, source, locked}` oder `null` (keine Akte oder Ziel noch offen → Proba zeigt „Ziel offen“, keine Übergabe) |
+| `…::forOrder(string $orderId, Context $ctx): array<lineItemId, array>` | dasselbe für alle Positionen |
+| Felder | `internal`: Lieferant „INTERN“ (Kennzeichen aus dem LieferLotse) bzw. `target = internal` · `redirected`: Mitarbeiter hat vom Standard abweichend gewählt (`source = manual`) · `source`: `mensura`/`lieferlotse`/`manual` · `locked`: beim Lieferanten schon bestellt bzw. Produktion gestartet – Umleiten nur noch mit Storno |
+| Ereignis `ordo.position.target_changed` | bei jeder Zuteilung/Umleitung: `lineItemId`, `orderId`, `previousSupplierId`, `supplierId`, `internal`, `reason`, `actor`. Proba liest danach neu (wie bei 6a nur Auslöser) und sperrt bei schon erfolgter Übergabe den alten Link (L6) bzw. bietet die erneute Übergabe an |
+
+Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse). Voraussetzung
+im LieferLotse: Kennzeichen „intern“ am Lieferanten „INTERN“ (dort abstimmen).
+
+### Ordo Archiv (Q21)
+
+| Was | Inhalt |
+|---|---|
+| Einliefern: `Lohndruckerei\Ordo\Archive\ArchiveService::store(array $file, resource $stream, Context $ctx): string` | `$file = {orderId, lineItemId, source (proba/opus), kind (artwork/job_sheet/proof), version, name, sha256, mimeType}`; Ordo kopiert den Inhalt aus dem Stream in die Archiv-Ablage, prüft sha256, gibt die `archiveFileId` zurück (Proba speichert sie in `ld_proba_handover.files`). Gleiche Position + Art + sha256 → vorhandene ID, kein Duplikat. Fehler → Exception, Proba protokolliert und versucht es später erneut (Übergabe läuft trotzdem) |
+| Warum ein Dienst statt nur `proba.artwork.released` mit Pfaden | Probas Dateien liegen in Probas eigenem privaten Dateisystem; Ordo soll keine fremden Pfade lesen. Über den Stream bleibt jedes Plugin Herr seiner Ablage, und Proba bekommt eine sichere Rückmeldung |
+| Zeitpunkt | Proba liefert bei der Übergabe (`released`) ein: freigegebene Druckdatei(en) und Auftragsblatt. Ereignis `ordo.archive.stored` (archiveFileId, lineItemId, kind) zur Info |
+| Lesen: `Lohndruckerei\Ordo\Archive\ArchiveProvider` | `forLineItem($lineItemId, $ctx)` / `forOrder($orderId, $ctx)` → Liste `{id, name, kind, version, sha256, size, source, createdAt}`; `stream($archiveFileId, $ctx)` → Stream für Opus (Produktion) und Proba (erneutes Senden aus dem Archiv) |
+| Herunterladen im Admin | `GET /api/_action/ld-ordo/archive/{archiveFileId}/download`, Recht `ld_ordo.archive`; Proba- und Opus-Akte verlinken dorthin. Jeder Abruf im Protokoll |
+| Links für Lieferanten/Kunden | bleiben bei Proba (eigene Gültigkeit, Q21) |
+
 ## Opus (neu)
 
 Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.
