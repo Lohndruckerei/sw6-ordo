@@ -83,6 +83,19 @@ Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`
 (`user`/`customer`/`system`). Kommt zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo liest
 deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` bleibt der Abgleich nach Störungen.
 
+### Erinnerungen und Aufgaben für den Kundenservice (Proba-Vertrag 7779d02, in Proba noch nicht umgesetzt)
+
+| Proba-Ereignis | Ordo |
+|---|---|
+| `proba.artwork.reminders_exhausted` (fehlende Druckdaten, nach der letzten Erinnerung) | Aufgabe „Kunden wegen fehlender Druckdaten kontaktieren“ (E7) |
+| `proba.artwork.approval_reminded` (`reminderNumber`, `maxReminders` 3, `approvalUrl`, `approvalExpiresAt`, `message`; werktags täglich) | nur Protokoll in der Akte |
+| `proba.artwork.approval_reminders_exhausted` (nach der dritten Erinnerung) | Aufgabe „Kunden wegen Druckfreigabe kontaktieren“; Knopf „Erinnerungen neu starten“ ruft lose `ApprovalReminderService::restart($artworkId)` (Klassenname folgt von Proba) |
+| `proba.artwork.approval_expired` (Link abgelaufen, einmalig; Status bleibt `awaiting_approval`) | nur Neulesen und Protokoll |
+
+**Offen in Ordo:** Aufgaben gibt es noch nicht (Arbeitsplatz-Aufgabenliste, KONZEPT 1/6). Beide Aufgaben kommen mit der
+Aufgabenliste; bis dahin sieht der Kundenservice die Positionen über ihren Status („Warten auf Druckdaten“ bzw.
+„Warten auf Freigabe“).
+
 ## Proba Stufe 5: Ziel, Umleitung, Archiv (vereinbart 2026-11-30)
 
 Vertrag in Proba freigegeben: sw6-proba `main` 0823824, docs/contract/uebergabe.md **1.0** (Ordo-Teil wie hier
