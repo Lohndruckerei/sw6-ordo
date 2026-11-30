@@ -3,13 +3,13 @@
   "entryPoints": {
     "ld-ordo": {
       "css": [
-        "/bundles/ldordo/administration/assets/ld-ordo-Bm-cT15s.css"
+        "/bundles/ldordo/administration/assets/ld-ordo-DU47DxtT.css"
       ],
       "dynamic": [
-        "/bundles/ldordo/administration/assets/index-DDhCcciL.js",
-        "/bundles/ldordo/administration/assets/index-DIyp7j3u.js",
-        "/bundles/ldordo/administration/assets/index-C8U_TFSd.js",
-        "/bundles/ldordo/administration/assets/index-Bn6IkY6-.js",
+        "/bundles/ldordo/administration/assets/index-CxXM_qVM.js",
+        "/bundles/ldordo/administration/assets/index-DNYr1dmu.js",
+        "/bundles/ldordo/administration/assets/index-CD83UcPe.js",
+        "/bundles/ldordo/administration/assets/index-szwwL5H_.js",
         "/bundles/ldordo/administration/assets/index-D5_iHOF_.js",
         "/bundles/ldordo/administration/assets/index-DIsnrRUd.js",
         "/bundles/ldordo/administration/assets/index-CZTIPObo.js",
@@ -19,10 +19,10 @@
         "/bundles/ldordo/administration/assets/index-BhzJ-8U3.js",
         "/bundles/ldordo/administration/assets/index-GKgoyBQP.js",
         "/bundles/ldordo/administration/assets/index-9StxiuyF.js",
-        "/bundles/ldordo/administration/assets/index-BEIbdrYn.js"
+        "/bundles/ldordo/administration/assets/index-mKztPg2L.js"
       ],
       "js": [
-        "/bundles/ldordo/administration/assets/ld-ordo-Skt1jikp.js"
+        "/bundles/ldordo/administration/assets/ld-ordo-CNHOZanr.js"
       ],
       "legacy": false,
       "preload": []

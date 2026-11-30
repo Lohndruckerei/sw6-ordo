@@ -95,7 +95,10 @@
 
 // ---------- Vollbild-Arbeitsplatz (eigene Route ohne Shopware-Menü) ----------
 .lo-workspace {
-    min-height: 100vh;
+    // Shopware setzt body/#app auf overflow: hidden; die Vollbild-Route braucht daher einen eigenen Scroll-Bereich
+    // (ld-admin-design DESIGN.md 7.12). Die sticky __bar bleibt dabei oben.
+    height: 100vh;
+    overflow-y: auto;
     background: var(--color-background-secondary-default);
     color: var(--color-text-primary-default);
 
