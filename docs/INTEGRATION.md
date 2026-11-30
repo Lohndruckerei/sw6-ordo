@@ -47,10 +47,40 @@ Mensura-Store/Admin-API bzw. einen noch zu vereinbarenden Service (bei Mensura a
 **Lücke:** Ein **Lieferschein** ist in keinem Plugin geplant → Shopware-Dokument „Lieferschein“ nutzen,
 von Ordo/Versandarbeitsplatz ausgelöst.
 
-## Proba und Opus (neu)
+## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)
 
-Siehe deren `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über
-`ArtworkStatusProvider` bzw. `JobStatusProvider` und hört auf `proba.artwork.*` und `opus.*`.
+| Was | Nutzung in Ordo |
+|---|---|
+| `Lohndruckerei\Proba\Service\ArtworkStatusProvider::forLineItem($lineItemId, $ctx)` | einzige Quelle für den Druckdaten-Stand; Service per `on-invalid="null"`, ohne Proba bleibt alles von Hand |
+| Ereignisse `proba.artwork.*` (Name als String, `getArtwork()['lineItemId']`) | nur Auslöser: Ordo liest danach den aktuellen Status neu, die Art des Ereignisses ist egal. So reichen auch Ereignisse, die nur bei Kundenmail kommen (`rejected`, `question`) |
+
+Abbildung Proba-Status → Ordo-Positionsstatus (nur vor dem Freigabe-Tor, nie aus „Angehalten“ heraus, als „Automatik“
+protokolliert mit Proba-Status als Grund):
+
+| Proba | Ordo |
+|---|---|
+| `missing`, `external_pending` | `awaiting_artwork` Daten fehlen |
+| `in_work`, `checking`, `manual_review` | `artwork_check` In Datenprüfung |
+| `customer_action` | `artwork_rejected` Daten fehlerhaft |
+| `question` | `awaiting_info` Warten auf Infos |
+| `awaiting_approval` | `awaiting_approval` Warten auf Freigabe |
+| `approved`, `released` | Druckdaten in Ordnung → Zahlung prüfen: bezahlt/autorisiert → `released`, sonst `awaiting_payment` |
+| `exchange_requested` | keine Änderung (Datentausch nach dem Tor regelt Proba/Opus) |
+
+- **Tor öffnet bei `approved`** (druckfertig), nicht erst bei `released`: Proba-`released` ist die Übergabe an
+  Produktion/Lieferant, die erst nach dem Ordo-Tor kommt. Wohin die Position geht, entscheidet Ordo.
+- Zahlungs-Hälfte in 6a nur einfach: letzte `order_transaction` im Status `paid` oder `authorized`. Rechnungskauf/SEPA (E1)
+  und Neuprüfung bei Zahlungseingang folgen in 6b.
+- Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
+- Fehler in Ordo brechen Proba nie ab (nur Log).
+
+**Offen an Proba (abzustimmen):** ein Ereignis auch bei Statuswechseln ohne Kundenmail (`checking`, `manual_review`,
+manuelles `approved`, `released`) – bis dahin sieht Ordo diese Wechsel erst beim nächsten Ereignis bzw. beim Abgleich
+`ordo:order:sync`.
+
+## Opus (neu)
+
+Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.
 
 ## Belegte Namen
 
