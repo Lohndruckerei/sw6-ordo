@@ -83,10 +83,10 @@ Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`
 (`user`/`customer`/`system`). Kommt zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo liest
 deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` bleibt der Abgleich nach Störungen.
 
-## Proba Stufe 5: Ziel, Umleitung, Archiv (Vorschlag Ordo, 2026-11-30)
+## Proba Stufe 5: Ziel, Umleitung, Archiv (vereinbart 2026-11-30)
 
-Antwort auf den Proba-Vertragsentwurf `contract/uebergabe` (docs/contract/uebergabe.md 0.2, Abschnitte 2 und 8).
-Noch nicht umgesetzt; KONZEPT E20, E21, 8a.
+Vertrag in Proba freigegeben: sw6-proba `main` 0823824, docs/contract/uebergabe.md **1.0** (Ordo-Teil wie hier
+beschrieben). In Ordo noch nicht umgesetzt; KONZEPT E20, E21, 8a.
 
 ### Ziel je Position: `PositionTargetProvider` (Q19)
 
