@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "order-progress.schema.json",
+  "title": "Auftragsstand einer Bestellung für das Kundenkonto (KONZEPT E9)",
+  "description": "Kundenstufe je Position mit der nötigen Aktion. Enthält nie interne Daten (Lieferant, Ziel intern/extern, Sperrgrund, EK/Marge, Mitarbeiter). Ordo Store-API 0.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orderId", "orderNumber", "tracked", "actionRequired", "positions"],
+  "properties": {
+    "orderId": { "$ref": "#/$defs/id" },
+    "orderNumber": { "type": "string" },
+    "tracked": {
+      "type": "boolean",
+      "description": "false: Bestellung ohne Ordo-Auftragsakte (z. B. vor der Installation). Dann ist positions leer und das Frontend zeigt nichts zusätzlich an."
+    },
+    "actionRequired": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Anzahl der Positionen, in question, artwork_missing, approval_needed oder payment_open (README)."
+    },
+    "positions": {
+      "type": "array",
+      "description": "Nur Positionen mit Ordo-Position (Produkte), in der Reihenfolge der Bestellung. Versand, Rabatte usw. fehlen.",
+      "items": { "$ref": "#/$defs/position" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "stage": {
+      "type": "string",
+      "description": "Kundenstufe. Zuordnung zu den internen Status in README.md. Neue Stufen nur ergänzen; das Frontend zeigt unbekannte Stufen wie processing.",
+      "enum": [
+        "processing",
+        "question",
+        "artwork_missing",
+        "in_review",
+        "approval_needed",
+        "payment_open",
+        "in_production",
+        "shipped",
+        "delivered",
+        "cancelled"
+      ]
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineItemId", "label", "quantity", "stage", "reason", "blocking", "action", "tracking", "changedAt"],
+      "properties": {
+        "lineItemId": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "description": "Bezeichnung der Bestellposition (order_line_item.label)" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "stage": { "$ref": "#/$defs/stage" },
+        "reason": {
+          "type": ["string", "null"],
+          "enum": ["missing", "rejected", null],
+          "description": "Nur bei artwork_missing: missing = noch keine Daten, rejected = Daten fehlerhaft (Fehlermeldung per Mail). Sonst null."
+        },
+        "blocking": {
+          "type": "boolean",
+          "description": "true: Die Position wartet auf den Kunden, der Termin kann sich verschieben („Auftrag verzögert sich“)."
+        },
+        "action": { "$ref": "#/$defs/action" },
+        "tracking": {
+          "type": "array",
+          "description": "Sendungen zu dieser Position (ab shipped), sonst leer. Bei Teil- oder Lieferantenversand je Position verschieden.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "url"],
+            "properties": {
+              "code": { "type": "string" },
+              "carrier": { "type": ["string", "null"], "description": "Name des Versanddienstleisters, z. B. GLS" },
+              "url": { "type": ["string", "null"], "format": "uri", "description": "Tracking-Link, null wenn unbekannt" }
+            }
+          }
+        },
+        "changedAt": { "type": "string", "format": "date-time", "description": "Zeitpunkt des letzten Statuswechsels der Position" }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "url"],
+      "description": "Die eine Aktion, die der Kunde jetzt tun soll.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["none", "upload", "approve", "pay"],
+          "description": "upload bei artwork_missing, approve bei approval_needed, pay bei payment_open, sonst none. Neue Arten nur ergänzen (z. B. answer bei question); das Frontend zeigt unbekannte Arten wie none, ohne Knopf."
+        },
+        "url": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "Absolute Storefront-Adresse der Aktion. null, solange es die Aktion technisch noch nicht gibt (Proba bzw. Zahlungsanbieter nicht angebunden): Das Frontend zeigt dann keinen Knopf, sondern den Hinweis, dass ein Link per Mail kommt."
+        }
+      }
+    }
+  }
+}

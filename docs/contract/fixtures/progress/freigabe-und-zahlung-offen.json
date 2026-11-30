@@ -1,0 +1,41 @@
+{
+  "orderId": "0a1b2c3d4e5f60718293a4b5c6d7e8fb",
+  "orderNumber": "10044",
+  "tracked": true,
+  "actionRequired": 2,
+  "positions": [
+    {
+      "lineItemId": "1a000000000000000000000000000004",
+      "label": "Aufkleber Freiform, 80 × 80 mm, 500 Stück",
+      "quantity": 1,
+      "stage": "approval_needed",
+      "reason": null,
+      "blocking": true,
+      "action": { "type": "approve", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-28T10:30:00+00:00"
+    },
+    {
+      "lineItemId": "1a000000000000000000000000000005",
+      "label": "Visitenkarten 85 × 55 mm, 250 Stück",
+      "quantity": 1,
+      "stage": "payment_open",
+      "reason": null,
+      "blocking": true,
+      "action": { "type": "pay", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-28T09:00:00+00:00"
+    },
+    {
+      "lineItemId": "1a000000000000000000000000000006",
+      "label": "Roll-up 850 × 2000 mm inkl. Tasche",
+      "quantity": 1,
+      "stage": "processing",
+      "reason": null,
+      "blocking": false,
+      "action": { "type": "none", "url": null },
+      "tracking": [],
+      "changedAt": "2026-11-28T09:00:00+00:00"
+    }
+  ]
+}

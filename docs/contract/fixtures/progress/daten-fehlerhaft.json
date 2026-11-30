@@ -1,0 +1,19 @@
+{
+  "orderId": "0a1b2c3d4e5f60718293a4b5c6d7e8fa",
+  "orderNumber": "10043",
+  "tracked": true,
+  "actionRequired": 1,
+  "positions": [
+    {
+      "lineItemId": "1a000000000000000000000000000003",
+      "label": "Banner PVC 510 g, 2000 × 1000 mm, Ösen rundum",
+      "quantity": 1,
+      "stage": "artwork_missing",
+      "reason": "rejected",
+      "blocking": true,
+      "action": { "type": "upload", "url": "http://localhost/ld-proba/daten/8b2e4f6a1c3d4e5f8a9b0c1d2e3f4a5b6c7d8e9f" },
+      "tracking": [],
+      "changedAt": "2026-11-29T14:02:00+00:00"
+    }
+  ]
+}

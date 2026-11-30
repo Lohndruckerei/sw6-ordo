@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: Ordo Store-API
+  version: 0.1.0
+  description: |
+    Vertrag zwischen Ordo-Backend (Sitzung „Ordo Backend“) und -Frontend (Sitzung „Ordo Frontend“), später auch
+    Partnerportal. 0.1 (Entwurf, 2026-11-30): Auftragsstand je Position im Kundenkonto (KONZEPT E9).
+    Aufruf wie jede Shopware-Store-API: Header `sw-access-key` und `sw-context-token` eines angemeldeten Kunden.
+    Im Shop liest das Frontend dieselben Daten aus der Seitenerweiterung `ldOrdoProgress` (siehe README.md),
+    weil Shopware 6.7 den Kontext-Token nicht an HTML/JS herausgibt.
+servers:
+  - url: /store-api
+paths:
+  /ld-ordo/account/order/{orderId}/progress:
+    get:
+      summary: Auftragsstand einer Bestellung des angemeldeten Kunden
+      description: |
+        Kundenstufe je Position mit der nötigen Aktion (Upload, Freigabe, Bezahlen). Nur lesend.
+        Liefert nur Bestellungen des angemeldeten Kunden (Live-Version). Bestellungen ohne Ordo-Auftragsakte: 200 mit `tracked: false`.
+      operationId: ordoOrderProgress
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Auftragsstand
+          content:
+            application/json:
+              schema: { $ref: 'schema/order-progress.schema.json' }
+              examples:
+                datenFehlenUndInPruefung: { externalValue: 'fixtures/progress/daten-fehlen-und-in-pruefung.json' }
+                datenFehlerhaft: { externalValue: 'fixtures/progress/daten-fehlerhaft.json' }
+                freigabeUndZahlungOffen: { externalValue: 'fixtures/progress/freigabe-und-zahlung-offen.json' }
+                inProduktionUndVersendet: { externalValue: 'fixtures/progress/in-produktion-und-versendet.json' }
+                ohneAuftragsakte: { externalValue: 'fixtures/progress/ohne-auftragsakte.json' }
+        '403': { description: 'nicht angemeldet (CHECKOUT__CUSTOMER_NOT_LOGGED_IN)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '404': { description: 'unbekannt oder Bestellung eines anderen Kunden (ORDO__ORDER_NOT_FOUND)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+components:
+  schemas:
+    Id: { type: string, pattern: '^[0-9a-f]{32}$' }
+    Errors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required: [code, detail]
+            properties:
+              code: { type: string, examples: ['ORDO__ORDER_NOT_FOUND', 'CHECKOUT__CUSTOMER_NOT_LOGGED_IN'] }
+              detail: { type: string, description: Text für den Kunden (Sprache des Kontexts) }
+              meta: { type: object }
