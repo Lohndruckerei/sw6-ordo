@@ -74,12 +74,14 @@ protokolliert mit Proba-Status als Grund):
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
-**Mit Proba abgestimmt (2026-11-30), dort noch umzusetzen:** `proba.artwork.status_changed` bei **jedem** echten
-Statuswechsel einer Position (auch `checking`, `manual_review`, manuelles `approved`, `released` und der erste Status beim
-Anlegen), ausgelöst nach dem Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`,
-`lineItemId`, `orderId`, `status`, `previousStatus`, dazu `reason` und `actor` (Benutzer-ID oder `system`). Kommt
-zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo hört nur darauf und liest immer neu.
-Bis es auf Proba-`main` ist, bleibt `ordo:order:sync` der Rückfall.
+**`proba.artwork.status_changed`** (mit Proba abgestimmt 2026-11-30, in Proba umgesetzt: sw6-proba `main` e26727a;
+in Ordo abgehört seit f4a829b): Klasse `Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent`, Flow-Ereignis mit
+Bestellung. Kommt bei **jedem** echten Statuswechsel einer Position (auch `checking`, `manual_review`, manuelles
+`approved`, `released` und der erste Status beim Bestellabschluss), nicht bei reinen Notizen; ausgelöst nach dem
+Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`, `lineItemId`, `lineItemLabel`,
+`orderId`, `status`, `previousStatus` (null beim Anlegen), `reason`, `actor` (Benutzer-ID oder `system`) und `actorType`
+(`user`/`customer`/`system`). Kommt zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo liest
+deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` bleibt der Abgleich nach Störungen.
 
 ## Opus (neu)
 
