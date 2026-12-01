@@ -4,7 +4,7 @@
 #}
 {% block ld_ordo_order_summary %}
     {% if progress and progress.tracked and progress.actionRequired > 0 %}
-        <span class="badge badge-lg bg-warning text-dark ld-ordo-order-summary">
+        <span class="badge badge-lg text-bg-warning ld-ordo-order-summary">
             {{ 'ldOrdo.progress.summary'|trans({ '%count%': progress.actionRequired })|sw_sanitize }}
         </span>
     {% endif %}

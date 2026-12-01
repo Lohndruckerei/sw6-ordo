@@ -126,5 +126,25 @@ ldOrdoExpect(str_contains($html, 'href="https://track.test/?a=1&amp;b=2"') && st
 
 ldOrdoExpect(trim(ldOrdoRender($snippets, 'de-DE', 'order-summary.html.twig', ['progress' => null])) === '', 'Zusammenfassung ohne Erweiterung leer');
 
+// 3. Lesbarkeit: Badges nur mit text-bg-* (Bootstrap 5.3 wählt die Schriftfarbe passend zur Theme-Farbe, ≥ 4,5:1).
+//    Feste Kombinationen aus bg-* und text-* brechen, sobald das Theme die Farbe ändert (Befund Shop-Test 2026-12-02).
+$views = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/src/Resources/views", FilesystemIterator::SKIP_DOTS));
+foreach ($views as $view) {
+    if (!str_ends_with($view->getFilename(), '.twig')) {
+        continue;
+    }
+    $source = (string) file_get_contents($view->getPathname());
+    $rel = substr($view->getPathname(), strlen($root) + 1);
+    ldOrdoExpect(!preg_match('/(?<![\w-])bg-[\w{]/', $source), "$rel: bg-* ohne text-bg-* (Kontrast hängt vom Theme ab)");
+    ldOrdoExpect(!preg_match('/(?<![\w-])text-(dark|white|light|black|body|muted)(?![\w-])/', $source), "$rel: feste Schriftfarbe text-*");
+}
+foreach (['processing', 'question', 'artwork_missing', 'in_review', 'approval_needed', 'payment_open', 'in_production', 'shipped', 'delivered', 'cancelled'] as $stage) {
+    $html = ldOrdoRender($snippets, 'de-DE', 'position-progress.html.twig', ['position' => ['stage' => $stage] + $base]);
+    $ok = preg_match('/class="badge ld-ordo-progress-badge (text-bg-(?:primary|secondary|success|info|warning|danger|light|dark))"/', $html);
+    ldOrdoExpect($ok === 1, "$stage: Badge mit genau einer text-bg-*-Klasse");
+}
+$summary = ldOrdoRender($snippets, 'de-DE', 'order-summary.html.twig', ['progress' => ['tracked' => true, 'actionRequired' => 2, 'positions' => []]]);
+ldOrdoExpect(str_contains($summary, 'text-bg-warning'), 'Zusammenfassung mit text-bg-warning');
+
 echo $failures ? "✗ $failures von $checks Prüfungen fehlgeschlagen.\n" : "✓ Kundensicht: $checks Prüfungen bestanden.\n";
 exit($failures ? 1 : 0);

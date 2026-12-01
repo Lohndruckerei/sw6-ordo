@@ -34,7 +34,7 @@
         {% block ld_ordo_position_progress_stage %}
             <div class="ld-ordo-progress-stage">
                 <span class="visually-hidden">{{ 'ldOrdo.progress.label'|trans|sw_sanitize }}</span>
-                <span class="badge ld-ordo-progress-badge bg-{{ ldOrdoTone }}{{ ldOrdoTone == 'warning' or ldOrdoTone == 'info' ? ' text-dark' : '' }}">
+                <span class="badge ld-ordo-progress-badge text-bg-{{ ldOrdoTone }}">
                     {{ ('ldOrdo.progress.stage.' ~ ldOrdoLabel)|trans|sw_sanitize }}
                 </span>
                 <span class="ld-ordo-progress-hint">{{ ('ldOrdo.progress.hint.' ~ ldOrdoLabel)|trans|sw_sanitize }}</span>
