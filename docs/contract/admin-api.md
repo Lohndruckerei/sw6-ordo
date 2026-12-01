@@ -45,6 +45,62 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 ## 5. Offen (Wünsche des Arbeitsplatzes hier eintragen)
 | Thema | Bedarf | Kern-Schritt |
 |---|---|---|
-| Aufgabenliste | Aufgaben je Rolle (z. B. Proba `reminders_exhausted`, Ziel offen, Lieferantenbestellung fehlgeschlagen), erledigen/zurückstellen; Abgleich mit Probas Anzeige (INTEGRATION.md) | noch nicht geplant |
+| Aufgabenliste | Aufgaben je Bereich anlegen, erledigen, zurückstellen (Entwurf 5.1) | Entwurf vom Arbeitsplatz, Kern-Schritt offen |
 | Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
 | Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |
+
+### 5.1 Entwurf Aufgabenliste (Arbeitsplatz, 2026-12-01, noch nicht vereinbart)
+
+Ziel (KONZEPT 1 und 7 „Aufgabenliste statt Menüs“, E7, E18): Was ein Mensch tun muss, steht als **Aufgabe** im
+Arbeitsplatz des zuständigen Bereichs, nicht nur als Status in der Warteschlange. Der Kern legt Aufgaben an und schließt
+sie. Der Arbeitsplatz zeigt sie an und ruft die Routen auf.
+
+**Entity `ld_ordo_task` (Arbeitsplatz nur lesen)**
+
+| Feld | Inhalt |
+|---|---|
+| `type` | Art, siehe Tabelle unten (technischer Name, Snippet `ld-ordo.workspace.tasks.types.<type>` im Arbeitsplatz) |
+| `area` | zuständiger Bereich wie in `AREAS` (`service`, `artwork`, …); Chef sieht alle |
+| `ordoOrderId`, `positionId?` | Auftrag, ggf. Position (IDs lose wie überall) |
+| `source`, `sourceRef?` | Herkunft (`ordo`, `proba`) und deren ID (z. B. `artworkId`, `supplierOrderId`) |
+| `status` | `open`, `done` (erledigt von Hand oder automatisch) |
+| `snoozedUntil?` | zurückgestellt bis; danach wieder fällig |
+| `dueAt?` | fällig ab (für die Sortierung; später Termin/Ampel) |
+| `data` | JSON mit Zusatzangaben je Art (z. B. `reminderNumber`, Fehlertext der Lieferantenbestellung) |
+| `doneAt?`, `doneByUserId?`, `doneReason?` | wer/Automatik, wann, Grund |
+| `createdAt` | angelegt |
+
+- Höchstens **eine offene Aufgabe je `type` + `positionId` (bzw. `sourceRef`)**; ein erneutes Ereignis legt keine zweite an.
+- **Automatisch erledigt**, sobald der Anlass wegfällt (Daten sind da, Ziel gesetzt, Bestellung erneut gesendet,
+  Position storniert), protokolliert als „Automatik“.
+- Jede Anlage, Erledigung und Zurückstellung kommt ins Auftragsprotokoll (`ld_ordo_event`).
+
+**Arten (erste Stufe)**
+
+| `type` | Anlass | Bereich | erledigt automatisch, wenn |
+|---|---|---|---|
+| `artwork_missing` | `proba.artwork.reminders_exhausted` (INTEGRATION.md, E7) | `service` | Proba-Status nicht mehr `missing`/`external_pending` |
+| `approval_missing` | `proba.artwork.approval_reminders_exhausted` | `service` | Freigabe erteilt bzw. kein offener Abzug mehr |
+| `target_open` | Position ohne Lieferant nach der Zuteilung (E18/E20) | `service` | Ziel gesetzt |
+| `supplier_order_failed` | `ld_ordo_supplier_order` mit Status `failed` | `service` | Bestellung dieses Lieferanten später `sent` |
+
+Später z. B. Zahlungserinnerungen (E7, Schritt 6b/7), Termin überschritten (Schritt 7).
+
+**Admin-Routen (Präfix `/api/_action/ld-ordo`)**
+
+| Methode, Pfad | Recht | Anfrage | Antwort |
+|---|---|---|---|
+| `POST /task/{taskId}/done` | Bereichsrecht der Aufgabe oder `ld_ordo.editor` | `{reason?}` | 204 |
+| `POST /task/{taskId}/snooze` | wie oben | `{until, reason}` (`until` in der Zukunft, Grund Pflicht) | 204 |
+| `POST /task/{taskId}/restart-approval-reminders` | `ld_ordo.editor` | `{reason?}` | 204; ruft lose Probas `ApprovalReminderService::restart`, erledigt die Aufgabe; ohne Proba oder ohne offenen Abzug 400 `LD_ORDO__INVALID` |
+
+Lesen über die DAL: offene Aufgaben `status = open` und (`snoozedUntil` leer oder ≤ jetzt), gefiltert nach den erlaubten
+Bereichen; Zähler je Bereich per Aggregation `terms` auf `area` (für `count`/`warn` der Reiter im Rahmen). Rechte:
+`ld_ordo_task:read` für alle Ordo-Rollen; die Entity schreibt nur der Kern.
+
+**Offen (bitte mit Proba und dem Benutzer klären)**
+1. **Doppelte Anzeige** (INTEGRATION.md): Proba zeigt `reminders_exhausted` und `approval_reminders_exhausted` heute
+   in seinem Arbeitsplatz. Vorschlag: Sobald Ordo-Aufgaben laufen, ist die *Aufgabe* (Kunden kontaktieren) nur in Ordo;
+   Proba behält seine Druckdaten-Listen und Zähler als Stand, nicht als Aufgabe.
+2. Dürfen Datenprüfung/Produktion/Versand Aufgaben ihres Bereichs selbst erledigen (Vorschlag: ja, über das Bereichsrecht)?
+3. Sollen Aufgaben auch von Hand angelegt werden können (z. B. aus der Akte „Rückruf am …“)? Vorschlag: später.
