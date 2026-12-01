@@ -1,36 +1,57 @@
 # Entwicklung Ordo
 
-Ordo ist **ein Plugin und ein Repository** mit zwei Arbeitsbereichen, die getrennt entwickelt werden können
-(eigene Claude-Sitzungen „Ordo Backend“ und „Ordo Frontend“, wie bei Mensura). Verbunden sind sie nur über den
-**Vertrag** in `docs/contract/`.
+Ordo ist **ein Plugin und ein Repository** mit drei Arbeitsbereichen, die getrennt entwickelt werden können
+(eigene Claude-Sitzungen „Ordo Kern“, „Ordo Arbeitsplatz“ und „Ordo Frontend“, Entscheidung des Benutzers 2026-12-01;
+vorher Backend/Frontend). Die Hauptsitzung „Ordo-Entwicklung“ koordiniert auf `main`, führt zusammen und testet im
+Shop (der Container lädt nur den Hauptordner). Verbunden sind die Bereiche nur über die **Verträge** in `docs/contract/`.
 
 | Bereich | Ordner | Inhalt |
 |---|---|---|
-| **Backend** | `src/Core/`, `src/Service/`, `src/Migration/`, `src/Extension/`, `src/Controller/`, `src/Subscriber/`, `src/Command/`, `src/Resources/config/`, `src/Resources/app/administration/`, `tests/Backend/` | Datenmodell, Status, Services, Admin-API, Store-API, Administration |
-| **Frontend** | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | Kundenkonto: Auftragsstand je Position mit Handlungsknopf (KONZEPT E9), später Zahlungsnachforderung |
-| **Vertrag** | `docs/contract/` | Store-API-Beschreibung, Schemas, Beispielfälle |
+| **Kern** | `src/Core/`, `src/Service/`, `src/Migration/`, `src/Extension/`, `src/Controller/`, `src/Subscriber/`, `src/Command/`, `src/Resources/config/`, `tests/Backend/`; in der Administration alles unter `src/Resources/app/administration/src/` **außer** den Arbeitsplatz-Ordnern unten (u. a. `module/ld-ordo/index.js`, `acl/`, `constants.js`, `component/`, `page/lo-order-list`, `page/lo-order-detail`, `ordo.scss`, Admin-Snippets) | Datenmodell, Status, Services, Schnittstellen zu anderen Plugins, Admin-API, Store-API, Akte und Admin-Seiten |
+| **Arbeitsplatz** | `src/Resources/app/administration/src/module/ld-ordo/page/lo-workspace/`, neue Komponenten `component/lo-workspace-*`, `tests/Arbeitsplatz/`; Snippet-Schlüssel `ld-ordo.workspace.*` | Vollbild-Arbeitsplatz (Rahmen aus ld-admin-design): Warteschlangen je Rolle, Aufgabenliste, Termine und Ampel, Versand-Sicht |
+| **Frontend** | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | nur was Kunden im Shop sehen: Kundenkonto (Auftragsstand je Position, KONZEPT E9), später Zahlungsnachforderung, Angebots-Link |
+| **Verträge** | `docs/contract/` | `store-api.yaml` (Kern → Frontend), `admin-api.md` (Kern → Arbeitsplatz), Schemas, Beispielfälle |
 | gemeinsam | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/` | Doku, Version, Prüfungen (Version und CLAUDE.md nur in der Hauptsitzung ändern) |
 
-Jeder Bereich ändert nur seine eigenen Ordner. Braucht das Frontend etwas Neues, wird es zuerst im Vertrag ergänzt.
+Jeder Bereich ändert nur seine eigenen Ordner. Braucht Arbeitsplatz oder Frontend etwas Neues vom Kern (Route,
+Feld, Ereignis, Änderung an einer Kern-Komponente wie `lo-order-file` oder `lo-transition-modal`), wird es zuerst im
+Vertrag ergänzt. Der Arbeitsplatz **nutzt** Kern-Komponenten und `constants.js` nur; eigene Konstanten und Stile legt
+er in seinen Ordner (`page/lo-workspace/`). Die Admin-Snippet-Dateien teilen sich Kern und Arbeitsplatz: der
+Arbeitsplatz ändert darin nur `ld-ordo.workspace.*`.
 
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
 - `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
-- Arbeits-Branches `backend/<thema>` bzw. `frontend/<thema>`, regelmäßig `main` holen.
+- Arbeits-Branches `kern/<thema>` (vorher `backend/<thema>`), `arbeitsplatz/<thema>` bzw. `frontend/<thema>`,
+  regelmäßig `main` holen. Worktrees der Bereichssitzungen unter `.claude/worktrees/` (`backend` = Kern,
+  `arbeitsplatz`, `frontend`; lokal in `.git/info/exclude` ausgenommen).
 - Schnittstellen zu anderen Plugins zuerst in docs/INTEGRATION.md beschreiben (und im anderen Plugin
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOrdo shopware bash .github/scripts/check-all.sh`
+  (nur lesend, braucht keine Sperre)
 - Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
 
 ## Installieren und bauen
+Befehle, die Cache oder Build anfassen, **nur über `docker/sw`** (gemeinsame Sperre für alle Plugin-Sitzungen, siehe
+`../CLAUDE.md` „Ein Container für alle: Sperre“); zusammengehörige Schritte in einem Aufruf:
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo"
-docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+SW=~/projekte/sw6-entwicklung-lohndruckerei/docker/sw
+$SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo && bin/console cache:clear"
+$SW -u root chmod -R a+rwX custom/plugins/LdOrdo/src/Resources/public
+$SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+$SW -u root chown -R 1000:1000 custom/plugins/LdOrdo/src/Resources/public
 ```
-Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
+Der Admin-Build baut alle Plugins mit; Plugins, deren `public` dem WSL-Benutzer gehört, bricht er mit EACCES ab
+(ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Nach dem Build **nur
+Ordos eigene Build-Dateien committen** (`git add src/Resources/public/administration` in sw6-ordo), fremde Plugin-Ordner
+nie anfassen; ist ein anderer Ordner gerade für einen Test belegt, vorher bei dessen Hauptsitzung fragen
+(`../CLAUDE.md` „Ein Build baut alle Plugins“). Nach einem Build im Browser **echt neu laden**, ein Routenwechsel lädt
+das neue Bundle nicht. Die gebauten Dateien unter
+`src/Resources/public` werden mit eingecheckt. Nach einem Branch-Wechsel im Hauptordner (den der Container lädt)
+sofort `$SW bin/console cache:clear`.
 
 ## Admin-Design
 ```bash

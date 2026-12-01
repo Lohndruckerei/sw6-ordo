@@ -200,9 +200,32 @@ Marge unter Ziel) mit Sprung in den passenden Arbeitsplatz. Sichtbar je nach Rec
   Entwicklung vorhandene Shopware-6-DATEV-Erweiterungen prüfen.
 - **Archiv:** Aufträge bleiben in Shopware; Ordo bietet eine Archivsuche (Kunde, Nummer, Zeitraum,
   Lieferant, Produkt). Dokumente und Druckdaten unveränderbar; Aufbewahrung: Rechnungen 8 Jahre,
-  Geschäftsbriefe 6 Jahre. Druckdaten-Archiv auf externem Server (Proba).
+  Geschäftsbriefe 6 Jahre. Druckdaten liegen im Modul „Ordo Archiv“ (8a).
 - **Kommunikation:** jede Mail an Kunde und Lieferant (Text, Anhänge, Zeitpunkt) sowie eingehende
   Lieferantendateien in der Auftragsakte.
+
+## 8a. Ordo Archiv (Entwurf, E21)
+
+Eigenes Modul in Ordo für die langfristige, unveränderbare Ablage der Druckdaten (und später weiterer Belege je
+Position, z. B. Auftragsblatt, Korrekturabzug). Proba und Opus liefern ein und lesen, Ordo verwaltet.
+
+- **Ablage austauschbar:** eigenes Shopware-Dateisystem (Flysystem) für das Archiv, per Einstellung auf Webserver
+  (privates Dateisystem), lokalen Server/Netzlaufwerk (SMB/SFTP, E4) oder andere Ablage (z. B. S3) umstellbar.
+  Pfad `{Jahr}/{Bestellnummer}/{Position}/{Version}_{Dateiname}`.
+- **Unveränderbar:** Dateien werden nur angelegt, nie überschrieben; neue Version = neuer Eintrag. sha256 beim
+  Einliefern geprüft und gespeichert; doppelte Einlieferung (gleiche Position, Art und sha256) liefert den
+  vorhandenen Eintrag zurück.
+- **Zugriff:** eigenes Recht `ld_ordo.archive` (lesen und herunterladen) für Mitarbeiter von Ordo, Proba, Opus und die
+  Leitung – immer, unabhängig vom Auftragsstand. Jeder Abruf wird protokolliert. Links für Lieferanten und Kunden
+  bleiben bei Proba (eigene Gültigkeit), nicht im Archiv.
+- **Suche** in der Archivsuche (8.): Bestellung, Kunde, Position, Zeitraum, Lieferant.
+- **Aufbewahrungs- und Löschregel (Benutzer, 2026-11-30): frei einstellbar.** Aufbewahrungsdauer in der
+  Plugin-Einstellung, je Art (`artwork`, `job_sheet`, `proof` …) getrennt überschreibbar; „unbegrenzt“ ist möglich.
+  Frist ab Abschluss des Auftrags. Nach Ablauf löscht eine geplante Aufgabe die Dateien; der Archiveintrag bleibt als
+  Nachweis (wer, wann, sha256, „gelöscht am … nach Regel …“) und der Löschlauf steht im Auftragsprotokoll. Vor dem
+  Löschen zeigt eine Liste, was beim nächsten Lauf fällig ist; einzelne Aufträge lassen sich davon ausnehmen
+  („nicht löschen“, z. B. Stammkunde mit Nachdruck).
+- **Offen (Benutzer):** Ablageort bei der Einrichtung.
 
 ## 9. Datenmodell (Entwurf)
 
@@ -217,6 +240,7 @@ Präfix `ld_ordo_`. Fremde Daten nur per ID ohne Fremdschlüssel (lose Kopplung)
 | `ld_ordo_message` | Kommunikation: Richtung, Kanal, Empfänger, Betreff, Mail-Template, Anhänge |
 | `ld_ordo_rule` | Automatik-Regeln (Zuordnung, Freigabe, Erinnerungen) mit Shopware-Regel-ID |
 | `ld_ordo_message_template` | vordefinierte Texte (Fehlermeldungen, Rückfragen) für den Kundenservice |
+| `ld_ordo_archive_file` | Ordo Archiv (8a): Bestellung, Position (IDs lose), Herkunft (`proba`/`opus`/`ordo`), Art (`artwork`, `job_sheet`, `proof` …), Version, Dateiname, Pfad, sha256, Größe, MIME, eingeliefert von/am, Abrufe |
 
 ## 10. Fahrplan
 
@@ -227,12 +251,12 @@ Präfix `ld_ordo_`. Fremde Daten nur per ID ohne Fremdschlüssel (lose Kopplung)
 | 3 | Auftragsakte + Positionsstatus (State Machine), Protokoll, Auftragsliste im Leitstand ✔ (v0.2.0) |
 | 4 | Vollbild-Arbeitsplatz, Rollen und Rechte ✔ (Branch backend/arbeitsplatz) |
 | 5 | Lieferantenzuordnung + gespeicherte Lieferantenbestellungen (LieferLotse) ✔ (Branch backend/auftragsverteilung); offen: Umleiten nach Bestellung mit Storno-Mail, Status der Lieferantenbestellung aus Versandmitteilungen |
-| 6 | Proba Stufe 1 (Upload, Prüfung, Freigabe) und Freigabe-Tor |
+| 6 | Proba Stufe 1 (Upload, Prüfung, Freigabe) und Freigabe-Tor. **6a ✔** (Branch backend/freigabe-tor): Druckdaten-Hälfte – Proba-Status schaltet den Positionsstatus (`ArtworkGate`, `ArtworkSync`, `ArtworkSubscriber` auf `proba.artwork.*` inkl. `status_changed`, `ordo:order:sync --artwork`), Tor öffnet bei Proba `approved` und Zahlung `paid`/`authorized`. **Vertrag 0.1 Kundensicht ✔** (Branch contract/kundensicht, E9): Store-API Auftragsstand je Position. Offen: **6b** Zahlungs-Hälfte (Rechnungskauf/SEPA nach E1, Neuprüfung bei Zahlungseingang); Kundensicht im Frontend; Upload-Adresse je Position im Kundenkonto (von Proba) |
 | 7 | Zahlung, Termine (Vectura), Kundenmails |
 | 8 | Opus Stufe 1 (Stationen, Routing, Laufzettel) |
 | 9 | Versandarbeitsplatz (Vectura), Versandmitteilungen |
 | 10 | Rechnung bei Vollständigkeit, Auftragsänderung mit Preisänderung |
-| 11 | DATEV, Archiv, Dashboard-Kacheln |
+| 11 | DATEV, Archiv (Archivsuche; „Ordo Archiv“ für Druckdaten nach 8a, kann wegen Proba Stufe 5 vorgezogen werden), Dashboard-Kacheln |
 | später | Android-App für Mitarbeiter (Station abschließen, Auftragsstand) – **eigenes Projekt**; Ordo/Opus bieten dafür eine Admin-API |
 
 ## 11. Entscheidungen
@@ -260,3 +284,5 @@ Alle Punkte entschieden am 2026-11-12/13. Neue offene Fragen hier ergänzen.
 | E17 | Bündeln (2026-11-18) | je Bestellung und Lieferant **eine** Lieferantenbestellung; sie geht erst, wenn **alle** Positionen dieses Lieferanten freigegeben sind. Der Kundenservice kann bereits freigegebene Positionen vorab senden (Teilbestellung, Nummer mit Zähler `10006-COMDATEK-2`). |
 | E18 | Zuteilung (2026-11-18) | Lieferant je Position: Vorschlag aus Mensura (Schnappschuss), sonst LieferLotse-Kandidat mit höchster Priorität; ohne Kandidat bleibt das Ziel offen (Aufgabe für den Kundenservice). Ziel `supplier`/`internal` (intern = Opus, später). Änderbar in der Akte bis zur Bestellung beim Lieferanten. |
 | E19 | Rechte Zuteilung (2026-11-18) | Zuordnen, Umleiten und Senden: alle mit `ld_ordo.editor` (Chef, Kundenservice). EK je Position nur mit `ld_ordo.purchase` **und** `ld_mensura.purchase` (serverseitig). |
+| E20 | Ziel und Umleitung (2026-11-30, Proba Q19) | Je Material mehrere Lieferanten mit einem Standard, gepflegt im **LieferLotse**; die interne Produktion ist der Lieferant **„INTERN“** (im LieferLotse als intern gekennzeichnet). Ordo bestimmt den Lieferanten je Position (E18), der Mitarbeiter leitet **in Ordo** auf einen anderen Lieferanten der Liste um. Proba und Opus übernehmen das Ziel lesend (`PositionTargetProvider`, INTEGRATION.md). Ziel `internal` = Lieferant „INTERN“. **Reihenfolge des Standards (Benutzer, 2026-11-30): Mensura zuerst** – 1. Lieferant aus dem Mensura-Schnappschuss (EK beruht darauf), 2. Standard-Lieferant des Materials im LieferLotse, 3. LieferLotse-Kandidat mit höchster Priorität; sonst Ziel offen. |
+| E21 | Druckdaten-Archiv (2026-11-30, Proba Q21) | eigenes Modul **„Ordo Archiv“** (8a); Ablage einstellbar (Webserver, lokaler Server/Netzlaufwerk nach E4, andere); Mitarbeiter von Ordo, Proba, Opus und die Leitung haben immer Zugriff und können herunterladen; Proba und Opus liefern ein und lesen über Dienste. Link-Gültigkeit für Lieferanten/Kunden stellt Proba ein. Aufbewahrungs- und Löschregel frei einstellbar (je Art, auch unbegrenzt; 8a). |

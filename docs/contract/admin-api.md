@@ -1,0 +1,50 @@
+# Vertrag Kern ↔ Arbeitsplatz (Ordo, Admin-API)
+
+Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unter `/ordo/:area`) nutzen darf:
+Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
+`contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
+
+Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+
+## 1. Grundsätze
+- Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
+  **nie** per DAL-`save` aus dem Arbeitsplatz. Lesen über die DAL ist erlaubt.
+- Rechte prüft der Server (`_acl` der Route bzw. Entity-Rechte). Der Arbeitsplatz blendet nur aus.
+- EK/Marge nie im Arbeitsplatz, außer über einen eigens dafür vorgesehenen Kern-Weg mit `ld_ordo.purchase`.
+- Fehlerantwort aller Routen: HTTP 400 `{"errors":[{"code":"LD_ORDO__INVALID","detail":"<Text für den Benutzer>"}]}`,
+  unbekannte ID → 404.
+
+## 2. Admin-Routen (Präfix `/api/_action/ld-ordo`)
+
+| Methode, Pfad | Recht | Anfrage | Antwort | genutzt von |
+|---|---|---|---|---|
+| `GET /position/{positionId}/transitions` | `ld_ordo_position:read` | – | `{transitions: [{action, to}]}` erlaubte Wechsel im aktuellen Status (`to` = technischer Zielstatus) | Arbeitsplatz, Akte |
+| `POST /position/{positionId}/transition/{action}` | `ld_ordo_position:update` | `{reason?}` (Pflicht bei `hold` und `move_*`) | `{stateId}` | `lo-transition-modal` |
+| `POST /position/{positionId}/assign` | `ld_ordo.editor` | `{target, supplierId?, reason}` | 204 | `lo-assignment-modal` (Akte) |
+| `GET /order/{ordoOrderId}/supplier-candidates` | `ld_ordo_position:read` | – | Kandidaten je Position | Akte |
+| `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, gespeicherte Bestellungen | Akte |
+| `POST /order/{ordoOrderId}/supplier/{supplierId}/{preview\|send}` | `ld_ordo.editor` | `{positionIds?}` | Vorschau bzw. Ergebnis | Akte |
+| `POST /order/{orderId}/ensure` | `ld_ordo_order:create` | – | `{id}` Akte anlegen, falls sie fehlt | Admin |
+| `POST /order/{ordoOrderId}/note` | `ld_ordo_event:create` | `{text}` | 204 | Akte |
+
+## 3. Entities (nur lesen)
+- `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
+  `assignmentSource`, `holdReason`, `orderLineItem`, `ordoOrder.order.orderCustomer`, `ordoOrderId`.
+- `ld_ordo_order`, `ld_ordo_event` (Protokoll), `state_machine_state` (Namen für `ld_ordo_position.state`).
+- Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
+
+## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
+| Was | Zweck |
+|---|---|
+| `lo-order-file` (Prop `ordo-order-id`, Event `loaded`) | die Akte, auch im Arbeitsplatz eingebettet |
+| `lo-transition-modal` (Props `position`, `transitions`, `action`, `state-names`; Events `close`, `done`) | Statuswechsel mit Grund |
+| `lo-position-state` (Prop `state`) | Status-Chip |
+| `constants.js`: `AREAS` (Bereich → Recht, Icon, Status), `COMPLETE` (Status → „Abschließen“-Aktion), `designState` | Bereiche und Schritte des Arbeitsplatzes; Änderungen daran sind Kern-Sache (Rechte, Status-Maschine) |
+| Rahmen, Guard, Erklärkarte | aus ld-admin-design (`lo-workspace-frame`, `workspace.js`, `lo-info-card`, DESIGN.md 7.12) |
+
+## 5. Offen (Wünsche des Arbeitsplatzes hier eintragen)
+| Thema | Bedarf | Kern-Schritt |
+|---|---|---|
+| Aufgabenliste | Aufgaben je Rolle (z. B. Proba `reminders_exhausted`, Ziel offen, Lieferantenbestellung fehlgeschlagen), erledigen/zurückstellen; Abgleich mit Probas Anzeige (INTEGRATION.md) | noch nicht geplant |
+| Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
+| Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |

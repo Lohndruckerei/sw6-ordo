@@ -1,19 +1,4 @@
-// Ordo-eigene Seitenstile (Bausteine und Tokens aus ld-admin-design)
-.lo-info-card {
-    margin-bottom: 16px;
-
-    &__reopen {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 8px;
-        border: 0;
-        background: none;
-        color: var(--color-text-secondary-default);
-        cursor: pointer;
-    }
-}
-
+// Ordo-eigene Seitenstile (Bausteine und Tokens aus ld-admin-design, u. a. lo-info-card und lo-workspace-frame)
 .lo-num {
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -93,63 +78,13 @@
     }
 }
 
-// ---------- Vollbild-Arbeitsplatz (eigene Route ohne Shopware-Menü) ----------
+// ---------- Vollbild-Arbeitsplatz: nur der Inhalt (Rahmen, Kopfleiste, Scroll-Bereich: lo-workspace-frame) ----------
 .lo-workspace {
-    min-height: 100vh;
-    background: var(--color-background-secondary-default);
-    color: var(--color-text-primary-default);
-
-    &__bar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 12px 16px;
-        padding: 8px 24px;
-        border-top: 4px solid var(--lo-brand);
-        border-bottom: 1px solid var(--color-border-secondary-default);
-        background: var(--color-elevation-surface-raised);
-    }
-
-    &__brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 18px;
-        font-weight: 600;
-        color: var(--lo-brand-ink);
-    }
-
-    // Reiter in der Kopfleiste: ohne eigenen Rand
-    &__tabs {
-        margin: 0;
-        border-bottom: 0;
-    }
-
-    &__spacer {
-        flex: 1;
-    }
-
-    &__user {
-        color: var(--color-text-secondary-default);
-    }
-
-    &__main {
-        max-width: 1600px;
-        margin: 0 auto;
-        padding: 24px;
-    }
-
-    &__heading {
-        margin: 0 0 16px;
-        font-size: 22px;
-        font-weight: 600;
-    }
-
-    &__back {
-        margin-bottom: 16px;
+    // Schmale Fenster: nur die Tabelle scrollt waagerecht, nicht die ganze Seite (Rahmen und Kopfleiste bleiben ruhig)
+    &__queue-scroll {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     &__queue {
@@ -194,10 +129,6 @@
     }
 
     @media (max-width: 1000px) {
-        &__main {
-            padding: 16px;
-        }
-
         &__queue {
             th:nth-child(3),
             td:nth-child(3) {

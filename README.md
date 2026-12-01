@@ -35,5 +35,5 @@ in der Administration und sehen nur ihren Bereich (Chef, Kundenservice, Datenpr√
 
 ## Installation (Entwicklung)
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo"
+~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo && bin/console cache:clear"
 ```

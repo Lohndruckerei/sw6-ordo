@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.1.1 (88f5173) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.3 (5fea9d2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (A · Hafen, B · Druckbogen, C · Kompass) für LdOrdo.
  *
@@ -7,7 +7,8 @@
  *
  * Komponenten nutzen das Mixin `lo-design` (`loDesign`, `loDesignClass`) und setzen
  * `loDesignClass` an ihr Wurzelelement. Bausteine: lo-design-switch, lo-status,
- * lo-chip, lo-transport-chip, lo-tabs; Klassen siehe design.scss und DESIGN.md.
+ * lo-chip, lo-transport-chip, lo-tabs, lo-info-card, lo-workspace-frame (mit workspace.js);
+ * Klassen siehe design.scss und DESIGN.md.
  */
 import './design.scss';
 import deDE from './snippet/de-DE.json';
@@ -27,6 +28,26 @@ Shopware.Locale.extend('en-GB', enGB);
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins.
 registerMarker();
+
+// Shopwares Hauptmenü fragt den Shop-Namen (core.basicInformation) ab; ohne system_config:read antwortet die API
+// mit 403, und Shopware zeigt „Fehlende Berechtigungen“ – z. B. für Arbeitsplatz-Benutzer nach dem Login.
+// Ohne das Recht gleich Shopwares eigenen Rückfallwert nehmen (DESIGN.md 7.12). Nur einmal für alle Plugins.
+if (!window.ldAdminShopNameFix) {
+    window.ldAdminShopNameFix = true;
+    Shopware.Component.override('sw-admin-menu', {
+        methods: {
+            loadShopName() {
+                if (!Shopware.Service('acl')?.can('system_config:read')) {
+                    this.shopName = 'Shopware';
+
+                    return;
+                }
+
+                this.$super('loadShopName');
+            },
+        },
+    });
+}
 
 Shopware.Store.register({
     id: STORE_ID,
@@ -62,11 +83,17 @@ Shopware.Store.register({
                 this.defaultDesign = DEFAULT_DESIGN;
             }
 
-            try {
-                const userConfig = await this.findUserConfig();
-                this.userConfigId = userConfig?.id ?? null;
-                this.userDesign = normalize(userConfig?.value?.design);
-            } catch {
+            // Eigene Wahl nur mit Leserecht auf user_config (Arbeitsplatz-Rollen haben es oft nicht);
+            // sonst meldet Shopware „Fehlende Berechtigungen: user_config:read“.
+            if (Shopware.Service('acl')?.can('user_config:read')) {
+                try {
+                    const userConfig = await this.findUserConfig();
+                    this.userConfigId = userConfig?.id ?? null;
+                    this.userDesign = normalize(userConfig?.value?.design);
+                } catch {
+                    this.userDesign = null;
+                }
+            } else {
                 this.userDesign = null;
             }
 
@@ -98,7 +125,11 @@ Shopware.Store.register({
             this.design = value ?? this.defaultDesign;
 
             const userId = Shopware.Store.get('session').currentUser?.id;
-            if (!userId) {
+            const acl = Shopware.Service('acl');
+            // Ohne Speicherrecht gilt die Wahl nur für die Sitzung (DESIGN.md 7.1).
+            const mayStore = acl?.can('user_config:read')
+                && acl.can(this.userConfigId ? 'user_config:update' : 'user_config:create');
+            if (!userId || !mayStore) {
                 return;
             }
 
@@ -142,3 +173,6 @@ Shopware.Component.register('lo-status', () => import('./component/status'));
 Shopware.Component.register('lo-chip', () => import('./component/chip'));
 Shopware.Component.register('lo-transport-chip', () => import('./component/transport-chip'));
 Shopware.Component.register('lo-tabs', () => import('./component/tabs'));
+Shopware.Component.register('lo-info-card', () => import('./component/info-card'));
+// Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
+Shopware.Component.register('lo-workspace-frame', () => import('./component/workspace-frame'));

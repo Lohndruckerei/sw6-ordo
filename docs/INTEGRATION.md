@@ -31,6 +31,7 @@ Mensura-Store/Admin-API bzw. einen noch zu vereinbarenden Service (bei Mensura a
 | Flow `lieferlotse.supplier_order.sent/failed` | Status der Lieferantenbestellung |
 | `lieferlotse.supplier_order.shipping_confirmed` | **nur vorbereitet**, wird noch nicht ausgelöst – Auswertung der Versandmitteilungen kommt mit Vectura (Parser auf `SupplierFileReceivedEvent`) |
 | **Umgesetzt (Schritt 5)** | `AssignmentService` (Kandidaten über `SupplierResolver`), `SupplierOrderManager` (bauen, Zähler-Nummer bei Folgebestellung, senden, speichern), `SupplierOrderSubscriber` (Veto bei geschlossenem Tor, auch für Bestellungen aus LieferLotse selbst). Services per `on-invalid="null"`, ohne LieferLotse zeigt die Akte einen Hinweis. Ergebnis kommt direkt aus `send()` (TransportResult), nicht über die Flow-Events. |
+| Lieferanten-Artikelnummer je Position (LieferLotse 0.16.0, 556a317) | `SupplierOrderBuilder`: Code der Produktzuordnung, sonst `ld_supplier_material.supplier_material_code` des gewählten Lieferanten (Material aus `ld_mensura_order_line_item.material_id`); Mensura überschreibt im `SupplierOrderBuiltEvent` mit seiner Nummer aus dem Schnappschuss (`breakdown.supplierProductNumbers`), falls vorhanden. Ordo ändert nichts |
 | Mail-Typ `ld_supplier_order_cancel` | Storno beim Umleiten; Ordo befüllt den Grund |
 | Zweck `artwork_out`, `ld_supplier_artwork` | freigegebene Druckdaten (aus Proba) senden |
 
@@ -74,12 +75,80 @@ protokolliert mit Proba-Status als Grund):
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
-**Mit Proba abgestimmt (2026-11-30), dort noch umzusetzen:** `proba.artwork.status_changed` bei **jedem** echten
-Statuswechsel einer Position (auch `checking`, `manual_review`, manuelles `approved`, `released` und der erste Status beim
-Anlegen), ausgelöst nach dem Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`,
-`lineItemId`, `orderId`, `status`, `previousStatus`, dazu `reason` und `actor` (Benutzer-ID oder `system`). Kommt
-zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo hört nur darauf und liest immer neu.
-Bis es auf Proba-`main` ist, bleibt `ordo:order:sync` der Rückfall.
+**`proba.artwork.status_changed`** (mit Proba abgestimmt 2026-11-30, in Proba umgesetzt: sw6-proba `main` e26727a;
+in Ordo abgehört seit f4a829b): Klasse `Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent`, Flow-Ereignis mit
+Bestellung. Kommt bei **jedem** echten Statuswechsel einer Position (auch `checking`, `manual_review`, manuelles
+`approved`, `released` und der erste Status beim Bestellabschluss), nicht bei reinen Notizen; ausgelöst nach dem
+Speichern aus `ArtworkWorkflowService::setStatus()`. Inhalt `getArtwork()`: `id`, `lineItemId`, `lineItemLabel`,
+`orderId`, `status`, `previousStatus` (null beim Anlegen), `reason`, `actor` (Benutzer-ID oder `system`) und `actorType`
+(`user`/`customer`/`system`). Kommt zusätzlich zu den bisherigen Ereignissen, Reihenfolge nicht garantiert – Ordo liest
+deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` bleibt der Abgleich nach Störungen.
+
+### Erinnerungen und Aufgaben für den Kundenservice (Proba-Vertrag 7779d02, in Proba umgesetzt: sw6-proba `main` a0fe7b0)
+
+| Proba-Ereignis | Ordo |
+|---|---|
+| `proba.artwork.reminders_exhausted` (fehlende Druckdaten, nach der letzten Erinnerung) | Aufgabe „Kunden wegen fehlender Druckdaten kontaktieren“ (E7) |
+| `proba.artwork.approval_reminded` (`reminderNumber`, `maxReminders` 3, `approvalUrl`, `approvalExpiresAt`, `message`; werktags täglich) | nur Protokoll in der Akte |
+| `proba.artwork.approval_reminders_exhausted` (nach der dritten Erinnerung) | Aufgabe „Kunden wegen Druckfreigabe kontaktieren“; Knopf „Erinnerungen neu starten“ ruft lose `Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService::restart(string $artworkId, ?string $reason, Context $context)` (public; ohne offenen Abzug `WorkflowException` 409 `PROBA__APPROVAL_NOT_OPEN`) |
+| `proba.artwork.approval_expired` (Link abgelaufen, einmalig; Status bleibt `awaiting_approval`) | nur Neulesen und Protokoll |
+
+**Offen in Ordo:** Aufgaben gibt es noch nicht (Arbeitsplatz-Aufgabenliste, KONZEPT 1/6). Bis dahin zeigt **Proba**
+diese Fälle (auch `reminders_exhausted` bei fehlenden Daten) in Listen und Zählern seines Arbeitsplatzes (Benutzer,
+2026-11-30). Kommt die Ordo-Aufgabenliste, wird mit Proba abgestimmt, dass jeder Fall nur an einer Stelle als Aufgabe
+erscheint.
+
+## Proba Stufe 5: Ziel, Umleitung, Archiv (vereinbart 2026-11-30)
+
+Vertrag in Proba freigegeben: sw6-proba `main` 0823824, docs/contract/uebergabe.md **1.0** (Ordo-Teil wie hier
+beschrieben). In Ordo noch nicht umgesetzt; KONZEPT E20, E21, 8a.
+
+### Ziel je Position: `PositionTargetProvider` (Q19)
+
+Ordo speichert je Position schon `target` (`supplier`/`internal`), `supplierId` und `assignmentSource`
+(`mensura`/`lieferlotse`/`manual`, AssignmentService, Schritt 5). Neu ist nur der lesende Dienst:
+
+| Was | Inhalt |
+|---|---|
+| `Lohndruckerei\Ordo\Service\PositionTargetProvider::forLineItem(string $lineItemId, Context $ctx): ?array` | `{supplierId, supplierName, internal, redirected, source, locked}` oder `null` (keine Akte oder Ziel noch offen → Proba zeigt „Ziel offen“, keine Übergabe) |
+| `…::forOrder(string $orderId, Context $ctx): array<lineItemId, array>` | dasselbe für alle Positionen |
+| Felder | `internal`: Lieferant „INTERN“ (Kennzeichen aus dem LieferLotse) bzw. `target = internal` · `redirected`: Mitarbeiter hat vom Standard abweichend gewählt (`source = manual`) · `source`: `mensura`/`lieferlotse`/`manual` · `locked`: beim Lieferanten schon bestellt bzw. Produktion gestartet – Umleiten nur noch mit Storno |
+| Ereignis `ordo.position.target_changed` | bei jeder Zuteilung/Umleitung: `lineItemId`, `orderId`, `previousSupplierId`, `supplierId`, `internal`, `reason`, `actor`. Proba liest danach neu (wie bei 6a nur Auslöser) und sperrt bei schon erfolgter Übergabe den alten Link (L6) bzw. bietet die erneute Übergabe an |
+
+Service per `on-invalid="null"` einbinden; ohne Ordo gilt Probas Rückfall (Standard aus dem LieferLotse).
+
+**Quelle im LieferLotse (mit LieferLotse abgestimmt 2026-11-30; umgesetzt in LieferLotse 0.13.0, sw6-lieferlotse `main` 52fce29; Migration hat Mensuras `material.supplier_id` als Standard übernommen):** Tabelle
+`ld_supplier_material` (Material → Lieferanten mit Standard), Dienst
+`Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider` (Service-ID = Klassenname, public):
+`forMaterial(string $materialId): array` und `forMaterials(list<string> $ids): array<materialId, …>` → immer ein Array
+`{materialId, defaultSupplierId: ?string, suppliers[{id, supplierNumber, name, internal, isDefault, priority, code}]}`;
+nur aktive Zuordnungen aktiver Lieferanten, Standard zuerst, dann Priorität. Kein (aktiver) Standard →
+`defaultSupplierId` null, kein stilles Ausweichen. `materialId` = Mensura-Material-ID (`ld_mensura_material.id`, Hex
+klein, 32 Zeichen, lose). Feld `ld_supplier.internal`; fester Lieferant „INTERN“ per Migration
+(`LdLieferLotse::INTERNAL_SUPPLIER_ID` = `fb8d3cd2c98a7e4dbdbd07537038621a`, nicht löschbar), entscheidend ist nur das
+Feld `internal`. **An interne Lieferanten sendet der LieferLotse keine Bestellungen** (`SupplierOrderService` liefert
+failure) → Ordo nimmt interne Positionen nicht in Lieferantenbestellungen auf, sie gehen an Opus. Kein eigenes
+Ereignis bei Änderung des Standards (DAL `ld_supplier_material.written/.deleted`; laufende Aufträge behalten ihren
+Lieferanten). Pflegestelle des Standards ist künftig der LieferLotse; Mensura liest ihn über den Provider, damit
+stimmen Schritt 1 und 2 unten überein (Migration übernimmt einmalig Mensuras `material.supplier_id`). Ordo liest:
+- **Material-ID der Position** aus dem Mensura-Schnappschuss `ld_mensura_order_line_item.material_id` (liest Ordo für den
+  Lieferantenvorschlag schon, nur wenn die Tabelle existiert); ohne Mensura-Material kein Materialbezug.
+- **Standard** in dieser Reihenfolge (vom Benutzer entschieden, KONZEPT E20): 1. Lieferant aus dem Mensura-Schnappschuss (der EK beruht
+  darauf), 2. `defaultSupplierId` des Materials, 3. bisheriger `SupplierResolver` (höchste Priorität), sonst Ziel offen.
+- **Umleitung:** Auswahlliste in der Akte = `suppliers` des Materials (ohne Material: Kandidaten aus `SupplierResolver`).
+- `internal` im `PositionTargetProvider` = Feld `internal` des gewählten Lieferanten.
+
+### Ordo Archiv (Q21)
+
+| Was | Inhalt |
+|---|---|
+| Einliefern: `Lohndruckerei\Ordo\Archive\ArchiveService::store(array $file, resource $stream, Context $ctx): string` | `$file = {orderId, lineItemId, source (proba/opus), kind (artwork/job_sheet/proof), version, name, sha256, mimeType}`; Ordo kopiert den Inhalt aus dem Stream in die Archiv-Ablage, prüft sha256, gibt die `archiveFileId` zurück (Proba speichert sie in `ld_proba_handover.files`). Gleiche Position + Art + sha256 → vorhandene ID, kein Duplikat. Fehler → Exception, Proba protokolliert und versucht es später erneut (Übergabe läuft trotzdem) |
+| Warum ein Dienst statt nur `proba.artwork.released` mit Pfaden | Probas Dateien liegen in Probas eigenem privaten Dateisystem; Ordo soll keine fremden Pfade lesen. Über den Stream bleibt jedes Plugin Herr seiner Ablage, und Proba bekommt eine sichere Rückmeldung |
+| Zeitpunkt | Proba liefert bei der Übergabe (`released`) ein: freigegebene Druckdatei(en) und Auftragsblatt. Ereignis `ordo.archive.stored` (archiveFileId, lineItemId, kind) zur Info |
+| Lesen: `Lohndruckerei\Ordo\Archive\ArchiveProvider` | `forLineItem($lineItemId, $ctx)` / `forOrder($orderId, $ctx)` → Liste `{id, name, kind, version, sha256, size, source, createdAt}`; `stream($archiveFileId, $ctx)` → Stream für Opus (Produktion) und Proba (erneutes Senden aus dem Archiv) |
+| Herunterladen im Admin | `GET /api/_action/ld-ordo/archive/{archiveFileId}/download`, Recht `ld_ordo.archive`; Proba- und Opus-Akte verlinken dorthin. Jeder Abruf im Protokoll |
+| Links für Lieferanten/Kunden | bleiben bei Proba (eigene Gültigkeit, Q21) |
+| Aufbewahrung | frei einstellbare Lösch-Regel in Ordo (KONZEPT 8a). Gelöschte Einträge bleiben in der Liste mit `deletedAt`; `stream()` liefert dafür `null`. Ereignis `ordo.archive.deleted` (archiveFileId, lineItemId) – Proba/Opus verweisen danach nicht mehr auf die Datei |
 
 ## Opus (neu)
 

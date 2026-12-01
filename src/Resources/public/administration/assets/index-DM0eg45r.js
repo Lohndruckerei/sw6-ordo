@@ -1,4 +1,4 @@
-import{T as r}from"./ld-ordo-Skt1jikp.js";const o={template:`
+import{T as r}from"./ld-ordo-IX4_IjPO.js";const o={template:`
 <lo-chip
     :label="label"
     :color="config.color"

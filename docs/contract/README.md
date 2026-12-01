@@ -1,6 +1,9 @@
-# Vertrag Backend ↔ Frontend (Ordo)
+# Vertrag Kern ↔ Frontend (Ordo)
 
-Hier beschreibt das Backend die Store-API, die das Frontend (Storefront) nutzt: Routen, Anfragen und Antworten
+Der Vertrag Kern ↔ Arbeitsplatz (Admin-API) steht in [`admin-api.md`](admin-api.md). „Backend“ heißt seit
+2026-12-01 „Kern“ (docs/ENTWICKLUNG.md).
+
+Hier beschreibt der Kern (früher Backend) die Store-API, die das Frontend (Storefront) nutzt: Routen, Anfragen und Antworten
 als JSON-Schema (`schema/`) und Beispielfälle (`fixtures/`). Vertragsänderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen.
 

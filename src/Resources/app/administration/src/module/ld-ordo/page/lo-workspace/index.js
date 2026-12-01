@@ -1,62 +1,33 @@
 import { AREAS, COMPLETE, designState } from '../../constants';
-import { isOrdoOnly } from '../../workspace-guard';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
 /**
  * Vollbild-Arbeitsplatz (KONZEPT 7, Fahrplan Schritt 4): eigene Route ohne Shopware-Menü, auch als eigenes Fenster.
- * Reiter je erlaubtem Arbeitsbereich; je Bereich eine Warteschlange der Positionen (älteste Bestellung zuerst),
- * „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station (überspringen, zurückschieben).
- * Termin und Ampel folgen mit den Terminen (Fahrplan Schritt 7).
+ * Rahmen (Kopfleiste, Reiter, Umschalter, Erklärkarte, Scroll-Bereich) kommt aus ld-admin-design
+ * (`lo-workspace-frame`, DESIGN.md 7.12); hier nur das Fachliche: je Bereich eine Warteschlange der Positionen
+ * (älteste Bestellung zuerst), „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station
+ * (überspringen, zurückschieben), dazu die Akte. Termin und Ampel folgen mit den Terminen (Fahrplan Schritt 7).
  */
 export default {
     template: `
-<div class="lo-workspace" :class="loDesignClass">
-    <header class="lo-workspace__bar">
-        <span class="lo-workspace__brand">
-            <mt-icon name="regular-tasks" size="20px" />
-            {{ $tc('ld-ordo.workspace.title') }}
-        </span>
-        <lo-tabs
-            v-if="areaItems.length > 1"
-            class="lo-workspace__tabs"
-            :items="areaItems"
-            :active="activeArea"
-            :aria-label="$tc('ld-ordo.workspace.areasLabel')"
-            @select="selectArea"
-        />
-        <span class="lo-workspace__spacer"></span>
-        <span class="lo-workspace__user">{{ userName }}</span>
-        <mt-button v-if="!ordoOnly" variant="secondary" size="small" @click="toAdministration">
-            {{ $tc('ld-ordo.workspace.toAdministration') }}
-        </mt-button>
-        <mt-button variant="secondary" size="small" @click="logout">{{ $tc('ld-ordo.workspace.logout') }}</mt-button>
-    </header>
+<lo-workspace-frame
+    class="lo-workspace"
+    route="ld.ordo.workspace"
+    :title="$tc('ld-ordo.workspace.title')"
+    icon="regular-clipboard"
+    :areas="areaItems"
+    :active="activeArea"
+    :heading="activeArea ? $tc('ld-ordo.workspace.areas.' + activeArea + '.title') : null"
+    :info="activeArea ? $tc('ld-ordo.workspace.areas.' + activeArea + '.info') : null"
+    :file-title="ordoOrderId ? $tc('ld-ordo.detail.title', { number: openOrder?.orderNumber || '…' }) : null"
+    @select="selectArea"
+    @close-file="closeOrder"
+>
+        <lo-order-file v-if="ordoOrderId" :ordo-order-id="ordoOrderId" @loaded="openOrder = $event?.order || null" />
 
-    <main class="lo-workspace__main">
-        <template v-if="ordoOrderId">
-            <mt-button class="lo-workspace__back" variant="secondary" @click="closeOrder">
-                <mt-icon name="regular-chevron-left-xs" size="12px" />
-                {{ $tc('ld-ordo.workspace.back') }}
-            </mt-button>
-            <h1 class="lo-workspace__heading">{{ $tc('ld-ordo.detail.title', { number: openOrder?.orderNumber || '…' }) }}</h1>
-            <lo-order-file :ordo-order-id="ordoOrderId" @loaded="openOrder = $event?.order || null" />
-        </template>
-
-        <mt-empty-state
-            v-else-if="!activeArea"
-            :title="$tc('ld-ordo.workspace.noAreaTitle')"
-            :description="$tc('ld-ordo.workspace.noAreaText')"
-            icon="regular-lock"
-        />
-
-        <template v-else>
-            <h1 class="lo-workspace__heading">{{ $tc('ld-ordo.workspace.areas.' + activeArea + '.title') }}</h1>
-            <lo-info-card :name="'workspace-' + activeArea" :title="$tc('ld-ordo.workspace.areas.' + activeArea + '.title')">
-                {{ $tc('ld-ordo.workspace.areas.' + activeArea + '.info') }}
-            </lo-info-card>
-
+        <template v-else-if="activeArea">
             <div class="lo-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
                 <button
                     v-for="item in filterItems"
@@ -71,7 +42,8 @@ export default {
                 </button>
             </div>
 
-            <table v-if="positions.length" class="lo-workspace__queue">
+            <div v-if="positions.length" class="lo-workspace__queue-scroll">
+            <table class="lo-workspace__queue">
                 <thead>
                     <tr>
                         <th>{{ $tc('ld-ordo.workspace.columnOrder') }}</th>
@@ -115,6 +87,7 @@ export default {
                     </tr>
                 </tbody>
             </table>
+            </div>
 
             <sw-pagination
                 v-if="total > limit"
@@ -127,12 +100,11 @@ export default {
 
             <mt-empty-state
                 v-if="!isLoading && !positions.length"
-                :title="$tc('ld-ordo.workspace.emptyTitle')"
+                :headline="$tc('ld-ordo.workspace.emptyTitle')"
                 :description="$tc('ld-ordo.workspace.emptyText')"
                 icon="regular-checkmark"
             />
         </template>
-    </main>
 
     <lo-transition-modal
         v-if="pending && pending.transitions"
@@ -143,19 +115,15 @@ export default {
         @close="pending = null"
         @done="onTransitionDone"
     />
-</div>`,
+</lo-workspace-frame>`,
 
     inject: ['repositoryFactory', 'acl', 'loginService'],
 
-    mixins: [Mixin.getByName('lo-design'), Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         area: { type: String, default: null },
         ordoOrderId: { type: String, default: null },
-    },
-
-    metaInfo() {
-        return { title: this.$tc('ld-ordo.workspace.title') };
     },
 
     data() {
@@ -206,13 +174,6 @@ export default {
         },
         canWork() {
             return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
-        },
-        ordoOnly() {
-            return isOrdoOnly();
-        },
-        userName() {
-            const user = Shopware.Store.get('session').currentUser;
-            return user ? (`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username) : '';
         },
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
@@ -348,15 +309,6 @@ export default {
 
         formatDate(value) {
             return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
-        },
-
-        toAdministration() {
-            this.$router.push({ name: 'ld.ordo.list' });
-        },
-
-        logout() {
-            this.loginService.logout();
-            this.$router.push({ name: 'sw.login.index' });
         },
     },
 };
