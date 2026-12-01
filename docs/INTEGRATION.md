@@ -150,6 +150,28 @@ stimmen Schritt 1 und 2 unten überein (Migration übernimmt einmalig Mensuras `
 | Links für Lieferanten/Kunden | bleiben bei Proba (eigene Gültigkeit, Q21) |
 | Aufbewahrung | frei einstellbare Lösch-Regel in Ordo (KONZEPT 8a). Gelöschte Einträge bleiben in der Liste mit `deletedAt`; `stream()` liefert dafür `null`. Ereignis `ordo.archive.deleted` (archiveFileId, lineItemId) – Proba/Opus verweisen danach nicht mehr auf die Datei |
 
+## Lieferscheine, Absender und Kommission (Partnerportal, LieferLotse, Vectura; abgestimmt 2026-12-01)
+
+Vorgabe des Benutzers: Jede Lieferung ist neutral. Kundenlieferschein und neutraler Lieferschein sind in Ordo sichtbar
+und gehen immer mit Bestellung und Druckdaten an den Lieferanten; Lieferanten versenden mit dem gewünschten Absender.
+
+| Feld in `order.customFields` (schreibt das Partnerportal lose beim Bestellabschluss) | Inhalt |
+|---|---|
+| `ld_partnerportal_reference` | Referenz des Kunden |
+| `ld_partnerportal_commission` | `{id, name, reference}`; Ordo zeigt nur `name` |
+| `ld_shipping_sender` | `{company, name, street, additionalAddressLine1, zipcode, city, countryIso, phoneNumber, email}`; je Bestellung, gilt für alle Lieferanten; fehlt es, gilt der Vectura-Standardabsender |
+| `ld_customer_delivery_note` | Shopware-Media-ID einer PDF im privaten Ordner |
+
+| Wer | Was |
+|---|---|
+| **Ordo** | entscheidet, was wann an welchen Lieferanten geht (Aufruf unverändert: `build` mit `lineItemIds`, dann `send`); **zeigt** in Akte und Arbeitsplatz Absender (sonst „Standardabsender“), Kommission, Kundenlieferschein und neutralen Lieferschein; **warnt** vor dem Senden, wenn ein Lieferschein fehlt; **Admin-Aktion** „Kundenlieferschein hochladen/ersetzen“ (Benutzer 2026-12-01): schreibt dasselbe Feld `ld_customer_delivery_note`, letzte Änderung gilt, nur PDF, höchstens 10 MB, privater Ordner wie beim Checkout-Upload, protokolliert; das Portal zeigt den aktuellen Stand |
+| **LieferLotse** | übermittelt im `SupplierOrderBuilder` bzw. den Transporten: liest die Felder oben selbst, hängt beide Lieferscheine an (Mail) bzw. überträgt sie (FTP/SFTP, Portal), Absender und Kommission in Mailvorlage und XML/CSV/JSON. Ordo hängt nichts selbst an |
+| **Vectura** | Standardabsender, neutrale Vorlage für den Shopware-Beleg `delivery_note`, Paketscheine |
+| offen (Vectura/LieferLotse) | wer den neutralen Lieferschein erzeugt, falls er beim Bauen fehlt (Vorschlag Partnerportal: der Aufrufer über den Shopware-Belegdienst) |
+
+Rückfragen aus dem Partnerportal: in Portal-Stufe 2 nur Link zum Auftrag, Antwort per Mail; Antworten im Portal erst
+mit `ld_ordo_message` (Fahrplan Schritt 7).
+
 ## Opus (neu)
 
 Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.

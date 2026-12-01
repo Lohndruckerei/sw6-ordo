@@ -48,3 +48,4 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | Aufgabenliste | Aufgaben je Rolle (z. B. Proba `reminders_exhausted`, Ziel offen, Lieferantenbestellung fehlgeschlagen), erledigen/zurückstellen; Abgleich mit Probas Anzeige (INTEGRATION.md) | noch nicht geplant |
 | Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
 | Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |
+| Lieferscheine in der Akte | Absender, Kommission, Kundenlieferschein und neutralen Lieferschein anzeigen; Warnung vor dem Senden, wenn einer fehlt; Aktion „Kundenlieferschein hochladen/ersetzen“ (PDF ≤ 10 MB, privat, protokolliert) – INTEGRATION.md „Lieferscheine“ | Kern, noch nicht geplant |
