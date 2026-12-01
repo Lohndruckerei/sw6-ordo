@@ -1,4 +1,4 @@
-import{o as a,w as i,i as s}from"./ld-ordo-8LrYLZW2.js";const r={template:`
+import{o as a,w as i,i as s}from"./ld-ordo-IX4_IjPO.js";const r={template:`
 <div class="lo-workspace-frame" :class="loDesignClass">
     <header class="lo-workspace-frame__bar">
         <slot name="brand">
@@ -47,6 +47,7 @@ import{o as a,w as i,i as s}from"./ld-ordo-8LrYLZW2.js";const r={template:`
         <mt-button
             v-if="!inWindow"
             v-tooltip="$tc('lo-design.workspace.openWindowHelp')"
+            class="lo-workspace-frame__window"
             variant="secondary"
             size="small"
             @click="openWindow"

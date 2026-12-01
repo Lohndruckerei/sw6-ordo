@@ -29,7 +29,8 @@ import{d as l,C as d,A as s}from"./constants-JREQHd52.js";const{Mixin:c}=Shopwar
                 </button>
             </div>
 
-            <table v-if="positions.length" class="lo-workspace__queue">
+            <div v-if="positions.length" class="lo-workspace__queue-scroll">
+            <table class="lo-workspace__queue">
                 <thead>
                     <tr>
                         <th>{{ $tc('ld-ordo.workspace.columnOrder') }}</th>
@@ -73,6 +74,7 @@ import{d as l,C as d,A as s}from"./constants-JREQHd52.js";const{Mixin:c}=Shopwar
                     </tr>
                 </tbody>
             </table>
+            </div>
 
             <sw-pagination
                 v-if="total > limit"
