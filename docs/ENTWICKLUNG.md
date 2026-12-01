@@ -37,7 +37,11 @@ $SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/c
 $SW -u root chown -R 1000:1000 custom/plugins/LdOrdo/src/Resources/public
 ```
 Der Admin-Build baut alle Plugins mit; Plugins, deren `public` dem WSL-Benutzer gehört, bricht er mit EACCES ab
-(ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Die gebauten Dateien unter
+(ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Nach dem Build **nur
+Ordos eigene Build-Dateien committen** (`git add src/Resources/public/administration` in sw6-ordo), fremde Plugin-Ordner
+nie anfassen; ist ein anderer Ordner gerade für einen Test belegt, vorher bei dessen Hauptsitzung fragen
+(`../CLAUDE.md` „Ein Build baut alle Plugins“). Nach einem Build im Browser **echt neu laden**, ein Routenwechsel lädt
+das neue Bundle nicht. Die gebauten Dateien unter
 `src/Resources/public` werden mit eingecheckt. Nach einem Branch-Wechsel im Hauptordner (den der Container lädt)
 sofort `$SW bin/console cache:clear`.
 
