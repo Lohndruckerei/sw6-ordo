@@ -1,8 +1,8 @@
 import './acl';
 import './ordo.scss';
-import { installWorkspaceGuard } from './workspace-guard';
+import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 
-Shopware.Component.register('lo-info-card', () => import('./component/lo-info-card'));
+// lo-info-card und lo-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
 Shopware.Component.register('lo-position-state', () => import('./component/lo-position-state'));
 Shopware.Component.register('lo-order-list', () => import('./page/lo-order-list'));
 Shopware.Component.register('lo-order-detail', () => import('./page/lo-order-detail'));
@@ -41,20 +41,15 @@ Shopware.Module.register('ld-ordo', {
             props: { default: (route) => ({ ordoOrderId: route.params.id }) },
             meta: { parentPath: 'ld.ordo.list', privilege: 'ld_ordo.viewer' },
         },
-        workspace: {
+        // Vollbild-Arbeitsplatz (DESIGN.md 7.12): ld.ordo.workspace (/ordo/:area?) und ld.ordo.workspaceOrder
+        // (/ordo/:area/akte/:id), beide als coreRoute ohne Shopware-Menü
+        ...workspaceRoutes({
             component: 'lo-workspace',
-            path: '/ordo/:area?',
-            coreRoute: true,
-            props: { default: (route) => ({ area: route.params.area || null }) },
-            meta: { privilege: 'ld_ordo.viewer' },
-        },
-        workspaceOrder: {
-            component: 'lo-workspace',
-            path: '/ordo/:area/akte/:id',
-            coreRoute: true,
-            props: { default: (route) => ({ area: route.params.area, ordoOrderId: route.params.id }) },
-            meta: { privilege: 'ld_ordo.viewer' },
-        },
+            path: '/ordo',
+            privilege: 'ld_ordo.viewer',
+            fileName: 'workspaceOrder',
+            fileProp: 'ordoOrderId',
+        }),
     },
 
     navigation: [
@@ -70,4 +65,16 @@ Shopware.Module.register('ld-ordo', {
     ],
 });
 
-installWorkspaceGuard();
+// Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
+// (KONZEPT 7) landen auf dem Arbeitsplatz; ld_mensura.* ist Voraussetzung für ld_ordo.purchase.
+registerWorkspace({
+    route: 'ld.ordo.workspace',
+    fileRoute: 'ld.ordo.workspaceOrder',
+    privilege: 'ld_ordo.viewer',
+    privilegePrefix: 'ld_ordo.',
+    allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
+    title: 'ld-ordo.workspace.title',
+    icon: 'regular-clipboard',
+    adminRoute: 'ld.ordo.list',
+    order: 10,
+});

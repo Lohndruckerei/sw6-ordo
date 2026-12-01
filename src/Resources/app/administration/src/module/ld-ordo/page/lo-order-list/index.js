@@ -1,4 +1,5 @@
 import { BLOCKING, OPEN, FINISHED, designState } from '../../constants';
+import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -166,10 +167,8 @@ export default {
         },
 
         openWorkspace() {
-            // eigenes Browserfenster; ein zweiter Klick holt dasselbe Fenster nach vorn
-            const url = this.$router.resolve({ name: 'ld.ordo.workspace' }).href;
-            const win = window.open(url, 'ld-ordo-workspace', 'popup=yes,width=1440,height=900');
-            win?.focus();
+            // eigenes Browserfenster (DESIGN.md 7.12); ein zweiter Klick holt dasselbe Fenster nach vorn
+            openWorkspaceWindow('ld.ordo.workspace');
         },
 
         setFilter(name) {
