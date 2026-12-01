@@ -19,6 +19,13 @@ Vertrag ergänzt. Der Arbeitsplatz **nutzt** Kern-Komponenten und `constants.js`
 er in seinen Ordner (`page/lo-workspace/`). Die Admin-Snippet-Dateien teilen sich Kern und Arbeitsplatz: der
 Arbeitsplatz ändert darin nur `ld-ordo.workspace.*`.
 
+## Gleichzeitig arbeiten (Ressourcen schonen, `../CLAUDE.md`)
+- Höchstens **eine** Bereichssitzung arbeitet gleichzeitig; die Hauptsitzung stößt sie nacheinander an.
+- Alles im Container (Builds, `cache:clear`, Shop-Tests, Testskripte) läuft über die Hauptsitzung, gebündelt am Ende
+  eines Schritts und nur über `docker/sw`. Bereichssitzungen arbeiten in ihrem Worktree in Git und mit gezielten
+  Einzeltests (eine Datei bzw. ein Filter) und melden sich zum Shop-Test.
+- Je Sitzung höchstens ein länger laufender Prozess, keine dauerhaften Watcher; Browser-Tabs nach dem Test schließen.
+
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
 - `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
