@@ -42,7 +42,8 @@ export default {
                 </button>
             </div>
 
-            <table v-if="positions.length" class="lo-workspace__queue">
+            <div v-if="positions.length" class="lo-workspace__queue-scroll">
+            <table class="lo-workspace__queue">
                 <thead>
                     <tr>
                         <th>{{ $tc('ld-ordo.workspace.columnOrder') }}</th>
@@ -86,6 +87,7 @@ export default {
                     </tr>
                 </tbody>
             </table>
+            </div>
 
             <sw-pagination
                 v-if="total > limit"

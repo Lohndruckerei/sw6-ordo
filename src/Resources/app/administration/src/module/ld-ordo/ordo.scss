@@ -80,6 +80,13 @@
 
 // ---------- Vollbild-Arbeitsplatz: nur der Inhalt (Rahmen, Kopfleiste, Scroll-Bereich: lo-workspace-frame) ----------
 .lo-workspace {
+    // Schmale Fenster: nur die Tabelle scrollt waagerecht, nicht die ganze Seite (Rahmen und Kopfleiste bleiben ruhig)
+    &__queue-scroll {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
     &__queue {
         width: 100%;
         border-collapse: collapse;
