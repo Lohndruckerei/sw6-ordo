@@ -49,7 +49,7 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
 | Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |
 
-### 5.1 Entwurf Aufgabenliste (Arbeitsplatz, 2026-12-01, noch nicht vereinbart)
+### 5.1 Entwurf Aufgabenliste (Arbeitsplatz, 2026-12-01; Fragen vom Benutzer entschieden, Kern-Abstimmung offen)
 
 Ziel (KONZEPT 1 und 7 „Aufgabenliste statt Menüs“, E7, E18): Was ein Mensch tun muss, steht als **Aufgabe** im
 Arbeitsplatz des zuständigen Bereichs, nicht nur als Status in der Warteschlange. Der Kern legt Aufgaben an und schließt
@@ -90,17 +90,32 @@ Später z. B. Zahlungserinnerungen (E7, Schritt 6b/7), Termin überschritten (Sc
 
 | Methode, Pfad | Recht | Anfrage | Antwort |
 |---|---|---|---|
-| `POST /task/{taskId}/done` | Bereichsrecht der Aufgabe oder `ld_ordo.editor` | `{reason?}` | 204 |
+| `POST /task/{taskId}/done` | Bereichsrecht der Aufgabe, zugewiesene Station (später) oder `ld_ordo.editor` | `{reason?}` | 204 |
 | `POST /task/{taskId}/snooze` | wie oben | `{until, reason}` (`until` in der Zukunft, Grund Pflicht) | 204 |
 | `POST /task/{taskId}/restart-approval-reminders` | `ld_ordo.editor` | `{reason?}` | 204; ruft lose Probas `ApprovalReminderService::restart`, erledigt die Aufgabe; ohne Proba oder ohne offenen Abzug 400 `LD_ORDO__INVALID` |
 
-Lesen über die DAL: offene Aufgaben `status = open` und (`snoozedUntil` leer oder ≤ jetzt), gefiltert nach den erlaubten
-Bereichen; Zähler je Bereich per Aggregation `terms` auf `area` (für `count`/`warn` der Reiter im Rahmen). Rechte:
+Lesen über die DAL: offene Aufgaben `status = open` und (`snoozedUntil` leer oder ≤ jetzt), je Bereich (alle Bereiche
+lesbar, siehe Entscheidung 2); Zähler je Bereich per Aggregation `terms` auf `area` (für `count`/`warn` der Reiter im Rahmen). Rechte:
 `ld_ordo_task:read` für alle Ordo-Rollen; die Entity schreibt nur der Kern.
 
-**Offen (bitte mit Proba und dem Benutzer klären)**
-1. **Doppelte Anzeige** (INTEGRATION.md): Proba zeigt `reminders_exhausted` und `approval_reminders_exhausted` heute
-   in seinem Arbeitsplatz. Vorschlag: Sobald Ordo-Aufgaben laufen, ist die *Aufgabe* (Kunden kontaktieren) nur in Ordo;
-   Proba behält seine Druckdaten-Listen und Zähler als Stand, nicht als Aufgabe.
-2. Dürfen Datenprüfung/Produktion/Versand Aufgaben ihres Bereichs selbst erledigen (Vorschlag: ja, über das Bereichsrecht)?
-3. Sollen Aufgaben auch von Hand angelegt werden können (z. B. aus der Akte „Rückruf am …“)? Vorschlag: später.
+**Entscheidungen des Benutzers (2026-12-01)**
+1. **Eine Stelle je Aufgabe:** Sobald Ordo-Aufgaben laufen, steht die *Aufgabe* „Kunden kontaktieren“ (fehlende
+   Druckdaten, fehlende Freigabe) **nur in Ordo**. Proba behält seine Druckdaten-Listen und Zähler als Stand, nicht als
+   Aufgabe. Mit Proba abstimmen (INTEGRATION.md, Abschnitt „Erinnerungen und Aufgaben“).
+2. **Erledigen:** Datenprüfung, Produktion und Versand erledigen Aufgaben ihres Bereichs selbst, außerdem Aufgaben der
+   Stationen, die ihnen zugewiesen sind (Stationen kommen mit Opus, Fahrplan 8; dafür später `stationId?` an der
+   Aufgabe). Chef und Kundenservice (`ld_ordo.editor`) erledigen alle Aufgaben.
+   **Einsicht:** Alle Ordo-Mitarbeiter dürfen bei Bedarf die Arbeitsplätze der anderen Bereiche **ansehen** (z. B.
+   Versand und Datenprüfung: wo steht die Produktion gerade). Handeln nur dort, wo ihr Recht reicht; der Arbeitsplatz
+   zeigt fremde Bereiche als „nur ansehen“. Ordo-Mitarbeiter mit `ld_ordo.editor` sehen **alle Stationen** und dürfen sie
+   nach Rechtevergabe auch beeinflussen (z. B. kurzfristiger Stopp, Umleitung auf eine andere Maschine; Stationen und
+   Maschinen sind Opus-Sache, Weg über Ordo bzw. Opus in INTEGRATION.md festlegen).
+3. **Von Hand angelegte Aufgaben** (z. B. aus der Akte „Rückruf am …“): nicht zwingend, **nicht geplant**; erst wenn im
+   Betrieb Bedarf entsteht.
+
+**Bedarf an den Kern daraus**
+- Lesen von Positionen, Aufgaben und Zählern aller Bereiche für **jede** Ordo-Rolle (`ld_ordo_position:read`,
+  `ld_ordo_task:read`, `state_machine_state:read` in allen Rollenvorschlägen); Handeln weiter nur nach
+  `OrdoAcl::mayHandle` bzw. den Rechten der Routen oben.
+- Im Arbeitsplatz: Reiter aller Bereiche sichtbar, eigene Bereiche zuerst, fremde mit Hinweis „nur ansehen“ und ohne
+  Aktionsknöpfe (Umsetzung Arbeitsplatz, keine Änderung an `AREAS`).
