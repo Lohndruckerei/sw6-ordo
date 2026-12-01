@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.2.1 (5cf9b3e) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.2 (8667431) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (A · Hafen, B · Druckbogen, C · Kompass) für LdOrdo.
  *
@@ -28,6 +28,26 @@ Shopware.Locale.extend('en-GB', enGB);
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins.
 registerMarker();
+
+// Shopwares Hauptmenü fragt den Shop-Namen (core.basicInformation) ab; ohne system_config:read antwortet die API
+// mit 403, und Shopware zeigt „Fehlende Berechtigungen“ – z. B. für Arbeitsplatz-Benutzer nach dem Login.
+// Ohne das Recht gleich Shopwares eigenen Rückfallwert nehmen (DESIGN.md 7.12). Nur einmal für alle Plugins.
+if (!window.ldAdminShopNameFix) {
+    window.ldAdminShopNameFix = true;
+    Shopware.Component.override('sw-admin-menu', {
+        methods: {
+            loadShopName() {
+                if (!Shopware.Service('acl')?.can('system_config:read')) {
+                    this.shopName = 'Shopware';
+
+                    return;
+                }
+
+                this.$super('loadShopName');
+            },
+        },
+    });
+}
 
 Shopware.Store.register({
     id: STORE_ID,
