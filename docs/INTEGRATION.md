@@ -173,6 +173,11 @@ und gehen immer mit Bestellung und Druckdaten an den Lieferanten; Lieferanten ve
 (Bestellung und Position) sowie die Anhänge Kundenlieferschein (Medium) und den neuesten Beleg `delivery_note`;
 `send()` lädt die Anhänge erst beim Senden und liefert `failure`, wenn ein angekündigter Anhang fehlt. Ordos Veto
 über `SupplierOrderRequestedEvent` (Freigabe-Tor) greift dabei weiter.
+**Nachtrag 0.17.2** (982f083, 63cdb5b): Fehlt der neutrale Lieferschein beim Senden, erzeugt ihn der LieferLotse selbst
+(danach auch unter „Dokumente“ der Bestellung) – aber erst, wenn Vectura `LdVectura.config.neutralDeliveryNote`
+einschaltet (Vectura-Schritt 4N); vorher gehen nur Kundenlieferschein, Absender und „neutral versenden“ mit. Ordos
+Warnung „Lieferschein fehlt“ liest denselben Schalter: ausgeschaltet nur Hinweis, eingeschaltet kein Fehler mehr
+nötig, weil der LieferLotse erzeugt; fehlt der **Kundenlieferschein** trotz Ankündigung, bleibt es eine Warnung.
 
 Rückfragen aus dem Partnerportal: in Portal-Stufe 2 nur Link zum Auftrag, Antwort per Mail; Antworten im Portal erst
 mit `ld_ordo_message` (Fahrplan Schritt 7).
