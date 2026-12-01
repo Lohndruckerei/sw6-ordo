@@ -25,6 +25,8 @@ Arbeitsplatz ändert darin nur `ld-ordo.workspace.*`.
   eines Schritts und nur über `docker/sw`. Bereichssitzungen arbeiten in ihrem Worktree in Git und mit gezielten
   Einzeltests (eine Datei bzw. ein Filter) und melden sich zum Shop-Test.
 - Je Sitzung höchstens ein länger laufender Prozess, keine dauerhaften Watcher; Browser-Tabs nach dem Test schließen.
+- **Die Qualität bleibt gleich:** Nur die Reihenfolge ändert sich, nichts wird ausgelassen. Vor jedem Zusammenführen
+  und jedem Push laufen wie bisher vollständig `check-all`, alle Tests des Bereichs und der Shop-Test.
 
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
