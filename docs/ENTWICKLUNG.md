@@ -23,14 +23,23 @@ Jeder Bereich ändert nur seine eigenen Ordner. Braucht das Frontend etwas Neues
 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOrdo shopware bash .github/scripts/check-all.sh`
+  (nur lesend, braucht keine Sperre)
 - Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
 
 ## Installieren und bauen
+Befehle, die Cache oder Build anfassen, **nur über `docker/sw`** (gemeinsame Sperre für alle Plugin-Sitzungen, siehe
+`../CLAUDE.md` „Ein Container für alle: Sperre“); zusammengehörige Schritte in einem Aufruf:
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo"
-docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+SW=~/projekte/sw6-entwicklung-lohndruckerei/docker/sw
+$SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo && bin/console cache:clear"
+$SW -u root chmod -R a+rwX custom/plugins/LdOrdo/src/Resources/public
+$SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+$SW -u root chown -R 1000:1000 custom/plugins/LdOrdo/src/Resources/public
 ```
-Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
+Der Admin-Build baut alle Plugins mit; Plugins, deren `public` dem WSL-Benutzer gehört, bricht er mit EACCES ab
+(ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Die gebauten Dateien unter
+`src/Resources/public` werden mit eingecheckt. Nach einem Branch-Wechsel im Hauptordner (den der Container lädt)
+sofort `$SW bin/console cache:clear`.
 
 ## Admin-Design
 ```bash
