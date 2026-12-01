@@ -167,7 +167,12 @@ und gehen immer mit Bestellung und Druckdaten an den Lieferanten; Lieferanten ve
 | **Ordo** | entscheidet, was wann an welchen Lieferanten geht (Aufruf unverändert: `build` mit `lineItemIds`, dann `send`); **zeigt** in Akte und Arbeitsplatz Absender (sonst „Standardabsender“), Kommission, Kundenlieferschein und neutralen Lieferschein; **warnt** vor dem Senden, wenn ein Lieferschein fehlt; **Admin-Aktion** „Kundenlieferschein hochladen/ersetzen“ (Benutzer 2026-12-01): schreibt dasselbe Feld `ld_customer_delivery_note`, letzte Änderung gilt, nur PDF, höchstens 10 MB, privater Ordner wie beim Checkout-Upload, protokolliert; das Portal zeigt den aktuellen Stand |
 | **LieferLotse** | übermittelt im `SupplierOrderBuilder` bzw. den Transporten: liest die Felder oben selbst, hängt beide Lieferscheine an (Mail) bzw. überträgt sie (FTP/SFTP, Portal), Absender und Kommission in Mailvorlage und XML/CSV/JSON. Ordo hängt nichts selbst an |
 | **Vectura** | Standardabsender, neutrale Vorlage für den Shopware-Beleg `delivery_note`, Paketscheine |
-| offen (Vectura/LieferLotse) | wer den neutralen Lieferschein erzeugt, falls er beim Bauen fehlt (Vorschlag Partnerportal: der Aufrufer über den Shopware-Belegdienst) |
+| offen (Vectura/LieferLotse) | wer den neutralen Lieferschein erzeugt, falls er beim Bauen fehlt (Vorschlag Partnerportal: der Aufrufer über den Shopware-Belegdienst); bis zur Entscheidung des Benutzers geht die Bestellung ohne neutralen Lieferschein raus – Ordos Warnung vor dem Senden fängt das ab |
+
+**Umgesetzt im LieferLotse 0.17.0** (sw6-lieferlotse `main` b7c0a8d): `build()` übernimmt Absender, Referenz und Kommission
+(Bestellung und Position) sowie die Anhänge Kundenlieferschein (Medium) und den neuesten Beleg `delivery_note`;
+`send()` lädt die Anhänge erst beim Senden und liefert `failure`, wenn ein angekündigter Anhang fehlt. Ordos Veto
+über `SupplierOrderRequestedEvent` (Freigabe-Tor) greift dabei weiter.
 
 Rückfragen aus dem Partnerportal: in Portal-Stufe 2 nur Link zum Auftrag, Antwort per Mail; Antworten im Portal erst
 mit `ld_ordo_message` (Fahrplan Schritt 7).
