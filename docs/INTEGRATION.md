@@ -31,6 +31,7 @@ Mensura-Store/Admin-API bzw. einen noch zu vereinbarenden Service (bei Mensura a
 | Flow `lieferlotse.supplier_order.sent/failed` | Status der Lieferantenbestellung |
 | `lieferlotse.supplier_order.shipping_confirmed` | **nur vorbereitet**, wird noch nicht ausgelöst – Auswertung der Versandmitteilungen kommt mit Vectura (Parser auf `SupplierFileReceivedEvent`) |
 | **Umgesetzt (Schritt 5)** | `AssignmentService` (Kandidaten über `SupplierResolver`), `SupplierOrderManager` (bauen, Zähler-Nummer bei Folgebestellung, senden, speichern), `SupplierOrderSubscriber` (Veto bei geschlossenem Tor, auch für Bestellungen aus LieferLotse selbst). Services per `on-invalid="null"`, ohne LieferLotse zeigt die Akte einen Hinweis. Ergebnis kommt direkt aus `send()` (TransportResult), nicht über die Flow-Events. |
+| Lieferanten-Artikelnummer je Position (LieferLotse 0.16.0, 556a317) | `SupplierOrderBuilder`: Code der Produktzuordnung, sonst `ld_supplier_material.supplier_material_code` des gewählten Lieferanten (Material aus `ld_mensura_order_line_item.material_id`); Mensura überschreibt im `SupplierOrderBuiltEvent` mit seiner Nummer aus dem Schnappschuss (`breakdown.supplierProductNumbers`), falls vorhanden. Ordo ändert nichts |
 | Mail-Typ `ld_supplier_order_cancel` | Storno beim Umleiten; Ordo befüllt den Grund |
 | Zweck `artwork_out`, `ld_supplier_artwork` | freigegebene Druckdaten (aus Proba) senden |
 
