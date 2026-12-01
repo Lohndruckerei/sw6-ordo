@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Service\CustomerProgress;
+use Lohndruckerei\Ordo\Service\PositionState;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Kundensicht (Vertrag docs/contract 0.1): Das Backend muss die Beispielfälle in docs/contract/fixtures/progress
+ * genau so liefern. Aus jedem Beispiel werden die internen Eingaben abgeleitet und das Ergebnis verglichen.
+ */
+class CustomerProgressTest extends TestCase
+{
+    /** Kundenstufe (+ reason) => ein interner Status, der dazu führt */
+    private const STATE_FOR = [
+        'processing' => PositionState::NEW,
+        'question' => PositionState::AWAITING_INFO,
+        'artwork_missing:missing' => PositionState::AWAITING_ARTWORK,
+        'artwork_missing:rejected' => PositionState::ARTWORK_REJECTED,
+        'in_review' => PositionState::ARTWORK_CHECK,
+        'approval_needed' => PositionState::AWAITING_APPROVAL,
+        'payment_open' => PositionState::AWAITING_PAYMENT,
+        'in_production' => PositionState::IN_PRODUCTION,
+        'shipped' => PositionState::SHIPPED,
+        'delivered' => PositionState::DELIVERED,
+        'cancelled' => PositionState::CANCELLED,
+    ];
+
+    /**
+     * @return iterable<string, array{0: array<string, mixed>}>
+     */
+    public static function fixtures(): iterable
+    {
+        foreach (glob(\dirname(__DIR__, 2) . '/docs/contract/fixtures/progress/*.json') ?: [] as $file) {
+            yield basename($file) => [json_decode((string) file_get_contents($file), true, 512, \JSON_THROW_ON_ERROR)];
+        }
+    }
+
+    /**
+     * @dataProvider fixtures
+     *
+     * @param array<string, mixed> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('fixtures')]
+    public function testFixture(array $expected): void
+    {
+        $positions = [];
+        $tracking = [];
+        $urls = [];
+        foreach ($expected['positions'] as $p) {
+            $key = $p['stage'] . ($p['reason'] !== null ? ':' . $p['reason'] : '');
+            $positions[] = [
+                'lineItemId' => $p['lineItemId'],
+                'label' => $p['label'],
+                'quantity' => $p['quantity'],
+                'state' => self::STATE_FOR[$key],
+                'changedAt' => $p['changedAt'],
+            ];
+            $tracking[$p['lineItemId']] = $p['tracking'];
+            if ($p['action']['url'] !== null) {
+                $urls[$p['lineItemId']] = $p['action']['url'];
+            }
+        }
+
+        $actual = CustomerProgress::build($expected['orderId'], $expected['orderNumber'], $expected['tracked'], $positions, $tracking, $urls);
+
+        static::assertSame($expected, $actual);
+    }
+
+    public function testEveryInternalStateHasAStage(): void
+    {
+        foreach (array_keys(PositionState::STATES) as $state) {
+            static::assertArrayHasKey($state, CustomerProgress::STAGES, $state);
+        }
+    }
+
+    public function testInternalStatesStayInternal(): void
+    {
+        static::assertSame([CustomerProgress::PROCESSING, null], CustomerProgress::stage(PositionState::ON_HOLD));
+        static::assertSame([CustomerProgress::IN_PRODUCTION, null], CustomerProgress::stage(PositionState::SUPPLIER_ORDERED));
+        static::assertSame([CustomerProgress::IN_PRODUCTION, null], CustomerProgress::stage(PositionState::READY_TO_SHIP));
+        static::assertSame([CustomerProgress::PROCESSING, null], CustomerProgress::stage('kuenftiger_status'));
+    }
+
+    public function testActionUrlOnlyForActionsAndOnlyHttp(): void
+    {
+        $position = ['lineItemId' => str_repeat('a', 32), 'label' => 'Flyer', 'quantity' => 1, 'changedAt' => '2026-11-30T08:00:00+00:00'];
+        $id = $position['lineItemId'];
+
+        $none = CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::ARTWORK_CHECK] + $position], [], [$id => 'https://shop.test/x']);
+        static::assertSame(['type' => 'none', 'url' => null], $none['positions'][0]['action']);
+        static::assertSame(0, $none['actionRequired']);
+
+        $script = CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::AWAITING_ARTWORK] + $position], [], [$id => 'javascript:alert(1)']);
+        static::assertSame(['type' => 'upload', 'url' => null], $script['positions'][0]['action']);
+        static::assertTrue($script['positions'][0]['blocking']);
+        static::assertSame(1, $script['actionRequired']);
+
+        $question = CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::AWAITING_INFO] + $position]);
+        static::assertSame(['type' => 'none', 'url' => null], $question['positions'][0]['action']);
+        static::assertTrue($question['positions'][0]['blocking']);
+    }
+
+    public function testTrackingOnlyWhenShipped(): void
+    {
+        $position = ['lineItemId' => str_repeat('a', 32), 'label' => 'Flyer', 'quantity' => 1, 'changedAt' => '2026-11-30T08:00:00+00:00'];
+        $parcel = CustomerProgress::parcel('X1', 'GLS', 'https://gls.test/track?match=%s');
+        $tracking = [$position['lineItemId'] => [$parcel]];
+
+        $production = CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::IN_PRODUCTION] + $position], $tracking);
+        static::assertSame([], $production['positions'][0]['tracking']);
+
+        $delivered = CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::DELIVERED] + $position], $tracking);
+        static::assertSame([['code' => 'X1', 'carrier' => 'GLS', 'url' => 'https://gls.test/track?match=X1']], $delivered['positions'][0]['tracking']);
+    }
+
+    public function testParcel(): void
+    {
+        static::assertSame(['code' => 'A B', 'carrier' => null, 'url' => 'https://t.test/?c=A%20B'], CustomerProgress::parcel('A B', ' ', 'https://t.test/?c=%s'));
+        static::assertSame(['code' => 'X', 'carrier' => 'DHL', 'url' => null], CustomerProgress::parcel('X', 'DHL', 'https://t.test/ohne-platzhalter'));
+        static::assertSame(['code' => 'X', 'carrier' => 'DHL', 'url' => null], CustomerProgress::parcel('X', 'DHL', null));
+        static::assertSame(['code' => 'X', 'carrier' => 'DHL', 'url' => null], CustomerProgress::parcel('X', 'DHL', 'ftp://t.test/%s'));
+    }
+
+    public function testUntrackedHasNoPositions(): void
+    {
+        $result = CustomerProgress::build(str_repeat('b', 32), '10001', false, [[
+            'lineItemId' => str_repeat('a', 32), 'label' => 'x', 'quantity' => 1, 'state' => PositionState::NEW, 'changedAt' => '2026-11-30T08:00:00+00:00',
+        ]]);
+        static::assertSame(['orderId' => str_repeat('b', 32), 'orderNumber' => '10001', 'tracked' => false, 'actionRequired' => 0, 'positions' => []], $result);
+    }
+}
