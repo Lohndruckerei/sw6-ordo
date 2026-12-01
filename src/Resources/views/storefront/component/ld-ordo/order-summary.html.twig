@@ -1,0 +1,11 @@
+{#
+    Hinweis im Kopf einer Bestellung, wenn der Kunde handeln muss (ldOrdoProgress.actionRequired > 0).
+    Erwartet `progress` (ldOrdoProgress der Bestellung).
+#}
+{% block ld_ordo_order_summary %}
+    {% if progress and progress.tracked and progress.actionRequired > 0 %}
+        <span class="badge badge-lg bg-warning text-dark ld-ordo-order-summary">
+            {{ 'ldOrdo.progress.summary'|trans({ '%count%': progress.actionRequired })|sw_sanitize }}
+        </span>
+    {% endif %}
+{% endblock %}

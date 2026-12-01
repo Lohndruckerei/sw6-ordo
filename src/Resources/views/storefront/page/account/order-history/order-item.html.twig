@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/page/account/order-history/order-item.html.twig' %}
+
+{# Hinweis im Bestellkopf, wenn Positionen auf den Kunden warten (Ordo, Vertrag 0.1). #}
+{% block page_account_order_item_status %}
+    {{ parent() }}
+    {% sw_include '@LdOrdo/storefront/component/ld-ordo/order-summary.html.twig' with {
+        progress: order.extensions.ldOrdoProgress ?? null
+    } %}
+{% endblock %}
