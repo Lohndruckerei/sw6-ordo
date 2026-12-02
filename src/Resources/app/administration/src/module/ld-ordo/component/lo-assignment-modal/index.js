@@ -53,10 +53,7 @@ export default {
     },
 
     data() {
-        const current = this.assignment.target === 'internal'
-            ? 'internal'
-            : (this.assignment.supplierId ? `supplier:${this.assignment.supplierId}` : null);
-        return { choice: current, otherSupplierId: null, reason: '', isSaving: false };
+        return { choice: this.currentChoice(), otherSupplierId: null, reason: '', isSaving: false };
     },
 
     computed: {
@@ -82,7 +79,11 @@ export default {
             }));
             // aktueller Lieferant, falls er nicht unter den Vorschlägen ist (früher von Hand gewählt)
             if (this.assignment.supplierId && !options.some((option) => option.value === `supplier:${this.assignment.supplierId}`)) {
-                options.unshift({ value: `supplier:${this.assignment.supplierId}`, label: this.assignment.supplierName || this.assignment.supplierId });
+                const name = this.assignment.supplierName || this.assignment.supplierId;
+                options.unshift({
+                    value: `supplier:${this.assignment.supplierId}`,
+                    label: this.assignment.internal ? `${this.$tc('ld-ordo.assignment.internal')} (${name})` : name,
+                });
             }
             // ohne Material: jeder aktive Lieferant wählbar; mit Material nur dessen Lieferanten (E20)
             if (this.hasLieferLotse && this.assignment.candidateSource !== 'material') {
@@ -121,6 +122,24 @@ export default {
     },
 
     methods: {
+        /**
+         * Aktuelle Zuteilung als Option. Mit gespeichertem Lieferanten immer `supplier:<id>` – auch bei Ziel intern
+         * (INTERN steht dann als Kandidat in der Liste bzw. wird in `options` vorn ergänzt; eine eigene Option
+         * „internal“ gibt es dann nicht). Ziel intern ohne Lieferant (ohne LieferLotse): der interne Kandidat, sonst
+         * die Option „internal“.
+         */
+        currentChoice() {
+            const { target, supplierId, candidates = [] } = this.assignment;
+            if (supplierId) {
+                return `supplier:${supplierId}`;
+            }
+            if (target === 'internal') {
+                const internal = candidates.find((candidate) => candidate.internal);
+                return internal ? `supplier:${internal.supplierId}` : 'internal';
+            }
+            return null;
+        },
+
         async submit() {
             const httpClient = Shopware.Application.getContainer('init').httpClient;
             const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
