@@ -1,4 +1,4 @@
-import{D as s}from"./ld-ordo-DalHvE1p.js";const r={template:`
+import{D as s}from"./ld-ordo-CSf-3wwi.js";const r={template:`
 <div class="lo-design-switch" role="group" :aria-label="$tc('lo-design.switchLabel')">
     <span class="lo-design-switch__label">{{ $tc('lo-design.switchLabel') }}</span>
     <button

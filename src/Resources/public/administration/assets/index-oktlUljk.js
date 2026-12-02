@@ -1,4 +1,4 @@
-const{Mixin:l}=Shopware,a={template:`
+const{Mixin:l}=Shopware,n={template:`
 <mt-card :title="$tc('ld-ordo.supplierOrders.title')" position-identifier="lo-supplier-orders" class="lo-supplier-orders">
     <sw-skeleton v-if="!plan" />
     <template v-else>
@@ -38,7 +38,21 @@ const{Mixin:l}=Shopware,a={template:`
                 </li>
             </ul>
         </div>
-        <p v-if="!plan.groups.length" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
+        <div v-if="plan.internal && plan.internal.length" class="lo-supplier-orders__group lo-supplier-orders__internal">
+            <div class="lo-supplier-orders__head">
+                <div>
+                    <strong>{{ $tc('ld-ordo.supplierOrders.internalTitle') }}</strong>
+                    <span class="lo-muted"> · {{ $tc('ld-ordo.supplierOrders.internalHint') }}</span>
+                </div>
+            </div>
+            <ul class="lo-supplier-orders__positions">
+                <li v-for="position in plan.internal" :key="position.positionId">
+                    <lo-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
+                    {{ position.quantity }} × {{ position.label }}
+                </li>
+            </ul>
+        </div>
+        <p v-if="!plan.groups.length && !(plan.internal && plan.internal.length)" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
 
         <table v-if="plan.orders.length" class="lo-order-detail__positions lo-supplier-orders__sent">
             <thead>
@@ -100,4 +114,4 @@ const{Mixin:l}=Shopware,a={template:`
             </mt-button>
         </template>
     </sw-modal>
-</mt-card>`,inject:["acl"],mixins:[l.getByName("notification")],emits:["changed"],props:{ordoOrderId:{type:String,required:!0},stateNames:{type:Object,default:()=>({})}},data(){return{plan:null,pending:null,isBusy:!1}},computed:{canSend(){return this.acl.can("ld_ordo.editor")},httpClient(){return Shopware.Application.getContainer("init").httpClient},headers(){return{Authorization:`Bearer ${Shopware.Service("loginService").getToken()}`}}},watch:{ordoOrderId(){this.load()}},created(){this.load()},methods:{async load(){const{data:e}=await this.httpClient.get(`/_action/ld-ordo/order/${this.ordoOrderId}/supplier-orders`,{headers:this.headers});this.plan=e},releasedIds(e){return e.positions.filter(r=>r.released).map(r=>r.positionId)},url(e,r){return`/_action/ld-ordo/order/${this.ordoOrderId}/supplier/${e.supplierId}/${r}`},async loadPreview(e,r){var d,s,i,o;try{const{data:t}=await this.httpClient.post(this.url(e,"preview"),{positionIds:r},{headers:this.headers});this.pending={...this.pending,preview:t}}catch(t){this.pending=null,this.createNotificationError({message:((o=(i=(s=(d=t==null?void 0:t.response)==null?void 0:d.data)==null?void 0:s.errors)==null?void 0:i[0])==null?void 0:o.detail)||this.$tc("ld-ordo.supplierOrders.error")})}},preview(e){this.pending={mode:"preview",group:e,preview:null},this.loadPreview(e,null)},confirm(e,r){const d=r?this.releasedIds(e):null;this.pending={mode:"send",group:e,partial:r,positionIds:d,preview:null},this.loadPreview(e,d)},async send(){var d,s,i,o;const{group:e,positionIds:r}=this.pending;this.isBusy=!0;try{const{data:t}=await this.httpClient.post(this.url(e,"send"),{positionIds:r},{headers:this.headers});t.success?this.createNotificationSuccess({message:this.$tc("ld-ordo.supplierOrders.sent",{number:t.number,message:t.message})}):this.createNotificationError({message:this.$tc("ld-ordo.supplierOrders.failed",{number:t.number,message:t.message})}),this.pending=null,await this.load(),this.$emit("changed")}catch(t){this.createNotificationError({message:((o=(i=(s=(d=t==null?void 0:t.response)==null?void 0:d.data)==null?void 0:s.errors)==null?void 0:i[0])==null?void 0:o.detail)||this.$tc("ld-ordo.supplierOrders.error")})}finally{this.isBusy=!1}},stateName(e){return this.stateNames[e]||e},address(e){return e?[e.company,e.name,e.street,`${e.zipcode||""} ${e.city||""}`.trim(),e.country].filter(Boolean).join(", "):"–"},formatDate(e){return e?Shopware.Utils.format.date(e,{hour:void 0,minute:void 0}):"–"},formatDateTime(e){return e?Shopware.Utils.format.date(e):"–"}}};export{a as default};
+</mt-card>`,inject:["acl"],mixins:[l.getByName("notification")],emits:["changed"],props:{ordoOrderId:{type:String,required:!0},stateNames:{type:Object,default:()=>({})}},data(){return{plan:null,pending:null,isBusy:!1}},computed:{canSend(){return this.acl.can("ld_ordo.editor")},httpClient(){return Shopware.Application.getContainer("init").httpClient},headers(){return{Authorization:`Bearer ${Shopware.Service("loginService").getToken()}`}}},watch:{ordoOrderId(){this.load()}},created(){this.load()},methods:{async load(){const{data:e}=await this.httpClient.get(`/_action/ld-ordo/order/${this.ordoOrderId}/supplier-orders`,{headers:this.headers});this.plan=e},releasedIds(e){return e.positions.filter(r=>r.released).map(r=>r.positionId)},url(e,r){return`/_action/ld-ordo/order/${this.ordoOrderId}/supplier/${e.supplierId}/${r}`},async loadPreview(e,r){var i,s,d,o;try{const{data:t}=await this.httpClient.post(this.url(e,"preview"),{positionIds:r},{headers:this.headers});this.pending={...this.pending,preview:t}}catch(t){this.pending=null,this.createNotificationError({message:((o=(d=(s=(i=t==null?void 0:t.response)==null?void 0:i.data)==null?void 0:s.errors)==null?void 0:d[0])==null?void 0:o.detail)||this.$tc("ld-ordo.supplierOrders.error")})}},preview(e){this.pending={mode:"preview",group:e,preview:null},this.loadPreview(e,null)},confirm(e,r){const i=r?this.releasedIds(e):null;this.pending={mode:"send",group:e,partial:r,positionIds:i,preview:null},this.loadPreview(e,i)},async send(){var i,s,d,o;const{group:e,positionIds:r}=this.pending;this.isBusy=!0;try{const{data:t}=await this.httpClient.post(this.url(e,"send"),{positionIds:r},{headers:this.headers});t.success?this.createNotificationSuccess({message:this.$tc("ld-ordo.supplierOrders.sent",{number:t.number,message:t.message})}):this.createNotificationError({message:this.$tc("ld-ordo.supplierOrders.failed",{number:t.number,message:t.message})}),this.pending=null,await this.load(),this.$emit("changed")}catch(t){this.createNotificationError({message:((o=(d=(s=(i=t==null?void 0:t.response)==null?void 0:i.data)==null?void 0:s.errors)==null?void 0:d[0])==null?void 0:o.detail)||this.$tc("ld-ordo.supplierOrders.error")})}finally{this.isBusy=!1}},stateName(e){return this.stateNames[e]||e},address(e){return e?[e.company,e.name,e.street,`${e.zipcode||""} ${e.city||""}`.trim(),e.country].filter(Boolean).join(", "):"–"},formatDate(e){return e?Shopware.Utils.format.date(e,{hour:void 0,minute:void 0}):"–"},formatDateTime(e){return e?Shopware.Utils.format.date(e):"–"}}};export{n as default};
