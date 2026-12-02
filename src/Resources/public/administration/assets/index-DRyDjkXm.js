@@ -1,4 +1,4 @@
-import{M as n}from"./constants-JREQHd52.js";const{Mixin:l}=Shopware,c={template:`
+import{M as n}from"./constants-CuvZYkr3.js";const{Mixin:l}=Shopware,c={template:`
 <sw-modal :title="title" variant="small" @modal-close="$emit('close')">
     <template v-if="isForward">
         <p>{{ $tc('ld-ordo.transition.forwardText', { position: label }) }}</p>

@@ -1,4 +1,4 @@
-import{d as l,C as d,A as s}from"./constants-JREQHd52.js";const{Mixin:c}=Shopware,{Criteria:o}=Shopware.Data,h={template:`
+import{d as l,C as d,A as s}from"./constants-CuvZYkr3.js";const{Mixin:c}=Shopware,{Criteria:o}=Shopware.Data,h={template:`
 <lo-workspace-frame
     class="lo-workspace"
     route="ld.ordo.workspace"
