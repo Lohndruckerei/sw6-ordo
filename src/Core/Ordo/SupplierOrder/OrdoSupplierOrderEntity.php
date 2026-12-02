@@ -28,6 +28,8 @@ class OrdoSupplierOrderEntity extends Entity
     protected ?array $lineItemIds = null;
     /** @var array<string, mixed>|null */
     protected ?array $payload = null;
+    /** @var list<array<string, mixed>>|null */
+    protected ?array $cancellations = null;
     protected ?\DateTimeInterface $sentAt = null;
     protected ?string $userName = null;
     protected ?OrdoOrderEntity $ordoOrder = null;
@@ -48,6 +50,16 @@ class OrdoSupplierOrderEntity extends Entity
     public function getLineItemIds(): array { return $this->lineItemIds ?? []; }
     /** @return array<string, mixed>|null */
     public function getPayload(): ?array { return $this->payload; }
+    /** @return list<array<string, mixed>> */
+    public function getCancellations(): array { return $this->cancellations ?? []; }
+    /** @return list<string> stornierte Bestellpositions-IDs */
+    public function getCancelledLineItemIds(): array
+    {
+        return array_values(array_unique(array_merge(...array_map(
+            static fn (array $c): array => array_values((array) ($c['lineItemIds'] ?? [])),
+            $this->getCancellations(),
+        ) ?: [[]])));
+    }
     public function getSentAt(): ?\DateTimeInterface { return $this->sentAt; }
     public function getUserName(): ?string { return $this->userName; }
     public function getOrdoOrder(): ?OrdoOrderEntity { return $this->ordoOrder; }

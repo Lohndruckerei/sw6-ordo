@@ -65,9 +65,18 @@ export default {
                                     v-if="canAssign && assignments[position.id].changeable"
                                     size="x-small"
                                     variant="secondary"
-                                    @click="assigning = position"
+                                    @click="assigningCancel = false; assigning = position"
                                 >
                                     {{ $tc('ld-ordo.assignment.change') }}
+                                </mt-button>
+                                <mt-button
+                                    v-else-if="canAssign && assignments[position.id].cancelable"
+                                    size="x-small"
+                                    variant="secondary"
+                                    :title="$tc('ld-ordo.cancel.buttonHelp', { number: assignments[position.id].supplierOrderNumber || '' })"
+                                    @click="openCancel(position)"
+                                >
+                                    {{ $tc('ld-ordo.cancel.button') }}
                                 </mt-button>
                                 <div v-else-if="assignments[position.id].locked && assignments[position.id].target" class="lo-muted">
                                     {{ $tc('ld-ordo.assignment.locked') }}
@@ -130,7 +139,8 @@ export default {
             v-if="assigning"
             :position="assigning"
             :assignment="assignments[assigning.id]"
-            @close="assigning = null"
+            :cancel="assigningCancel"
+            @close="assigning = null; assigningCancel = false"
             @done="onAssigned"
         />
         <lo-transition-modal
@@ -155,7 +165,7 @@ export default {
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, reloadKey: 0 };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0 };
     },
 
     computed: {
@@ -260,7 +270,13 @@ export default {
 
         async onAssigned() {
             this.assigning = null;
+            this.assigningCancel = false;
             await this.load();
+        },
+
+        openCancel(position) {
+            this.assigningCancel = true;
+            this.assigning = position;
         },
 
         menuTransitions(position) {
@@ -310,7 +326,7 @@ export default {
                     to: this.stateName(payload.to),
                 });
             }
-            if (event.type === 'supplier_order_sent' || event.type === 'supplier_order_failed') {
+            if (['supplier_order_sent', 'supplier_order_failed', 'supplier_order_cancelled', 'supplier_order_cancel_failed'].includes(event.type)) {
                 return this.$tc(`ld-ordo.events.${event.type}`, { number: payload.number || '', supplier: payload.supplier || '' });
             }
             if (event.type === 'assigned') {

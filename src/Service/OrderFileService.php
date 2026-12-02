@@ -157,11 +157,32 @@ class OrderFileService
     {
         $position = $this->position($positionId, $context);
         if (!\in_array($position->getStateMachineState()?->getTechnicalName(), AssignmentService::CHANGEABLE, true)) {
-            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über ein Storno der Lieferantenbestellung.');
+            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über „Stornieren und umleiten“.');
         }
+        [$target, $supplierId] = $this->normalizeAssignment($target, $supplierId);
+        $this->applyAssignment($position, $target, $supplierId, self::requireReason($reason), $context);
+    }
+
+    /**
+     * Grund ist Pflicht beim Umleiten (Z3/Z4).
+     */
+    public static function requireReason(?string $reason): string
+    {
         if ($reason === null || trim($reason) === '') {
             throw new \DomainException('Bitte einen Grund für die Umleitung angeben, z. B. „Comdatek hat Lieferengpass bis KW 49“.');
         }
+
+        return trim($reason);
+    }
+
+    /**
+     * Prüft Ziel und Lieferant und gleicht sie an: Ziel intern → interner Lieferant („INTERN“), interner Lieferant als
+     * Ziel `supplier` → `internal`.
+     *
+     * @return array{0: ?string, 1: ?string} [target, supplierId]
+     */
+    public function normalizeAssignment(?string $target, ?string $supplierId): array
+    {
         if ($target !== null && !\in_array($target, AssignmentService::TARGETS, true)) {
             throw new \DomainException('Unbekanntes Ziel.');
         }
@@ -178,6 +199,16 @@ class OrderFileService
             $target = AssignmentService::TARGET_INTERNAL;
         }
 
+        return [$target, $supplierId];
+    }
+
+    /**
+     * Speichert die Zuteilung von Hand mit Protokoll und Ereignis, ohne Status-Prüfung. Nur nach
+     * normalizeAssignment(); ohne Prüfung nur für „Stornieren und umleiten“ (Z4) nach erfolgreichem Storno.
+     */
+    public function applyAssignment(OrdoPositionEntity $position, ?string $target, ?string $supplierId, string $reason, Context $context): void
+    {
+        $positionId = $position->getId();
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($positionId, $target, $supplierId): void {
             $this->positionRepository->update([[
                 'id' => $positionId,
@@ -188,7 +219,7 @@ class OrderFileService
         });
 
         $previousSupplierId = $position->getSupplierId() !== null ? strtolower($position->getSupplierId()) : null;
-        $reason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
+        $reason = trim($reason) !== '' ? trim($reason) : null;
         $internal = $target === AssignmentService::TARGET_INTERNAL;
         $names = $this->assignmentService->suppliers(array_values(array_filter([$previousSupplierId, $supplierId])));
         $this->log($position->getOrdoOrderId(), 'assigned', $reason, [
