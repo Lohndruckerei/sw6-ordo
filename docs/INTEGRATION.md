@@ -166,6 +166,28 @@ stimmen Schritt 1 und 2 unten überein (Migration übernimmt einmalig Mensuras `
 - **Umleitung:** Auswahlliste in der Akte = `suppliers` des Materials (ohne Material: Kandidaten aus `SupplierResolver`).
 - `internal` im `PositionTargetProvider` = Feld `internal` des gewählten Lieferanten.
 
+### Umleiten nach der Bestellung: Storno beim Lieferanten (Z4, Bedarf an LieferLotse, offen)
+
+Stand LieferLotse `main` e5e82ac (nur gelesen, 2026-12-02): Es gibt nur den Mail-Typ `ld_supplier_order_cancel` mit
+Standardvorlage („vorbereitet“, README) und die Vorlagenvariable `supplierOrder.reason` (noch nicht befüllt). Einen
+Dienst, der ein Storno baut und sendet, gibt es **nicht**. Ordo baut ihn nicht selbst (nichts doppelt, INTEGRATION
+oben), sondern braucht vom LieferLotse:
+
+| Was | Inhalt |
+|---|---|
+| `SupplierOrderService::cancel(SupplierOrder $supplierOrder, string $reason, Context $ctx, ?string $interfaceId = null): TransportResult` | Storno über die Schnittstelle „Bestellung senden“ des Lieferanten; E-Mail mit Mail-Typ `ld_supplier_order_cancel` (immer Standardvorlage), `supplierOrder.reason` = Grund. Interne Lieferanten → failure wie bei `send`. Andere Übertragungswege (API, FTP): failure mit klarer Meldung „Storno für diesen Weg nicht verfügbar – bitte telefonisch stornieren“, bis es Formate dafür gibt |
+| Vorschau `previewCancel(SupplierOrder, string $reason, Context): array` bzw. `formatFor` für das Storno | Empfänger, Betreff und Text der Storno-Mail ohne Senden – für die Warnung in der Akte und den Shop-Test |
+| Inhalt | `SupplierOrder` wie bei der Bestellung, gebaut mit `SupplierOrderBuilder::build($order, $supplierId, $ctx, $lineItemIds)`; Ordo setzt die ursprüngliche Nummer (`setNumber`, z. B. `10006-COMDATEK-2`) und übergibt nur die stornierten Positionen (Teilstorno) |
+| Ereignis vor dem Senden | wie `SupplierOrderRequestedEvent` mit Veto (z. B. `SupplierOrderCancelRequestedEvent`), damit Tests und Regeln das Senden verhindern können |
+| Ergebnis | `TransportResult` (success/message); Ordo protokolliert es und schaltet die Position nur bei Erfolg zurück |
+
+Ordo-Seite (baut Ordo nach Freigabe): Aktion „Stornieren und umleiten“ in der Akte für Positionen im Status
+„Beim Lieferanten bestellt“ mit gesendeter Lieferantenbestellung; Pflichtgrund, Warnung mit Lieferant und
+Bestellnummer, Vorschau der Mail; nach Erfolg Position per `move_released` zurück auf „Freigegeben“, Zuteilung wie Z3,
+`ordo.position.target_changed`, Protokoll; `ld_ordo_supplier_order` bekommt das Storno (ganz: Status `cancelled`;
+teilweise: Liste der stornierten Positionen). Interne Positionen „In Produktion“ (Opus) sind nicht Teil von Z4.
+Offen beim Benutzer: Teilstorno nur der umgeleiteten Position oder Storno der ganzen Lieferantenbestellung.
+
 ### Ordo Archiv (Q21)
 
 | Was | Inhalt |
