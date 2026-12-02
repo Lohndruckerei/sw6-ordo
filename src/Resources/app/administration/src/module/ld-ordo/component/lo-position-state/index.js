@@ -1,7 +1,7 @@
-import { designState } from '../../constants';
+import { designState, stateLabel } from '../../constants';
 
 /**
- * Positionsstatus als Design-Baustein lo-status; Name aus der Status-Maschine (übersetzt).
+ * Positionsstatus als Design-Baustein lo-status; Name in der Sprache der Administration (stateLabel).
  */
 export default {
     template: `<lo-status v-if="state" :state="kind" :label="label" />`,
@@ -15,7 +15,7 @@ export default {
             return designState(this.state?.technicalName);
         },
         label() {
-            return this.state?.translated?.name || this.state?.name || this.state?.technicalName;
+            return stateLabel(this, this.state);
         },
     },
 };

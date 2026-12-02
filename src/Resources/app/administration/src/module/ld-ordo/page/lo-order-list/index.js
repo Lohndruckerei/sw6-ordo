@@ -1,4 +1,4 @@
-import { BLOCKING, OPEN, FINISHED, designState } from '../../constants';
+import { BLOCKING, OPEN, FINISHED, designState, stateLabel } from '../../constants';
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
 
 const { Mixin } = Shopware;
@@ -184,7 +184,7 @@ export default {
                 if (!state) {
                     return;
                 }
-                groups[state.technicalName] ??= { key: state.technicalName, label: state.translated?.name || state.technicalName, count: 0 };
+                groups[state.technicalName] ??= { key: state.technicalName, label: stateLabel(this, state), count: 0 };
                 groups[state.technicalName].count += 1;
             });
             return Object.values(groups).map((group) => ({ ...group, kind: designState(group.key) }));

@@ -56,7 +56,7 @@
             "errorNote": "The note could not be saved.",
             "info": {
                 "title": "Order file",
-                "text": "Here you see every item with its status. Use “Change status” to move an item on, e.g. from “Artwork check” to “Released”. Only allowed steps are offered. Every change and note is logged with your name."
+                "text": "Here you see every item with its status. Use “Change status” to move an item on, e.g. from “Artwork check” to “Released”. Only allowed steps are offered. Every change and note is logged with your name. The “Target” column shows where an item goes; “Change” redirects it until it is ordered, with a required reason."
             }
         },
         "actions": {
@@ -142,7 +142,7 @@
             "title": "Change assignment",
             "text": "Where does “{position}” go? The change is logged with the reason.",
             "target": "Supplier or production",
-            "targetHelp": "Suggestions come from Mensura (calculation) and LieferLotse (priority). Example: Comdatek for aluminium composite panels.",
+            "targetHelp": "Suggestions come from Mensura (calculation) and LieferLotse (priority); “Internal production” is always possible. Example: Comdatek for aluminium composite panels.",
             "otherSupplier": "Other supplier",
             "otherSupplierHelp": "Any active LieferLotse supplier, even without product assignment. Example: fallback supplier during shortages.",
             "other": "Other supplier …",
@@ -162,7 +162,19 @@
                 "mensura": "Mensura suggestion",
                 "lieferlotse": "LieferLotse priority",
                 "manual": "manual"
-            }
+            },
+            "targetHelpMaterial": "You can choose the suppliers stored in LieferLotse for the material, default first; “Internal production” is always possible. Example: aluminium composite 3 mm – Comdatek (default) or Printer B.",
+            "explain": "The default is the supplier from the Mensura calculation, otherwise the material's default in LieferLotse, otherwise the LieferLotse supplier with the highest priority. If you choose something else, the position counts as “redirected”. Redirecting is only possible until the supplier order is placed.",
+            "standardIs": "Default for this position: {supplier}",
+            "redirectWarning": "You are deviating from the default. The position will be marked as “redirected”; Proba and Opus take over the new target.",
+            "reasonLabel": "Reason for redirecting",
+            "reasonHelp": "Required: why does the position go elsewhere? Shown in the log and in the event to Proba/Opus. Example: Comdatek has a supply shortage until week 49.",
+            "standard": "Default",
+            "materialDefault": "Material default",
+            "redirected": "redirected",
+            "redirectedHelp": "Chosen manually instead of the default ({supplier}).",
+            "noStandard": "no default",
+            "locked": "Ordered or in production – redirecting only by cancelling the supplier order (coming soon)."
         },
         "supplierOrders": {
             "title": "Supplier orders",
@@ -197,6 +209,23 @@
             },
             "internalTitle": "Internal, goes to Opus",
             "internalHint": "These positions are made by internal production; they are not part of any supplier order."
+        },
+        "states": {
+            "new": "New",
+            "awaiting_info": "Awaiting information",
+            "awaiting_artwork": "Artwork missing",
+            "artwork_check": "Artwork check",
+            "artwork_rejected": "Artwork rejected",
+            "awaiting_approval": "Awaiting approval",
+            "awaiting_payment": "Awaiting payment",
+            "released": "Released",
+            "supplier_ordered": "Ordered from supplier",
+            "in_production": "In production",
+            "ready_to_ship": "Ready to ship",
+            "shipped": "Shipped",
+            "delivered": "Delivered",
+            "on_hold": "On hold",
+            "cancelled": "Cancelled"
         }
     },
     "global": {
