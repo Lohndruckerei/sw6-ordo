@@ -194,7 +194,9 @@
                 "sent": "Sent",
                 "failed": "Failed",
                 "cancelled": "Cancelled"
-            }
+            },
+            "internalTitle": "Internal, goes to Opus",
+            "internalHint": "These positions are made by internal production; they are not part of any supplier order."
         }
     },
     "global": {

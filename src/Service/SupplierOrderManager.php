@@ -22,6 +22,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
  * Lieferantenbestellungen (KONZEPT E16/E17): je Bestellung und Lieferant bündeln, über LieferLotse bauen und senden,
  * Inhalt und Ergebnis in ld_ordo_supplier_order speichern, Positionen auf „Beim Lieferanten bestellt“ schalten.
  * Gesendet wird nur, was freigegeben ist (Freigabe-Tor). Ohne LieferLotse ist das Senden nicht verfügbar.
+ * Interne Positionen (Ziel `internal` bzw. Lieferant mit `ld_supplier.internal`, z. B. „INTERN“) gehen an Opus und nie in
+ * eine Lieferantenbestellung (Z2); der LieferLotse würde sie ablehnen. Die Akte zeigt sie getrennt als `internal`.
  */
 class SupplierOrderManager
 {
@@ -52,29 +54,45 @@ class SupplierOrderManager
 
     /**
      * Gruppen je Lieferant für die Akte: offene Positionen, ob alle freigegeben sind, bisherige Lieferantenbestellungen.
+     * Interne Positionen stehen getrennt unter `internal` (gehen an Opus, keine Lieferantenbestellung).
      *
-     * @return array{available: bool, autoSend: bool, groups: list<array<string, mixed>>, orders: list<array<string, mixed>>}
+     * @return array{available: bool, autoSend: bool, groups: list<array<string, mixed>>, internal: list<array<string, mixed>>, orders: list<array<string, mixed>>}
      */
     public function plan(string $ordoOrderId, Context $context): array
     {
         $file = $this->file($ordoOrderId, $context);
+        $open = array_filter(
+            array_values(($file->getPositions() ?? [])->getElements()),
+            static fn (OrdoPositionEntity $p): bool => \in_array($p->getStateMachineState()?->getTechnicalName(), self::OPEN, true),
+        );
+        $suppliers = $this->assignmentService->suppliers(array_values(array_unique(array_filter(array_map(
+            static fn (OrdoPositionEntity $p): ?string => $p->getSupplierId(),
+            $open,
+        )))));
+        $internalIds = self::internalIds($suppliers);
+
         $groups = [];
-        foreach ($file->getPositions() ?? [] as $position) {
+        $internal = [];
+        foreach ($open as $position) {
             $state = $position->getStateMachineState()?->getTechnicalName();
-            if ($position->getTarget() !== AssignmentService::TARGET_SUPPLIER || $position->getSupplierId() === null
-                || !\in_array($state, self::OPEN, true)) {
-                continue;
-            }
-            $groups[$position->getSupplierId()][] = [
+            $row = [
                 'positionId' => $position->getId(),
                 'label' => $position->getOrderLineItem()?->getLabel(),
                 'quantity' => $position->getOrderLineItem()?->getQuantity(),
                 'state' => $state,
                 'released' => $state === PositionState::RELEASED,
             ];
+            $supplierId = $position->getSupplierId() !== null ? strtolower($position->getSupplierId()) : null;
+            if (self::isInternalPosition($position->getTarget(), $supplierId, $internalIds)) {
+                $internal[] = $row + [
+                    'supplierId' => $supplierId,
+                    'supplierName' => $supplierId !== null ? ($suppliers[$supplierId]['name'] ?? null) : null,
+                ];
+            } elseif ($position->getTarget() === AssignmentService::TARGET_SUPPLIER && $supplierId !== null) {
+                $groups[$supplierId][] = $row;
+            }
         }
 
-        $suppliers = $this->assignmentService->suppliers(array_keys($groups));
         $result = [];
         foreach ($groups as $supplierId => $positions) {
             $released = \count(array_filter($positions, static fn (array $p): bool => $p['released']));
@@ -113,6 +131,7 @@ class SupplierOrderManager
             'available' => $this->isAvailable(),
             'autoSend' => (bool) $this->systemConfig->get(self::CONFIG_AUTO_SEND),
             'groups' => $result,
+            'internal' => $internal,
             'orders' => $orders,
         ];
     }
@@ -206,8 +225,9 @@ class SupplierOrderManager
             return;
         }
         $position = $this->orderFileService->position($positionId, $context);
-        if ($position->getTarget() !== AssignmentService::TARGET_SUPPLIER || $position->getSupplierId() === null) {
-            return;
+        if ($position->getTarget() !== AssignmentService::TARGET_SUPPLIER || $position->getSupplierId() === null
+            || $this->assignmentService->isInternal($position->getSupplierId())) {
+            return; // interne Positionen gehen an Opus
         }
         foreach ($this->plan($position->getOrdoOrderId(), $context)['groups'] as $group) {
             if ($group['supplierId'] === $position->getSupplierId() && $group['complete']) {
@@ -230,10 +250,14 @@ class SupplierOrderManager
         if (!$this->isAvailable()) {
             throw new \DomainException('LieferLotse ist nicht installiert oder nicht aktiv – Lieferantenbestellungen sind nicht möglich.');
         }
+        $supplierId = strtolower($supplierId);
+        if ($this->assignmentService->isInternal($supplierId)) {
+            throw new \DomainException('Interne Positionen gehen an die Produktion (Opus), nicht als Lieferantenbestellung.');
+        }
         $file = $this->file($ordoOrderId, $context);
         $open = [];
         foreach ($file->getPositions() ?? [] as $position) {
-            if ($position->getTarget() === AssignmentService::TARGET_SUPPLIER && $position->getSupplierId() === $supplierId
+            if ($position->getTarget() === AssignmentService::TARGET_SUPPLIER && strtolower((string) $position->getSupplierId()) === $supplierId
                 && \in_array($position->getStateMachineState()?->getTechnicalName(), self::OPEN, true)) {
                 $open[$position->getId()] = $position;
             }
@@ -272,6 +296,34 @@ class SupplierOrderManager
         }
 
         return [$supplierOrder, array_values($selected), $partial];
+    }
+
+    /**
+     * Interne Position (Z2): Ziel `internal` oder ein interner Lieferant (auch bei alten Zuteilungen mit Ziel `supplier`).
+     *
+     * @param array<string, true> $internalSupplierIds
+     */
+    public static function isInternalPosition(?string $target, ?string $supplierId, array $internalSupplierIds): bool
+    {
+        return $target === AssignmentService::TARGET_INTERNAL
+            || ($supplierId !== null && isset($internalSupplierIds[strtolower($supplierId)]));
+    }
+
+    /**
+     * @param array<string, array{internal?: bool}> $suppliers AssignmentService::suppliers()
+     *
+     * @return array<string, true>
+     */
+    public static function internalIds(array $suppliers): array
+    {
+        $result = [];
+        foreach ($suppliers as $id => $supplier) {
+            if ($supplier['internal'] ?? false) {
+                $result[strtolower((string) $id)] = true;
+            }
+        }
+
+        return $result;
     }
 
     private function file(string $ordoOrderId, Context $context): OrdoOrderEntity

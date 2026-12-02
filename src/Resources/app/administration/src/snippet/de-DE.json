@@ -194,7 +194,9 @@
                 "sent": "Gesendet",
                 "failed": "Fehlgeschlagen",
                 "cancelled": "Storniert"
-            }
+            },
+            "internalTitle": "Intern, geht an Opus",
+            "internalHint": "Diese Positionen fertigt die interne Produktion; sie kommen in keine Lieferantenbestellung."
         }
     },
     "global": {
