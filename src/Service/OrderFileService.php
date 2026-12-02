@@ -148,7 +148,8 @@ class OrderFileService
     }
 
     /**
-     * Zuteilung von Hand ändern (Ziel und Lieferant), nur bis zur Bestellung beim Lieferanten. Protokolliert alt und neu.
+     * Zuteilung von Hand ändern bzw. umleiten (Ziel und Lieferant, Z3), nur solange die Position nicht `locked` ist
+     * (Status in AssignmentService::CHANGEABLE); der Grund ist Pflicht. Protokolliert alt und neu.
      * Ziel `internal` speichert den internen Lieferanten („INTERN“); ein interner Lieferant als Ziel `supplier` wird zu
      * `internal`.
      */
@@ -156,7 +157,10 @@ class OrderFileService
     {
         $position = $this->position($positionId, $context);
         if (!\in_array($position->getStateMachineState()?->getTechnicalName(), AssignmentService::CHANGEABLE, true)) {
-            throw new \DomainException('Die Position ist bereits bestellt oder in Arbeit. Bitte zuerst über „Weiterleiten“ zurückholen.');
+            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über ein Storno der Lieferantenbestellung.');
+        }
+        if ($reason === null || trim($reason) === '') {
+            throw new \DomainException('Bitte einen Grund für die Umleitung angeben, z. B. „Comdatek hat Lieferengpass bis KW 49“.');
         }
         if ($target !== null && !\in_array($target, AssignmentService::TARGETS, true)) {
             throw new \DomainException('Unbekanntes Ziel.');

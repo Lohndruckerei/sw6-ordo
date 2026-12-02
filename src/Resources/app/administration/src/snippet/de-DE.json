@@ -56,7 +56,7 @@
             "errorNote": "Die Notiz konnte nicht gespeichert werden.",
             "info": {
                 "title": "Auftragsakte",
-                "text": "Hier sehen Sie jede Position mit ihrem Status. Über „Status ändern“ schieben Sie eine Position weiter, z. B. von „In Datenprüfung“ zu „Freigegeben“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit Ihrem Namen im Protokoll."
+                "text": "Hier sehen Sie jede Position mit ihrem Status. Über „Status ändern“ schieben Sie eine Position weiter, z. B. von „In Datenprüfung“ zu „Freigegeben“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit Ihrem Namen im Protokoll. In der Spalte „Ziel“ sehen Sie, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
             }
         },
         "actions": {
@@ -142,7 +142,7 @@
             "title": "Zuteilung ändern",
             "text": "Wohin geht „{position}“? Die Änderung wird mit Grund protokolliert.",
             "target": "Lieferant oder Produktion",
-            "targetHelp": "Vorschläge kommen aus Mensura (Kalkulation) und LieferLotse (Priorität). Beispiel: Comdatek für Alu-Verbundplatten.",
+            "targetHelp": "Vorschläge kommen aus Mensura (Kalkulation) und LieferLotse (Priorität); „Interne Produktion“ ist immer möglich. Beispiel: Comdatek für Alu-Verbundplatten.",
             "otherSupplier": "Anderer Lieferant",
             "otherSupplierHelp": "Jeder aktive Lieferant aus LieferLotse, auch ohne Zuordnung zum Produkt. Beispiel: Ausweichlieferant bei Lieferengpass.",
             "other": "Anderer Lieferant …",
@@ -162,7 +162,19 @@
                 "mensura": "Vorschlag Mensura",
                 "lieferlotse": "LieferLotse-Priorität",
                 "manual": "von Hand"
-            }
+            },
+            "targetHelpMaterial": "Zur Wahl stehen die Lieferanten, die im LieferLotse für das Material hinterlegt sind, der Standard zuerst; „Interne Produktion“ ist immer möglich. Beispiel: Alu-Verbund 3 mm – Comdatek (Standard) oder Druckerei B.",
+            "explain": "Standard ist der Lieferant aus der Mensura-Kalkulation, sonst der Standard des Materials im LieferLotse, sonst der LieferLotse-Lieferant mit der höchsten Priorität. Wählen Sie etwas anderes, gilt die Position als „umgeleitet“. Umleiten geht nur bis zur Bestellung beim Lieferanten.",
+            "standardIs": "Standard für diese Position: {supplier}",
+            "redirectWarning": "Sie weichen vom Standard ab. Die Position wird als „umgeleitet“ gekennzeichnet; Proba und Opus übernehmen das neue Ziel.",
+            "reasonLabel": "Grund der Umleitung",
+            "reasonHelp": "Pflicht: Warum geht die Position woanders hin? Steht im Protokoll und im Ereignis an Proba/Opus. Beispiel: Comdatek hat Lieferengpass bis KW 49.",
+            "standard": "Standard",
+            "materialDefault": "Standard des Materials",
+            "redirected": "umgeleitet",
+            "redirectedHelp": "Von Hand vom Standard ({supplier}) abweichend gewählt.",
+            "noStandard": "kein Standard",
+            "locked": "Bestellt bzw. in Produktion – Umleiten nur noch mit Storno der Lieferantenbestellung (folgt)."
         },
         "supplierOrders": {
             "title": "Lieferantenbestellungen",
@@ -197,6 +209,23 @@
             },
             "internalTitle": "Intern, geht an Opus",
             "internalHint": "Diese Positionen fertigt die interne Produktion; sie kommen in keine Lieferantenbestellung."
+        },
+        "states": {
+            "new": "Neu",
+            "awaiting_info": "Warten auf Infos",
+            "awaiting_artwork": "Daten fehlen",
+            "artwork_check": "In Datenprüfung",
+            "artwork_rejected": "Daten fehlerhaft",
+            "awaiting_approval": "Warten auf Freigabe",
+            "awaiting_payment": "Warten auf Zahlung",
+            "released": "Freigegeben",
+            "supplier_ordered": "Beim Lieferanten bestellt",
+            "in_production": "In Produktion",
+            "ready_to_ship": "Versandbereit",
+            "shipped": "Versendet",
+            "delivered": "Zugestellt",
+            "on_hold": "Angehalten",
+            "cancelled": "Storniert"
         }
     },
     "global": {

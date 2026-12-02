@@ -20,8 +20,8 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 |---|---|---|---|---|
 | `GET /position/{positionId}/transitions` | `ld_ordo_position:read` | – | `{transitions: [{action, to}]}` erlaubte Wechsel im aktuellen Status (`to` = technischer Zielstatus) | Arbeitsplatz, Akte |
 | `POST /position/{positionId}/transition/{action}` | `ld_ordo_position:update` | `{reason?}` (Pflicht bei `hold` und `move_*`) | `{stateId}` | `lo-transition-modal` |
-| `POST /position/{positionId}/assign` | `ld_ordo.editor` | `{target, supplierId?, reason}` | 204 | `lo-assignment-modal` (Akte) |
-| `GET /order/{ordoOrderId}/supplier-candidates` | `ld_ordo_position:read` | – | Kandidaten je Position | Akte |
+| `POST /position/{positionId}/assign` | `ld_ordo.editor` | `{target, supplierId?, reason}` (`reason` Pflicht ab Z3) | 204; 400 mit Text bei gesperrter Position (`locked`, Umleiten nur mit Storno) oder fehlendem Grund | `lo-assignment-modal` (Akte) |
+| `GET /order/{ordoOrderId}/supplier-candidates` | `ld_ordo_position:read` | – | je Position-ID: `target`, `source`, `supplierId`, `supplierName`, `internal`, `redirected`, `locked`, `changeable` (= nicht `locked`), `standardSupplierId`/`-Name` (E20), `suggested` (Mensura), `materialId`, `candidateSource` (`material`/`resolver`/`none`), `purchaseTotal` (nur mit EK-Recht), `candidates[]` `{supplierId, name, number, active, internal, standard, mensura, materialDefault, priority}` – Standard zuerst, dann Lieferanten des Materials bzw. SupplierResolver, INTERN zuletzt (ab Z3) | Akte |
 | `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, `internal` (offene interne Positionen, gehen an Opus, nie in eine Lieferantenbestellung; ab Z2), gespeicherte Bestellungen | Akte |
 | `POST /order/{ordoOrderId}/supplier/{supplierId}/{preview\|send}` | `ld_ordo.editor` | `{positionIds?}` | Vorschau bzw. Ergebnis | Akte |
 | `POST /order/{orderId}/ensure` | `ld_ordo_order:create` | – | `{id}` Akte anlegen, falls sie fehlt | Admin |

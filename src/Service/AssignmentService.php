@@ -37,6 +37,11 @@ class AssignmentService
     /** Fester Lieferant „INTERN“ im LieferLotse (`LdLieferLotse::INTERNAL_SUPPLIER_ID`); entscheidend ist `internal`. */
     public const INTERNAL_SUPPLIER_ID = 'fb8d3cd2c98a7e4dbdbd07537038621a';
 
+    /** Herkunft der Auswahlliste in der Akte (Z3). */
+    public const CANDIDATES_MATERIAL = 'material';
+    public const CANDIDATES_RESOLVER = 'resolver';
+    public const CANDIDATES_NONE = 'none';
+
     /** Zuteilung änderbar bis zur Bestellung beim Lieferanten bzw. zum Produktionsstart. */
     public const CHANGEABLE = [...PositionState::BEFORE_RELEASE, PositionState::RELEASED];
 
@@ -205,7 +210,9 @@ class AssignmentService
     }
 
     /**
-     * Kandidaten je Position für die Auswahl in der Akte: Mensura-Vorschlag und alle LieferLotse-Zuordnungen.
+     * Auswahl je Position für das Umleiten in der Akte (Z3, KONZEPT E20): Standard zuerst, dann die Lieferanten des
+     * Materials (MaterialSupplierProvider; ohne Material bzw. ohne Zuordnung die Kandidaten des SupplierResolver),
+     * „INTERN“ immer wählbar. Dazu Ziel, Quelle, `redirected` und `locked` wie im PositionTargetProvider.
      * EK (Mensura) nur, wenn $withPurchase.
      *
      * @return array<string, array<string, mixed>>
@@ -214,57 +221,128 @@ class AssignmentService
     {
         $positions = $this->positions($ordoOrderId, $context);
         $lineItemIds = array_values($positions->map(static fn (OrdoPositionEntity $p): string => $p->getOrderLineItemId()));
-        $mensura = $this->mensuraSuggestions($lineItemIds);
-
-        $assignments = [];
         $orderId = $positions->first()?->getOrderLineItem()?->getOrderId();
-        if ($this->supplierResolver !== null && $orderId !== null) {
-            $order = $this->loadOrder($orderId, $context);
-            foreach ($order !== null ? $this->supplierResolver->resolveOrder($order, $context) : [] as $lineItemId => $candidates) {
-                foreach ($candidates->getAssignments() as $assignment) {
-                    $assignments[$lineItemId][$assignment->getSupplierId()] = $assignment->getPriority();
-                }
-            }
-        }
+        $mensura = $this->mensuraSuggestions($lineItemIds);
+        $standards = $this->standards($lineItemIds, $orderId, $context);
+        $materialIds = array_values(array_unique(array_filter(array_column($mensura, 'materialId'))));
+        $materials = $materialIds !== [] && $this->materialSupplierProvider !== null && $this->tableExists('ld_supplier_material')
+            ? $this->materialSupplierProvider->forMaterials($materialIds)
+            : [];
 
+        // SupplierResolver nur, wenn eine Position keine Lieferanten über ihr Material hat
+        $needsResolver = false;
+        foreach ($lineItemIds as $lineItemId) {
+            $needsResolver = $needsResolver || ($materials[$mensura[$lineItemId]['materialId'] ?? '']['suppliers'] ?? []) === [];
+        }
+        $resolver = $needsResolver ? $this->resolverCandidates($orderId, $context) : [];
+        $internalId = $this->internalSupplierId();
+
+        $lists = [];
         $supplierIds = [];
         foreach ($positions as $position) {
-            $supplierIds[] = $mensura[$position->getOrderLineItemId()]['supplierId'] ?? null;
+            $lineItemId = $position->getOrderLineItemId();
+            $material = $materials[$mensura[$lineItemId]['materialId'] ?? ''] ?? null;
+            $lists[$lineItemId] = self::candidateList(
+                $standards[$lineItemId]['supplierId'] ?? null,
+                $mensura[$lineItemId]['supplierId'] ?? null,
+                $material['suppliers'] ?? [],
+                $resolver[$lineItemId] ?? [],
+                $internalId,
+            );
+            array_push($supplierIds, ...array_keys($lists[$lineItemId]['candidates']));
             $supplierIds[] = $position->getSupplierId();
-            array_push($supplierIds, ...array_keys($assignments[$position->getOrderLineItemId()] ?? []));
         }
-        $suppliers = $this->suppliers(array_values(array_filter(array_unique($supplierIds))));
+        $suppliers = $this->suppliers(array_values(array_unique(array_filter($supplierIds))));
 
         $result = [];
         foreach ($positions as $position) {
             $lineItemId = $position->getOrderLineItemId();
-            $suggested = $mensura[$lineItemId]['supplierId'] ?? null;
-            $ids = array_unique(array_filter([$suggested, ...array_keys($assignments[$lineItemId] ?? [])]));
             $list = [];
-            foreach ($ids as $supplierId) {
+            foreach ($lists[$lineItemId]['candidates'] as $supplierId => $meta) {
                 $list[] = [
                     'supplierId' => $supplierId,
                     'name' => $suppliers[$supplierId]['name'] ?? null,
                     'number' => $suppliers[$supplierId]['number'] ?? null,
                     'active' => $suppliers[$supplierId]['active'] ?? false,
-                    'priority' => $assignments[$lineItemId][$supplierId] ?? null,
-                    'mensura' => $supplierId === $suggested,
-                ];
+                    'internal' => ($suppliers[$supplierId]['internal'] ?? false) || $supplierId === $internalId,
+                ] + $meta;
             }
-            $current = $position->getSupplierId();
+            $current = $position->getSupplierId() !== null ? strtolower($position->getSupplierId()) : null;
+            $state = $position->getStateMachineState()?->getTechnicalName();
+            $standard = $standards[$lineItemId]['supplierId'] ?? null;
+            $described = PositionTargetProvider::describe(
+                $position->getTarget(), $current, null, $current !== null && ($suppliers[$current]['internal'] ?? false),
+                $position->getAssignmentSource(), $state, $standard,
+            );
             $result[$position->getId()] = [
                 'target' => $position->getTarget(),
                 'source' => $position->getAssignmentSource(),
                 'supplierId' => $current,
                 'supplierName' => $current !== null ? ($suppliers[$current]['name'] ?? null) : null,
-                'changeable' => \in_array($position->getStateMachineState()?->getTechnicalName(), self::CHANGEABLE, true),
-                'suggested' => $suggested,
+                'internal' => $described['internal'] ?? false,
+                'redirected' => $described['redirected'] ?? false,
+                'locked' => !\in_array($state, self::CHANGEABLE, true),
+                'changeable' => \in_array($state, self::CHANGEABLE, true),
+                'standardSupplierId' => $standard,
+                'standardSupplierName' => $standard !== null ? ($suppliers[$standard]['name'] ?? null) : null,
+                'suggested' => $mensura[$lineItemId]['supplierId'] ?? null,
+                'materialId' => $mensura[$lineItemId]['materialId'] ?? null,
+                'candidateSource' => $lists[$lineItemId]['source'],
                 'purchaseTotal' => $withPurchase ? ($mensura[$lineItemId]['purchaseTotal'] ?? null) : null,
                 'candidates' => $list,
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Reihenfolge der Auswahl als reine Regel: Standard (E20) zuerst, dann Mensura-Vorschlag, dann die Lieferanten des
+     * Materials (Standard des Materials zuerst, dann Priorität) bzw. ohne sie die SupplierResolver-Kandidaten, zuletzt
+     * der interne Lieferant. Doppelte fallen weg.
+     *
+     * @param list<array{id: string, isDefault?: bool, priority?: int}> $materialSuppliers
+     * @param array<string, int|null> $resolverCandidates Lieferant => Priorität, schon sortiert
+     *
+     * @return array{source: string, candidates: array<string, array{standard: bool, mensura: bool, materialDefault: bool, priority: ?int}>}
+     */
+    public static function candidateList(?string $standardId, ?string $mensuraId, array $materialSuppliers, array $resolverCandidates, ?string $internalId): array
+    {
+        $source = $materialSuppliers !== [] ? self::CANDIDATES_MATERIAL : ($resolverCandidates !== [] ? self::CANDIDATES_RESOLVER : self::CANDIDATES_NONE);
+        $rows = [];
+        $add = static function (?string $id, ?int $priority = null, bool $materialDefault = false) use (&$rows): void {
+            if (!\is_string($id) || $id === '') {
+                return;
+            }
+            $id = strtolower($id);
+            $rows[$id] ??= ['priority' => null, 'materialDefault' => false];
+            $rows[$id]['priority'] ??= $priority;
+            $rows[$id]['materialDefault'] = $rows[$id]['materialDefault'] || $materialDefault;
+        };
+        $add($standardId);
+        $add($mensuraId);
+        if ($materialSuppliers !== []) {
+            foreach ($materialSuppliers as $row) {
+                $add($row['id'] ?? null, isset($row['priority']) ? (int) $row['priority'] : null, (bool) ($row['isDefault'] ?? false));
+            }
+        } else {
+            foreach ($resolverCandidates as $id => $priority) {
+                $add((string) $id, $priority !== null ? (int) $priority : null);
+            }
+        }
+        $add($internalId);
+
+        $candidates = [];
+        foreach ($rows as $id => $row) {
+            $candidates[$id] = [
+                'standard' => $standardId !== null && $id === strtolower($standardId),
+                'mensura' => $mensuraId !== null && $id === strtolower($mensuraId),
+                'materialDefault' => $row['materialDefault'],
+                'priority' => $row['priority'],
+            ];
+        }
+
+        return ['source' => $source, 'candidates' => $candidates];
     }
 
     /**
@@ -367,6 +445,25 @@ class AssignmentService
             $preferred = $candidates->getPreferred();
             if ($preferred !== null) {
                 $result[$lineItemId] = $preferred->getSupplierId();
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, array<string, int|null>> Bestellpositions-ID => Lieferant => Priorität (sortiert)
+     */
+    private function resolverCandidates(?string $orderId, Context $context): array
+    {
+        if ($this->supplierResolver === null || $orderId === null) {
+            return [];
+        }
+        $order = $this->loadOrder($orderId, $context);
+        $result = [];
+        foreach ($order !== null ? $this->supplierResolver->resolveOrder($order, $context) : [] as $lineItemId => $candidates) {
+            foreach ($candidates->getAssignments() as $assignment) {
+                $result[$lineItemId][strtolower($assignment->getSupplierId())] = $assignment->getPriority();
             }
         }
 

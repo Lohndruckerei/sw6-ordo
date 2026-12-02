@@ -1,17 +1,22 @@
 const { Mixin } = Shopware;
 
 /**
- * Zuteilung einer Position ändern (KONZEPT E18): Lieferant aus den Vorschlägen (Mensura, LieferLotse),
- * ein anderer Lieferant oder interne Produktion. Wird mit Grund protokolliert.
+ * Position umleiten (KONZEPT E18/E20, Z3): Auswahl = Lieferanten des Materials (Standard zuerst), ohne Material die
+ * LieferLotse-Kandidaten; „INTERN“ (interne Produktion) ist immer wählbar. Nur solange die Position nicht gesperrt ist
+ * (bestellt bzw. in Produktion); der Grund ist Pflicht und landet im Protokoll.
  */
 export default {
     template: `
 <sw-modal :title="$tc('ld-ordo.assignment.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-ordo.assignment.text', { position: position.orderLineItem?.label || '' }) }}</p>
+    <mt-banner variant="info" icon="regular-info-circle">
+        {{ $tc('ld-ordo.assignment.explain') }}
+        <template v-if="assignment.standardSupplierName"><br>{{ $tc('ld-ordo.assignment.standardIs', { supplier: assignment.standardSupplierName }) }}</template>
+    </mt-banner>
     <mt-select
         v-model="choice"
         :label="$tc('ld-ordo.assignment.target')"
-        :help-text="$tc('ld-ordo.assignment.targetHelp')"
+        :help-text="$tc(assignment.candidateSource === 'material' ? 'ld-ordo.assignment.targetHelpMaterial' : 'ld-ordo.assignment.targetHelp')"
         :options="options"
         required
     />
@@ -24,11 +29,13 @@ export default {
         :help-text="$tc('ld-ordo.assignment.otherSupplierHelp')"
         required
     />
+    <mt-banner v-if="isRedirect" variant="attention">{{ $tc('ld-ordo.assignment.redirectWarning') }}</mt-banner>
     <mt-textarea
         v-model="reason"
-        :label="$tc('ld-ordo.detail.reasonLabel')"
-        :help-text="$tc('ld-ordo.detail.reasonHelp')"
+        :label="$tc('ld-ordo.assignment.reasonLabel')"
+        :help-text="$tc('ld-ordo.assignment.reasonHelp')"
         :placeholder="$tc('ld-ordo.assignment.reasonPlaceholder')"
+        required
     />
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
@@ -56,12 +63,19 @@ export default {
         hasLieferLotse() {
             return Shopware.EntityDefinition.has('ld_supplier');
         },
+        hasInternalCandidate() {
+            return (this.assignment.candidates || []).some((candidate) => candidate.internal);
+        },
         options() {
             const options = (this.assignment.candidates || []).map((candidate) => ({
                 value: `supplier:${candidate.supplierId}`,
                 label: [
-                    candidate.name || candidate.supplierId,
+                    candidate.internal
+                        ? `${this.$tc('ld-ordo.assignment.internal')} (${candidate.name || 'INTERN'})`
+                        : (candidate.name || candidate.supplierId),
+                    candidate.standard ? this.$tc('ld-ordo.assignment.standard') : null,
                     candidate.mensura ? this.$tc('ld-ordo.assignment.suggestedMensura') : null,
+                    candidate.materialDefault && !candidate.standard ? this.$tc('ld-ordo.assignment.materialDefault') : null,
                     candidate.priority ? this.$tc('ld-ordo.assignment.priority', { priority: candidate.priority }) : null,
                     candidate.active ? null : this.$tc('ld-ordo.assignment.inactive'),
                 ].filter(Boolean).join(' · '),
@@ -70,11 +84,27 @@ export default {
             if (this.assignment.supplierId && !options.some((option) => option.value === `supplier:${this.assignment.supplierId}`)) {
                 options.unshift({ value: `supplier:${this.assignment.supplierId}`, label: this.assignment.supplierName || this.assignment.supplierId });
             }
-            if (this.hasLieferLotse) {
+            // ohne Material: jeder aktive Lieferant wählbar; mit Material nur dessen Lieferanten (E20)
+            if (this.hasLieferLotse && this.assignment.candidateSource !== 'material') {
                 options.push({ value: 'other', label: this.$tc('ld-ordo.assignment.other') });
             }
-            options.push({ value: 'internal', label: this.$tc('ld-ordo.assignment.internal') });
+            if (!this.hasInternalCandidate) {
+                options.push({ value: 'internal', label: this.$tc('ld-ordo.assignment.internal') });
+            }
             return options;
+        },
+        chosenSupplierId() {
+            if (this.choice === 'other') {
+                return this.otherSupplierId;
+            }
+            return this.choice?.startsWith('supplier:') ? this.choice.slice('supplier:'.length) : null;
+        },
+        isRedirect() {
+            const standard = this.assignment.standardSupplierId;
+            if (!standard || !this.choice) {
+                return false;
+            }
+            return this.choice === 'internal' ? !this.hasInternalCandidate : this.chosenSupplierId !== standard;
         },
         payload() {
             if (this.choice === 'internal') {
@@ -86,7 +116,7 @@ export default {
             return this.choice ? { target: 'supplier', supplierId: this.choice.slice('supplier:'.length) } : null;
         },
         canSubmit() {
-            return !this.isSaving && this.payload !== null;
+            return !this.isSaving && this.payload !== null && this.reason.trim() !== '';
         },
     },
 

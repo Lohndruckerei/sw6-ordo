@@ -115,7 +115,7 @@ der Standard nach E20 (gibt es keinen Standard, gilt jede Wahl von Hand als umge
 Positionen mit festgelegtem Ziel (fehlende = offen). Ereignis-Nutzdaten zusätzlich `target`, `previousTarget`,
 `source`; `reason` = `automatic` bei der Zuteilung, sonst Grund des Mitarbeiters bzw. `manual`; `actor` = Benutzername
 bzw. `system`. Ausgelöst nur bei tatsächlicher Änderung (Protokoll schreibt jede Zuteilung), mit Namen dispatcht
-(lose hören: `ordo.position.target_changed`, Werte in `getValues()['target']`). Offen: Z3 (Umleiten in der Akte mit Liste des Materials), Z4 (Umleiten nach der Bestellung mit
+(lose hören: `ordo.position.target_changed`, Werte in `getValues()['target']`). Offen: Z4 (Umleiten nach der Bestellung mit
 Storno).
 
 **In Ordo umgesetzt (Z2, 2026-12-02):** Interne Positionen (Ziel `internal` oder Lieferant mit `ld_supplier.internal`,
@@ -123,6 +123,13 @@ auch alte Zuteilungen mit Ziel `supplier`) kommen in keine Lieferantenbestellung
 für sie keine Gruppe, sondern listet sie unter `internal` (Akte: „Intern, geht an Opus“), `preview`/`send` lehnen einen
 internen Lieferanten vorab ab (der LieferLotse bekommt nichts, also kein failure mehr), `autoSend` übergeht sie. Ohne
 LieferLotse gilt nur das Ziel `internal` als intern, sonst alles wie bisher.
+
+**In Ordo umgesetzt (Z3, 2026-12-02):** Umleiten in der Akte (`lo-assignment-modal`), solange die Position nicht
+`locked` ist; der Server prüft das ebenfalls (`POST /position/{id}/assign`), der Grund ist Pflicht. Auswahl
+(`GET /order/{id}/supplier-candidates`, `AssignmentService::candidateList()`): Standard nach E20 zuerst, dann die
+`suppliers` des Materials aus dem `MaterialSupplierProvider`; ohne Material oder ohne Zuordnung die Kandidaten des
+`SupplierResolver` (dann auch „Anderer Lieferant“); „INTERN“ immer. Die Akte kennzeichnet umgeleitete Positionen
+(Chip „umgeleitet“) und zeigt bei gesperrten Positionen den Hinweis auf das Storno (Z4).
 
 ### Ziel je Position: `PositionTargetProvider` (Q19)
 

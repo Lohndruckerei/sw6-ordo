@@ -33,3 +33,17 @@ export const AREAS = {
 export const COMPLETE = { artwork_check: 'release', released: 'start_production', in_production: 'ready', ready_to_ship: 'ship' };
 
 export const MOVE_PREFIX = 'move_';
+
+/**
+ * Name eines Positionsstatus in der Sprache der Administration. `translated.name` der Status-Maschine folgt der
+ * Inhaltssprache (Standardsprache des Shops, oft Englisch), nicht der Sprache der Oberfläche – daher zuerst das
+ * Snippet `ld-ordo.states.<technicalName>` (gleich PHP PositionState::STATES), sonst der Name der Status-Maschine.
+ */
+export function stateLabel(vm, state) {
+    const technicalName = typeof state === 'string' ? state : state?.technicalName;
+    const key = `ld-ordo.states.${technicalName}`;
+    if (technicalName && vm.$te(key)) {
+        return vm.$tc(key);
+    }
+    return (typeof state === 'object' && (state?.translated?.name || state?.name)) || technicalName || '';
+}

@@ -1,4 +1,4 @@
-import { MOVE_PREFIX } from '../../constants';
+import { MOVE_PREFIX, stateLabel } from '../../constants';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -49,6 +49,12 @@ export default {
                             <template v-if="assignments[position.id]">
                                 <lo-status v-if="!assignments[position.id].target" state="warn" :label="$tc('ld-ordo.assignment.open')" />
                                 <strong v-else>{{ targetLabel(assignments[position.id]) }}</strong>
+                                <lo-chip
+                                    v-if="assignments[position.id].redirected"
+                                    color="c3"
+                                    :label="$tc('ld-ordo.assignment.redirected')"
+                                    :title="$tc('ld-ordo.assignment.redirectedHelp', { supplier: assignments[position.id].standardSupplierName || $tc('ld-ordo.assignment.noStandard') })"
+                                />
                                 <div class="lo-muted">
                                     {{ sourceLabel(assignments[position.id]) }}
                                     <template v-if="assignments[position.id].purchaseTotal !== null && assignments[position.id].purchaseTotal !== undefined">
@@ -63,6 +69,9 @@ export default {
                                 >
                                     {{ $tc('ld-ordo.assignment.change') }}
                                 </mt-button>
+                                <div v-else-if="assignments[position.id].locked && assignments[position.id].target" class="lo-muted">
+                                    {{ $tc('ld-ordo.assignment.locked') }}
+                                </div>
                             </template>
                         </td>
                         <td class="lo-order-detail__action">
@@ -226,7 +235,7 @@ export default {
             const criteria = new Criteria(1, 50);
             criteria.addFilter(Criteria.equals('stateMachine.technicalName', 'ld_ordo_position.state'));
             const states = await this.repositoryFactory.create('state_machine_state').search(criteria);
-            this.states = Object.fromEntries(states.map((state) => [state.technicalName, state.translated?.name || state.technicalName]));
+            this.states = Object.fromEntries(states.map((state) => [state.technicalName, stateLabel(this, state)]));
         },
 
         stateName(technicalName) {
