@@ -22,7 +22,7 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | `POST /position/{positionId}/transition/{action}` | `ld_ordo_position:update` | `{reason?}` (Pflicht bei `hold` und `move_*`) | `{stateId}` | `lo-transition-modal` |
 | `POST /position/{positionId}/assign` | `ld_ordo.editor` | `{target, supplierId?, reason}` | 204 | `lo-assignment-modal` (Akte) |
 | `GET /order/{ordoOrderId}/supplier-candidates` | `ld_ordo_position:read` | – | Kandidaten je Position | Akte |
-| `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, gespeicherte Bestellungen | Akte |
+| `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, `internal` (offene interne Positionen, gehen an Opus, nie in eine Lieferantenbestellung; ab Z2), gespeicherte Bestellungen | Akte |
 | `POST /order/{ordoOrderId}/supplier/{supplierId}/{preview\|send}` | `ld_ordo.editor` | `{positionIds?}` | Vorschau bzw. Ergebnis | Akte |
 | `POST /order/{orderId}/ensure` | `ld_ordo_order:create` | – | `{id}` Akte anlegen, falls sie fehlt | Admin |
 | `POST /order/{ordoOrderId}/note` | `ld_ordo_event:create` | `{text}` | 204 | Akte |

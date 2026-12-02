@@ -46,7 +46,21 @@ export default {
                 </li>
             </ul>
         </div>
-        <p v-if="!plan.groups.length" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
+        <div v-if="plan.internal && plan.internal.length" class="lo-supplier-orders__group lo-supplier-orders__internal">
+            <div class="lo-supplier-orders__head">
+                <div>
+                    <strong>{{ $tc('ld-ordo.supplierOrders.internalTitle') }}</strong>
+                    <span class="lo-muted"> · {{ $tc('ld-ordo.supplierOrders.internalHint') }}</span>
+                </div>
+            </div>
+            <ul class="lo-supplier-orders__positions">
+                <li v-for="position in plan.internal" :key="position.positionId">
+                    <lo-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
+                    {{ position.quantity }} × {{ position.label }}
+                </li>
+            </ul>
+        </div>
+        <p v-if="!plan.groups.length && !(plan.internal && plan.internal.length)" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
 
         <table v-if="plan.orders.length" class="lo-order-detail__positions lo-supplier-orders__sent">
             <thead>
