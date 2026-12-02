@@ -87,11 +87,51 @@ class OrdoController extends AbstractController
             return new JsonResponse(null, Response::HTTP_NOT_FOUND);
         }
         $purchase = OrdoAcl::canSeePurchase($context);
+        $positions = $this->assignmentService->candidates($ordoOrderId, $purchase, $context);
+        foreach ($this->supplierOrderManager->cancelInfo($ordoOrderId, $context) as $positionId => $info) {
+            if (isset($positions[$positionId])) {
+                $positions[$positionId] += $info;
+            }
+        }
 
         return new JsonResponse([
             'purchase' => $purchase,
-            'positions' => $this->assignmentService->candidates($ordoOrderId, $purchase, $context),
+            'cancelAvailable' => $this->supplierOrderManager->isCancelAvailable(),
+            'positions' => $positions,
         ]);
+    }
+
+    #[Route(
+        path: '/api/_action/ld-ordo/position/{positionId}/cancel-redirect/{mode}',
+        name: 'api.action.ld-ordo.position.cancel-redirect',
+        requirements: ['mode' => 'preview|send'],
+        defaults: ['_acl' => ['ld_ordo.editor']],
+        methods: ['POST'],
+    )]
+    public function cancelRedirect(string $positionId, string $mode, Request $request, Context $context): Response
+    {
+        if (!Uuid::isValid($positionId)) {
+            return new JsonResponse(null, Response::HTTP_NOT_FOUND);
+        }
+        $reason = $request->request->get('reason');
+        $reason = \is_string($reason) ? mb_substr($reason, 0, self::MAX_REASON) : null;
+        try {
+            if ($mode === 'preview') {
+                return new JsonResponse($this->supplierOrderManager->cancelPreview($positionId, $reason, $context));
+            }
+            $target = $request->request->get('target');
+            $supplierId = $request->request->get('supplierId');
+
+            return new JsonResponse($this->supplierOrderManager->cancelAndRedirect(
+                $positionId,
+                \is_string($target) && $target !== '' ? $target : null,
+                \is_string($supplierId) && Uuid::isValid($supplierId) ? $supplierId : null,
+                $reason,
+                $context,
+            ));
+        } catch (\DomainException $e) {
+            return $this->error($e->getMessage());
+        }
     }
 
     #[Route(

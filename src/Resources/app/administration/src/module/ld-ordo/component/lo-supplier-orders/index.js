@@ -76,7 +76,7 @@ export default {
                 <tr v-for="order in plan.orders" :key="order.id">
                     <td>
                         <strong>{{ order.number }}</strong>
-                        <div class="lo-muted">{{ order.supplierName }} · {{ $tc('ld-ordo.supplierOrders.positions', order.positions, { count: order.positions }) }}<template v-if="order.partial"> · {{ $tc('ld-ordo.supplierOrders.partial') }}</template></div>
+                        <div class="lo-muted">{{ order.supplierName }} · {{ $tc('ld-ordo.supplierOrders.positions', order.positions, { count: order.positions }) }}<template v-if="order.partial"> · {{ $tc('ld-ordo.supplierOrders.partial') }}</template><template v-if="order.cancelledPositions && order.status !== 'cancelled'"> · {{ $tc('ld-ordo.supplierOrders.cancelledPositions', order.cancelledPositions, { count: order.cancelledPositions }) }}</template></div>
                     </td>
                     <td>
                         <lo-status :state="order.status === 'sent' ? 'ok' : 'err'" :label="$tc('ld-ordo.supplierOrders.status.' + order.status)" />

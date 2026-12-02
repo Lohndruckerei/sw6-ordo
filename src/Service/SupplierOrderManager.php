@@ -10,6 +10,7 @@ use Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService;
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderEntity;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection;
+use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderEntity;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition as SupplierOrderDefinition;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -28,6 +29,12 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 class SupplierOrderManager
 {
     public const CONFIG_AUTO_SEND = 'LdOrdo.config.autoSendSupplierOrders';
+
+    /** = OrdoSupplierOrderDefinition::STATUS_SENT (hier als Wert, damit die reinen Regeln ohne Shopware testbar sind). */
+    private const ORDER_SENT = 'sent';
+
+    /** Rückweg nach dem Storno (Weiterleiten auf „Freigegeben“, PositionState::MOVE_TARGETS). */
+    public const ACTION_BACK = PositionState::MOVE_PREFIX . PositionState::RELEASED;
 
     /** Offen für eine Lieferantenbestellung: zugeteilt und noch nicht bestellt bzw. in Arbeit. */
     private const OPEN = [...PositionState::BEFORE_RELEASE, PositionState::RELEASED];
@@ -119,6 +126,8 @@ class SupplierOrderManager
                 'transport' => $order->getTransport(),
                 'resultMessage' => $order->getResultMessage(),
                 'positions' => \count($order->getLineItemIds()),
+                'cancelledPositions' => \count($order->getCancelledLineItemIds()),
+                'cancellations' => $order->getCancellations(),
                 'sentAt' => $order->getSentAt()?->format(\DATE_ATOM),
                 'createdAt' => $order->getCreatedAt()?->format(\DATE_ATOM),
                 'userName' => $order->getUserName(),
@@ -238,6 +247,214 @@ class SupplierOrderManager
                 }
             }
         }
+    }
+
+    /**
+     * Storno beim Lieferanten möglich? Braucht `SupplierOrderService::cancel()` und `previewCancel()` aus dem
+     * LieferLotse (INTEGRATION.md, Z4); bis es sie gibt, bietet die Akte „Storno nicht verfügbar“.
+     */
+    public function isCancelAvailable(): bool
+    {
+        return $this->isAvailable() && method_exists($this->sender, 'cancel') && method_exists($this->sender, 'previewCancel');
+    }
+
+    /**
+     * Darf diese Position über „Stornieren und umleiten“ umgeleitet werden? Nur „Beim Lieferanten bestellt“ mit einer
+     * gesendeten Lieferantenbestellung, in der sie noch nicht storniert ist. Interne Positionen in Produktion nicht (Opus).
+     *
+     * @param list<string> $cancelledLineItemIds
+     */
+    public static function isCancelable(?string $state, ?string $supplierOrderStatus, string $lineItemId, array $cancelledLineItemIds): bool
+    {
+        return $state === PositionState::SUPPLIER_ORDERED
+            && $supplierOrderStatus === self::ORDER_SENT
+            && !\in_array(strtolower($lineItemId), array_map('strtolower', $cancelledLineItemIds), true);
+    }
+
+    /**
+     * Ergebnis eines Teilstornos (Benutzer 2026-12-02, A): alle bisher stornierten Positionen und ob damit die ganze
+     * Bestellung storniert ist (dann Status `cancelled`).
+     *
+     * @param list<string> $orderLineItemIds
+     * @param list<string> $alreadyCancelled
+     * @param list<string> $cancelNow
+     *
+     * @return array{cancelled: list<string>, complete: bool}
+     */
+    public static function cancelOutcome(array $orderLineItemIds, array $alreadyCancelled, array $cancelNow): array
+    {
+        $all = array_values(array_unique(array_map('strtolower', $orderLineItemIds)));
+        $cancelled = array_values(array_intersect($all, array_unique(array_map('strtolower', [...$alreadyCancelled, ...$cancelNow]))));
+
+        return ['cancelled' => $cancelled, 'complete' => $all !== [] && \count($cancelled) === \count($all)];
+    }
+
+    /**
+     * Je Position der Akte: kann sie über „Stornieren und umleiten“ umgeleitet werden, und bei welcher Bestellung.
+     *
+     * @return array<string, array{cancelable: bool, supplierOrderId: ?string, supplierOrderNumber: ?string, supplierOrderSupplier: ?string}>
+     */
+    public function cancelInfo(string $ordoOrderId, Context $context): array
+    {
+        $file = $this->file($ordoOrderId, $context);
+        $orders = $file->getSupplierOrders() ?? new OrdoSupplierOrderCollection();
+        $result = [];
+        foreach ($file->getPositions() ?? [] as $position) {
+            $order = $position->getSupplierOrderId() !== null ? $orders->get($position->getSupplierOrderId()) : null;
+            $result[$position->getId()] = [
+                'cancelable' => $order !== null && self::isCancelable(
+                    $position->getStateMachineState()?->getTechnicalName(),
+                    $order->getStatus(),
+                    $position->getOrderLineItemId(),
+                    $order->getCancelledLineItemIds(),
+                ),
+                'supplierOrderId' => $order?->getId(),
+                'supplierOrderNumber' => $order?->getNumber(),
+                'supplierOrderSupplier' => $order?->getSupplierName(),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Angaben für die Warnung vor dem Storno: Lieferant, Bestellnummer, Positionen; mit LieferLotse-Vorschau
+     * (`previewCancel`) auch Empfänger, Betreff und Text der Storno-Mail.
+     *
+     * @return array<string, mixed>
+     */
+    public function cancelPreview(string $positionId, ?string $reason, Context $context): array
+    {
+        [$position, $supplierOrder] = $this->cancelTarget($positionId, $context);
+        $result = [
+            'available' => $this->isCancelAvailable(),
+            'supplierOrderId' => $supplierOrder->getId(),
+            'number' => $supplierOrder->getNumber(),
+            'supplierId' => $supplierOrder->getSupplierId(),
+            'supplierName' => $supplierOrder->getSupplierName(),
+            'positions' => \count($supplierOrder->getLineItemIds()),
+            'remaining' => \count($supplierOrder->getLineItemIds()) - \count($supplierOrder->getCancelledLineItemIds()),
+            'complete' => self::cancelOutcome($supplierOrder->getLineItemIds(), $supplierOrder->getCancelledLineItemIds(), [$position->getOrderLineItemId()])['complete'],
+            'mail' => null,
+        ];
+        if ($result['available'] && $reason !== null && trim($reason) !== '') {
+            $preview = $this->sender->previewCancel($this->cancelOrder($position, $supplierOrder, $context), trim($reason), $context);
+            $result['mail'] = \is_array($preview) ? $preview : null;
+        }
+
+        return $result;
+    }
+
+    /**
+     * „Stornieren und umleiten“ (Z4): storniert die Position beim Lieferanten (Teilstorno; letzte Position → ganze
+     * Bestellung `cancelled`), holt sie auf „Freigegeben“ zurück und teilt sie neu zu wie in Z3 (Ereignis
+     * `ordo.position.target_changed`). Alles protokolliert. Schlägt das Storno fehl, bleibt die Position unverändert.
+     *
+     * @return array{success: bool, message: string, number: string, complete: bool}
+     */
+    public function cancelAndRedirect(string $positionId, ?string $target, ?string $supplierId, ?string $reason, Context $context): array
+    {
+        $reason = OrderFileService::requireReason($reason);
+        [$position, $supplierOrder] = $this->cancelTarget($positionId, $context);
+        [$target, $supplierId] = $this->orderFileService->normalizeAssignment($target, $supplierId);
+        if ($target === null) {
+            throw new \DomainException('Bitte das neue Ziel wählen – einen anderen Lieferanten oder die interne Produktion.');
+        }
+        if ($supplierId !== null && $supplierId === strtolower($supplierOrder->getSupplierId())) {
+            throw new \DomainException(\sprintf('Die Position ist schon bei %s bestellt. Bitte einen anderen Lieferanten wählen.', $supplierOrder->getSupplierName() ?? 'diesem Lieferanten'));
+        }
+        if (!$this->isCancelAvailable()) {
+            throw new \DomainException('Storno nicht verfügbar: Der LieferLotse kann Bestellungen noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ zurückholen.');
+        }
+
+        $result = $this->sender->cancel($this->cancelOrder($position, $supplierOrder, $context), $reason, $context);
+        $success = (bool) ($result->success ?? false);
+        $message = (string) ($result->message ?? '');
+        $outcome = self::cancelOutcome($supplierOrder->getLineItemIds(), $supplierOrder->getCancelledLineItemIds(), [$position->getOrderLineItemId()]);
+
+        $this->orderFileService->log($position->getOrdoOrderId(), $success ? 'supplier_order_cancelled' : 'supplier_order_cancel_failed', $reason, [
+            'number' => $supplierOrder->getNumber(),
+            'supplier' => $supplierOrder->getSupplierName(),
+            'complete' => $outcome['complete'],
+            'result' => $message,
+        ], $context, $position->getId());
+        if (!$success) {
+            return ['success' => false, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => false];
+        }
+
+        $cancellations = $supplierOrder->getCancellations();
+        $cancellations[] = [
+            'lineItemIds' => [$position->getOrderLineItemId()],
+            'reason' => $reason,
+            'userName' => $this->userName($context),
+            'cancelledAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
+            'message' => $message,
+        ];
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($supplierOrder, $cancellations, $outcome, $position): void {
+            $this->supplierOrderRepository->update([[
+                'id' => $supplierOrder->getId(),
+                'cancellations' => $cancellations,
+                'status' => $outcome['complete'] ? SupplierOrderDefinition::STATUS_CANCELLED : $supplierOrder->getStatus(),
+            ]], $c);
+            $this->positionRepository->update([['id' => $position->getId(), 'supplierOrderId' => null]], $c);
+        });
+
+        // erst neu zuteilen, dann zurückholen: „Freigegeben“ löst sonst das automatische Senden an den alten Lieferanten aus
+        $this->orderFileService->applyAssignment($position, $target, $supplierId, $reason, $context);
+        try {
+            $this->orderFileService->transition($position->getId(), self::ACTION_BACK, \sprintf('Storniert bei %s (%s): %s',
+                $supplierOrder->getSupplierName() ?? '', $supplierOrder->getNumber(), $reason), $context);
+        } catch (\Throwable $e) {
+            // Storno ist raus und protokolliert; Rückholen bitte von Hand (Status ändern → Weiterleiten)
+            $this->orderFileService->log($position->getOrdoOrderId(), 'supplier_order_cancel_failed', $e->getMessage(), [
+                'number' => $supplierOrder->getNumber(),
+                'supplier' => $supplierOrder->getSupplierName(),
+                'step' => 'transition',
+            ], $context, $position->getId());
+
+            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Freigegeben“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete']];
+        }
+
+        return ['success' => true, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete']];
+    }
+
+    /**
+     * @return array{0: OrdoPositionEntity, 1: OrdoSupplierOrderEntity}
+     */
+    private function cancelTarget(string $positionId, Context $context): array
+    {
+        $position = $this->orderFileService->position($positionId, $context);
+        $supplierOrderId = $position->getSupplierOrderId();
+        $supplierOrder = $supplierOrderId !== null
+            ? $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->supplierOrderRepository->search(new Criteria([$supplierOrderId]), $c)->first())
+            : null;
+        if ($supplierOrder === null || !self::isCancelable(
+            $position->getStateMachineState()?->getTechnicalName(),
+            $supplierOrder->getStatus(),
+            $position->getOrderLineItemId(),
+            $supplierOrder->getCancelledLineItemIds(),
+        )) {
+            throw new \DomainException('Stornieren und umleiten geht nur bei Positionen „Beim Lieferanten bestellt“ mit gesendeter Lieferantenbestellung.');
+        }
+
+        return [$position, $supplierOrder];
+    }
+
+    /**
+     * Storno-Inhalt: wie die Bestellung gebaut, nur mit dieser Position und der ursprünglichen Nummer.
+     */
+    private function cancelOrder(OrdoPositionEntity $position, OrdoSupplierOrderEntity $supplierOrder, Context $context): SupplierOrder
+    {
+        $file = $this->file($position->getOrdoOrderId(), $context);
+        $order = $this->builder->loadOrder($file->getOrderId(), $context);
+        try {
+            $cancel = $this->builder->build($order, $supplierOrder->getSupplierId(), $context, [$position->getOrderLineItemId()]);
+        } catch (\InvalidArgumentException $e) {
+            throw new \DomainException('LieferLotse konnte das Storno nicht bauen: ' . $e->getMessage(), 0, $e);
+        }
+        $cancel->setNumber($supplierOrder->getNumber());
+
+        return $cancel;
     }
 
     /**

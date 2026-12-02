@@ -4,12 +4,26 @@ const { Mixin } = Shopware;
  * Position umleiten (KONZEPT E18/E20, Z3): Auswahl = Lieferanten des Materials (Standard zuerst), ohne Material die
  * LieferLotse-Kandidaten; „INTERN“ (interne Produktion) ist immer wählbar. Nur solange die Position nicht gesperrt ist
  * (bestellt bzw. in Produktion); der Grund ist Pflicht und landet im Protokoll.
+ *
+ * Mit `cancel` (Z4): „Stornieren und umleiten“ für eine beim Lieferanten bestellte Position. Deutliche Warnung mit
+ * Lieferant und Bestellnummer, Vorschau der Storno-Mail (LieferLotse `previewCancel`), dann Storno, Rückholen auf
+ * „Freigegeben“ und neue Zuteilung. Ohne Storno-Dienst im LieferLotse: Hinweis „Storno nicht verfügbar“.
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-ordo.assignment.title')" variant="small" @modal-close="$emit('close')">
-    <p>{{ $tc('ld-ordo.assignment.text', { position: position.orderLineItem?.label || '' }) }}</p>
-    <mt-banner variant="info" icon="regular-info-circle">
+<sw-modal :title="$tc(cancel ? 'ld-ordo.cancel.title' : 'ld-ordo.assignment.title')" variant="small" @modal-close="$emit('close')">
+    <p>{{ $tc(cancel ? 'ld-ordo.cancel.text' : 'ld-ordo.assignment.text', { position: position.orderLineItem?.label || '' }) }}</p>
+    <template v-if="cancel">
+        <sw-skeleton v-if="!cancelInfo" />
+        <template v-else>
+            <mt-banner v-if="!cancelInfo.available" variant="attention">{{ $tc('ld-ordo.cancel.unavailable') }}</mt-banner>
+            <mt-banner variant="critical" :title="$tc('ld-ordo.cancel.warningTitle')">
+                {{ $tc('ld-ordo.cancel.warning', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}
+                {{ cancelInfo.complete ? $tc('ld-ordo.cancel.complete') : $tc('ld-ordo.cancel.partial', { count: cancelInfo.remaining - 1 }) }}
+            </mt-banner>
+        </template>
+    </template>
+    <mt-banner v-else variant="info" icon="regular-info-circle">
         {{ $tc('ld-ordo.assignment.explain') }}
         <template v-if="assignment.standardSupplierName"><br>{{ $tc('ld-ordo.assignment.standardIs', { supplier: assignment.standardSupplierName }) }}</template>
     </mt-banner>
@@ -37,9 +51,22 @@ export default {
         :placeholder="$tc('ld-ordo.assignment.reasonPlaceholder')"
         required
     />
+    <div v-if="cancel && cancelInfo?.available" class="lo-assignment-modal__preview">
+        <mt-button variant="secondary" size="small" :disabled="!reason.trim() || isPreviewing" @click="loadPreview">
+            {{ $tc('ld-ordo.cancel.preview') }}
+        </mt-button>
+        <dl v-if="mail" class="lo-order-detail__facts">
+            <dt>{{ $tc('ld-ordo.cancel.recipient') }}</dt><dd>{{ mailRecipients }}</dd>
+            <dt>{{ $tc('ld-ordo.cancel.subject') }}</dt><dd>{{ mail.subject || '–' }}</dd>
+        </dl>
+        <pre v-if="mail && mailText" class="lo-order-detail__message">{{ mailText }}</pre>
+    </div>
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="!canSubmit" @click="submit">{{ $tc('ld-ordo.assignment.save') }}</mt-button>
+        <mt-button v-if="cancel" variant="critical" size="small" :disabled="!canSubmit || !cancelInfo?.available" @click="submitCancel">
+            {{ $tc('ld-ordo.cancel.submit') }}
+        </mt-button>
+        <mt-button v-else variant="primary" size="small" :disabled="!canSubmit" @click="submit">{{ $tc('ld-ordo.assignment.save') }}</mt-button>
     </template>
 </sw-modal>`,
 
@@ -50,10 +77,25 @@ export default {
     props: {
         position: { type: Object, required: true },
         assignment: { type: Object, required: true },
+        cancel: { type: Boolean, required: false, default: false },
     },
 
     data() {
-        return { choice: this.currentChoice(), otherSupplierId: null, reason: '', isSaving: false };
+        return {
+            choice: this.cancel ? null : this.currentChoice(),
+            otherSupplierId: null,
+            reason: '',
+            isSaving: false,
+            cancelInfo: null,
+            mail: null,
+            isPreviewing: false,
+        };
+    },
+
+    async created() {
+        if (this.cancel) {
+            this.cancelInfo = await this.loadCancelInfo();
+        }
     },
 
     computed: {
@@ -92,7 +134,9 @@ export default {
             if (!this.hasInternalCandidate) {
                 options.push({ value: 'internal', label: this.$tc('ld-ordo.assignment.internal') });
             }
-            return options;
+            // Stornieren und umleiten: der Lieferant der Bestellung ist keine Wahl
+            const ordered = this.cancelInfo?.supplierId || this.assignment.supplierId;
+            return this.cancel ? options.filter((option) => option.value !== `supplier:${ordered}`) : options;
         },
         chosenSupplierId() {
             if (this.choice === 'other') {
@@ -119,6 +163,25 @@ export default {
         canSubmit() {
             return !this.isSaving && this.payload !== null && this.reason.trim() !== '';
         },
+        mailRecipients() {
+            const recipients = this.mail?.recipients ?? this.mail?.recipient ?? this.mail?.to;
+            if (Array.isArray(recipients)) {
+                return recipients.join(', ');
+            }
+            if (recipients && typeof recipients === 'object') {
+                return Object.keys(recipients).join(', ');
+            }
+            return recipients || '–';
+        },
+        mailText() {
+            return this.mail?.text ?? this.mail?.body ?? this.mail?.plain ?? '';
+        },
+        api() {
+            return {
+                httpClient: Shopware.Application.getContainer('init').httpClient,
+                headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+            };
+        },
     },
 
     methods: {
@@ -138,6 +201,52 @@ export default {
                 return internal ? `supplier:${internal.supplierId}` : 'internal';
             }
             return null;
+        },
+
+        async loadCancelInfo(reason = '') {
+            const { httpClient, headers } = this.api;
+            try {
+                const { data } = await httpClient.post(`/_action/ld-ordo/position/${this.position.id}/cancel-redirect/preview`, { reason }, { headers });
+                return data;
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.cancel.error') });
+                if (!reason) {
+                    this.$emit('close');
+                }
+                return null;
+            }
+        },
+
+        async loadPreview() {
+            this.isPreviewing = true;
+            const data = await this.loadCancelInfo(this.reason.trim());
+            this.isPreviewing = false;
+            if (data) {
+                this.cancelInfo = data;
+                this.mail = data.mail || null;
+            }
+        },
+
+        async submitCancel() {
+            const { httpClient, headers } = this.api;
+            this.isSaving = true;
+            try {
+                const { data } = await httpClient.post(
+                    `/_action/ld-ordo/position/${this.position.id}/cancel-redirect/send`,
+                    { ...this.payload, reason: this.reason },
+                    { headers },
+                );
+                if (data.success) {
+                    this.createNotificationSuccess({ message: this.$tc('ld-ordo.cancel.done', { number: data.number, message: data.message || '' }) });
+                    this.$emit('done');
+                } else {
+                    this.createNotificationError({ message: this.$tc('ld-ordo.cancel.failed', { number: data.number, message: data.message || '' }) });
+                }
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.cancel.error') });
+            } finally {
+                this.isSaving = false;
+            }
         },
 
         async submit() {

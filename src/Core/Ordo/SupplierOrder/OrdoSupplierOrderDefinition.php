@@ -24,7 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 
 /**
  * Gespeicherte Lieferantenbestellung (KONZEPT 9, E16/E17). LieferLotse baut und sendet, Ordo speichert Inhalt und Ergebnis.
- * Status: sent, failed, cancelled. Lieferant nur per ID (lose Kopplung), Name/Nummer als Schnappschuss.
+ * Status: sent, failed, cancelled (ganz storniert); Teilstornos in `cancellations` (Z4). Lieferant nur per ID (lose Kopplung), Name/Nummer als Schnappschuss.
  */
 class OrdoSupplierOrderDefinition extends EntityDefinition
 {
@@ -71,6 +71,7 @@ class OrdoSupplierOrderDefinition extends EntityDefinition
             new LongTextField('result_message', 'resultMessage'),
             new ListField('line_item_ids', 'lineItemIds', IdField::class),
             new JsonField('payload', 'payload'),
+            new JsonField('cancellations', 'cancellations'),
             new DateTimeField('sent_at', 'sentAt'),
             new StringField('user_name', 'userName'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),

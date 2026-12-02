@@ -186,7 +186,23 @@ Ordo-Seite (baut Ordo nach Freigabe): Aktion „Stornieren und umleiten“ in de
 Bestellnummer, Vorschau der Mail; nach Erfolg Position per `move_released` zurück auf „Freigegeben“, Zuteilung wie Z3,
 `ordo.position.target_changed`, Protokoll; `ld_ordo_supplier_order` bekommt das Storno (ganz: Status `cancelled`;
 teilweise: Liste der stornierten Positionen). Interne Positionen „In Produktion“ (Opus) sind nicht Teil von Z4.
-Offen beim Benutzer: Teilstorno nur der umgeleiteten Position oder Storno der ganzen Lieferantenbestellung.
+Entschieden (Benutzer 2026-12-02, A): **Teilstorno** nur der umgeleiteten Position; ist sie die letzte nicht
+stornierte Position der Bestellung, ist die ganze Bestellung `cancelled`.
+
+Erwartete Rückgabe von `previewCancel`: Array mit `recipients` (Liste oder Adresse => Name), `subject`, `text`; Ordo
+zeigt diese Felder (Rückfall `recipient`/`to`, `body`/`plain`). `cancel` liefert ein `TransportResult` (`success`,
+`message`).
+
+**In Ordo umgesetzt (Z4 vorab, 2026-12-02):** Aktion „Stornieren und umleiten“ in der Akte für Positionen „Beim
+Lieferanten bestellt“ mit gesendeter, für sie noch nicht stornierter Lieferantenbestellung
+(`SupplierOrderManager::isCancelable`); Pflichtgrund, Warnung mit Lieferant und Bestellnummer (Teil- oder Gesamtstorno),
+Vorschau der Storno-Mail. Ablauf `cancelAndRedirect`: Ziel prüfen (nicht derselbe Lieferant) → `cancel()` → bei
+Erfolg `ld_ordo_supplier_order.cancellations` ergänzen (Migration 1795000300; letzte Position → Status `cancelled`),
+Bezug der Position lösen, **erst** neu zuteilen wie Z3 (Protokoll, `ordo.position.target_changed`), **dann**
+`move_released` auf „Freigegeben“ (sonst sendete „automatisch senden“ an den alten Lieferanten; an den neuen
+sendet es wie gewohnt). Bei Fehlschlag bleibt die Position unverändert (Protokoll `supplier_order_cancel_failed`).
+Ob der LieferLotse stornieren kann, prüft Ordo zur Laufzeit (`method_exists` auf `cancel`/`previewCancel`); bis dahin
+zeigt die Akte „Storno nicht verfügbar“ mit dem Weg von Hand (Weiterleiten → Ändern). Ohne LieferLotse wie bisher.
 
 ### Ordo Archiv (Q21)
 

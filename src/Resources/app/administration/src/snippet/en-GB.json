@@ -82,7 +82,9 @@
             "note": "Note",
             "assigned": "“{position}” assigned: {target} ({source})",
             "supplier_order_sent": "Supplier order {number} sent to {supplier}",
-            "supplier_order_failed": "Supplier order {number} to {supplier} failed"
+            "supplier_order_failed": "Supplier order {number} to {supplier} failed",
+            "supplier_order_cancelled": "Cancellation sent to {supplier} ({number})",
+            "supplier_order_cancel_failed": "Cancellation to {supplier} failed ({number})"
         },
         "transition": {
             "forward": "Forward",
@@ -174,7 +176,7 @@
             "redirected": "redirected",
             "redirectedHelp": "Chosen manually instead of the default ({supplier}).",
             "noStandard": "no default",
-            "locked": "Ordered or in production – redirecting only by cancelling the supplier order (coming soon)."
+            "locked": "In production or already on its way – redirecting is no longer possible."
         },
         "supplierOrders": {
             "title": "Supplier orders",
@@ -208,7 +210,8 @@
                 "cancelled": "Cancelled"
             },
             "internalTitle": "Internal, goes to Opus",
-            "internalHint": "These positions are made by internal production; they are not part of any supplier order."
+            "internalHint": "These positions are made by internal production; they are not part of any supplier order.",
+            "cancelledPositions": "{count} item cancelled | {count} items cancelled"
         },
         "states": {
             "new": "New",
@@ -226,6 +229,24 @@
             "delivered": "Delivered",
             "on_hold": "On hold",
             "cancelled": "Cancelled"
+        },
+        "cancel": {
+            "title": "Cancel and redirect",
+            "text": "“{position}” has already been ordered from the supplier. It will be cancelled there and go to the new target.",
+            "warningTitle": "Attention: email to the supplier",
+            "warning": "On submit, a cancellation email goes to {supplier} for order {number} immediately.",
+            "partial": "Only this item is cancelled; the other {count} stay ordered.",
+            "complete": "This is the last open item – the whole order will be cancelled.",
+            "unavailable": "Cancellation not available: LieferLotse cannot cancel orders yet. Please cancel with the supplier yourself and bring the item back to “Released” via “Change status → Forward”; then use “Change”.",
+            "preview": "Preview cancellation email",
+            "recipient": "Recipient",
+            "subject": "Subject",
+            "submit": "Cancel and redirect",
+            "button": "Cancel and redirect",
+            "buttonHelp": "Cancels the item in order {number} with the supplier and redirects it.",
+            "done": "Cancellation for {number} sent, item redirected. {message}",
+            "failed": "Cancellation for {number} failed, item unchanged: {message}",
+            "error": "Cancel and redirect did not work."
         }
     },
     "global": {
