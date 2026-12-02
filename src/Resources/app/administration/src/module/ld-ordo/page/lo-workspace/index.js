@@ -1,4 +1,5 @@
 import { AREAS, COMPLETE, designState } from '../../constants';
+import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
