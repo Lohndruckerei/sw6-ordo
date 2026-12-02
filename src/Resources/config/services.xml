@@ -55,6 +55,18 @@
             <argument type="service" id="ld_ordo_position.repository"/>
             <argument type="service" id="order.repository"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\SupplierResolver" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
+        </service>
+
+        <!-- Ziel je Position für Proba und Opus (INTEGRATION.md „Proba Stufe 5“), lose per on-invalid="null" einbinden -->
+        <service id="Lohndruckerei\Ordo\Service\PositionTargetProvider" public="true">
+            <argument type="service" id="ld_ordo_position.repository"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\AssignmentService"/>
+        </service>
+
+        <!-- Flow Builder: Ereignisse ordo.* -->
+        <service id="Lohndruckerei\Ordo\Subscriber\FlowEventCollectorSubscriber">
+            <argument type="service" id="Shopware\Core\Framework\Event\BusinessEventCollector"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\OrderPlacedSubscriber"/>

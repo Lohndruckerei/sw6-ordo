@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderCollection;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
+use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
@@ -31,6 +32,10 @@ class OrderFileService
 {
     /** Positionsarten, die einen Workflow bekommen (keine Rabatte, Gutscheine, Container). */
     public const LINE_ITEM_TYPES = [LineItem::PRODUCT_LINE_ITEM_TYPE, LineItem::CUSTOM_LINE_ITEM_TYPE];
+
+    /** Grund im Ereignis `ordo.position.target_changed` ohne eigenen Text. */
+    public const REASON_AUTOMATIC = 'automatic';
+    public const REASON_MANUAL = 'manual';
 
     /**
      * @param EntityRepository<OrderCollection> $orderRepository
@@ -118,22 +123,34 @@ class OrderFileService
     }
 
     /**
-     * Automatische Zuteilung offener Positionen (E18) mit Protokoll.
+     * Automatische Zuteilung offener Positionen (E18/E20) mit Protokoll und Ereignis `ordo.position.target_changed`.
      */
     public function assign(string $ordoOrderId, Context $context): void
     {
-        foreach ($this->assignmentService->assignOpen($ordoOrderId, $context) as $assigned) {
+        $assigned = $this->assignmentService->assignOpen($ordoOrderId, $context);
+        if ($assigned === []) {
+            return;
+        }
+        $orderId = $this->orderIdOf($ordoOrderId, $context);
+        foreach ($assigned as $row) {
             $this->log($ordoOrderId, 'assigned', null, [
-                'target' => AssignmentService::TARGET_SUPPLIER,
-                'supplierId' => $assigned['supplierId'],
-                'supplier' => $assigned['supplier'],
-                'source' => $assigned['source'],
-            ], $context, $assigned['positionId']);
+                'target' => $row['target'],
+                'supplierId' => $row['supplierId'],
+                'supplier' => $row['supplier'],
+                'internal' => $row['internal'],
+                'source' => $row['source'],
+            ], $context, $row['positionId']);
+            if ($orderId !== null) {
+                $this->dispatchTargetChanged($row['lineItemId'], $orderId, null, null, $row['target'], $row['supplierId'],
+                    $row['internal'], $row['source'], self::REASON_AUTOMATIC, $context);
+            }
         }
     }
 
     /**
      * Zuteilung von Hand ändern (Ziel und Lieferant), nur bis zur Bestellung beim Lieferanten. Protokolliert alt und neu.
+     * Ziel `internal` speichert den internen Lieferanten („INTERN“); ein interner Lieferant als Ziel `supplier` wird zu
+     * `internal`.
      */
     public function setAssignment(string $positionId, ?string $target, ?string $supplierId, ?string $reason, Context $context): void
     {
@@ -144,10 +161,17 @@ class OrderFileService
         if ($target !== null && !\in_array($target, AssignmentService::TARGETS, true)) {
             throw new \DomainException('Unbekanntes Ziel.');
         }
-        if ($target !== AssignmentService::TARGET_SUPPLIER) {
+        $supplierId = $supplierId !== null ? strtolower($supplierId) : null;
+        if ($target === null) {
             $supplierId = null;
+        } elseif ($target === AssignmentService::TARGET_INTERNAL) {
+            if ($supplierId === null || !$this->assignmentService->isInternal($supplierId)) {
+                $supplierId = $this->assignmentService->internalSupplierId();
+            }
         } elseif ($supplierId === null || !$this->assignmentService->supplierExists($supplierId)) {
             throw new \DomainException('Bitte einen Lieferanten auswählen, z. B. den Vorschlag aus Mensura.');
+        } elseif ($this->assignmentService->isInternal($supplierId)) {
+            $target = AssignmentService::TARGET_INTERNAL;
         }
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($positionId, $target, $supplierId): void {
@@ -159,15 +183,26 @@ class OrderFileService
             ]], $context);
         });
 
-        $names = $this->assignmentService->suppliers(array_values(array_filter([$position->getSupplierId(), $supplierId])));
-        $this->log($position->getOrdoOrderId(), 'assigned', $reason !== null && trim($reason) !== '' ? trim($reason) : null, [
+        $previousSupplierId = $position->getSupplierId() !== null ? strtolower($position->getSupplierId()) : null;
+        $reason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
+        $internal = $target === AssignmentService::TARGET_INTERNAL;
+        $names = $this->assignmentService->suppliers(array_values(array_filter([$previousSupplierId, $supplierId])));
+        $this->log($position->getOrdoOrderId(), 'assigned', $reason, [
             'target' => $target,
             'supplierId' => $supplierId,
             'supplier' => $supplierId !== null ? ($names[$supplierId]['name'] ?? null) : null,
+            'internal' => $internal,
             'previousTarget' => $position->getTarget(),
-            'previousSupplier' => $position->getSupplierId() !== null ? ($names[$position->getSupplierId()]['name'] ?? null) : null,
+            'previousSupplierId' => $previousSupplierId,
+            'previousSupplier' => $previousSupplierId !== null ? ($names[$previousSupplierId]['name'] ?? null) : null,
             'source' => AssignmentService::SOURCE_MANUAL,
         ], $context, $positionId);
+
+        $orderId = $this->orderIdOf($position->getOrdoOrderId(), $context);
+        if ($orderId !== null && ($previousSupplierId !== $supplierId || $position->getTarget() !== $target)) {
+            $this->dispatchTargetChanged($position->getOrderLineItemId(), $orderId, $position->getTarget(), $previousSupplierId,
+                $target, $supplierId, $internal, AssignmentService::SOURCE_MANUAL, $reason ?? self::REASON_MANUAL, $context);
+        }
     }
 
     /**
@@ -257,6 +292,40 @@ class OrderFileService
         }
 
         return $position;
+    }
+
+    private function orderIdOf(string $ordoOrderId, Context $context): ?string
+    {
+        $order = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->ordoOrderRepository->search(new Criteria([$ordoOrderId]), $c)->first());
+
+        return $order?->getOrderId();
+    }
+
+    private function dispatchTargetChanged(
+        string $lineItemId,
+        string $orderId,
+        ?string $previousTarget,
+        ?string $previousSupplierId,
+        ?string $target,
+        ?string $supplierId,
+        bool $internal,
+        string $source,
+        string $reason,
+        Context $context,
+    ): void {
+        $event = new PositionTargetChangedEvent([
+            'lineItemId' => $lineItemId,
+            'orderId' => $orderId,
+            'previousSupplierId' => $previousSupplierId,
+            'supplierId' => $supplierId,
+            'internal' => $internal,
+            'reason' => $reason,
+            'actor' => $this->user($context)['name'] ?? 'system',
+            'target' => $target,
+            'previousTarget' => $previousTarget,
+            'source' => $source,
+        ], $context);
+        $this->dispatcher->dispatch($event, $event->getName());
     }
 
     /**
