@@ -237,7 +237,7 @@
             "warning": "On submit, a cancellation email goes to {supplier} for order {number} immediately.",
             "partial": "Only this item is cancelled; the other {count} stay ordered.",
             "complete": "This is the last open item – the whole order will be cancelled.",
-            "unavailable": "Cancellation not available: LieferLotse cannot cancel orders yet. Please cancel with the supplier yourself and bring the item back to “Released” via “Change status → Forward”; then use “Change”.",
+            "unavailable": "Cancellation not available: LieferLotse is missing or cannot cancel yet (from 0.18.0). Please cancel with the supplier yourself and bring the item back to “Released” via “Change status → Forward”; then use “Change”.",
             "preview": "Preview cancellation email",
             "recipient": "Recipient",
             "subject": "Subject",
@@ -247,8 +247,17 @@
             "done": "Cancellation for {number} sent, item redirected. {message}",
             "failed": "Cancellation for {number} failed, item unchanged: {message}",
             "error": "Cancel and redirect did not work.",
-            "manual": "Cancellation not possible via Ordo: {message} Please cancel with the supplier manually (e.g. in the supplier portal), then bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
-            "noAttachments": "The cancellation email is sent without attachments."
+            "noAttachments": "The cancellation email is sent without attachments.",
+            "manualTitle": "Cancellation not possible via Ordo",
+            "manualPortalTitle": "Cancel in the supplier portal",
+            "manualPhoneTitle": "Cancel by phone",
+            "phoneLabel": "Phone:",
+            "phoneMissing": "No phone number is stored for this supplier – please add it in LieferLotse under suppliers.",
+            "portalLink": "Open supplier portal",
+            "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
+            "orderInfo": "Order {number} at {supplier}.",
+            "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
+            "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord"
         }
     },
     "global": {

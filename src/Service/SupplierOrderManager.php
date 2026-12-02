@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Service;
 use Lohndruckerei\LieferLotse\Service\Order\SupplierOrder;
 use Lohndruckerei\LieferLotse\Service\Order\SupplierOrderBuilder;
 use Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService;
+use Lohndruckerei\LieferLotse\Transport\CancelTransportInterface;
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderEntity;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection;
@@ -33,8 +34,24 @@ class SupplierOrderManager
     /** = OrdoSupplierOrderDefinition::STATUS_SENT (hier als Wert, damit die reinen Regeln ohne Shopware testbar sind). */
     private const ORDER_SENT = 'sent';
 
-    /** LieferLotse-Kanal ohne Storno-Mail: dort muss von Hand storniert werden. */
-    private const CHANNEL_PORTAL = 'portal';
+    /** Storno-Wege nach LieferLotse `previewCancel` (cancelChannel): Ordo sendet nur bei `send`. */
+    public const CANCEL_SEND = 'send';
+    public const CANCEL_PORTAL = 'portal';
+    public const CANCEL_PHONE = 'phone';
+    public const CANCEL_BLOCKED = 'blocked';
+
+    /** LieferLotse `manualTask` beim Storno (ab 0.18.0). */
+    private const TASK_PORTAL = 'cancel_order';
+    private const TASK_PHONE = 'cancel_by_phone';
+
+    /** LieferLotse-Weg Lieferantenportal: dort immer von Hand stornieren, auch falls `manualTask` fehlt. */
+    private const CHANNEL_PORTAL = 'portal_manual';
+
+    /**
+     * Platzhalter-Grund für die Vorschau beim Öffnen: LieferLotse prüft den Grund vor dem Weg, ohne Grund wäre der Weg
+     * (Mail, Portal, Telefon) noch unbekannt. Die Mail-Vorschau zeigt Ordo erst mit echtem Grund.
+     */
+    private const PREVIEW_REASON = '(Grund folgt)';
 
     /** Rückweg nach dem Storno (Weiterleiten auf „Freigegeben“, PositionState::MOVE_TARGETS). */
     public const ACTION_BACK = PositionState::MOVE_PREFIX . PositionState::RELEASED;
@@ -253,32 +270,56 @@ class SupplierOrderManager
     }
 
     /**
-     * Storno beim Lieferanten möglich? Braucht `SupplierOrderService::cancel()` und `previewCancel()` aus dem
-     * LieferLotse (INTEGRATION.md, Z4); bis es sie gibt, bietet die Akte „Storno nicht verfügbar“.
+     * Storno beim Lieferanten möglich? Braucht LieferLotse ab 0.18.0 (`SupplierOrderService::cancel()`/`previewCancel()`,
+     * erkennbar an `CancelTransportInterface`, INTEGRATION.md Z4). Ohne LieferLotse oder mit älterem Stand zeigt die Akte
+     * „Storno nicht verfügbar“.
      */
     public function isCancelAvailable(): bool
     {
-        return $this->isAvailable() && method_exists($this->sender, 'cancel') && method_exists($this->sender, 'previewCancel');
+        return $this->isAvailable() && interface_exists(CancelTransportInterface::class);
     }
 
     /**
-     * Antwort von LieferLotse `previewCancel()` einordnen: `{channel, interfaceId, recipients, subject, html, text}` ist eine
-     * Storno-Mail (ohne Anhänge); `{available: false, message}` oder der Kanal `portal` heißt: dort von Hand stornieren
-     * (z. B. im Lieferantenportal) – Ordo schaltet dann nichts um. Alles andere: keine Vorschau.
+     * Antwort von LieferLotse `previewCancel()` (bzw. `details` eines fehlgeschlagenen `cancel()`) einordnen. Maßgeblich
+     * sind `manualTask`/`manualRequired`, nicht `available` oder `channel` allein – beim Portal steht `available: true`
+     * mit `manualTask: cancel_order`:
+     * - `send`: Ordo sendet das Storno über den LieferLotse (E-Mail; `mail` = Vorschau ohne Anhänge)
+     * - `portal` (`cancel_order`): im Lieferantenportal von Hand stornieren (`portalUrl`, `path`, `text`)
+     * - `phone` (`cancel_by_phone`, z. B. FTP/SFTP/API oder ohne Schnittstelle): telefonisch stornieren (`phone`)
+     * - `blocked` (`available: false` ohne Aufgabe, z. B. Lieferant inaktiv, kein Empfänger): nicht möglich
+     * Außer bei `send` schaltet Ordo nichts um.
      *
-     * @return array{manual: bool, message: ?string, mail: ?array<string, mixed>}
+     * @param array<string, mixed> $preview
+     *
+     * @return array{mode: string, manual: bool, message: ?string, mail: ?array<string, mixed>, phone: ?string, portalUrl: ?string, path: ?string, text: ?string}
      */
-    public static function cancelChannel(mixed $preview): array
+    public static function cancelChannel(array $preview): array
     {
-        if (!\is_array($preview)) {
-            return ['manual' => false, 'message' => null, 'mail' => null];
-        }
-        $message = isset($preview['message']) && \is_string($preview['message']) && trim($preview['message']) !== '' ? trim($preview['message']) : null;
-        if (($preview['available'] ?? true) === false || ($preview['channel'] ?? null) === self::CHANNEL_PORTAL) {
-            return ['manual' => true, 'message' => $message ?? 'Bitte im Lieferantenportal stornieren.', 'mail' => null];
-        }
+        $string = static fn (string $key): ?string => isset($preview[$key]) && \is_string($preview[$key]) && trim($preview[$key]) !== '' ? trim($preview[$key]) : null;
+        $task = $string('manualTask');
+        $mode = match (true) {
+            $task === self::TASK_PHONE => self::CANCEL_PHONE,
+            $task === self::TASK_PORTAL, $task === null && $string('channel') === self::CHANNEL_PORTAL => self::CANCEL_PORTAL,
+            $task !== null, ($preview['manualRequired'] ?? false) === true, ($preview['available'] ?? true) === false => self::CANCEL_BLOCKED,
+            default => self::CANCEL_SEND,
+        };
+        $message = $string('message') ?? match ($mode) {
+            self::CANCEL_PHONE => 'Bitte telefonisch stornieren.',
+            self::CANCEL_PORTAL => 'Bitte im Lieferantenportal stornieren.',
+            self::CANCEL_BLOCKED => 'Storno über den LieferLotse nicht möglich.',
+            default => null,
+        };
 
-        return ['manual' => false, 'message' => null, 'mail' => $preview];
+        return [
+            'mode' => $mode,
+            'manual' => $mode !== self::CANCEL_SEND,
+            'message' => $mode === self::CANCEL_SEND ? null : $message,
+            'mail' => $mode === self::CANCEL_SEND ? $preview : null,
+            'phone' => $mode === self::CANCEL_PHONE ? $string('phone') : null,
+            'portalUrl' => $mode === self::CANCEL_PORTAL ? $string('portalUrl') : null,
+            'path' => $mode === self::CANCEL_PORTAL ? $string('path') : null,
+            'text' => $mode === self::CANCEL_PORTAL ? $string('text') : null,
+        ];
     }
 
     /**
@@ -358,23 +399,41 @@ class SupplierOrderManager
             'positions' => \count($supplierOrder->getLineItemIds()),
             'remaining' => \count($supplierOrder->getLineItemIds()) - \count($supplierOrder->getCancelledLineItemIds()),
             'complete' => self::cancelOutcome($supplierOrder->getLineItemIds(), $supplierOrder->getCancelledLineItemIds(), [$position->getOrderLineItemId()])['complete'],
+            'mode' => null,
             'manual' => false,
             'manualMessage' => null,
+            'phone' => null,
+            'portalUrl' => null,
+            'path' => null,
+            'manualText' => null,
+            'interfaceName' => null,
             'mail' => null,
         ];
-        if ($result['available']) {
-            // auch ohne Grund: ob von Hand storniert werden muss (Portal), soll schon beim Öffnen feststehen
-            $channel = self::cancelChannel($this->sender->previewCancel(
-                $this->cancelOrder($position, $supplierOrder, $result['complete'], $context),
-                trim((string) $reason),
-                $context,
-            ));
-            $result['manual'] = $channel['manual'];
-            $result['manualMessage'] = $channel['message'];
-            $result['mail'] = $reason !== null && trim($reason) !== '' ? $channel['mail'] : null;
+        if (!$result['available']) {
+            return $result;
         }
 
-        return $result;
+        // auch ohne Grund: der Weg (Mail, Portal, Telefon) soll schon beim Öffnen feststehen
+        $reason = trim((string) $reason);
+        $preview = $this->sender->previewCancel(
+            $this->cancelOrder($position, $supplierOrder, $result['complete'], $context),
+            $reason !== '' ? $reason : self::PREVIEW_REASON,
+            $context,
+        );
+        $channel = self::cancelChannel($preview);
+
+        return [
+            ...$result,
+            'mode' => $channel['mode'],
+            'manual' => $channel['manual'],
+            'manualMessage' => $channel['message'],
+            'phone' => $channel['phone'],
+            'portalUrl' => $channel['portalUrl'],
+            'path' => $channel['path'],
+            'manualText' => $channel['text'],
+            'interfaceName' => \is_string($preview['interfaceName'] ?? null) ? $preview['interfaceName'] : null,
+            'mail' => $reason !== '' ? $channel['mail'] : null,
+        ];
     }
 
     /**
@@ -382,7 +441,10 @@ class SupplierOrderManager
      * Bestellung `cancelled`), holt sie auf „Freigegeben“ zurück und teilt sie neu zu wie in Z3 (Ereignis
      * `ordo.position.target_changed`). Alles protokolliert. Schlägt das Storno fehl, bleibt die Position unverändert.
      *
-     * @return array{success: bool, message: string, number: string, complete: bool}
+     * Nur ein erfolgreiches `cancel()` (TransportResult `success`) heißt: das Storno ist beim Lieferanten angekommen.
+     * Muss von Hand storniert werden (Portal, Telefon), sendet Ordo nicht und schaltet nichts um.
+     *
+     * @return array{success: bool, message: string, number: string, complete: bool, mode: ?string, phone: ?string, portalUrl: ?string, path: ?string}
      */
     public function cancelAndRedirect(string $positionId, ?string $target, ?string $supplierId, ?string $reason, Context $context): array
     {
@@ -396,31 +458,40 @@ class SupplierOrderManager
             throw new \DomainException(\sprintf('Die Position ist schon bei %s bestellt. Bitte einen anderen Lieferanten wählen.', $supplierOrder->getSupplierName() ?? 'diesem Lieferanten'));
         }
         if (!$this->isCancelAvailable()) {
-            throw new \DomainException('Storno nicht verfügbar: Der LieferLotse kann Bestellungen noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ zurückholen.');
+            throw new \DomainException('Storno nicht verfügbar: Der LieferLotse (ab 0.18.0) fehlt oder kann noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ zurückholen.');
         }
 
         $outcome = self::cancelOutcome($supplierOrder->getLineItemIds(), $supplierOrder->getCancelledLineItemIds(), [$position->getOrderLineItemId()]);
         $cancelOrder = $this->cancelOrder($position, $supplierOrder, $outcome['complete'], $context);
         $channel = self::cancelChannel($this->sender->previewCancel($cancelOrder, $reason, $context));
         if ($channel['manual']) {
-            // z. B. Lieferantenportal: dort von Hand stornieren; Ordo schaltet nichts um
-            throw new \DomainException(\sprintf('Storno bei %s nicht über Ordo möglich: %s',
-                $supplierOrder->getSupplierName() ?? 'diesem Lieferanten', $channel['message']));
+            // Portal oder Telefon: dort von Hand stornieren; Ordo sendet nichts und schaltet nichts um
+            throw new \DomainException(\sprintf('Storno bei %s nicht über Ordo möglich: %s%s',
+                $supplierOrder->getSupplierName() ?? 'diesem Lieferanten',
+                $channel['message'],
+                $channel['phone'] !== null ? ' Telefon: ' . $channel['phone'] : ''));
         }
 
         $result = $this->sender->cancel($cancelOrder, $reason, $context);
-        $success = (bool) ($result->success ?? false);
-        $message = (string) ($result->message ?? '');
+        $failed = $result->success ? null : self::cancelChannel($result->details);
+        $extra = [
+            'mode' => $failed['mode'] ?? self::CANCEL_SEND,
+            'phone' => $failed['phone'] ?? null,
+            'portalUrl' => $failed['portalUrl'] ?? null,
+            'path' => $failed['path'] ?? null,
+        ];
 
-        $this->orderFileService->log($position->getOrdoOrderId(), $success ? 'supplier_order_cancelled' : 'supplier_order_cancel_failed', $reason, [
+        $this->orderFileService->log($position->getOrdoOrderId(), $result->success ? 'supplier_order_cancelled' : 'supplier_order_cancel_failed', $reason, [
             'number' => $supplierOrder->getNumber(),
             'supplier' => $supplierOrder->getSupplierName(),
             'complete' => $outcome['complete'],
-            'result' => $message,
+            'result' => $result->message,
+            ...($failed !== null ? ['manualTask' => $result->details['manualTask'] ?? null, 'phone' => $extra['phone']] : []),
         ], $context, $position->getId());
-        if (!$success) {
-            return ['success' => false, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => false];
+        if (!$result->success) {
+            return ['success' => false, 'message' => $result->message, 'number' => $supplierOrder->getNumber(), 'complete' => false, ...$extra];
         }
+        $message = $result->message;
 
         $cancellations = $supplierOrder->getCancellations();
         $cancellations[] = [
@@ -452,10 +523,10 @@ class SupplierOrderManager
                 'step' => 'transition',
             ], $context, $position->getId());
 
-            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Freigegeben“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete']];
+            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Freigegeben“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
         }
 
-        return ['success' => true, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete']];
+        return ['success' => true, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
     }
 
     /**
@@ -482,7 +553,7 @@ class SupplierOrderManager
 
     /**
      * Storno-Inhalt: wie die Bestellung gebaut, nur mit dieser Position und der ursprünglichen Nummer; bei der letzten
-     * Position als Gesamtstorno markiert (LieferLotse `setCancelComplete`, sobald es die Methode gibt).
+     * offenen Position als Gesamtstorno markiert (`setCancelComplete(true)`, sonst `false` = Teilstorno).
      */
     private function cancelOrder(OrdoPositionEntity $position, OrdoSupplierOrderEntity $supplierOrder, bool $complete, Context $context): SupplierOrder
     {
@@ -494,9 +565,7 @@ class SupplierOrderManager
             throw new \DomainException('LieferLotse konnte das Storno nicht bauen: ' . $e->getMessage(), 0, $e);
         }
         $cancel->setNumber($supplierOrder->getNumber());
-        if (method_exists($cancel, 'setCancelComplete')) {
-            $cancel->setCancelComplete($complete);
-        }
+        $cancel->setCancelComplete($complete);
 
         return $cancel;
     }

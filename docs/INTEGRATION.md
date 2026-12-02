@@ -166,12 +166,12 @@ stimmen Schritt 1 und 2 unten überein (Migration übernimmt einmalig Mensuras `
 - **Umleitung:** Auswahlliste in der Akte = `suppliers` des Materials (ohne Material: Kandidaten aus `SupplierResolver`).
 - `internal` im `PositionTargetProvider` = Feld `internal` des gewählten Lieferanten.
 
-### Umleiten nach der Bestellung: Storno beim Lieferanten (Z4, Bedarf an LieferLotse, offen)
+### Umleiten nach der Bestellung: Storno beim Lieferanten (Z4, LieferLotse 0.18.0)
 
-Stand LieferLotse `main` e5e82ac (nur gelesen, 2026-12-02): Es gibt nur den Mail-Typ `ld_supplier_order_cancel` mit
+Ursprünglicher Bedarf (Stand LieferLotse `main` e5e82ac, 2026-12-02; gebaut in 0.18.0, siehe unten): Es gab nur den Mail-Typ `ld_supplier_order_cancel` mit
 Standardvorlage („vorbereitet“, README) und die Vorlagenvariable `supplierOrder.reason` (noch nicht befüllt). Einen
-Dienst, der ein Storno baut und sendet, gibt es **nicht**. Ordo baut ihn nicht selbst (nichts doppelt, INTEGRATION
-oben), sondern braucht vom LieferLotse:
+Dienst, der ein Storno baut und sendet, gab es **nicht**. Ordo baut ihn nicht selbst (nichts doppelt, INTEGRATION
+oben), sondern brauchte vom LieferLotse:
 
 | Was | Inhalt |
 |---|---|
@@ -189,7 +189,7 @@ teilweise: Liste der stornierten Positionen). Interne Positionen „In Produktio
 Entschieden (Benutzer 2026-12-02, A): **Teilstorno** nur der umgeleiteten Position; ist sie die letzte nicht
 stornierte Position der Bestellung, ist die ganze Bestellung `cancelled`.
 
-Abgestimmt mit LieferLotse (2026-12-02, dort noch nicht freigegeben und nicht gebaut): `previewCancel` liefert
+Abgestimmt mit LieferLotse (2026-12-02, vor dem Bau; **überholt** durch die Anbindung an 0.18.0 unten): `previewCancel` liefert
 `{channel, interfaceId, recipients, subject, html, text}` oder `{available: false, message}`; Ordo zeigt Empfänger,
 Betreff und `text` (Rückfall `recipient`/`to`, `body`/`plain`) und den Hinweis „ohne Anhänge“ (beim Storno gehen keine
 Anhänge mit). `{available: false}` oder Kanal `portal` heißt: von Hand stornieren (z. B. im Lieferantenportal) – Ordo
@@ -207,8 +207,16 @@ Erfolg `ld_ordo_supplier_order.cancellations` ergänzen (Migration 1795000300; l
 Bezug der Position lösen, **erst** neu zuteilen wie Z3 (Protokoll, `ordo.position.target_changed`), **dann**
 `move_released` auf „Freigegeben“ (sonst sendete „automatisch senden“ an den alten Lieferanten; an den neuen
 sendet es wie gewohnt). Bei Fehlschlag bleibt die Position unverändert (Protokoll `supplier_order_cancel_failed`).
-Ob der LieferLotse stornieren kann, prüft Ordo zur Laufzeit (`method_exists` auf `cancel`/`previewCancel`); bis dahin
-zeigt die Akte „Storno nicht verfügbar“ mit dem Weg von Hand (Weiterleiten → Ändern). Ohne LieferLotse wie bisher.
+
+**Angebunden an LieferLotse 0.18.0** (sw6-lieferlotse `main` 4abf729, gelesen 2026-12-02; Ordo Z4 auf `kern/ziel-umleitung`):
+
+| LieferLotse | Ordo |
+|---|---|
+| `SupplierOrderService` (nicht public) | per DI `on-invalid="null"`; Storno verfügbar, wenn LieferLotse da ist und `CancelTransportInterface` existiert (= ab 0.18.0). Sonst Akte „Storno nicht verfügbar“ (Weg von Hand: Weiterleiten → Ändern); kein `method_exists` |
+| `previewCancel(SupplierOrder, string $reason, Context, ?string $interfaceId)` → `available`, `message`, `interfaceId`, `interfaceName`, `channel`; E-Mail zusätzlich `recipients`, `cc`, `senderName`, `subject`, `html`, `text`; Portal `manualTask: cancel_order`, `portalUrl`, `path`, `text`; FTP/SFTP/API bzw. ohne Schnittstelle `available: false`, `manualTask: cancel_by_phone`, `manualRequired`, `phone` | `SupplierOrderManager::cancelChannel` wertet **`manualTask`/`manualRequired`** aus, nicht `available`/`channel` allein (Portal hat `available: true`): `send` (E-Mail, Ordo sendet), `portal` (Link, Ablagepfad, Storno-Text zum Übernehmen), `phone` (Telefonnummer, bzw. Hinweis, sie im LieferLotse zu ergänzen), `blocked` (`available: false` ohne Aufgabe, z. B. inaktiv, kein Empfänger). Außer bei `send` sendet Ordo nichts und schaltet nichts um – auch serverseitig vor `cancel()`. Beim Öffnen fragt Ordo die Vorschau mit Platzhalter-Grund ab (der LieferLotse prüft den Grund vor dem Weg), die Mail zeigt es erst mit echtem Grund |
+| `cancel(...)` → `TransportResult` | nur `success` heißt: Storno beim Lieferanten angekommen → `cancellations`, neu zuteilen, `move_released`. Bei `failure` gibt Ordo `message` und aus `details` `mode`/`phone`/`portalUrl`/`path` zurück und protokolliert sie; die Position bleibt unverändert |
+| `SupplierOrder::setCancelComplete(?bool)` | `true`, wenn die letzte nicht stornierte Position der Lieferantenbestellung storniert wird (Ordo setzt dann Status `cancelled`), sonst `false` (Teilstorno); Nummer per `setNumber` wie bei der Bestellung |
+| `SupplierOrderCancelRequestedEvent` (Veto), Flow `lieferlotse.supplier_order.cancelled`/`.cancel_failed` | Ordo hört nicht darauf; ein Veto kommt als `failure` zurück („Storno abgelehnt: …“) |
 
 ### Ordo Archiv (Q21)
 

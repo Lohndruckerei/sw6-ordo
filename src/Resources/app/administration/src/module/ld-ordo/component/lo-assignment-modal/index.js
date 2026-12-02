@@ -7,8 +7,9 @@ const { Mixin } = Shopware;
  *
  * Mit `cancel` (Z4): „Stornieren und umleiten“ für eine beim Lieferanten bestellte Position. Deutliche Warnung mit
  * Lieferant und Bestellnummer, Vorschau der Storno-Mail (LieferLotse `previewCancel`), dann Storno, Rückholen auf
- * „Freigegeben“ und neue Zuteilung. Ohne Storno-Dienst im LieferLotse: Hinweis „Storno nicht verfügbar“. Muss beim
- * Lieferanten von Hand storniert werden (z. B. Lieferantenportal, `manual`): nur der Hinweis, kein Umschalten.
+ * „Freigegeben“ und neue Zuteilung. Ohne Storno-Dienst im LieferLotse (ab 0.18.0): Hinweis „Storno nicht verfügbar“.
+ * Muss beim Lieferanten von Hand storniert werden (`manual`, `mode` portal/phone/blocked): nur der Hinweis mit Portal-Link
+ * und Storno-Text bzw. Telefonnummer, kein Senden und kein Umschalten.
  */
 export default {
     template: `
@@ -18,8 +19,21 @@ export default {
         <sw-skeleton v-if="!cancelInfo" />
         <template v-else>
             <mt-banner v-if="!cancelInfo.available" variant="attention">{{ $tc('ld-ordo.cancel.unavailable') }}</mt-banner>
-            <mt-banner v-else-if="cancelInfo.manual" variant="attention">{{ $tc('ld-ordo.cancel.manual', { message: cancelInfo.manualMessage || '' }) }}</mt-banner>
-            <mt-banner variant="critical" :title="$tc('ld-ordo.cancel.warningTitle')">
+            <mt-banner v-else-if="cancelInfo.manual" variant="attention" :title="$tc(manualTitle)">
+                {{ cancelInfo.manualMessage }}
+                <template v-if="cancelInfo.mode === 'phone'">
+                    <br>
+                    <template v-if="cancelInfo.phone">{{ $tc('ld-ordo.cancel.phoneLabel') }} <a :href="phoneHref">{{ cancelInfo.phone }}</a></template>
+                    <template v-else>{{ $tc('ld-ordo.cancel.phoneMissing') }}</template>
+                </template>
+                <template v-if="cancelInfo.mode === 'portal' && cancelInfo.portalUrl">
+                    <br><a :href="cancelInfo.portalUrl" target="_blank" rel="noopener">{{ $tc('ld-ordo.cancel.portalLink') }}</a>
+                </template>
+                <br>{{ $tc('ld-ordo.cancel.manualSteps') }}
+            </mt-banner>
+            <p v-if="!cancelPossible">{{ $tc('ld-ordo.cancel.orderInfo', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}</p>
+            <pre v-if="cancelInfo.manual && cancelInfo.manualText" class="lo-order-detail__message">{{ cancelInfo.manualText }}</pre>
+            <mt-banner v-if="cancelPossible" variant="critical" :title="$tc('ld-ordo.cancel.warningTitle')">
                 {{ $tc('ld-ordo.cancel.warning', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}
                 {{ cancelInfo.complete ? $tc('ld-ordo.cancel.complete') : $tc('ld-ordo.cancel.partial', { count: cancelInfo.remaining - 1 }) }}
             </mt-banner>
@@ -49,8 +63,8 @@ export default {
     <mt-textarea
         v-model="reason"
         :label="$tc('ld-ordo.assignment.reasonLabel')"
-        :help-text="$tc('ld-ordo.assignment.reasonHelp')"
-        :placeholder="$tc('ld-ordo.assignment.reasonPlaceholder')"
+        :help-text="$tc(cancel ? 'ld-ordo.cancel.reasonHelp' : 'ld-ordo.assignment.reasonHelp')"
+        :placeholder="$tc(cancel ? 'ld-ordo.cancel.reasonPlaceholder' : 'ld-ordo.assignment.reasonPlaceholder')"
         required
     />
     <div v-if="cancel && cancelPossible" class="lo-assignment-modal__preview">
@@ -166,6 +180,15 @@ export default {
         cancelPossible() {
             return !!this.cancelInfo?.available && !this.cancelInfo?.manual;
         },
+        manualTitle() {
+            return {
+                phone: 'ld-ordo.cancel.manualPhoneTitle',
+                portal: 'ld-ordo.cancel.manualPortalTitle',
+            }[this.cancelInfo?.mode] || 'ld-ordo.cancel.manualTitle';
+        },
+        phoneHref() {
+            return `tel:${String(this.cancelInfo?.phone || '').replace(/[^\d+]/g, '')}`;
+        },
         canSubmit() {
             return !this.isSaving && this.payload !== null && this.reason.trim() !== '';
         },
@@ -246,7 +269,8 @@ export default {
                     this.createNotificationSuccess({ message: this.$tc('ld-ordo.cancel.done', { number: data.number, message: data.message || '' }) });
                     this.$emit('done');
                 } else {
-                    this.createNotificationError({ message: this.$tc('ld-ordo.cancel.failed', { number: data.number, message: data.message || '' }) });
+                    const phone = data.phone ? ` ${this.$tc('ld-ordo.cancel.phoneLabel')} ${data.phone}` : '';
+                    this.createNotificationError({ message: this.$tc('ld-ordo.cancel.failed', { number: data.number, message: (data.message || '') + phone }) });
                 }
             } catch (error) {
                 this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.cancel.error') });

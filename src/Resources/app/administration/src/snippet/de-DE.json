@@ -237,7 +237,7 @@
             "warning": "Beim Absenden geht sofort eine Storno-Mail an {supplier} zur Bestellung {number}.",
             "partial": "Nur diese Position wird storniert; die übrigen {count} bleiben bestellt.",
             "complete": "Es ist die letzte offene Position – damit ist die ganze Bestellung storniert.",
-            "unavailable": "Storno nicht verfügbar: Der LieferLotse kann Bestellungen noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen; danach „Ändern“.",
+            "unavailable": "Storno nicht verfügbar: Der LieferLotse fehlt oder kann noch nicht stornieren (ab 0.18.0). Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen; danach „Ändern“.",
             "preview": "Vorschau der Storno-Mail",
             "recipient": "Empfänger",
             "subject": "Betreff",
@@ -247,8 +247,17 @@
             "done": "Storno zu {number} gesendet, Position umgeleitet. {message}",
             "failed": "Storno zu {number} fehlgeschlagen, Position unverändert: {message}",
             "error": "Stornieren und umleiten ging nicht.",
-            "manual": "Storno nicht über Ordo möglich: {message} Bitte beim Lieferanten von Hand stornieren (z. B. im Lieferantenportal), dann die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
-            "noAttachments": "Die Storno-Mail geht ohne Anhänge raus."
+            "noAttachments": "Die Storno-Mail geht ohne Anhänge raus.",
+            "manualTitle": "Storno nicht über Ordo möglich",
+            "manualPortalTitle": "Im Lieferantenportal stornieren",
+            "manualPhoneTitle": "Telefonisch stornieren",
+            "phoneLabel": "Telefon:",
+            "phoneMissing": "Beim Lieferanten ist keine Telefonnummer hinterlegt – bitte im LieferLotse unter Lieferanten ergänzen.",
+            "portalLink": "Lieferantenportal öffnen",
+            "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
+            "orderInfo": "Bestellung {number} bei {supplier}.",
+            "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
+            "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord"
         }
     },
     "global": {
