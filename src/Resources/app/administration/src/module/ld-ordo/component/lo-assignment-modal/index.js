@@ -7,7 +7,8 @@ const { Mixin } = Shopware;
  *
  * Mit `cancel` (Z4): „Stornieren und umleiten“ für eine beim Lieferanten bestellte Position. Deutliche Warnung mit
  * Lieferant und Bestellnummer, Vorschau der Storno-Mail (LieferLotse `previewCancel`), dann Storno, Rückholen auf
- * „Freigegeben“ und neue Zuteilung. Ohne Storno-Dienst im LieferLotse: Hinweis „Storno nicht verfügbar“.
+ * „Freigegeben“ und neue Zuteilung. Ohne Storno-Dienst im LieferLotse: Hinweis „Storno nicht verfügbar“. Muss beim
+ * Lieferanten von Hand storniert werden (z. B. Lieferantenportal, `manual`): nur der Hinweis, kein Umschalten.
  */
 export default {
     template: `
@@ -17,6 +18,7 @@ export default {
         <sw-skeleton v-if="!cancelInfo" />
         <template v-else>
             <mt-banner v-if="!cancelInfo.available" variant="attention">{{ $tc('ld-ordo.cancel.unavailable') }}</mt-banner>
+            <mt-banner v-else-if="cancelInfo.manual" variant="attention">{{ $tc('ld-ordo.cancel.manual', { message: cancelInfo.manualMessage || '' }) }}</mt-banner>
             <mt-banner variant="critical" :title="$tc('ld-ordo.cancel.warningTitle')">
                 {{ $tc('ld-ordo.cancel.warning', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}
                 {{ cancelInfo.complete ? $tc('ld-ordo.cancel.complete') : $tc('ld-ordo.cancel.partial', { count: cancelInfo.remaining - 1 }) }}
@@ -51,7 +53,7 @@ export default {
         :placeholder="$tc('ld-ordo.assignment.reasonPlaceholder')"
         required
     />
-    <div v-if="cancel && cancelInfo?.available" class="lo-assignment-modal__preview">
+    <div v-if="cancel && cancelPossible" class="lo-assignment-modal__preview">
         <mt-button variant="secondary" size="small" :disabled="!reason.trim() || isPreviewing" @click="loadPreview">
             {{ $tc('ld-ordo.cancel.preview') }}
         </mt-button>
@@ -60,10 +62,11 @@ export default {
             <dt>{{ $tc('ld-ordo.cancel.subject') }}</dt><dd>{{ mail.subject || '–' }}</dd>
         </dl>
         <pre v-if="mail && mailText" class="lo-order-detail__message">{{ mailText }}</pre>
+        <p v-if="mail" class="lo-assignment-modal__hint">{{ $tc('ld-ordo.cancel.noAttachments') }}</p>
     </div>
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button v-if="cancel" variant="critical" size="small" :disabled="!canSubmit || !cancelInfo?.available" @click="submitCancel">
+        <mt-button v-if="cancel" variant="critical" size="small" :disabled="!canSubmit || !cancelPossible" @click="submitCancel">
             {{ $tc('ld-ordo.cancel.submit') }}
         </mt-button>
         <mt-button v-else variant="primary" size="small" :disabled="!canSubmit" @click="submit">{{ $tc('ld-ordo.assignment.save') }}</mt-button>
@@ -159,6 +162,9 @@ export default {
                 return this.otherSupplierId ? { target: 'supplier', supplierId: this.otherSupplierId } : null;
             }
             return this.choice ? { target: 'supplier', supplierId: this.choice.slice('supplier:'.length) } : null;
+        },
+        cancelPossible() {
+            return !!this.cancelInfo?.available && !this.cancelInfo?.manual;
         },
         canSubmit() {
             return !this.isSaving && this.payload !== null && this.reason.trim() !== '';

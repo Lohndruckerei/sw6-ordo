@@ -246,7 +246,9 @@
             "buttonHelp": "Cancels the item in order {number} with the supplier and redirects it.",
             "done": "Cancellation for {number} sent, item redirected. {message}",
             "failed": "Cancellation for {number} failed, item unchanged: {message}",
-            "error": "Cancel and redirect did not work."
+            "error": "Cancel and redirect did not work.",
+            "manual": "Cancellation not possible via Ordo: {message} Please cancel with the supplier manually (e.g. in the supplier portal), then bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
+            "noAttachments": "The cancellation email is sent without attachments."
         }
     },
     "global": {

@@ -246,7 +246,9 @@
             "buttonHelp": "Storniert die Position in Bestellung {number} beim Lieferanten und leitet sie um.",
             "done": "Storno zu {number} gesendet, Position umgeleitet. {message}",
             "failed": "Storno zu {number} fehlgeschlagen, Position unverändert: {message}",
-            "error": "Stornieren und umleiten ging nicht."
+            "error": "Stornieren und umleiten ging nicht.",
+            "manual": "Storno nicht über Ordo möglich: {message} Bitte beim Lieferanten von Hand stornieren (z. B. im Lieferantenportal), dann die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
+            "noAttachments": "Die Storno-Mail geht ohne Anhänge raus."
         }
     },
     "global": {

@@ -189,9 +189,15 @@ teilweise: Liste der stornierten Positionen). Interne Positionen „In Produktio
 Entschieden (Benutzer 2026-12-02, A): **Teilstorno** nur der umgeleiteten Position; ist sie die letzte nicht
 stornierte Position der Bestellung, ist die ganze Bestellung `cancelled`.
 
-Erwartete Rückgabe von `previewCancel`: Array mit `recipients` (Liste oder Adresse => Name), `subject`, `text`; Ordo
-zeigt diese Felder (Rückfall `recipient`/`to`, `body`/`plain`). `cancel` liefert ein `TransportResult` (`success`,
-`message`).
+Abgestimmt mit LieferLotse (2026-12-02, dort noch nicht freigegeben und nicht gebaut): `previewCancel` liefert
+`{channel, interfaceId, recipients, subject, html, text}` oder `{available: false, message}`; Ordo zeigt Empfänger,
+Betreff und `text` (Rückfall `recipient`/`to`, `body`/`plain`) und den Hinweis „ohne Anhänge“ (beim Storno gehen keine
+Anhänge mit). `{available: false}` oder Kanal `portal` heißt: von Hand stornieren (z. B. im Lieferantenportal) – Ordo
+zeigt dann nur den Hinweis mit der Meldung des LieferLotse und schaltet **nicht** um; `cancelAndRedirect` prüft das
+vor dem Senden noch einmal über `previewCancel` (`SupplierOrderManager::cancelChannel`). Bei der letzten Position setzt
+Ordo `SupplierOrder::setCancelComplete(true)` (sonst false; per `method_exists`, bis es die Methode gibt). `cancel`
+liefert ein `TransportResult` (`success`, `message`). Ereignisse des LieferLotse: `SupplierOrderCancelRequestedEvent`
+(Veto) und für den Flow Builder `lieferlotse.order.cancelled` bzw. `.cancel_failed`; Ordo braucht sie nicht selbst.
 
 **In Ordo umgesetzt (Z4 vorab, 2026-12-02):** Aktion „Stornieren und umleiten“ in der Akte für Positionen „Beim
 Lieferanten bestellt“ mit gesendeter, für sie noch nicht stornierter Lieferantenbestellung

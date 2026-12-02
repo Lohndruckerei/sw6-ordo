@@ -77,4 +77,30 @@ class CancelRedirectTest extends TestCase
             static::assertTrue($thrown, var_export($reason, true));
         }
     }
+
+    public function testCancelChannelMail(): void
+    {
+        $mail = ['channel' => 'mail', 'interfaceId' => 'abc', 'recipients' => ['einkauf@lieferant.test' => 'Einkauf'], 'subject' => 'Storno 10006-COMDATEK', 'html' => '<p>Storno</p>', 'text' => 'Storno'];
+        static::assertSame(['manual' => false, 'message' => null, 'mail' => $mail], SupplierOrderManager::cancelChannel($mail));
+    }
+
+    public function testCancelChannelManual(): void
+    {
+        static::assertSame(
+            ['manual' => true, 'message' => 'Bestellung lief über das Lieferantenportal.', 'mail' => null],
+            SupplierOrderManager::cancelChannel(['available' => false, 'message' => ' Bestellung lief über das Lieferantenportal. ']),
+        );
+        static::assertSame(
+            ['manual' => true, 'message' => 'Bitte im Lieferantenportal stornieren.', 'mail' => null],
+            SupplierOrderManager::cancelChannel(['channel' => 'portal', 'interfaceId' => 'abc']),
+        );
+        static::assertTrue(SupplierOrderManager::cancelChannel(['available' => false])['manual']);
+    }
+
+    public function testCancelChannelWithoutPreview(): void
+    {
+        foreach ([null, false, 'text'] as $preview) {
+            static::assertSame(['manual' => false, 'message' => null, 'mail' => null], SupplierOrderManager::cancelChannel($preview));
+        }
+    }
 }
