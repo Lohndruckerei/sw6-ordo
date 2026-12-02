@@ -1,7 +1,8 @@
-// GENERIERT aus ld-admin-design 1.2.3 (5fea9d2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
-// Lohndruckerei Admin-Design: A · Hafen, B · Druckbogen, C · Kompass.
-// Alle Regeln hängen an .lo-design / .lo-design--{a|b|c}; Shopware-Klassen werden nur
-// innerhalb dieses Wurzelelements angepasst. Werte und Regeln: DESIGN.md.
+// GENERIERT aus ld-admin-design 1.3.0 (54f4c8a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
+// Alle Regeln hängen an .lo-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
+// angepasst. Die Klasse .lo-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
+// können. Werte und Regeln: DESIGN.md.
 
 $p-text: var(--color-text-primary-default, #1c1c1c);
 $p-text2: var(--color-text-secondary-default, #52667a);
@@ -25,40 +26,19 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --lo-off: #696a6e;
     --lo-off-bg: #eef0f4;
     --lo-off-dot: #{$p-text3};
-}
 
-.lo-design--a {
-    --lo-brand: #57d9a3;
-    --lo-brand-ink: #0e7a52;
-    --lo-accent: #0870ff;
-    --lo-c1: #0870ff;
-    --lo-c2: #633bc6;
-    --lo-c3: #0f9d8f;
-    --lo-c4: #d97706;
-}
-
-.lo-design--b {
+    // Marke Petrol, Akzent Magenta
     --lo-brand: #0b6e79;
     --lo-brand-ink: #0b6e79;
     --lo-accent: #e5007e;
-    // Druckfarben: Cyan, Magenta, Gelb, Schwarz (Key)
+    // Kategorie-Farben = Druckfarben: Cyan, Magenta, Gelb, Schwarz (Key)
     --lo-c1: #009fe3;
     --lo-c2: #e5007e;
     --lo-c3: #e0a800;
     --lo-c4: #2b2b33;
 }
 
-.lo-design--c {
-    --lo-brand: #243758;
-    --lo-brand-ink: #243758;
-    --lo-accent: #ff8a00;
-    --lo-c1: #2f80ed;
-    --lo-c2: #8e44ad;
-    --lo-c3: #16a085;
-    --lo-c4: #e67e22;
-}
-
-// ---------- Schalter „Design A | B | C“ ----------
+// ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
 .lo-design-switch {
     display: inline-flex;
     align-items: center;
@@ -258,40 +238,11 @@ html[data-ld-marker] {
     }
 }
 
-.lo-design--a .lo-chip {
-    border-radius: 4px;
-    background: $p-sunken;
-    color: $p-text;
-
-    .lo-chip__icon {
-        color: var(--lo-t);
-    }
-}
-
-.lo-design--b .lo-chip {
+.lo-design .lo-chip {
     border-radius: 3px;
     background: color-mix(in srgb, var(--lo-t) 13%, transparent);
     color: color-mix(in srgb, var(--lo-t) 72%, #1c1c1c);
     box-shadow: inset 3px 0 0 var(--lo-t);
-}
-
-.lo-design--c .lo-chip {
-    padding: 0 4px 0 0;
-    background: none;
-    color: $p-text;
-    font-weight: 500;
-
-    .lo-chip__icon {
-        display: none;
-    }
-
-    &::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        border-radius: 2px;
-        background: var(--lo-t);
-    }
 }
 
 // ---------- Status ----------
@@ -309,38 +260,6 @@ html[data-ld-marker] {
     &--warn { background: var(--lo-warn-bg); color: var(--lo-warn); }
     &--err { background: var(--lo-err-bg); color: var(--lo-err); }
     &--off { background: var(--lo-off-bg); color: var(--lo-off); }
-}
-
-.lo-design--a .lo-status {
-    padding: 1px 8px;
-    border-radius: 4px;
-
-    .lo-status__icon {
-        display: none;
-    }
-}
-
-.lo-design--c .lo-status {
-    padding: 0;
-    background: none;
-    color: $p-text;
-    font-weight: 500;
-
-    .lo-status__icon {
-        display: none;
-    }
-
-    &::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-    }
-
-    &--ok::before { background: var(--lo-ok-dot); }
-    &--warn::before { background: var(--lo-warn-dot); }
-    &--err::before { background: var(--lo-err-dot); }
-    &--off::before { background: var(--lo-off-dot); }
 }
 
 // ---------- Reiter (B horizontal, C vertikal) ----------
@@ -532,7 +451,7 @@ html[data-ld-marker] {
     }
 }
 
-.lo-design--b .lo-header {
+.lo-design .lo-header {
     border-top: 4px solid var(--lo-brand);
 }
 
@@ -808,9 +727,9 @@ html[data-ld-marker] {
     font-size: 12.5px;
 }
 
-// Design B: Icon leerer Zustände in Markenfarbe (nur im eigenen Wurzelelement)
-.lo-design--b .sw-empty-state__icon,
-.lo-design--b .sw-empty-state .mt-icon {
+// Icon leerer Zustände in Markenfarbe (nur im eigenen Wurzelelement)
+.lo-design .sw-empty-state__icon,
+.lo-design .sw-empty-state .mt-icon {
     color: var(--lo-brand-ink);
 }
 
@@ -977,9 +896,4 @@ html[data-ld-marker] {
             font-size: 18px;
         }
     }
-}
-
-// Design A (Shopware-nah): ohne Markenbalken
-.lo-design--a.lo-workspace-frame .lo-workspace-frame__bar {
-    border-top: 0;
 }
