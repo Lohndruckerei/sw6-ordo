@@ -220,5 +220,13 @@
                 "admin": "Workflow-Einstellungen (folgt)"
             }
         }
+    },
+    "sw-flow": {
+        "triggers": {
+            "ordo": "Ordo (Auftragsworkflow)",
+            "position": "Position",
+            "target_changed": "Ziel der Position geändert (Zuteilung oder Umleitung)",
+            "targetChanged": "Ziel der Position geändert (Zuteilung oder Umleitung)"
+        }
     }
 }

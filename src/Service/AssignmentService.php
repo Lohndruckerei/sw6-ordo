@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider;
 use Lohndruckerei\LieferLotse\Service\Resolver\SupplierResolver;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
@@ -17,9 +18,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Zuteilung je Position (KONZEPT E18): Lieferant aus dem Mensura-Schnappschuss, sonst der LieferLotse-Kandidat mit
- * höchster Priorität; ohne Kandidat bleibt das Ziel offen. Mensura und LieferLotse sind optional (lose Kopplung):
- * Mensura nur über seine Tabelle, LieferLotse nur, wenn der Service vorhanden ist.
+ * Zuteilung je Position (KONZEPT E18, Reihenfolge E20): 1. Lieferant aus dem Mensura-Schnappschuss, 2. Standard-Lieferant
+ * des Materials im LieferLotse (MaterialSupplierProvider), 3. LieferLotse-Kandidat mit höchster Priorität
+ * (SupplierResolver); sonst bleibt das Ziel offen. Interner Lieferant („INTERN“) → Ziel `internal`.
+ * Mensura und LieferLotse sind optional (lose Kopplung): Mensura nur über seine Tabelle, LieferLotse nur, wenn die
+ * Dienste vorhanden sind.
  */
 class AssignmentService
 {
@@ -30,6 +33,9 @@ class AssignmentService
     public const SOURCE_MENSURA = 'mensura';
     public const SOURCE_LIEFERLOTSE = 'lieferlotse';
     public const SOURCE_MANUAL = 'manual';
+
+    /** Fester Lieferant „INTERN“ im LieferLotse (`LdLieferLotse::INTERNAL_SUPPLIER_ID`); entscheidend ist `internal`. */
+    public const INTERNAL_SUPPLIER_ID = 'fb8d3cd2c98a7e4dbdbd07537038621a';
 
     /** Zuteilung änderbar bis zur Bestellung beim Lieferanten bzw. zum Produktionsstart. */
     public const CHANGEABLE = [...PositionState::BEFORE_RELEASE, PositionState::RELEASED];
@@ -45,13 +51,16 @@ class AssignmentService
         private readonly EntityRepository $positionRepository,
         private readonly EntityRepository $orderRepository,
         private readonly ?SupplierResolver $supplierResolver = null,
+        private readonly ?MaterialSupplierProvider $materialSupplierProvider = null,
     ) {
     }
 
     /**
-     * Teilt alle noch nicht zugeteilten Positionen einer Akte zu. Gibt die Zuteilungen fürs Protokoll zurück.
+     * Teilt alle noch nicht zugeteilten Positionen einer Akte zu (E20). Schon zugeteilte Positionen bleiben, wie sie
+     * sind. Ist der gewählte Lieferant intern („INTERN“), wird das Ziel `internal` mit dessen ID gespeichert.
+     * Gibt die Zuteilungen für Protokoll und Ereignis zurück.
      *
-     * @return list<array{positionId: string, label: string, supplierId: string, supplier: ?string, source: string}>
+     * @return list<array{positionId: string, lineItemId: string, label: string, target: string, supplierId: string, supplier: ?string, internal: bool, source: string}>
      */
     public function assignOpen(string $ordoOrderId, Context $context): array
     {
@@ -63,26 +72,30 @@ class AssignmentService
         }
 
         $lineItemIds = array_values($positions->map(static fn (OrdoPositionEntity $p): string => $p->getOrderLineItemId()));
-        $mensura = $this->mensuraSuggestions($lineItemIds);
-        $lieferlotse = $this->lieferLotseSuggestions($positions->first()?->getOrderLineItem()?->getOrderId(), $context);
+        $standards = $this->standards($lineItemIds, $positions->first()?->getOrderLineItem()?->getOrderId(), $context);
+        $suppliers = $this->suppliers(array_values(array_unique(array_filter(array_column($standards, 'supplierId')))));
 
         $updates = [];
         $result = [];
         foreach ($positions as $position) {
             $lineItemId = $position->getOrderLineItemId();
-            [$supplierId, $source] = isset($mensura[$lineItemId]['supplierId'])
-                ? [$mensura[$lineItemId]['supplierId'], self::SOURCE_MENSURA]
-                : [$lieferlotse[$lineItemId] ?? null, self::SOURCE_LIEFERLOTSE];
-            if ($supplierId === null) {
-                continue;
+            $choice = $standards[$lineItemId] ?? null;
+            if ($choice === null) {
+                continue; // Ziel bleibt offen
             }
-            $updates[] = ['id' => $position->getId(), 'target' => self::TARGET_SUPPLIER, 'supplierId' => $supplierId, 'assignmentSource' => $source];
+            $supplierId = $choice['supplierId'];
+            $internal = $suppliers[$supplierId]['internal'] ?? false;
+            $target = self::targetFor($internal);
+            $updates[] = ['id' => $position->getId(), 'target' => $target, 'supplierId' => $supplierId, 'assignmentSource' => $choice['source']];
             $result[] = [
                 'positionId' => $position->getId(),
+                'lineItemId' => $lineItemId,
                 'label' => (string) $position->getOrderLineItem()?->getLabel(),
+                'target' => $target,
                 'supplierId' => $supplierId,
-                'supplier' => $this->suppliers([$supplierId])[$supplierId]['name'] ?? null,
-                'source' => $source,
+                'supplier' => $suppliers[$supplierId]['name'] ?? null,
+                'internal' => $internal,
+                'source' => $choice['source'],
             ];
         }
 
@@ -91,6 +104,104 @@ class AssignmentService
         }
 
         return $result;
+    }
+
+    /**
+     * Standard-Lieferant je Bestellposition nach E20: 1. Mensura-Schnappschuss, 2. Standard des Materials im
+     * LieferLotse, 3. SupplierResolver (höchste Priorität); fehlt alles, fehlt die Position im Ergebnis (Ziel offen).
+     *
+     * @param list<string> $lineItemIds
+     *
+     * @return array<string, array{supplierId: string, source: string}>
+     */
+    public function standards(array $lineItemIds, ?string $orderId, Context $context): array
+    {
+        if ($lineItemIds === []) {
+            return [];
+        }
+        $mensura = $this->mensuraSuggestions($lineItemIds);
+        $materialIds = array_values(array_unique(array_filter(array_column($mensura, 'materialId'))));
+        $materials = $this->materialDefaults($materialIds);
+
+        $result = [];
+        $missing = [];
+        foreach ($lineItemIds as $lineItemId) {
+            $choice = self::choose(
+                $mensura[$lineItemId]['supplierId'] ?? null,
+                $materials[$mensura[$lineItemId]['materialId'] ?? ''] ?? null,
+                null,
+            );
+            if ($choice !== null) {
+                $result[$lineItemId] = $choice;
+            } else {
+                $missing[] = $lineItemId;
+            }
+        }
+
+        // SupplierResolver nur, wenn er gebraucht wird (lädt die Bestellung)
+        if ($missing !== []) {
+            $resolver = $this->lieferLotseSuggestions($orderId, $context);
+            foreach ($missing as $lineItemId) {
+                $choice = self::choose(null, null, $resolver[$lineItemId] ?? null);
+                if ($choice !== null) {
+                    $result[$lineItemId] = $choice;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Reihenfolge des Standards (KONZEPT E20) als reine Regel.
+     *
+     * @return array{supplierId: string, source: string}|null
+     */
+    public static function choose(?string $mensuraSupplierId, ?string $materialDefaultId, ?string $resolverSupplierId): ?array
+    {
+        foreach ([
+            [$mensuraSupplierId, self::SOURCE_MENSURA],
+            [$materialDefaultId, self::SOURCE_LIEFERLOTSE],
+            [$resolverSupplierId, self::SOURCE_LIEFERLOTSE],
+        ] as [$supplierId, $source]) {
+            if (\is_string($supplierId) && $supplierId !== '') {
+                return ['supplierId' => strtolower($supplierId), 'source' => $source];
+            }
+        }
+
+        return null;
+    }
+
+    public static function targetFor(bool $internal): string
+    {
+        return $internal ? self::TARGET_INTERNAL : self::TARGET_SUPPLIER;
+    }
+
+    /**
+     * true, wenn der Lieferant intern produziert (Feld `ld_supplier.internal`); ohne LieferLotse false.
+     */
+    public function isInternal(string $supplierId): bool
+    {
+        return $this->suppliers([$supplierId])[strtolower($supplierId)]['internal'] ?? false;
+    }
+
+    /**
+     * ID des internen Lieferanten für Ziel `internal`: „INTERN“ aus dem LieferLotse, sonst der erste aktive interne
+     * Lieferant; null ohne LieferLotse.
+     */
+    public function internalSupplierId(): ?string
+    {
+        if (!$this->tableExists('ld_supplier') || !$this->columnExists('ld_supplier', 'internal')) {
+            return null;
+        }
+        if ($this->isInternal(self::INTERNAL_SUPPLIER_ID)) {
+            return self::INTERNAL_SUPPLIER_ID;
+        }
+        $id = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(id)) FROM ld_supplier WHERE internal = 1 AND active = 1 ORDER BY supplier_number LIMIT 1'
+        );
+
+        return \is_string($id) && $id !== '' ? $id : null;
     }
 
     /**
@@ -157,25 +268,30 @@ class AssignmentService
     }
 
     /**
-     * Lieferanten (LieferLotse) als ID => {name, number, active}; leer, wenn LieferLotse fehlt.
+     * Lieferanten (LieferLotse) als ID => {name, number, active, internal}; leer, wenn LieferLotse fehlt.
      *
      * @param list<string> $supplierIds
      *
-     * @return array<string, array{name: string, number: string, active: bool}>
+     * @return array<string, array{name: string, number: string, active: bool, internal: bool}>
      */
     public function suppliers(array $supplierIds): array
     {
         if ($supplierIds === [] || !$this->tableExists('ld_supplier')) {
             return [];
         }
+        $supplierIds = array_values(array_unique(array_filter(array_map('strtolower', $supplierIds), [Uuid::class, 'isValid'])));
+        if ($supplierIds === []) {
+            return [];
+        }
+        $internal = $this->columnExists('ld_supplier', 'internal') ? 'internal' : '0';
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, supplier_number, active FROM ld_supplier WHERE id IN (:ids)',
+            'SELECT LOWER(HEX(id)) AS id, name, supplier_number, active, ' . $internal . ' AS internal FROM ld_supplier WHERE id IN (:ids)',
             ['ids' => Uuid::fromHexToBytesList($supplierIds)],
             ['ids' => ArrayParameterType::BINARY]
         );
         $result = [];
         foreach ($rows as $row) {
-            $result[$row['id']] = ['name' => (string) $row['name'], 'number' => (string) $row['supplier_number'], 'active' => (bool) $row['active']];
+            $result[$row['id']] = ['name' => (string) $row['name'], 'number' => (string) $row['supplier_number'], 'active' => (bool) $row['active'], 'internal' => (bool) $row['internal']];
         }
 
         return $result;
@@ -183,15 +299,15 @@ class AssignmentService
 
     public function supplierExists(string $supplierId): bool
     {
-        return isset($this->suppliers([$supplierId])[$supplierId]);
+        return isset($this->suppliers([$supplierId])[strtolower($supplierId)]);
     }
 
     /**
-     * Mensura-Schnappschuss: Lieferantenvorschlag und EK je Bestellposition.
+     * Mensura-Schnappschuss: Lieferantenvorschlag, Material und EK je Bestellposition.
      *
      * @param list<string> $lineItemIds
      *
-     * @return array<string, array{supplierId: ?string, purchaseTotal: ?float}>
+     * @return array<string, array{supplierId: ?string, materialId: ?string, purchaseTotal: ?float}>
      */
     private function mensuraSuggestions(array $lineItemIds): array
     {
@@ -199,7 +315,8 @@ class AssignmentService
             return [];
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(order_line_item_id)) AS line_item_id, LOWER(HEX(supplier_id)) AS supplier_id, purchase_total
+            'SELECT LOWER(HEX(order_line_item_id)) AS line_item_id, LOWER(HEX(supplier_id)) AS supplier_id,
+                    LOWER(HEX(material_id)) AS material_id, purchase_total
              FROM ld_mensura_order_line_item WHERE order_line_item_id IN (:ids)',
             ['ids' => Uuid::fromHexToBytesList($lineItemIds)],
             ['ids' => ArrayParameterType::BINARY]
@@ -208,8 +325,29 @@ class AssignmentService
         foreach ($rows as $row) {
             $result[$row['line_item_id']] = [
                 'supplierId' => $row['supplier_id'] ?: null,
+                'materialId' => $row['material_id'] ?: null,
                 'purchaseTotal' => $row['purchase_total'] !== null ? (float) $row['purchase_total'] : null,
             ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Standard-Lieferant je Material aus dem LieferLotse (`ld_supplier_material`); leer ohne LieferLotse.
+     *
+     * @param list<string> $materialIds
+     *
+     * @return array<string, ?string> Material-ID => defaultSupplierId
+     */
+    private function materialDefaults(array $materialIds): array
+    {
+        if ($materialIds === [] || $this->materialSupplierProvider === null || !$this->tableExists('ld_supplier_material')) {
+            return [];
+        }
+        $result = [];
+        foreach ($this->materialSupplierProvider->forMaterials($materialIds) as $materialId => $row) {
+            $result[$materialId] = $row['defaultSupplierId'] ?? null;
         }
 
         return $result;
@@ -255,6 +393,14 @@ class AssignmentService
         $positions = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->positionRepository->search($criteria, $c)->getEntities());
 
         return $positions;
+    }
+
+    private function columnExists(string $table, string $column): bool
+    {
+        $key = $table . '.' . $column;
+
+        return $this->tables[$key] ??= $this->tableExists($table)
+            && $this->connection->fetchOne('SHOW COLUMNS FROM `' . $table . '` LIKE ?', [$column]) !== false;
     }
 
     private function tableExists(string $table): bool

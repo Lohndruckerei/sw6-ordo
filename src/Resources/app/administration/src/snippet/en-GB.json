@@ -220,5 +220,13 @@
                 "admin": "Workflow settings (coming)"
             }
         }
+    },
+    "sw-flow": {
+        "triggers": {
+            "ordo": "Ordo (order workflow)",
+            "position": "Position",
+            "target_changed": "Position target changed (assignment or redirect)",
+            "targetChanged": "Position target changed (assignment or redirect)"
+        }
     }
 }

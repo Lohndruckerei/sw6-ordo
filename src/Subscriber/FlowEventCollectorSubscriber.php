@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Subscriber;
+
+use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
+use Shopware\Core\Framework\Event\BusinessEventCollector;
+use Shopware\Core\Framework\Event\BusinessEventCollectorEvent;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+/**
+ * Macht die Ordo-Ereignisse `ordo.*` im Flow Builder auswählbar.
+ */
+class FlowEventCollectorSubscriber implements EventSubscriberInterface
+{
+    public const EVENTS = [
+        PositionTargetChangedEvent::class,
+    ];
+
+    public function __construct(private readonly BusinessEventCollector $collector)
+    {
+    }
+
+    public static function getSubscribedEvents(): array
+    {
+        return [BusinessEventCollectorEvent::NAME => 'onCollect'];
+    }
+
+    public function onCollect(BusinessEventCollectorEvent $event): void
+    {
+        $collection = $event->getCollection();
+        foreach (self::EVENTS as $class) {
+            $definition = $this->collector->define($class);
+            if ($definition !== null) {
+                $collection->set($definition->getName(), $definition);
+            }
+        }
+    }
+}

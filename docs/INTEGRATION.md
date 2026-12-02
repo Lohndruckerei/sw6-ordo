@@ -101,7 +101,23 @@ erscheint.
 ## Proba Stufe 5: Ziel, Umleitung, Archiv (vereinbart 2026-11-30)
 
 Vertrag in Proba freigegeben: sw6-proba `main` 0823824, docs/contract/uebergabe.md **1.0** (Ordo-Teil wie hier
-beschrieben). In Ordo noch nicht umgesetzt; KONZEPT E20, E21, 8a.
+beschrieben). KONZEPT E20, E21, 8a. Umsetzung in Schritten „Ziel zuerst“ (Z1–Z4, Branch `kern/ziel-umleitung`).
+
+**In Ordo umgesetzt (Z1, 2026-12-02):** Zuteilung in der Reihenfolge von E20 (`AssignmentService::standards()`/`choose()`,
+`MaterialSupplierProvider` per `on-invalid="null"`, `ld_supplier_material` nur gelesen, wenn vorhanden), interner
+Lieferant → `target = internal` mit dessen `supplierId` (bei Ziel intern von Hand: „INTERN“ bzw. erster aktiver
+interner Lieferant), `PositionTargetProvider` (public, Service-ID = Klassenname) und Ereignis
+`ordo.position.target_changed` (auch im Flow Builder). Schon zugeteilte Positionen bleiben unverändert. Festlegungen
+des Benutzers (2026-12-02): `source` bleibt `mensura`/`lieferlotse`/`manual`; `locked` = Status nicht mehr in
+`AssignmentService::CHANGEABLE` (vor der Freigabe und `released`); `redirected` = `manual` und anderer Lieferant als
+der Standard nach E20 (gibt es keinen Standard, gilt jede Wahl von Hand als umgeleitet); bei Ziel intern wird die
+`supplierId` des internen Lieferanten gespeichert (ohne LieferLotse bleibt sie leer). `forOrder()` liefert nur
+Positionen mit festgelegtem Ziel (fehlende = offen). Ereignis-Nutzdaten zusätzlich `target`, `previousTarget`,
+`source`; `reason` = `automatic` bei der Zuteilung, sonst Grund des Mitarbeiters bzw. `manual`; `actor` = Benutzername
+bzw. `system`. Ausgelöst nur bei tatsächlicher Änderung (Protokoll schreibt jede Zuteilung), mit Namen dispatcht
+(lose hören: `ordo.position.target_changed`, Werte in `getValues()['target']`). Offen: Z2 (keine internen Positionen
+in Lieferantenbestellungen), Z3 (Umleiten in der Akte mit Liste des Materials), Z4 (Umleiten nach der Bestellung mit
+Storno).
 
 ### Ziel je Position: `PositionTargetProvider` (Q19)
 
