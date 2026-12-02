@@ -12,7 +12,7 @@ Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
   ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "bin/console plugin:refresh && bin/console cache:clear"
 - Administration bauen (nur Plugins, siehe ../CLAUDE.md und docs/ENTWICKLUNG.md):
   ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
-- Shop: http://localhost, Administration: http://localhost/admin
+- Shop: http://ld-dev.lan, Administration: http://ld-dev.lan/admin
 
 ## Plugin
 - Technischer Name: LdOrdo
