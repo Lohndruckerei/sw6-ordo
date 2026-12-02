@@ -1,27 +1,12 @@
-/* GENERIERT aus ld-admin-design 1.2.3 (5fea9d2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-import { DESIGNS } from '../../constants';
-
+/* GENERIERT aus ld-admin-design 1.3.0 (54f4c8a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Schalter „Design A | B | C“ für den Praxistest. Speichert die Wahl je Benutzer.
- * Dahinter „Markieren“: Plugin-Markierung (Testmodus) für alle Lohndruckerei-Plugins, siehe marker.js.
- * Platz: Smart-Bar (#smart-bar-actions), vor „Speichern“.
+ * Früher Schalter „Design A | B | C“; seit der Entscheidung für B nur noch der Knopf „Markieren“:
+ * Plugin-Markierung (Testmodus) für alle Lohndruckerei-Plugins, siehe marker.js (auch Alt+Umschalt+M).
+ * Platz: Smart-Bar (#smart-bar-actions), vor „Speichern“. Name bleibt, damit vorhandene Seiten ihn behalten.
  */
 export default {
     template: `
-<div class="lo-design-switch" role="group" :aria-label="$tc('lo-design.switchLabel')">
-    <span class="lo-design-switch__label">{{ $tc('lo-design.switchLabel') }}</span>
-    <button
-        v-for="design in designs"
-        :key="design.key"
-        v-tooltip.bottom="{ message: design.title, appearance: 'light' }"
-        type="button"
-        class="lo-design-switch__option"
-        :class="{ 'is--active': design.key === current }"
-        :aria-pressed="design.key === current ? 'true' : 'false'"
-        @click="select(design.key)"
-    >
-        {{ design.key.toUpperCase() }}
-    </button>
+<div class="lo-design-switch" role="group" :aria-label="$tc('lo-design.marker.title')">
     <button
         v-tooltip.bottom="{ message: $tc('lo-design.marker.toggleTitle'), appearance: 'light' }"
         type="button"
@@ -41,29 +26,7 @@ export default {
         };
     },
 
-    computed: {
-        store() {
-            return Shopware.Store.get('loDesign');
-        },
-
-        current() {
-            return this.store.design;
-        },
-
-        designs() {
-            return DESIGNS.map((key) => {
-                const isDefault = key === this.store.defaultDesign;
-
-                return {
-                    key,
-                    title: this.$tc(`lo-design.designs.${key}`) + (isDefault ? ` (${this.$tc('lo-design.default')})` : ''),
-                };
-            });
-        },
-    },
-
     created() {
-        this.store.ensureLoaded();
         this.markerOff = window.ldAdminMarker?.onChange((active) => {
             this.markerActive = active;
         }) ?? null;
@@ -76,18 +39,6 @@ export default {
     methods: {
         toggleMarker() {
             window.ldAdminMarker?.toggle();
-        },
-
-        async select(design) {
-            if (design === this.current) {
-                return;
-            }
-
-            try {
-                await this.store.setDesign(design);
-            } catch {
-                // Anzeige ist schon umgeschaltet; nur das Speichern für den Benutzer ist fehlgeschlagen.
-            }
         },
     },
 };
