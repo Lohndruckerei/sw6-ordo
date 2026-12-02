@@ -19,6 +19,18 @@ Vertrag ergänzt. Der Arbeitsplatz **nutzt** Kern-Komponenten und `constants.js`
 er in seinen Ordner (`page/lo-workspace/`). Die Admin-Snippet-Dateien teilen sich Kern und Arbeitsplatz: der
 Arbeitsplatz ändert darin nur `ld-ordo.workspace.*`.
 
+## Sitzungen und Worktrees (Schema LD-DEV)
+Einheitliches Schema aller Projekte (`../CLAUDE.md`, Abschnitt „Ordner, Worktrees und Sitzungen“). Worktrees bestehen dauerhaft; die Sitzung eines Bereichs
+wird erst gestartet, wenn dort gearbeitet wird. Bereiche testen im Worktree mit gezielten Tests; Shop-Tests nur
+im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, danach zurück auf `main`).
+
+| Ebene | Ordner | Branch | Sitzung |
+|---|---|---|---|
+| Hauptordner | `sw6-ordo/` (vom Container geladen) | `main` | **Ordo-Entwicklung** (Hauptsitzung): Doku, Version, Vertrag, Merges, Shop-Tests; vergibt den Hauptordner |
+| Kern | `.claude/worktrees/kern` | `kern/<thema>` | Ordo Kern: Datenmodell, Services, APIs, Admin-Seiten (Tabelle oben) |
+| Arbeitsplatz | `.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` | Ordo Arbeitsplatz: Vollbild-Arbeitsplatz `lo-workspace` |
+| Frontend | `.claude/worktrees/frontend` | `frontend/<thema>` | Ordo Frontend: Kundenkonto und Storefront |
+
 ## Gleichzeitig arbeiten (Ressourcen schonen, `../CLAUDE.md`)
 - Höchstens **eine** Bereichssitzung arbeitet gleichzeitig; die Hauptsitzung stößt sie nacheinander an.
 - Alles im Container (Builds, `cache:clear`, Shop-Tests, Testskripte) läuft über die Hauptsitzung, gebündelt am Ende
@@ -32,8 +44,7 @@ Arbeitsplatz ändert darin nur `ld-ordo.workspace.*`.
 - `main` ist immer lauffähig und im Shop getestet.
 - `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
 - Arbeits-Branches `kern/<thema>` (vorher `backend/<thema>`), `arbeitsplatz/<thema>` bzw. `frontend/<thema>`,
-  regelmäßig `main` holen. Worktrees der Bereichssitzungen unter `.claude/worktrees/` (`backend` = Kern,
-  `arbeitsplatz`, `frontend`; lokal in `.git/info/exclude` ausgenommen).
+  regelmäßig `main` holen. Worktrees der Bereichssitzungen unter `.claude/worktrees/` (`kern`, `arbeitsplatz`, `frontend`).
 - Schnittstellen zu anderen Plugins zuerst in docs/INTEGRATION.md beschreiben (und im anderen Plugin
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
@@ -53,7 +64,7 @@ $SW -u root chmod -R a+rwX custom/plugins/LdOrdo/src/Resources/public
 $SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
 $SW -u root chown -R 1000:1000 custom/plugins/LdOrdo/src/Resources/public
 ```
-Der Admin-Build baut alle Plugins mit; Plugins, deren `public` dem WSL-Benutzer gehört, bricht er mit EACCES ab
+Der Admin-Build baut alle Plugins mit; Plugins, deren `public` nicht www-data gehört, bricht er mit EACCES ab
 (ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Nach dem Build **nur
 Ordos eigene Build-Dateien committen** (`git add src/Resources/public/administration` in sw6-ordo), fremde Plugin-Ordner
 nie anfassen; ist ein anderer Ordner gerade für einen Test belegt, vorher bei dessen Hauptsitzung fragen
