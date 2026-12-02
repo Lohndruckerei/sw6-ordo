@@ -1,4 +1,4 @@
-import { AREAS, COMPLETE, designState } from '../../constants';
+import { AREAS, COMPLETE, designState, stateLabel } from '../../constants';
 import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
@@ -243,7 +243,7 @@ export default {
             const criteria = new Criteria(1, 50);
             criteria.addFilter(Criteria.equals('stateMachine.technicalName', 'ld_ordo_position.state'));
             const states = await this.repositoryFactory.create('state_machine_state').search(criteria);
-            this.stateNames = Object.fromEntries(states.map((state) => [state.technicalName, state.translated?.name || state.technicalName]));
+            this.stateNames = Object.fromEntries(states.map((state) => [state.technicalName, stateLabel(this, state)]));
         },
 
         setStateFilter(name) {
