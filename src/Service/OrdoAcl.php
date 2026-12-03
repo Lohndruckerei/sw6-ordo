@@ -24,6 +24,8 @@ final class OrdoAcl
     public const SHIPPING = 'ld_ordo.shipping';
     public const PURCHASE = 'ld_ordo.purchase';
     public const ADMIN = 'ld_ordo.admin';
+    /** Ordo Archiv (8a): lesen und herunterladen, unabhängig vom Auftragsstand. */
+    public const ARCHIVE = 'ld_ordo.archive';
     public const MENSURA_PURCHASE = 'ld_mensura.purchase';
 
     /** Arbeitsbereich => Recht. Chef und Kundenservice dürfen in jedem Status handeln. */
@@ -50,20 +52,21 @@ final class OrdoAcl
         self::SHIPPING => ['ld_ordo_position:update', 'ld_ordo_event:create', 'state_machine_history:create'],
         self::PURCHASE => [],
         self::ADMIN => [],
+        self::ARCHIVE => ['ld_ordo_archive_file:read'],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
-            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN]],
+            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Notizen.',
-            [self::VIEWER, self::EDITOR, self::SERVICE]],
+            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
-            [self::VIEWER, self::ARTWORK]],
+            [self::VIEWER, self::ARTWORK, self::ARCHIVE]],
         'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',
-            [self::VIEWER, self::PRODUCTION]],
+            [self::VIEWER, self::PRODUCTION, self::ARCHIVE]],
         'Ordo – Versand' => ['Warteschlange Versand: versandbereite Positionen versenden, weiterleiten.',
-            [self::VIEWER, self::SHIPPING]],
+            [self::VIEWER, self::SHIPPING, self::ARCHIVE]],
     ];
 
     /**

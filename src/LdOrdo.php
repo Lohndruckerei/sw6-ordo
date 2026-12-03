@@ -18,13 +18,14 @@ class LdOrdo extends Plugin
     /**
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
      */
-    public const TABLES = ['ld_ordo_event', 'ld_ordo_position', 'ld_ordo_supplier_order', 'ld_ordo_order'];
+    public const TABLES = ['ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_supplier_order', 'ld_ordo_order'];
 
     public const STATE_MACHINE = 'ld_ordo_position.state';
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen und die Status-Maschine der Positionen entfernt.
-     * Die Shopware-Bestellungen bleiben unverändert.
+     * Die Shopware-Bestellungen bleiben unverändert. Die Dateien des Ordo Archivs (Ablage `ld_ordo.archive.filesystem`)
+     * bleiben bewusst liegen – Druckdaten werden nie mit dem Plugin gelöscht.
      */
     public function uninstall(UninstallContext $uninstallContext): void
     {

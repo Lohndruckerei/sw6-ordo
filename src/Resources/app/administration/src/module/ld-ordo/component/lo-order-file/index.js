@@ -114,6 +114,8 @@ export default {
 
         <lo-supplier-orders :key="reloadKey" :ordo-order-id="ordoOrderId" :state-names="states" @changed="load" />
 
+        <lo-archive-files v-if="acl.can('ld_ordo.archive')" :key="'archive-' + reloadKey" :ordo-order-id="ordoOrderId" />
+
         <mt-card :title="$tc('ld-ordo.detail.protocol')" position-identifier="lo-order-protocol">
             <div v-if="canNote" class="lo-order-detail__note">
                 <mt-textarea
@@ -317,6 +319,11 @@ export default {
             return this.file?.positions?.find((position) => position.id === positionId)?.orderLineItem?.label || '';
         },
 
+        archiveKind(kind) {
+            const key = `ld-ordo.archive.kinds.${kind}`;
+            return this.$te(key) ? this.$tc(key) : kind;
+        },
+
         eventText(event) {
             const payload = event.payload || {};
             if (event.type === 'state_changed') {
@@ -328,6 +335,14 @@ export default {
             }
             if (['supplier_order_sent', 'supplier_order_failed', 'supplier_order_cancelled', 'supplier_order_cancel_failed'].includes(event.type)) {
                 return this.$tc(`ld-ordo.events.${event.type}`, { number: payload.number || '', supplier: payload.supplier || '' });
+            }
+            if (['archive_stored', 'archive_read', 'archive_deleted'].includes(event.type)) {
+                return this.$tc(`ld-ordo.events.${event.type}`, {
+                    position: this.positionLabel(event.positionId),
+                    kind: payload.kind ? this.archiveKind(payload.kind) : '',
+                    version: payload.version ?? '',
+                    count: payload.count ?? 0,
+                });
             }
             if (event.type === 'assigned') {
                 const target = payload.target === 'internal'

@@ -230,6 +230,31 @@ sendet es wie gewohnt). Bei Fehlschlag bleibt die Position unverändert (Protoko
 | Links für Lieferanten/Kunden | bleiben bei Proba (eigene Gültigkeit, Q21) |
 | Aufbewahrung | frei einstellbare Lösch-Regel in Ordo (KONZEPT 8a). Gelöschte Einträge bleiben in der Liste mit `deletedAt`; `stream()` liefert dafür `null`. Ereignis `ordo.archive.deleted` (archiveFileId, lineItemId) – Proba/Opus verweisen danach nicht mehr auf die Datei |
 
+**Umgesetzt in Ordo (Kern, Branch `kern/archiv`, 2026-12-03; Migration 1795000400).** Der Vertrag oben gilt unverändert;
+präzisiert und nur erweitert (Meldung an Ordo-Entwicklung):
+
+| Punkt | Umsetzung |
+|---|---|
+| Dienste | `ArchiveService`, `ArchiveProvider` (und `ArchiveRetention`) sind `public`; lose einbinden per `<argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveService" on-invalid="null"/>` |
+| `store()` | `source` auch `ordo`; `version` optional (Vorgabe 1), `mimeType` optional; `lineItemId` muss zur Bestellung gehören. Falsche Angaben → `\InvalidArgumentException`, Prüfsumme/Ablage → `\RuntimeException`; erst nach stimmender sha256 wird abgelegt. Duplikat (Position + Art + sha256) nur unter **nicht gelöschten** Einträgen → vorhandene ID, kein zweites `ordo.archive.stored`. Protokoll `archive_stored` |
+| Ablage | eigener Dienst `ld_ordo.archive.filesystem` (Flysystem); Vorgabe `plugins/ld_ordo/archiv` im privaten Shopware-Dateisystem (meist `files/`). Pfad `{Jahr der Bestellung}/{Bestellnummer}/{Positionsnummer}/{Version}_{Dateiname}`, nur Buchstaben/Ziffern/`._-` in Verzeichnissen; liegt dort schon eine Datei, `…-{sha256[0..8]}.{ext}`, nie überschreiben |
+| Listen | `forLineItem`/`forOrder` liefern zusätzlich `mimeType`, `lineItemId`, `positionLabel`, `accessCount`, `deletedAt`, `deletion` (`{rule, months, completedAt, dueAt, deletedBy, runAt, missing}`); älteste zuerst |
+| `stream()` | `null` bei unbekannter ID oder gelöscht; fehlt die Datei trotz Eintrag in der Ablage → `\RuntimeException`. Jeder Abruf (auch `stream`) zählt (`accessCount`) und steht im Protokoll (`archive_read`) |
+| Ereignisse | `ordo.archive.stored`/`.deleted` (Flow Builder, `OrderAware`): `getValues()['archive']` = `{archiveFileId, orderId, lineItemId, kind, version, name, source}`, beim Löschen zusätzlich `rule` |
+| Recht | `ld_ordo.archive` (= `ld_ordo_archive_file:read`), in allen Ordo-Rollenvorschlägen; Migration ergänzt es in allen Rollen mit `ld_ordo.viewer`. Proba/Opus geben ihren Rollen das Recht selbst, falls sie verlinken |
+| Aufbewahrung | Einstellungen „Ordo Archiv“: Dauer gesamt in Monaten (0 = unbegrenzt, Vorgabe), je Art `artwork`/`job_sheet`/`proof` (leer = wie gesamt) und weitere Arten als Zeilen `art = Monate`; Frist ab `ld_ordo_order.completedAt` (alle Positionen versendet, geliefert oder storniert, nach jedem Statuswechsel nachgeführt); „nicht löschen“ je Auftrag. Löschlauf als geplante Aufgabe `ld_ordo.archive_retention` (täglich), löscht nur mit „Löschlauf aktiv“ (Vorgabe aus); von Hand `bin/console ordo:archive:retention [--dry-run]`. Vorschau `GET /api/_action/ld-ordo/archive/due`. Dateien zu Bestellungen ohne Ordo-Akte werden nie fällig |
+| Deinstallation | Tabellen gehen ohne „Daten behalten“, die **Dateien bleiben** in der Ablage |
+
+Ablage umstellen (z. B. Netzlaufwerk, E4 – Ablageort beim Benutzer offen), ohne Code in `config/packages/ld_ordo.yaml`:
+```yaml
+services:
+    ld_ordo.archive.filesystem:
+        class: League\Flysystem\FilesystemOperator
+        factory: ['@Shopware\Core\Framework\Adapter\Filesystem\FilesystemFactory', 'privateFactory']
+        arguments: [{ type: local, config: { root: '/mnt/archiv' } }]
+```
+(andere Typen wie bei `shopware.filesystem`, z. B. `amazon-s3`; vorhandene Dateien zieht niemand automatisch um.)
+
 ## Lieferscheine, Absender und Kommission (Partnerportal, LieferLotse, Vectura; abgestimmt 2026-12-01)
 
 Vorgabe des Benutzers: Jede Lieferung ist neutral. Kundenlieferschein und neutraler Lieferschein sind in Ordo sichtbar
