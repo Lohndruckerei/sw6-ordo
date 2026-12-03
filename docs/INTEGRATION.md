@@ -322,13 +322,22 @@ Klassen von Proba, Opus oder Vectura. Fehlt ein Plugin, entfallen dessen Stände
 | Proba | `proba.artwork.status_changed` | `getArtwork()['status']` | `getArtwork()['lineItemId']` |
 | Opus (0.6) | `opus.job.*`, `opus.step.*` | `statusKey`; bei `step.blocked`/`unblocked` `blockReasonCode`, bei `job.cancelled` `cancelReasonCode` | `getValues()['opus']['lineItemId']` |
 | Vectura (schema 1) | `ld_vectura.shipment.*` und `ShipmentStatusEvent` (`getKey()`) | `reasonCode` | `getPayload()['lineItems'][].orderLineItemId` |
+| Partnerportal | `ld_partnerportal.reorder.placed` („Nachbestellung“) | – | `getPayload()['lineItemIds']`, leer = ganze Bestellung |
 | Ordo | `ordo.position.state_changed` (eigener Statuswechsel) | neuer Status | die Position |
+
+Nur ins Protokoll (kein Stand): `ld_partnerportal.commission.changed`, `ld_partnerportal.order.reference_changed`.
 
 - Doppelte Meldungen: gleiche `eventId` (Vectura) ändert nichts; Meldungen mit `occurredAt` vor dem aktuellen Stand
   (Opus, Vectura) ebenfalls nicht. Opus-Stationsschlüssel ohne eigenen Auslöser landen bei „Produktion“.
-- Lesen: `Lohndruckerei\Ordo\Service\PositionStageProvider::forLineItem` / `forOrder` / `forLineItems` (öffentlich,
-  lose mit `on-invalid="null"`), je Position aktueller und letzter kundensichtbarer Stand in der Sprache des Kontexts.
-- Ereignis `ordo.position.stage_changed` (Flow Builder, `getValues()['stage']`) nach jeder Änderung.
+- Lesen: `Lohndruckerei\Ordo\Service\PositionStageProvider` (öffentlich, lose mit `on-invalid="null"`): `forLineItem`,
+  `forOrder`, `forLineItems`, `forOrders` (bis 25, mit abgeleitetem Bestellstand) und `historyForOrder`; Stand
+  `{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source}`, `visibility` `customer`
+  (Vorgabe, nie interne Stände) oder `internal`. `colorKey` ist semantisch (neutral, info, progress, success, warning,
+  danger), kein Hex-Wert.
+- Ereignis `ordo.position.stage_changed` (Flow Builder, `getValues()['stage']`, mit `key`, `visibility`, `area`,
+  `customerText`) nach jeder Änderung des Stands.
+- Ereignis `ordo.position.state_changed` (Flow Builder, `getValues()['position']` = `{positionId, lineItemId, orderId,
+  from, to, reason, actor}`) nach jedem Wechsel des technischen Status. Opus bricht bei `to = cancelled` den Job ab.
 - Partnerportal und Kundenkonto: Store-API `GET /store-api/ld-ordo/account/order/{orderId}/progress`, Feld
   `positions[].customerStage` (nur kundensichtbare Stände).
 - **Abstimmung mit Opus:** Die vorbelegten Stationsschlüssel `rip_started`, `print_started`, `lamination_started`,

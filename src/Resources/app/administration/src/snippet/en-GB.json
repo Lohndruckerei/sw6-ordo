@@ -97,7 +97,9 @@
             "task_done": "Task done: {type}{position}",
             "task_snoozed": "Task snoozed until {until}: {type}{position}",
             "stage_changed_manual": "{position}: stage “{stage}” set{reason}",
-            "stage_changed_automatic": "{position}: stage “{stage}” (automatic){reason}"
+            "stage_changed_automatic": "{position}: stage “{stage}” (automatic){reason}",
+            "partnerportal_commission_changed": "Partner portal: commission changed",
+            "partnerportal_reference_changed": "Partner portal: order reference changed"
         },
         "transition": {
             "forward": "Forward",
@@ -366,7 +368,9 @@
             "stored": "File stored in the archive",
             "deleted": "Archive file deleted by retention rule",
             "stage_changed": "Stage of the item changed",
-            "stageChanged": "Stage of the item changed"
+            "stageChanged": "Stage of the item changed",
+            "state_changed": "Status of the item changed",
+            "stateChanged": "Status of the item changed"
         }
     }
 }

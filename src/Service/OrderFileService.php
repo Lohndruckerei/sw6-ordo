@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderCollection;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
+use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionsAssignedEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
@@ -280,6 +281,21 @@ class OrderFileService
         ], $context, $positionId);
 
         $this->dispatcher->dispatch(new PositionStateChangedEvent($positionId, $after->getOrdoOrderId(), $from, $to, $context));
+
+        // benanntes Flow-Ereignis für andere Plugins (Opus 0.6: Job abbrechen bei `cancelled`), Vertrag 5.2
+        $orderId = $this->orderIdOf($after->getOrdoOrderId(), $context);
+        if ($orderId !== null) {
+            $event = new PositionStateFlowEvent([
+                'positionId' => $positionId,
+                'lineItemId' => $after->getOrderLineItemId(),
+                'orderId' => $orderId,
+                'from' => $from,
+                'to' => $to,
+                'reason' => $reason ?: null,
+                'actor' => $this->user($context)['name'] ?? 'system',
+            ], $context);
+            $this->dispatcher->dispatch($event, $event->getName());
+        }
 
         return $after;
     }

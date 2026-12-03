@@ -17,7 +17,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Prüft Stände beim Speichern über die DAL (Pflege-Seite, Vertrag admin-api.md 5.2): technischer Name (Muster, nach dem
- * Anlegen fest), Sichtbarkeit, Bereich und Farbe. Regeln in StageRules::catalogViolations.
+ * Anlegen fest), Sichtbarkeit, Bereich und Farbe (`colorKey`). Regeln in StageRules::catalogViolations.
  */
 class StageCatalogValidator implements EventSubscriberInterface
 {

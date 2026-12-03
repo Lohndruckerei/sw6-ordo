@@ -72,7 +72,9 @@ class StageTest extends TestCase
     public function testSeedIsConsistent(): void
     {
         $areas = [];
-        foreach (StageCatalog::STAGES as $name => [$area, $visibility, $de, $en]) {
+        foreach (StageCatalog::STAGES as $name => [$area, $visibility, $de, $en, , , $icon, $colorKey]) {
+            static::assertTrue(StageCatalog::isColorKey($colorKey), 'colorKey ' . $name);
+            static::assertTrue($icon === null || preg_match('/^regular-[a-z-]+$/', $icon) === 1, 'Icon-Schlüssel ' . $name);
             static::assertTrue(StageCatalog::isTechnicalName($name), $name);
             static::assertTrue(StageCatalog::isArea($area), $name);
             static::assertContains($visibility, StageCatalog::VISIBILITIES, $name);
@@ -97,7 +99,7 @@ class StageTest extends TestCase
             static fn (array $s): string => $s[2],
             array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === $area && $s[1] === StageCatalog::CUSTOMER)
         ));
-        static::assertSame(['Eingang Ihrer Bestellung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung'], $names('order'));
+        static::assertSame(['Eingang Ihrer Bestellung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
         static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
         static::assertSame(['Übergabe an Versand', 'Versendet'], $names('shipping'));
@@ -133,12 +135,14 @@ class StageTest extends TestCase
 
     public function testCatalogViolations(): void
     {
-        $ok = ['technical_name' => 'production_uv', 'visibility' => 'customer', 'area' => 'production', 'color' => '#1a7f37'];
+        $ok = ['technical_name' => 'production_uv', 'visibility' => 'customer', 'area' => 'production', 'color_key' => 'progress'];
         static::assertSame([], StageRules::catalogViolations($ok, true, null));
-        static::assertSame(['technicalName', 'visibility', 'area', 'color'], array_keys(StageRules::catalogViolations(
-            ['technical_name' => 'Im Druck', 'visibility' => 'kunde', 'area' => 'lager', 'color' => 'grün'], true, null
-        )));
-        static::assertSame([], StageRules::catalogViolations(['color' => null], false, null), 'Teil-Update ohne Pflichtfelder');
+        static::assertSame(['technicalName', 'visibility', 'area', 'colorKey'], array_keys(StageRules::catalogViolations(
+            ['technical_name' => 'Im Druck', 'visibility' => 'kunde', 'area' => 'lager', 'color_key' => '#1a7f37'], true, null
+        )), 'kein Hex-Wert, nur semantische Farbe');
+        static::assertSame([], StageRules::catalogViolations(['icon' => 'regular-truck'], false, null), 'Teil-Update ohne Pflichtfelder');
+        static::assertArrayHasKey('colorKey', StageRules::catalogViolations(['color_key' => 'rot'], false, null));
+        static::assertSame([], StageRules::catalogViolations(['technical_name' => 'x', 'visibility' => 'customer', 'area' => 'order'], true, null), 'ohne colorKey: Vorgabe neutral');
         static::assertSame([], StageRules::catalogViolations(['technical_name' => 'done'], false, 'done'));
         static::assertArrayHasKey('technicalName', StageRules::catalogViolations(['technical_name' => 'fertig'], false, 'done'));
         static::assertArrayHasKey('area', StageRules::catalogViolations(['technical_name' => 'x', 'visibility' => 'customer'], true, null));
@@ -301,6 +305,112 @@ class StageTest extends TestCase
         static::assertSame(null, StageEvents::read('opus.step.started', self::opus(['lineItemId' => 'kaputt', 'orderId' => null] + self::OPUS_STARTED)));
     }
 
+    public function testPartnerportalEvents(): void
+    {
+        $payload = ['eventId' => 'pp-1', 'name' => 'ld_partnerportal.reorder.placed', 'orderId' => self::ORDER, 'lineItemIds' => [self::LINE2],
+            'actorType' => 'customer', 'actor' => 'Erika Muster', 'occurredAt' => '2026-12-03T15:00:00+01:00', 'data' => ['sourceOrderNumber' => '10042']];
+        $read = StageEvents::read('ld_partnerportal.reorder.placed', self::payload($payload));
+        static::assertSame([self::LINE2], $read['lineItemIds']);
+        static::assertSame([], $read['orderIds']);
+        static::assertSame('pp-1', $read['meta']['eventId']);
+        static::assertSame(['type' => 'customer', 'name' => 'Erika Muster', 'userId' => null], $read['meta']['actor']);
+
+        $whole = StageEvents::read('ld_partnerportal.reorder.placed', self::payload(['lineItemIds' => []] + $payload));
+        static::assertSame([], $whole['lineItemIds']);
+        static::assertSame([self::ORDER], $whole['orderIds'], 'leer = ganze Bestellung');
+
+        $sim = new StageSimulation();
+        $sim->event('ld_partnerportal.reorder.placed', null);
+        static::assertSame(['order_reorder', 'order_reorder'], $sim->now(), 'Nachbestellung, kundensichtbar');
+
+        // Kommission und Referenz: nur Protokoll, nie Stand
+        static::assertSame(null, StageEvents::read('ld_partnerportal.commission.changed', self::payload($payload)));
+        $protocol = StageEvents::readProtocol('ld_partnerportal.commission.changed', self::payload(['name' => 'ld_partnerportal.commission.changed', 'data' => ['old' => 'A', 'new' => 'B']] + $payload));
+        static::assertSame('partnerportal_commission_changed', $protocol['type']);
+        static::assertSame(self::ORDER, $protocol['orderId']);
+        static::assertSame(['eventId' => 'pp-1', 'name' => 'ld_partnerportal.commission.changed', 'lineItemIds' => [self::LINE2], 'actorType' => 'customer',
+            'actor' => 'Erika Muster', 'occurredAt' => '2026-12-03T15:00:00+01:00', 'data' => ['old' => 'A', 'new' => 'B']], $protocol['payload']);
+        static::assertSame('partnerportal_reference_changed', StageEvents::readProtocol('ld_partnerportal.order.reference_changed', self::payload($payload))['type']);
+        static::assertSame(null, StageEvents::readProtocol('ld_partnerportal.reorder.placed', self::payload($payload)), 'Nachbestellung ist kein reines Protokoll');
+        static::assertSame(null, StageEvents::readProtocol('ld_partnerportal.commission.changed', self::payload(['orderId' => null] + $payload)));
+        foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
+            static::assertSame(false, StageEvents::isKnown($name), 'kein Auslöser für ' . $name);
+        }
+    }
+
+    public function testOrderStageAndVisibility(): void
+    {
+        $stage = static fn (string $key, string $area, int $sort): array => ['id' => $key, 'key' => $key, 'name' => $key, 'customerText' => null, 'area' => $area,
+            'sort' => $sort, 'colorKey' => 'info', 'icon' => null, 'visibility' => 'customer', 'since' => null, 'source' => 'manual'];
+        $shipped = $stage('shipping_shipped', 'shipping', 30);
+        $check = $stage('prepress_check', 'prepress', 20);
+        $received = $stage('prepress_received', 'prepress', 10);
+        static::assertSame($received, PositionStageProvider::orderStage([$shipped, $check, null, $received]), 'kleinster Bereich, dann kleinstes sort');
+        static::assertSame($shipped, PositionStageProvider::orderStage([null, $shipped]));
+        static::assertSame(null, PositionStageProvider::orderStage([null]));
+        static::assertSame(null, PositionStageProvider::orderStage([]));
+
+        static::assertSame('customer', PositionStageProvider::visibility('customer'));
+        static::assertSame('internal', PositionStageProvider::visibility('internal'));
+        try {
+            PositionStageProvider::visibility('all');
+            static::assertSame('Ausnahme', 'keine');
+        } catch (\InvalidArgumentException) {
+            static::assertTrue(true);
+        }
+        static::assertSame('manual', PositionStageProvider::source(null));
+        static::assertSame('opus.step.started', PositionStageProvider::source('opus.step.started'));
+
+        $present = PositionStageProvider::present(['id' => 'x', 'key' => 'done', 'technicalName' => 'done', 'name' => 'Abgeschlossen', 'customerText' => ' ', 'area' => 'done',
+            'sort' => 10, 'colorKey' => 'success', 'icon' => 'regular-check-circle', 'visibility' => 'customer', 'active' => true], '2026-12-03T10:00:00+00:00', 'manual');
+        static::assertSame(['id', 'key', 'name', 'customerText', 'area', 'sort', 'colorKey', 'icon', 'visibility', 'since', 'source'], array_keys($present), 'Felder laut Vertrag');
+        static::assertSame(null, $present['customerText'], 'leerer Kundentext → null');
+    }
+
+    public function testStateFlowEventIsDispatchedAfterTheTransition(): void
+    {
+        $source = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Service/OrderFileService.php');
+        $internal = strpos($source, 'new PositionStateChangedEvent(');
+        $flow = strpos($source, 'new PositionStateFlowEvent(');
+        $log = strpos($source, "'state_changed', \$reason ?: null");
+        static::assertTrue($internal !== false && $flow !== false && $log !== false && $log < $internal && $internal < $flow, 'nach Protokoll und internem Ereignis');
+        static::assertTrue(str_contains($source, '$this->dispatcher->dispatch($event, $event->getName());'), 'unter dem Namen gesendet');
+        $flowCollector = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Subscriber/FlowEventCollectorSubscriber.php');
+        static::assertTrue(str_contains($flowCollector, 'PositionStateFlowEvent::class'), 'im Flow Builder');
+    }
+
+    public function testStateFlowEventWithShopware(): void
+    {
+        if (!interface_exists(\Shopware\Core\Framework\Event\FlowEventAware::class)) {
+            static::markTestSkipped('braucht Shopware');
+        }
+        $values = ['positionId' => self::POSITION, 'lineItemId' => self::LINE, 'orderId' => self::ORDER, 'from' => 'in_production', 'to' => 'cancelled',
+            'reason' => 'Kunde storniert', 'actor' => 'Max Muster'];
+        $event = new \Lohndruckerei\Ordo\Event\PositionStateFlowEvent($values, \Shopware\Core\Framework\Context::createDefaultContext());
+        static::assertSame('ordo.position.state_changed', $event->getName());
+        static::assertSame(StageEvents::ORDO_STATE_CHANGED, $event->getName(), 'gleicher Name wie der Auslöser im Katalog');
+        static::assertTrue($event instanceof \Shopware\Core\Framework\Event\FlowEventAware && $event instanceof \Shopware\Core\Framework\Event\OrderAware
+            && $event instanceof \Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware);
+        static::assertSame(self::ORDER, $event->getOrderId());
+        static::assertSame(['position' => $values], $event->getValues());
+        static::assertArrayHasKey('position', \Lohndruckerei\Ordo\Event\PositionStateFlowEvent::getAvailableData()->toArray());
+
+        // so hört Opus zu: nur nach Namen, getValues()['position']['to']
+        $dispatcher = new \Symfony\Component\EventDispatcher\EventDispatcher();
+        $seen = null;
+        $dispatcher->addListener('ordo.position.state_changed', static function (object $e) use (&$seen): void {
+            $seen = $e->getValues()['position']['to'];
+        });
+        $dispatcher->dispatch($event, $event->getName());
+        static::assertSame('cancelled', $seen);
+
+        // der Stand-Hörer nimmt den Namen nicht doppelt an (er hört auf das interne Ereignis)
+        static::assertSame(false, isset(\Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents()['ordo.position.state_changed']));
+        foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
+            static::assertSame(['onProtocolEvent', -200], \Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents()[$name]);
+        }
+    }
+
     public const POSITION_ID = self::POSITION;
 
     public static function line(): string
@@ -424,6 +534,20 @@ class StageTest extends TestCase
         static::assertSame('Prüfung', PositionStageProvider::pick($texts, PositionStageProvider::chain([$de]), 0), 'leerer Text → Rückfall');
         static::assertSame('Wir prüfen.', PositionStageProvider::pick($texts, PositionStageProvider::chain([$de]), 1));
         static::assertSame(null, PositionStageProvider::pick([], [$de], 0));
+    }
+
+    private static function payload(array $payload): object
+    {
+        return new class($payload) {
+            public function __construct(private readonly array $payload)
+            {
+            }
+
+            public function getPayload(): array
+            {
+                return $this->payload;
+            }
+        };
     }
 
     private static function opus(array $values): object

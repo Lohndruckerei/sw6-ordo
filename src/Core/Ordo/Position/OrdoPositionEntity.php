@@ -31,6 +31,8 @@ class OrdoPositionEntity extends Entity
     protected ?\DateTimeInterface $stageSetAt = null;
     protected ?string $customerStageId = null;
     protected ?\DateTimeInterface $customerStageSetAt = null;
+    protected ?string $stageSource = null;
+    protected ?string $customerStageSource = null;
     protected ?OrdoStageEntity $stage = null;
     protected ?OrdoStageEntity $customerStage = null;
 
@@ -63,6 +65,8 @@ class OrdoPositionEntity extends Entity
     public function getStageSetAt(): ?\DateTimeInterface { return $this->stageSetAt; }
     public function getCustomerStageId(): ?string { return $this->customerStageId; }
     public function getCustomerStageSetAt(): ?\DateTimeInterface { return $this->customerStageSetAt; }
+    public function getStageSource(): ?string { return $this->stageSource; }
+    public function getCustomerStageSource(): ?string { return $this->customerStageSource; }
     public function getStage(): ?OrdoStageEntity { return $this->stage; }
     public function getCustomerStage(): ?OrdoStageEntity { return $this->customerStage; }
 }

@@ -45,7 +45,7 @@ class OrdoStageDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['visibility' => 'customer', 'position' => 0, 'active' => true];
+        return ['visibility' => 'customer', 'position' => 0, 'colorKey' => 'neutral', 'active' => true];
     }
 
     protected function defineFields(): FieldCollection
@@ -58,7 +58,7 @@ class OrdoStageDefinition extends EntityDefinition
             (new StringField('visibility', 'visibility', 16))->addFlags(new Required()),
             (new StringField('area', 'area', 16))->addFlags(new Required()),
             (new IntField('position', 'position'))->addFlags(new Required()),
-            (new StringField('color', 'color', 16)),
+            (new StringField('color_key', 'colorKey', 16))->addFlags(new Required()),
             (new StringField('icon', 'icon', 64)),
             (new BoolField('active', 'active')),
             (new TranslationsAssociationField(OrdoStageTranslationDefinition::class, 'ld_ordo_stage_id'))->addFlags(new Required()),

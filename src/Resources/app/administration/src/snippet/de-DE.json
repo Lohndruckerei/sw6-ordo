@@ -97,7 +97,9 @@
             "task_done": "Aufgabe erledigt: {type}{position}",
             "task_snoozed": "Aufgabe zurückgestellt bis {until}: {type}{position}",
             "stage_changed_manual": "{position}: Stand „{stage}“ gesetzt{reason}",
-            "stage_changed_automatic": "{position}: Stand „{stage}“ (Automatik){reason}"
+            "stage_changed_automatic": "{position}: Stand „{stage}“ (Automatik){reason}",
+            "partnerportal_commission_changed": "Partnerportal: Kommission geändert",
+            "partnerportal_reference_changed": "Partnerportal: Bestellreferenz geändert"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -366,7 +368,9 @@
             "stored": "Datei ins Archiv eingeliefert",
             "deleted": "Archivdatei nach Aufbewahrungsregel gelöscht",
             "stage_changed": "Stand der Position geändert",
-            "stageChanged": "Stand der Position geändert"
+            "stageChanged": "Stand der Position geändert",
+            "state_changed": "Status der Position geändert",
+            "stateChanged": "Status der Position geändert"
         }
     }
 }

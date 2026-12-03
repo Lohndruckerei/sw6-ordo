@@ -14,7 +14,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Statuskatalog (KONZEPT E25, Vertrag admin-api.md 5.2): nimmt die Ereignisse aus StageEvents::NAMES nach ihrem Namen an
- * (keine Klassen von Proba, Opus oder Vectura) und setzt den Stand über StageService. Fehlt ein Plugin, kommt sein
+ * (keine Klassen von Proba, Opus, Vectura oder Partnerportal) und setzt den Stand über StageService. Fehlt ein Plugin, kommt sein
  * Ereignis nie; ein Fehler hier bricht das auslösende Plugin nie ab (nur Log).
  */
 class StageSubscriber implements EventSubscriberInterface
@@ -33,6 +33,10 @@ class StageSubscriber implements EventSubscriberInterface
         // Shopware sendet die Bestellung unter dem Klassennamen, Ordo seinen Statuswechsel ebenso
         $events[CheckoutOrderPlacedEvent::class] = ['onOrderPlaced', -200];
         $events[PositionStateChangedEvent::class] = ['onPositionStateChanged', -200];
+        // Partnerportal: Kommission und Referenz nur ins Protokoll
+        foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
+            $events[$name] = ['onProtocolEvent', -200];
+        }
 
         return $events;
     }
@@ -50,6 +54,18 @@ class StageSubscriber implements EventSubscriberInterface
     public function onPositionStateChanged(PositionStateChangedEvent $event): void
     {
         $this->handle(StageEvents::ORDO_STATE_CHANGED, $event);
+    }
+
+    public function onProtocolEvent(object $event, string $eventName): void
+    {
+        try {
+            $protocol = StageEvents::readProtocol($eventName, $event);
+            if ($protocol !== null) {
+                $this->stageService->protocol($protocol, Context::createDefaultContext());
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Partnerportal-Ereignis nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
+        }
     }
 
     private function handle(string $eventName, object $event): void

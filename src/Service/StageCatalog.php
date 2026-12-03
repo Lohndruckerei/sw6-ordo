@@ -25,61 +25,67 @@ final class StageCatalog
 
     public const TECHNICAL_NAME = '/^[a-z0-9_.-]{1,64}$/';
 
+    /** Semantische Farben (keine Hex-Werte); die Farben ordnet das Admin-Design bzw. das Theme zu. */
+    public const COLOR_KEYS = ['neutral', 'info', 'progress', 'success', 'warning', 'danger'];
+    public const COLOR_DEFAULT = 'neutral';
+
     /**
-     * Vorbelegung: technicalName => [Bereich, Sichtbarkeit, Name de, Name en, Kundentext de, Kundentext en, Icon].
+     * Vorbelegung: technicalName => [Bereich, Sichtbarkeit, Name de, Name en, Kundentext de, Kundentext en, Icon, colorKey].
      * Reihenfolge innerhalb des Bereichs = Reihenfolge hier.
      *
-     * @var array<string, array{0: string, 1: string, 2: string, 3: string, 4: ?string, 5: ?string, 6: ?string}>
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string, 4: ?string, 5: ?string, 6: ?string, 7: string}>
      */
     public const STAGES = [
         'order_received' => [self::AREA_ORDER, self::CUSTOMER, 'Eingang Ihrer Bestellung', 'Order received',
-            'Wir haben Ihre Bestellung erhalten.', 'We have received your order.', 'regular-shopping-bag'],
+            'Wir haben Ihre Bestellung erhalten.', 'We have received your order.', 'regular-shopping-bag', 'info'],
         'payment_received' => [self::AREA_ORDER, self::CUSTOMER, 'Zahlung eingegangen', 'Payment received',
-            'Ihre Zahlung ist bei uns eingegangen.', 'We have received your payment.', 'regular-money-bill'],
+            'Ihre Zahlung ist bei uns eingegangen.', 'We have received your payment.', 'regular-money-bill', 'success'],
         'order_review' => [self::AREA_ORDER, self::CUSTOMER, 'Prüfung Ihrer Bestellung', 'Reviewing your order',
-            'Wir prüfen Ihre Bestellung.', 'We are reviewing your order.', 'regular-search'],
+            'Wir prüfen Ihre Bestellung.', 'We are reviewing your order.', 'regular-search', 'info'],
         'order_question' => [self::AREA_ORDER, self::CUSTOMER, 'Rückfrage', 'Query',
-            'Wir haben eine Rückfrage zu Ihrer Bestellung und melden uns bei Ihnen.', 'We have a question about your order and will contact you.', 'regular-question-circle'],
+            'Wir haben eine Rückfrage zu Ihrer Bestellung und melden uns bei Ihnen.', 'We have a question about your order and will contact you.', 'regular-question-circle', 'warning'],
         'order_clarification' => [self::AREA_ORDER, self::CUSTOMER, 'In Klärung', 'Being clarified',
-            'Wir klären noch Einzelheiten zu Ihrer Bestellung.', 'We are clarifying some details of your order.', 'regular-comments'],
+            'Wir klären noch Einzelheiten zu Ihrer Bestellung.', 'We are clarifying some details of your order.', 'regular-comments', 'warning'],
+        'order_reorder' => [self::AREA_ORDER, self::CUSTOMER, 'Nachbestellung', 'Reorder',
+            'Ihre Nachbestellung ist bei uns eingegangen.', 'We have received your reorder.', 'regular-redo', 'info'],
 
         'prepress_received' => [self::AREA_PREPRESS, self::CUSTOMER, 'Eingang Druckvorstufe', 'Received in prepress',
-            'Ihre Druckdaten sind in der Druckvorstufe eingegangen.', 'Your print files have arrived in prepress.', 'regular-file'],
+            'Ihre Druckdaten sind in der Druckvorstufe eingegangen.', 'Your print files have arrived in prepress.', 'regular-file', 'info'],
         'prepress_check' => [self::AREA_PREPRESS, self::CUSTOMER, 'Prüfung', 'Checking files',
-            'Wir prüfen Ihre Druckdaten.', 'We are checking your print files.', 'regular-search'],
+            'Wir prüfen Ihre Druckdaten.', 'We are checking your print files.', 'regular-search', 'info'],
         'prepress_manual_review' => [self::AREA_PREPRESS, self::INTERNAL, 'Manuelle Prüfung', 'Manual review',
-            null, null, 'regular-eye'],
+            null, null, 'regular-eye', 'neutral'],
         'prepress_approval' => [self::AREA_PREPRESS, self::CUSTOMER, 'Druckfreigabe', 'Print approval',
-            'Bitte geben Sie den Korrekturabzug frei.', 'Please approve the proof.', 'regular-check-square'],
+            'Bitte geben Sie den Korrekturabzug frei.', 'Please approve the proof.', 'regular-check-square', 'warning'],
         'prepress_awaiting_data' => [self::AREA_PREPRESS, self::CUSTOMER, 'Warten auf neue Daten', 'Waiting for new files',
-            'Ihre Druckdaten sind leider nicht druckfähig. Bitte laden Sie neue Daten hoch.', 'Unfortunately your print files cannot be printed. Please upload new files.', 'regular-upload'],
+            'Ihre Druckdaten sind leider nicht druckfähig. Bitte laden Sie neue Daten hoch.', 'Unfortunately your print files cannot be printed. Please upload new files.', 'regular-upload', 'warning'],
         'prepress_error' => [self::AREA_PREPRESS, self::CUSTOMER, 'Fehler', 'Error in files',
-            'Bei Ihren Druckdaten ist ein Fehler aufgefallen. Wir melden uns bei Ihnen.', 'We found an error in your print files and will contact you.', 'regular-exclamation-triangle'],
+            'Bei Ihren Druckdaten ist ein Fehler aufgefallen. Wir melden uns bei Ihnen.', 'We found an error in your print files and will contact you.', 'regular-exclamation-triangle', 'danger'],
         'prepress_question' => [self::AREA_PREPRESS, self::CUSTOMER, 'Rückfrage', 'Query',
-            'Wir haben eine Rückfrage zu Ihren Druckdaten.', 'We have a question about your print files.', 'regular-question-circle'],
+            'Wir haben eine Rückfrage zu Ihren Druckdaten.', 'We have a question about your print files.', 'regular-question-circle', 'warning'],
         'prepress_clarification' => [self::AREA_PREPRESS, self::CUSTOMER, 'In Klärung', 'Being clarified',
-            'Wir klären Ihre Druckdaten.', 'We are clarifying your print files.', 'regular-comments'],
+            'Wir klären Ihre Druckdaten.', 'We are clarifying your print files.', 'regular-comments', 'warning'],
 
         'production' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Produktion', 'Production',
-            'Ihr Auftrag ist in der Produktion.', 'Your order is in production.', 'regular-cog'],
+            'Ihr Auftrag ist in der Produktion.', 'Your order is in production.', 'regular-cog', 'progress'],
         'production_rip' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Rastern/Vorstufe', 'RIP / pre-press',
-            'Ihre Daten werden für den Druck aufbereitet.', 'Your files are being prepared for printing.', 'regular-layer-group'],
+            'Ihre Daten werden für den Druck aufbereitet.', 'Your files are being prepared for printing.', 'regular-layer-group', 'progress'],
         'production_printing' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Im Druck', 'Printing',
-            'Ihr Auftrag wird gedruckt.', 'Your order is being printed.', 'regular-printer'],
+            'Ihr Auftrag wird gedruckt.', 'Your order is being printed.', 'regular-printer', 'progress'],
         'production_laminating' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Laminieren', 'Laminating',
-            'Ihr Druck wird laminiert.', 'Your print is being laminated.', 'regular-layer-group'],
+            'Ihr Druck wird laminiert.', 'Your print is being laminated.', 'regular-layer-group', 'progress'],
         'production_cutting' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Zuschnitt', 'Cutting',
-            'Ihr Druck wird zugeschnitten.', 'Your print is being cut.', 'regular-crop'],
+            'Ihr Druck wird zugeschnitten.', 'Your print is being cut.', 'regular-crop', 'progress'],
 
         'shipping_packing' => [self::AREA_SHIPPING, self::INTERNAL, 'Verpackung', 'Packing',
-            null, null, 'regular-box'],
+            null, null, 'regular-box', 'neutral'],
         'shipping_handover' => [self::AREA_SHIPPING, self::CUSTOMER, 'Übergabe an Versand', 'Handed over for shipping',
-            'Ihr Auftrag ist fertig und geht in den Versand.', 'Your order is finished and is being handed over for shipping.', 'regular-dolly'],
+            'Ihr Auftrag ist fertig und geht in den Versand.', 'Your order is finished and is being handed over for shipping.', 'regular-dolly', 'progress'],
         'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Versendet', 'Shipped',
-            'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck'],
+            'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck', 'success'],
 
         'done' => [self::AREA_DONE, self::CUSTOMER, 'Abgeschlossen', 'Completed',
-            'Ihr Auftrag ist abgeschlossen.', 'Your order is completed.', 'regular-check-circle'],
+            'Ihr Auftrag ist abgeschlossen.', 'Your order is completed.', 'regular-check-circle', 'success'],
     ];
 
     /**
@@ -92,6 +98,7 @@ final class StageCatalog
     public const TRIGGERS = [
         ['checkout.order.placed', null, 'order_received'],
         ['state_enter.order_transaction.state.paid', null, 'payment_received'],
+        ['ld_partnerportal.reorder.placed', null, 'order_reorder'],
 
         ['proba.artwork.status_changed', 'in_work', 'prepress_received'],
         ['proba.artwork.status_changed', 'checking', 'prepress_check'],
@@ -138,6 +145,11 @@ final class StageCatalog
         $index = array_search($area, self::AREAS, true);
 
         return \is_int($index) ? $index : -1;
+    }
+
+    public static function isColorKey(?string $key): bool
+    {
+        return \in_array($key, self::COLOR_KEYS, true);
     }
 
     public static function isTechnicalName(?string $name): bool

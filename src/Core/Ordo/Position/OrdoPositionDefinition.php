@@ -70,8 +70,10 @@ class OrdoPositionDefinition extends EntityDefinition
             // Stand je Position (KONZEPT E25, admin-api.md 5.2): aktueller und letzter kundensichtbarer, nur über StageService
             new FkField('stage_id', 'stageId', OrdoStageDefinition::class),
             new DateTimeField('stage_set_at', 'stageSetAt'),
+            new StringField('stage_source', 'stageSource', 128),
             new FkField('customer_stage_id', 'customerStageId', OrdoStageDefinition::class),
             new DateTimeField('customer_stage_set_at', 'customerStageSetAt'),
+            new StringField('customer_stage_source', 'customerStageSource', 128),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             new ManyToOneAssociationField('supplierOrder', 'supplier_order_id', OrdoSupplierOrderDefinition::class, 'id', false),

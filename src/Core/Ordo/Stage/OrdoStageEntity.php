@@ -23,7 +23,7 @@ class OrdoStageEntity extends Entity
 
     protected int $position = 0;
 
-    protected ?string $color = null;
+    protected string $colorKey = 'neutral';
 
     protected ?string $icon = null;
 
@@ -63,9 +63,9 @@ class OrdoStageEntity extends Entity
         return $this->position;
     }
 
-    public function getColor(): ?string
+    public function getColorKey(): string
     {
-        return $this->color;
+        return $this->colorKey;
     }
 
     public function getIcon(): ?string

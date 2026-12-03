@@ -47,8 +47,17 @@ final class StageEvents
         'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled',
     ];
 
+    /** Partnerportal: Nutzlast über `getPayload()` {eventId, name, orderId, lineItemIds (leer = ganze Bestellung), actorType, actor, occurredAt, data}. */
+    public const PARTNERPORTAL = ['ld_partnerportal.reorder.placed'];
+
+    /** Partnerportal-Ereignisse, die nur ins Protokoll gehen (kein Stand): Name => Protokolltyp. */
+    public const PROTOCOL_ONLY = [
+        'ld_partnerportal.commission.changed' => 'partnerportal_commission_changed',
+        'ld_partnerportal.order.reference_changed' => 'partnerportal_reference_changed',
+    ];
+
     /** Alle Namen, die ein Auslöser im Katalog tragen kann und auf die Ordo hört. */
-    public const NAMES = [...self::SHOPWARE, ...self::PROBA, ...self::OPUS, ...self::VECTURA, self::ORDO_STATE_CHANGED];
+    public const NAMES = [...self::SHOPWARE, ...self::PROBA, ...self::OPUS, ...self::VECTURA, ...self::PARTNERPORTAL, self::ORDO_STATE_CHANGED];
 
     private const HEX = '/^[0-9a-f]{32}$/';
 
@@ -102,6 +111,39 @@ final class StageEvents
         }
 
         return self::result($eventName, self::matchKey($eventName, $data), $lineItemIds, [], $orderIds, $data);
+    }
+
+    /**
+     * Partnerportal-Ereignis, das nur ins Protokoll geht.
+     *
+     * @return array{type: string, orderId: string, payload: array<string, mixed>}|null
+     */
+    public static function readProtocol(string $eventName, object $event): ?array
+    {
+        $type = self::PROTOCOL_ONLY[$eventName] ?? null;
+        if ($type === null) {
+            return null;
+        }
+        $data = self::data($event);
+        $orderId = self::id(self::call($event, 'getOrderId') ?? ($data['orderId'] ?? null));
+        if ($orderId === null) {
+            return null;
+        }
+        $meta = self::result($eventName, null, [], [], [], $data)['meta'];
+
+        return [
+            'type' => $type,
+            'orderId' => $orderId,
+            'payload' => [
+                'eventId' => $meta['eventId'],
+                'name' => $eventName,
+                'lineItemIds' => self::lineItemIds($data),
+                'actorType' => \is_string($data['actorType'] ?? null) ? $data['actorType'] : null,
+                'actor' => \is_scalar($data['actor'] ?? null) ? (string) $data['actor'] : null,
+                'occurredAt' => $meta['occurredAt'],
+                'data' => \is_array($data['data'] ?? null) ? $data['data'] : null,
+            ],
+        ];
     }
 
     /** Schlüssel des Ereignisses (Tabelle im Vertrag). */
@@ -159,7 +201,8 @@ final class StageEvents
         if ($single !== null) {
             $ids[] = $single;
         }
-        foreach (\is_array($data['lineItems'] ?? null) ? $data['lineItems'] : [] as $item) {
+        $items = [...(\is_array($data['lineItems'] ?? null) ? $data['lineItems'] : []), ...(\is_array($data['lineItemIds'] ?? null) ? $data['lineItemIds'] : [])];
+        foreach ($items as $item) {
             $id = self::id(\is_array($item) ? ($item['orderLineItemId'] ?? $item['lineItemId'] ?? null) : $item);
             if ($id !== null) {
                 $ids[] = $id;
@@ -174,7 +217,7 @@ final class StageEvents
      */
     private static function describesPosition(array $data): bool
     {
-        return isset($data['lineItemId']) || isset($data['lineItems']) || isset($data['orderLineItemId']);
+        return isset($data['lineItemId']) || isset($data['lineItems']) || isset($data['lineItemIds']) || isset($data['orderLineItemId']);
     }
 
     /**
@@ -232,12 +275,17 @@ final class StageEvents
         }
         if (\is_string($data['actorType'] ?? null)) {
             $name = $data['actorName'] ?? null;
-            $userId = $data['actorUserId'] ?? (\is_string($data['actor'] ?? null) ? $data['actor'] : null);
+            $actor = \is_string($data['actor'] ?? null) ? $data['actor'] : null;
+            $userId = self::id($data['actorUserId'] ?? $actor);
+            // Partnerportal: `actor` ist ein Name (Kunde), keine ID
+            if (!\is_string($name) && $actor !== null && $userId === null && $actor !== 'system') {
+                $name = mb_substr($actor, 0, 255);
+            }
 
             return [
                 'type' => $data['actorType'],
                 'name' => \is_string($name) ? $name : null,
-                'userId' => self::id($userId),
+                'userId' => $userId,
             ];
         }
 

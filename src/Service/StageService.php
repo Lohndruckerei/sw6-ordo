@@ -154,6 +154,36 @@ class StageService
     }
 
     /**
+     * Partnerportal-Ereignis nur ins Protokoll (StageEvents::readProtocol): ein Eintrag am Auftrag, gleiche `eventId`
+     * nur einmal. Wirft nie; gibt zurück, ob ein Eintrag geschrieben wurde.
+     *
+     * @param array{type: string, orderId: string, payload: array<string, mixed>} $protocol
+     */
+    public function protocol(array $protocol, Context $context): bool
+    {
+        try {
+            $ordoOrderId = $this->connection->fetchOne('SELECT LOWER(HEX(id)) FROM ld_ordo_order WHERE order_id = :id', ['id' => Uuid::fromHexToBytes($protocol['orderId'])]);
+            if (!\is_string($ordoOrderId)) {
+                return false;
+            }
+            $eventId = $protocol['payload']['eventId'] ?? null;
+            if (\is_string($eventId) && $this->connection->fetchOne(
+                'SELECT 1 FROM ld_ordo_event WHERE ordo_order_id = :order AND type = :type AND JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.eventId\')) = :eventId LIMIT 1',
+                ['order' => Uuid::fromHexToBytes($ordoOrderId), 'type' => $protocol['type'], 'eventId' => $eventId]
+            )) {
+                return false;
+            }
+            $this->orderFileService->log($ordoOrderId, $protocol['type'], null, $protocol['payload'], Context::createDefaultContext());
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Partnerportal-Ereignis nicht protokolliert', ['type' => $protocol['type'], 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
      * @return list<array{matchKey: ?string, active: bool, stageId: string, stageActive: bool}>
      */
     private function triggers(string $eventName): array
@@ -250,10 +280,12 @@ class StageService
     {
         $at = $setAt->format(Defaults::STORAGE_DATE_TIME_FORMAT);
         $customer = StageRules::customerChanged($stage['visibility']);
-        $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at];
+        $source = PositionStageProvider::source($origin['eventName']);
+        $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at, 'stage_source' => $source];
         if ($customer) {
             $update['customer_stage_id'] = Uuid::fromHexToBytes($stage['id']);
             $update['customer_stage_set_at'] = $at;
+            $update['customer_stage_source'] = $source;
         }
         $this->connection->update('ld_ordo_position', $update, ['id' => Uuid::fromHexToBytes($position['id'])]);
 
@@ -262,6 +294,7 @@ class StageService
             'technicalName' => $stage['technicalName'],
             'area' => $stage['area'],
             'visibility' => $stage['visibility'],
+            'setAt' => $setAt->format(\DATE_ATOM),
             'previousStageId' => $position['stageId'],
             'previousTechnicalName' => $position['technicalName'],
             'customerChanged' => $customer,
@@ -275,9 +308,10 @@ class StageService
             'positionId' => $position['id'],
             'lineItemId' => $position['lineItemId'],
             'orderId' => $position['orderId'],
-            'setAt' => $setAt->format(\DATE_ATOM),
             ...$customerRow,
             ...$payload,
+            'key' => $stage['technicalName'],
+            'customerText' => $stage['customerText'] ?? null,
         ];
     }
 
@@ -303,7 +337,7 @@ class StageService
     private function dispatch(array $changed, Context $context): void
     {
         $values = array_intersect_key($changed, array_flip([
-            'positionId', 'lineItemId', 'orderId', 'stageId', 'technicalName', 'area', 'visibility', 'previousStageId',
+            'positionId', 'lineItemId', 'orderId', 'stageId', 'key', 'technicalName', 'area', 'visibility', 'customerText', 'previousStageId',
             'previousTechnicalName', 'customerChanged', 'source', 'reason', 'eventName', 'matchKey', 'eventId',
         ]));
         try {

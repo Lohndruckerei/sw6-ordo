@@ -109,7 +109,7 @@ final class StageRules
     /**
      * Werte eines Stands beim Speichern über die DAL (Pflege-Seite) prüfen.
      *
-     * @param array<string, mixed> $payload Spalten (`technical_name`, `visibility`, `area`, `color`) des Schreibbefehls
+     * @param array<string, mixed> $payload Spalten (`technical_name`, `visibility`, `area`, `color_key`) des Schreibbefehls
      *
      * @return array<string, string> Feld => Fehlertext; leer = in Ordnung
      */
@@ -130,9 +130,8 @@ final class StageRules
         if (($insert || \array_key_exists('area', $payload)) && !StageCatalog::isArea(\is_string($payload['area'] ?? null) ? $payload['area'] : null)) {
             $errors['area'] = 'Bereich: order, prepress, production, shipping oder done.';
         }
-        $color = $payload['color'] ?? null;
-        if ($color !== null && (!\is_string($color) || preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1)) {
-            $errors['color'] = 'Farbe als #rrggbb, z. B. #1a7f37.';
+        if (($insert || \array_key_exists('color_key', $payload)) && !StageCatalog::isColorKey($payload['color_key'] ?? StageCatalog::COLOR_DEFAULT)) {
+            $errors['colorKey'] = 'Farbe: neutral, info, progress, success, warning oder danger.';
         }
 
         return $errors;

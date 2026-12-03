@@ -15,7 +15,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Statuskatalog und Stand je Position (KONZEPT E25, Vertrag admin-api.md 5.2):
  * - `ld_ordo_stage` (+ Übersetzung) und `ld_ordo_stage_trigger` (je Ereignis + Schlüssel höchstens ein Auslöser,
  *   gesichert über die Spalte `match_slot`)
- * - am `ld_ordo_position` aktueller und letzter kundensichtbarer Stand; Löschen eines Stands, den eine Position trägt,
+ * - am `ld_ordo_position` aktueller und letzter kundensichtbarer Stand mit Quelle (Ereignisname oder `manual`); Löschen eines Stands, den eine Position trägt,
  *   ist gesperrt (RESTRICT)
  * - Vorbelegung aus StageCatalog, nur wenn der Katalog leer ist
  * - Rechte: Lesen für alle Ordo-Rollen, Pflege mit `ld_ordo.admin`, `ld_ordo.stage` für die Ordo-Rollenvorschläge
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS `ld_ordo_stage` (
     `visibility` VARCHAR(16) NOT NULL DEFAULT 'customer',
     `area` VARCHAR(16) NOT NULL,
     `position` INT NOT NULL DEFAULT 0,
-    `color` VARCHAR(16) NULL,
+    `color_key` VARCHAR(16) NOT NULL DEFAULT 'neutral',
     `icon` VARCHAR(64) NULL,
     `active` TINYINT(1) NOT NULL DEFAULT 1,
     `created_at` DATETIME(3) NOT NULL,
@@ -102,6 +102,8 @@ ALTER TABLE `ld_ordo_position`
     ADD COLUMN `stage_set_at` DATETIME(3) NULL AFTER `stage_id`,
     ADD COLUMN `customer_stage_id` BINARY(16) NULL AFTER `stage_set_at`,
     ADD COLUMN `customer_stage_set_at` DATETIME(3) NULL AFTER `customer_stage_id`,
+    ADD COLUMN `stage_source` VARCHAR(128) NULL AFTER `stage_set_at`,
+    ADD COLUMN `customer_stage_source` VARCHAR(128) NULL AFTER `customer_stage_set_at`,
     ADD KEY `idx.ld_ordo_position.stage` (`stage_id`),
     ADD KEY `idx.ld_ordo_position.customer_stage` (`customer_stage_id`),
     ADD CONSTRAINT `fk.ld_ordo_position.stage` FOREIGN KEY (`stage_id`)
@@ -122,7 +124,7 @@ SQL);
 
         $ids = [];
         $positions = [];
-        foreach (StageCatalog::STAGES as $technicalName => [$area, $visibility, $nameDe, $nameEn, $textDe, $textEn, $icon]) {
+        foreach (StageCatalog::STAGES as $technicalName => [$area, $visibility, $nameDe, $nameEn, $textDe, $textEn, $icon, $colorKey]) {
             $id = Uuid::randomBytes();
             $ids[$technicalName] = $id;
             $positions[$area] = ($positions[$area] ?? 0) + 10;
@@ -133,6 +135,7 @@ SQL);
                 'area' => $area,
                 'position' => $positions[$area],
                 'icon' => $icon,
+                'color_key' => $colorKey,
                 'active' => 1,
                 'created_at' => $now,
             ]);
