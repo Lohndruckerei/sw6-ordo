@@ -58,6 +58,15 @@ class CustomerProgressTest extends TestCase
                 'quantity' => $p['quantity'],
                 'state' => self::STATE_FOR[$key],
                 'changedAt' => $p['changedAt'],
+                // wie PositionStageProvider::stages() liefert (Kundentext als customerText, Zeit als setAt)
+                'customerStage' => $p['customerStage'] === null ? null : [
+                    'technicalName' => $p['customerStage']['technicalName'],
+                    'area' => $p['customerStage']['area'],
+                    'name' => $p['customerStage']['name'],
+                    'customerText' => $p['customerStage']['text'],
+                    'visibility' => 'customer',
+                    'setAt' => $p['customerStage']['since'],
+                ],
             ];
             $tracking[$p['lineItemId']] = $p['tracking'];
             if ($p['action']['url'] !== null) {
@@ -131,5 +140,23 @@ class CustomerProgressTest extends TestCase
             'lineItemId' => str_repeat('a', 32), 'label' => 'x', 'quantity' => 1, 'state' => PositionState::NEW, 'changedAt' => '2026-11-30T08:00:00+00:00',
         ]]);
         static::assertSame(['orderId' => str_repeat('b', 32), 'orderNumber' => '10001', 'tracked' => false, 'actionRequired' => 0, 'positions' => []], $result);
+    }
+
+    public function testCustomerStage(): void
+    {
+        $stage = ['technicalName' => 'prepress_check', 'area' => 'prepress', 'name' => 'Prüfung', 'customerText' => 'Wir prüfen.', 'visibility' => 'customer'];
+        static::assertSame(
+            ['technicalName' => 'prepress_check', 'area' => 'prepress', 'name' => 'Prüfung', 'text' => 'Wir prüfen.', 'since' => '2026-12-03T10:00:00+00:00'],
+            CustomerProgress::customerStage($stage + ['since' => '2026-12-03T10:00:00+00:00'])
+        );
+        // interne Stände erscheinen nie, leerer Kundentext wird null, ohne Zeit oder mit fremdem Bereich kein Stand
+        static::assertSame(null, CustomerProgress::customerStage(['visibility' => 'internal'] + $stage + ['since' => '2026-12-03T10:00:00+00:00']));
+        static::assertSame(null, CustomerProgress::customerStage(['customerText' => ' '] + $stage + ['since' => '2026-12-03T10:00:00+00:00'])['text']);
+        static::assertSame(null, CustomerProgress::customerStage($stage));
+        static::assertSame(null, CustomerProgress::customerStage(['area' => 'irgendwo'] + $stage + ['since' => '2026-12-03T10:00:00+00:00']));
+        static::assertSame(null, CustomerProgress::customerStage(null));
+
+        $position = ['lineItemId' => str_repeat('a', 32), 'label' => 'Flyer', 'quantity' => 1, 'state' => PositionState::ARTWORK_CHECK, 'changedAt' => '2026-11-30T08:00:00+00:00'];
+        static::assertSame(null, CustomerProgress::build(str_repeat('b', 32), '1', true, [$position])['positions'][0]['customerStage']);
     }
 }

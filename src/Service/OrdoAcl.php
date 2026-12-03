@@ -26,6 +26,8 @@ final class OrdoAcl
     public const ADMIN = 'ld_ordo.admin';
     /** Ordo Archiv (8a): lesen und herunterladen, unabhängig vom Auftragsstand. */
     public const ARCHIVE = 'ld_ordo.archive';
+    /** Stand je Position von Hand setzen (KONZEPT E25, admin-api.md 5.2). */
+    public const STAGE = 'ld_ordo.stage';
     public const MENSURA_PURCHASE = 'ld_mensura.purchase';
 
     /** Arbeitsbereich => Recht. Chef und Kundenservice dürfen in jedem Status handeln. */
@@ -38,7 +40,8 @@ final class OrdoAcl
     /** Entity-Rechte je Schlüssel (wie die Administration sie beim Speichern einer Rolle einträgt). */
     public const PRIVILEGES = [
         self::VIEWER => [
-            'ld_ordo_order:read', 'ld_ordo_position:read', 'ld_ordo_event:read', 'ld_ordo_task:read', 'order:read', 'order_customer:read',
+            'ld_ordo_order:read', 'ld_ordo_position:read', 'ld_ordo_event:read', 'ld_ordo_task:read', 'ld_ordo_stage:read',
+            'ld_ordo_stage_translation:read', 'ld_ordo_stage_trigger:read', 'order:read', 'order_customer:read',
             'order_line_item:read', 'currency:read', 'state_machine:read', 'state_machine_state:read', 'state_machine_transition:read',
         ],
         self::EDITOR => [
@@ -51,22 +54,28 @@ final class OrdoAcl
         self::PRODUCTION => ['ld_ordo_position:update', 'ld_ordo_event:create', 'state_machine_history:create'],
         self::SHIPPING => ['ld_ordo_position:update', 'ld_ordo_event:create', 'state_machine_history:create'],
         self::PURCHASE => [],
-        self::ADMIN => [],
+        // Statuskatalog pflegen (5.2)
+        self::ADMIN => [
+            'ld_ordo_stage:create', 'ld_ordo_stage:update', 'ld_ordo_stage:delete',
+            'ld_ordo_stage_translation:create', 'ld_ordo_stage_translation:update', 'ld_ordo_stage_translation:delete',
+            'ld_ordo_stage_trigger:create', 'ld_ordo_stage_trigger:update', 'ld_ordo_stage_trigger:delete',
+        ],
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
+        self::STAGE => [],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
-            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE]],
+            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Notizen.',
-            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE]],
+            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
-            [self::VIEWER, self::ARTWORK, self::ARCHIVE]],
+            [self::VIEWER, self::ARTWORK, self::ARCHIVE, self::STAGE]],
         'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',
-            [self::VIEWER, self::PRODUCTION, self::ARCHIVE]],
+            [self::VIEWER, self::PRODUCTION, self::ARCHIVE, self::STAGE]],
         'Ordo – Versand' => ['Warteschlange Versand: versandbereite Positionen versenden, weiterleiten.',
-            [self::VIEWER, self::SHIPPING, self::ARCHIVE]],
+            [self::VIEWER, self::SHIPPING, self::ARCHIVE, self::STAGE]],
     ];
 
     /**

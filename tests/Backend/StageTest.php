@@ -1,0 +1,713 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Service\OrdoAcl;
+use Lohndruckerei\Ordo\Service\PositionStageProvider;
+use Lohndruckerei\Ordo\Service\PositionState;
+use Lohndruckerei\Ordo\Service\StageCatalog;
+use Lohndruckerei\Ordo\Service\StageEvents;
+use Lohndruckerei\Ordo\Service\StageRules;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Statuskatalog und Stand je Position (KONZEPT E25, Vertrag admin-api.md 5.2). Opus- und Vectura-Ereignisse mit
+ * nachgebauten Payloads aus deren Verträgen (Opus contract/positionsstatus 0.6, Vectura docs/contract/sendungen.md
+ * schema 1), Proba nach INTEGRATION.md (`proba.artwork.status_changed`).
+ */
+class StageTest extends TestCase
+{
+    private const ORDER = '0196000000007000800000000000c061';
+    private const LINE = '0196000000007000800000000000d061';
+    private const LINE2 = '0196000000007000800000000000d062';
+    private const POSITION = '0196000000007000800000000000f061';
+
+    /** Opus 0.6 fixtures/events/v06/step-started-laminieren.json */
+    private const OPUS_STARTED = [
+        'name' => 'opus.step.started',
+        'occurredAt' => '2026-11-30T10:42:00+01:00',
+        'actor' => ['type' => 'user', 'name' => 'Max Muster', 'userId' => '0196000000007000800000000000e001'],
+        'jobId' => '0196000000007000800000000000a001',
+        'jobNumber' => '10061-1',
+        'orderId' => self::ORDER,
+        'lineItemId' => self::LINE,
+        'lineItemLabel' => 'Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt',
+        'jobStatus' => 'in_progress',
+        'stepId' => '0196000000007000800000000000b104',
+        'stationId' => '01960000000070008000000000005104',
+        'stationName' => 'Laminieren',
+        'statusKey' => 'lamination_started',
+        'statusLabel' => 'Wird laminiert',
+        'blockReason' => null,
+        'blockReasonCode' => null,
+        'customerActionRequired' => null,
+        'note' => null,
+        'skipReason' => null,
+        'cancelReason' => null,
+        'cancelReasonCode' => null,
+        'haltedStepId' => null,
+    ];
+
+    /** Vectura schema 1, Abschnitt 3 (Inhalt gleich für alle Schlüssel) */
+    private const VECTURA_SHIPPED = [
+        'schema' => 1,
+        'eventId' => '0196000000007000800000000000aa01',
+        'key' => 'ld_vectura.shipment.shipped',
+        'orderId' => self::ORDER, 'orderNumber' => '10061',
+        'orderDeliveryId' => '0196000000007000800000000000aa02', 'shipmentId' => '0196000000007000800000000000aa03', 'groupKey' => 'internal',
+        'sourceKey' => 'internal',
+        'lineItems' => [['orderLineItemId' => self::LINE, 'quantity' => 2], ['orderLineItemId' => self::LINE2, 'quantity' => 1]],
+        'carrierKey' => 'dhl',
+        'trackingCodes' => ['00340434'], 'trackingUrls' => ['https://dhl.test/00340434'],
+        'occurredAt' => '2026-12-03T14:05:00+00:00',
+        'origin' => 'label', 'externalId' => null,
+        'actorType' => 'integration', 'actorUserId' => null, 'actorName' => 'Opus',
+        'reasonCode' => null, 'reason' => null, 'customerActionRequired' => null,
+    ];
+
+    // ------------------------------------------------------------------ Katalog
+
+    public function testSeedIsConsistent(): void
+    {
+        $areas = [];
+        foreach (StageCatalog::STAGES as $name => [$area, $visibility, $de, $en, , , $icon, $colorKey]) {
+            static::assertTrue(StageCatalog::isColorKey($colorKey), 'colorKey ' . $name);
+            static::assertTrue($icon === null || preg_match('/^regular-[a-z-]+$/', $icon) === 1, 'Icon-Schlüssel ' . $name);
+            static::assertTrue(StageCatalog::isTechnicalName($name), $name);
+            static::assertTrue(StageCatalog::isArea($area), $name);
+            static::assertContains($visibility, StageCatalog::VISIBILITIES, $name);
+            static::assertTrue($de !== '' && $en !== '', $name);
+            $areas[$area] = true;
+        }
+        static::assertSame(StageCatalog::AREAS, array_keys($areas), 'jeder Bereich hat Stände, in der Reihenfolge der Leiste');
+
+        $slots = [];
+        foreach (StageCatalog::TRIGGERS as [$event, $key, $stage]) {
+            static::assertArrayHasKey($stage, StageCatalog::STAGES, $stage);
+            static::assertTrue(StageEvents::isKnown($event), 'Ordo hört auf ' . $event);
+            $slot = $event . '|' . ($key ?? '');
+            static::assertSame(false, isset($slots[$slot]), 'doppelter Auslöser ' . $slot);
+            $slots[$slot] = true;
+        }
+    }
+
+    public function testSeedFollowsTheUsersList(): void
+    {
+        $names = static fn (string $area): array => array_values(array_map(
+            static fn (array $s): string => $s[2],
+            array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === $area && $s[1] === StageCatalog::CUSTOMER)
+        ));
+        static::assertSame(['Eingang Ihrer Bestellung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
+        static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
+        static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
+        static::assertSame(['Übergabe an Versand', 'Versendet'], $names('shipping'));
+        static::assertSame(['Abgeschlossen'], $names('done'));
+        static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_packing'][1]);
+        static::assertSame(['shipping_packing', 'shipping_handover', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
+            'Versand: Verpackung (intern), Übergabe, Versendet – kein Zustellstatus (Vectura f1)');
+        foreach (StageCatalog::TRIGGERS as [$event]) {
+            static::assertSame(false, \in_array($event, ['ld_vectura.shipment.packed', 'ld_vectura.shipment.in_transit', 'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled'], true), 'nicht vorbelegt: ' . $event);
+        }
+        static::assertSame(['opus.step.started', 'packing_started'], [StageCatalog::TRIGGERS[array_search('shipping_packing', array_column(StageCatalog::TRIGGERS, 2), true)][0], StageCatalog::TRIGGERS[array_search('shipping_packing', array_column(StageCatalog::TRIGGERS, 2), true)][1]]);
+        foreach (['ld_vectura.shipment.packed', 'ld_vectura.shipment.in_transit', 'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled'] as $name) {
+            static::assertTrue(StageEvents::isKnown($name), 'der Betrieb kann ' . $name . ' selbst anlegen');
+        }
+        static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['prepress_manual_review'][1]);
+    }
+
+    public function testProbaMappingFromTheTask(): void
+    {
+        $map = [];
+        foreach (StageCatalog::TRIGGERS as [$event, $key, $stage]) {
+            if ($event === 'proba.artwork.status_changed') {
+                $map[$key] = $stage;
+            }
+        }
+        static::assertSame('prepress_check', $map['checking']);
+        static::assertSame('prepress_awaiting_data', $map['customer_action']);
+        static::assertSame('prepress_question', $map['question']);
+        static::assertSame('prepress_approval', $map['awaiting_approval']);
+        static::assertSame('prepress_clarification', $map['exchange_requested']);
+        static::assertSame('production', $map['released']);
+        static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES[$map['manual_review']][1], 'manual_review nur intern');
+    }
+
+    public function testNoTriggerThatWouldUndoAStationStage(): void
+    {
+        foreach (StageCatalog::TRIGGERS as [$event, $key]) {
+            static::assertSame(false, $event === 'opus.job.started', 'opus.job.started kommt nach opus.step.started');
+            static::assertSame(false, $event === StageEvents::ORDO_STATE_CHANGED && $key === PositionState::IN_PRODUCTION, 'in_production folgt opus.job.started');
+        }
+    }
+
+    public function testCatalogViolations(): void
+    {
+        $ok = ['technical_name' => 'production_uv', 'visibility' => 'customer', 'area' => 'production', 'color_key' => 'progress'];
+        static::assertSame([], StageRules::catalogViolations($ok, true, null));
+        static::assertSame(['technicalName', 'visibility', 'area', 'colorKey'], array_keys(StageRules::catalogViolations(
+            ['technical_name' => 'Im Druck', 'visibility' => 'kunde', 'area' => 'lager', 'color_key' => '#1a7f37'], true, null
+        )), 'kein Hex-Wert, nur semantische Farbe');
+        static::assertSame([], StageRules::catalogViolations(['icon' => 'regular-truck'], false, null), 'Teil-Update ohne Pflichtfelder');
+        static::assertArrayHasKey('colorKey', StageRules::catalogViolations(['color_key' => 'rot'], false, null));
+        static::assertSame([], StageRules::catalogViolations(['technical_name' => 'x', 'visibility' => 'customer', 'area' => 'order'], true, null), 'ohne colorKey: Vorgabe neutral');
+        static::assertSame([], StageRules::catalogViolations(['technical_name' => 'done'], false, 'done'));
+        static::assertArrayHasKey('technicalName', StageRules::catalogViolations(['technical_name' => 'fertig'], false, 'done'));
+        static::assertArrayHasKey('area', StageRules::catalogViolations(['technical_name' => 'x', 'visibility' => 'customer'], true, null));
+    }
+
+    // ------------------------------------------------------------------ Regeln
+
+    public function testPickStage(): void
+    {
+        $t = static fn (?string $key, string $stage, bool $active = true, bool $stageActive = true): array => ['matchKey' => $key, 'active' => $active, 'stageId' => $stage, 'stageActive' => $stageActive];
+
+        static::assertSame('lam', StageRules::pickStage([$t(null, 'prod'), $t('lamination_started', 'lam')], 'lamination_started'));
+        static::assertSame('prod', StageRules::pickStage([$t(null, 'prod'), $t('lamination_started', 'lam')], 'unbekannt'), 'unbekannter Schlüssel → Rückfall');
+        static::assertSame('prod', StageRules::pickStage([$t(null, 'prod'), $t('lamination_started', 'lam')], null));
+        static::assertSame('prod', StageRules::pickStage([$t(null, 'prod'), $t('lamination_started', 'lam', false)], 'lamination_started'), 'inaktiver Auslöser zählt nicht');
+        static::assertSame(null, StageRules::pickStage([$t(null, 'prod'), $t('lamination_started', 'lam', true, false)], 'lamination_started'), 'inaktiver Stand: nichts, kein Rückfall');
+        static::assertSame(null, StageRules::pickStage([$t('checking', 'check')], 'question'));
+        static::assertSame(null, StageRules::pickStage([], 'x'));
+        static::assertSame('check', StageRules::pickStage([$t(' checking ', 'check')], 'checking'));
+    }
+
+    public function testAutomaticSkip(): void
+    {
+        $at = new \DateTimeImmutable('2026-12-03T10:00:00.500+00:00');
+        $position = ['stageId' => 'check', 'area' => 'prepress', 'setAt' => $at, 'state' => PositionState::ARTWORK_CHECK, 'seenEventIds' => []];
+        $prod = ['stageId' => 'prod', 'area' => 'production'];
+
+        static::assertSame(null, StageRules::automaticSkip($position, $prod, null, null));
+        static::assertSame(StageRules::SKIP_SAME, StageRules::automaticSkip($position, ['stageId' => 'check', 'area' => 'prepress'], null, null));
+        static::assertSame(StageRules::SKIP_DUPLICATE, StageRules::automaticSkip(['seenEventIds' => ['e1']] + $position, $prod, 'e1', null));
+        static::assertSame(null, StageRules::automaticSkip(['seenEventIds' => ['e1']] + $position, $prod, 'e2', null));
+        static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T10:59:59+01:00')));
+        static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T11:00:00.499+01:00')), '1 ms früher ist veraltet');
+        static::assertSame(null, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T11:00:00.500+01:00')), 'gleiche Zeit (andere Zeitzone) ist nicht veraltet');
+        static::assertSame(StageRules::SKIP_DONE, StageRules::automaticSkip(['stageId' => 'done', 'area' => 'done'] + $position, $prod, null, null));
+        static::assertSame(StageRules::SKIP_BACK_TO_ORDER, StageRules::automaticSkip($position, ['stageId' => 'paid', 'area' => 'order'], null, null));
+        static::assertSame(null, StageRules::automaticSkip(['stageId' => 'received', 'area' => 'order'] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
+        static::assertSame(null, StageRules::automaticSkip(['stageId' => null, 'area' => null, 'setAt' => null] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
+        static::assertSame(StageRules::SKIP_CANCELLED, StageRules::automaticSkip(['state' => PositionState::CANCELLED] + $position, $prod, null, null));
+        static::assertSame(null, StageRules::automaticSkip(['stageId' => 'prod', 'area' => 'production'] + $position, ['stageId' => 'error', 'area' => 'prepress'], null, null), 'Datenfehler in der Produktion darf zurück in die Druckvorstufe');
+    }
+
+    /**
+     * Opus (Auskunft Opus Kern): step.finished und step.ready mit gleicher Zeit, dann step.started +1 ms – alle drei greifen.
+     * Ordo speichert als Zeit des Stands die Ereigniszeit (StageService::apply), nicht die Verarbeitungszeit.
+     */
+    public function testOpusSequenceWithEqualAndOneMillisecondTimes(): void
+    {
+        $position = ['stageId' => 'laminating', 'area' => 'production', 'setAt' => new \DateTimeImmutable('2026-11-30T09:42:00.000Z'), 'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
+        $events = [
+            ['opus.step.finished', 'laminated', '2026-11-30T10:45:00.120+01:00'],
+            ['opus.step.ready', 'ready_cut', '2026-11-30T10:45:00.120+01:00'],
+            ['opus.step.started', 'cutting', '2026-11-30T10:45:00.121+01:00'],
+        ];
+        $applied = [];
+        foreach ($events as [$name, $stage, $at]) {
+            $occurredAt = new \DateTimeImmutable($at);
+            if (StageRules::automaticSkip($position, ['stageId' => $stage, 'area' => 'production'], null, $occurredAt) === null) {
+                $applied[] = $name;
+                // wie StageService::write: stage_set_at = occurredAt in UTC
+                $position = ['stageId' => $stage, 'setAt' => $occurredAt->setTimezone(new \DateTimeZone('UTC'))] + $position;
+            }
+        }
+        static::assertSame(['opus.step.finished', 'opus.step.ready', 'opus.step.started'], $applied);
+        static::assertSame('cutting', $position['stageId']);
+        static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, ['stageId' => 'late', 'area' => 'production'], null, new \DateTimeImmutable('2026-11-30T10:45:00.120+01:00')), 'danach ist die ältere Zeit veraltet');
+        static::assertSame(StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.121Z')), StageRules::millis(new \DateTimeImmutable('2026-11-30T10:45:00.121+01:00')), 'Zeitzone egal');
+        static::assertSame(1, StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.121Z')) - StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.120Z')));
+    }
+
+    public function testManualRules(): void
+    {
+        $active = ['active' => true];
+        static::assertSame('Kunde hat angerufen', StageRules::assertManual($active, 'a', 'b', ' Kunde hat angerufen '));
+        foreach ([
+            [$active, 'a', 'b', ' ', 'Bitte einen Grund angeben.'],
+            [$active, 'a', 'b', null, 'Bitte einen Grund angeben.'],
+            [$active, 'a', 'b', str_repeat('x', 501), 'Der Grund darf höchstens 500 Zeichen lang sein.'],
+            [null, 'a', 'b', 'Grund', 'Unbekannter Stand.'],
+            [['active' => false], 'a', 'b', 'Grund', 'Dieser Stand ist nicht aktiv.'],
+            [$active, 'b', 'b', 'Grund', 'Dieser Stand ist schon gesetzt.'],
+        ] as [$stage, $current, $target, $reason, $message]) {
+            try {
+                StageRules::assertManual($stage, $current, $target, $reason);
+                static::assertSame($message, 'keine Ausnahme');
+            } catch (\InvalidArgumentException $e) {
+                static::assertSame($message, $e->getMessage());
+            }
+        }
+        static::assertTrue(StageRules::customerChanged(StageCatalog::CUSTOMER));
+        static::assertSame(false, StageRules::customerChanged(StageCatalog::INTERNAL));
+    }
+
+    // ------------------------------------------------------------------ Ereignisse lesen
+
+    public function testOpusEventFromContract(): void
+    {
+        $read = StageEvents::read('opus.step.started', self::opus(self::OPUS_STARTED));
+        static::assertSame('opus.step.started', $read['eventName']);
+        static::assertSame('lamination_started', $read['matchKey']);
+        static::assertSame([self::LINE], $read['lineItemIds']);
+        static::assertSame([], $read['orderIds']);
+        static::assertSame('2026-11-30T10:42:00+01:00', $read['meta']['occurredAt']);
+        static::assertSame(['type' => 'user', 'name' => 'Max Muster', 'userId' => '0196000000007000800000000000e001'], $read['meta']['actor']);
+        static::assertSame(null, $read['meta']['eventId']);
+
+        $blocked = StageEvents::read('opus.step.blocked', self::opus(['name' => 'opus.step.blocked', 'statusKey' => null, 'blockReasonCode' => 'data_error',
+            'blockReason' => 'Schrift nicht eingebettet', 'customerActionRequired' => true] + self::OPUS_STARTED));
+        static::assertSame('data_error', $blocked['matchKey']);
+        static::assertSame('Schrift nicht eingebettet', $blocked['meta']['reason']);
+
+        $cancelled = StageEvents::read('opus.job.cancelled', self::opus(['name' => 'opus.job.cancelled', 'statusKey' => null, 'cancelReasonCode' => 'target_changed',
+            'cancelReason' => 'Umgeleitet an Druckerei Muster: Maschine defekt'] + self::OPUS_STARTED));
+        static::assertSame('target_changed', $cancelled['matchKey']);
+
+        $finished = StageEvents::read('opus.job.finished', self::opus(['name' => 'opus.job.finished', 'statusKey' => null] + self::OPUS_STARTED));
+        static::assertSame(null, $finished['matchKey']);
+        static::assertSame([self::LINE], $finished['lineItemIds']);
+    }
+
+    /**
+     * Alle Ereignisse aus Opus `docs/contract/fixtures/events/v06` (Kopie in tests/fixtures/opus-0.6), wie sie
+     * `getValues()['opus']` liefert.
+     */
+    public function testRealOpusEvents(): void
+    {
+        $files = glob(\dirname(__DIR__) . '/fixtures/opus-0.6/*.json') ?: [];
+        static::assertSame(10, \count($files), 'Opus-Beispielfälle 0.6');
+        $names = [];
+        foreach ($files as $file) {
+            $values = json_decode((string) file_get_contents($file), true);
+            $name = $values['name'];
+            $names[$name] = true;
+            static::assertTrue(StageEvents::isKnown($name), 'Ordo hört auf ' . $name);
+            $read = StageEvents::read($name, self::opus($values));
+            static::assertSame($name, $read['eventName'], basename($file));
+            static::assertSame([$values['lineItemId']], $read['lineItemIds'], basename($file));
+            static::assertSame($values['occurredAt'], $read['meta']['occurredAt'], basename($file));
+            static::assertSame($values['actor']['type'], $read['meta']['actor']['type'], basename($file));
+            $expected = match (true) {
+                \in_array($name, ['opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported'], true) => $values['blockReasonCode'],
+                $name === 'opus.job.cancelled' => $values['cancelReasonCode'],
+                default => $values['statusKey'],
+            };
+            static::assertSame($expected, $read['matchKey'], basename($file));
+        }
+        static::assertArrayHasKey('opus.step.problem_reported', $names);
+
+        $problem = StageEvents::read('opus.step.problem_reported', self::opus(json_decode((string) file_get_contents(\dirname(__DIR__) . '/fixtures/opus-0.6/step-problem-reported-data-error.json'), true)));
+        static::assertSame('data_error', $problem['matchKey']);
+        static::assertSame('Datenfehler: Schnittkontur fehlt', $problem['meta']['reason']);
+
+        // kommt direkt nach opus.step.blocked mit denselben Werten: ohne eigenen Auslöser kein zweiter Wechsel
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'lamination_started');
+        $sim->event('opus.step.blocked', 'data_error');
+        $sim->event('opus.step.problem_reported', 'data_error');
+        static::assertSame(['production_laminating', 'prepress_error'], $sim->log);
+        $sim->event('opus.step.blocked', 'exchange');
+        static::assertSame('prepress_error', $sim->now()[0], 'Datentausch: Stand kommt von Proba, nicht von Opus');
+        foreach (StageCatalog::TRIGGERS as [$event]) {
+            static::assertSame(false, $event === 'opus.step.problem_reported', 'kein Auslöser für problem_reported');
+        }
+    }
+
+    public function testVecturaEventFromContract(): void
+    {
+        // PHP-Ereignis ShipmentStatusEvent (getKey/getPayload), Ordo hört auf den Klassennamen als String
+        $event = new class(self::VECTURA_SHIPPED) {
+            public function __construct(private readonly array $payload)
+            {
+            }
+
+            public function getKey(): string
+            {
+                return $this->payload['key'];
+            }
+
+            public function getPayload(): array
+            {
+                return $this->payload;
+            }
+        };
+        $read = StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, $event);
+        static::assertSame('ld_vectura.shipment.shipped', $read['eventName']);
+        static::assertSame([self::LINE, self::LINE2], $read['lineItemIds']);
+        static::assertSame(null, $read['matchKey']);
+        static::assertSame('0196000000007000800000000000aa01', $read['meta']['eventId']);
+        static::assertSame(['type' => 'integration', 'name' => 'Opus', 'userId' => null], $read['meta']['actor']);
+        static::assertSame(['00340434'], $read['meta']['trackingCodes'], 'Sendungsnummer aus dem Ereignis');
+        static::assertSame(['A', 'B'], StageEvents::trackingCodes([' A ', '', 'B', 'A', 7, null]));
+        static::assertSame(['X'], StageEvents::trackingCodes('["X"]'), 'JSON aus order_delivery.tracking_codes');
+        static::assertSame([], StageEvents::trackingCodes(null));
+        static::assertSame(20, \count(StageEvents::trackingCodes(array_map('strval', range(1, 30)))));
+
+        // gleichnamiges Flow-Ereignis: gleicher Inhalt, nur über getValues()
+        $flow = self::values(['shipment' => ['key' => 'ld_vectura.shipment.cancelled', 'reasonCode' => 'wrong_address', 'reason' => 'Adresse unbekannt', 'customerActionRequired' => true] + self::VECTURA_SHIPPED]);
+        $read = StageEvents::read('ld_vectura.shipment.cancelled', $flow);
+        static::assertSame('wrong_address', $read['matchKey']);
+        static::assertSame('Adresse unbekannt', $read['meta']['reason']);
+
+        static::assertSame(null, StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, new \stdClass()), 'ohne getKey nichts');
+    }
+
+    public function testProbaShopwareAndOrdoEvents(): void
+    {
+        $proba = new class {
+            public function getArtwork(): array
+            {
+                return ['id' => 'x', 'lineItemId' => strtoupper(StageTest::line()), 'orderId' => StageTest::order(), 'status' => 'checking',
+                    'previousStatus' => 'in_work', 'reason' => null, 'actor' => 'system', 'actorType' => 'system'];
+            }
+        };
+        $read = StageEvents::read('proba.artwork.status_changed', $proba);
+        static::assertSame('checking', $read['matchKey']);
+        static::assertSame([self::LINE], $read['lineItemIds'], 'IDs klein');
+        static::assertSame(['type' => 'system', 'name' => null, 'userId' => null], $read['meta']['actor']);
+
+        $paid = new class {
+            public function getOrderId(): string
+            {
+                return StageTest::order();
+            }
+        };
+        $read = StageEvents::read('state_enter.order_transaction.state.paid', $paid);
+        static::assertSame([], $read['lineItemIds']);
+        static::assertSame([self::ORDER], $read['orderIds'], 'Shopware: alle Positionen der Bestellung');
+
+        $state = new class {
+            public string $positionId = StageTest::POSITION_ID;
+            public ?string $to = 'shipped';
+        };
+        $read = StageEvents::read(StageEvents::ORDO_STATE_CHANGED, $state);
+        static::assertSame([self::POSITION], $read['positionIds']);
+        static::assertSame('shipped', $read['matchKey']);
+
+        static::assertSame(null, StageEvents::read('proba.artwork.uploaded', $proba), 'nicht im Katalog');
+        static::assertSame(null, StageEvents::read('opus.step.started', new \stdClass()), 'ohne Position nichts');
+        static::assertSame(null, StageEvents::read('opus.step.started', self::opus(['lineItemId' => 'kaputt', 'orderId' => null] + self::OPUS_STARTED)));
+    }
+
+    public function testPartnerportalEvents(): void
+    {
+        $payload = ['eventId' => 'pp-1', 'name' => 'ld_partnerportal.reorder.placed', 'orderId' => self::ORDER, 'lineItemIds' => [self::LINE2],
+            'actorType' => 'customer', 'actor' => 'Erika Muster', 'occurredAt' => '2026-12-03T15:00:00+01:00', 'data' => ['sourceOrderNumber' => '10042']];
+        $read = StageEvents::read('ld_partnerportal.reorder.placed', self::payload($payload));
+        static::assertSame([self::LINE2], $read['lineItemIds']);
+        static::assertSame([], $read['orderIds']);
+        static::assertSame('pp-1', $read['meta']['eventId']);
+        static::assertSame(['type' => 'customer', 'name' => 'Erika Muster', 'userId' => null], $read['meta']['actor']);
+
+        $whole = StageEvents::read('ld_partnerportal.reorder.placed', self::payload(['lineItemIds' => []] + $payload));
+        static::assertSame([], $whole['lineItemIds']);
+        static::assertSame([self::ORDER], $whole['orderIds'], 'leer = ganze Bestellung');
+
+        $sim = new StageSimulation();
+        $sim->event('ld_partnerportal.reorder.placed', null);
+        static::assertSame(['order_reorder', 'order_reorder'], $sim->now(), 'Nachbestellung, kundensichtbar');
+
+        // Kommission und Referenz: nur Protokoll, nie Stand
+        static::assertSame(null, StageEvents::read('ld_partnerportal.commission.changed', self::payload($payload)));
+        $protocol = StageEvents::readProtocol('ld_partnerportal.commission.changed', self::payload(['name' => 'ld_partnerportal.commission.changed', 'data' => ['old' => 'A', 'new' => 'B']] + $payload));
+        static::assertSame('partnerportal_commission_changed', $protocol['type']);
+        static::assertSame(self::ORDER, $protocol['orderId']);
+        static::assertSame(['eventId' => 'pp-1', 'name' => 'ld_partnerportal.commission.changed', 'lineItemIds' => [self::LINE2], 'actorType' => 'customer',
+            'actor' => 'Erika Muster', 'occurredAt' => '2026-12-03T15:00:00+01:00', 'data' => ['old' => 'A', 'new' => 'B']], $protocol['payload']);
+        static::assertSame('partnerportal_reference_changed', StageEvents::readProtocol('ld_partnerportal.order.reference_changed', self::payload($payload))['type']);
+        static::assertSame(null, StageEvents::readProtocol('ld_partnerportal.reorder.placed', self::payload($payload)), 'Nachbestellung ist kein reines Protokoll');
+        static::assertSame(null, StageEvents::readProtocol('ld_partnerportal.commission.changed', self::payload(['orderId' => null] + $payload)));
+        foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
+            static::assertSame(false, StageEvents::isKnown($name), 'kein Auslöser für ' . $name);
+        }
+    }
+
+    public function testOrderStageAndVisibility(): void
+    {
+        $stage = static fn (string $key, string $area, int $sort): array => ['id' => $key, 'key' => $key, 'name' => $key, 'customerText' => null, 'area' => $area,
+            'sort' => $sort, 'colorKey' => 'info', 'icon' => null, 'visibility' => 'customer', 'since' => null, 'source' => 'manual'];
+        $shipped = $stage('shipping_shipped', 'shipping', 30);
+        $check = $stage('prepress_check', 'prepress', 20);
+        $received = $stage('prepress_received', 'prepress', 10);
+        static::assertSame($received, PositionStageProvider::orderStage([$shipped, $check, null, $received]), 'kleinster Bereich, dann kleinstes sort');
+        static::assertSame($shipped, PositionStageProvider::orderStage([null, $shipped]));
+        static::assertSame(null, PositionStageProvider::orderStage([null]));
+        static::assertSame(null, PositionStageProvider::orderStage([]));
+
+        static::assertSame('customer', PositionStageProvider::visibility('customer'));
+        static::assertSame('internal', PositionStageProvider::visibility('internal'));
+        try {
+            PositionStageProvider::visibility('all');
+            static::assertSame('Ausnahme', 'keine');
+        } catch (\InvalidArgumentException) {
+            static::assertTrue(true);
+        }
+        static::assertSame('manual', PositionStageProvider::source(null));
+        static::assertSame('opus.step.started', PositionStageProvider::source('opus.step.started'));
+
+        $present = PositionStageProvider::present(['id' => 'x', 'key' => 'done', 'technicalName' => 'done', 'name' => 'Abgeschlossen', 'customerText' => ' ', 'area' => 'done',
+            'sort' => 10, 'colorKey' => 'success', 'icon' => 'regular-check-circle', 'visibility' => 'customer', 'active' => true], '2026-12-03T10:00:00+00:00', 'manual');
+        static::assertSame(['id', 'key', 'name', 'customerText', 'area', 'sort', 'colorKey', 'icon', 'visibility', 'since', 'source', 'trackingCodes'], array_keys($present), 'Felder laut Vertrag');
+        static::assertSame(null, $present['customerText'], 'leerer Kundentext → null');
+        static::assertSame([], $present['trackingCodes']);
+        static::assertSame(['1Z'], PositionStageProvider::present(['area' => 'shipping'] + $shipped, null, 'manual', ['1Z'])['trackingCodes']);
+        static::assertSame([], PositionStageProvider::present($check, null, 'manual', ['1Z'])['trackingCodes'], 'nur Versand und Abgeschlossen');
+
+        $lines = [self::LINE => self::ORDER, self::LINE2 => self::ORDER];
+        static::assertSame([self::LINE => ['E-1'], self::LINE2 => ['D-1', 'S-1']], PositionStageProvider::mergeTracking($lines,
+            [self::LINE => ['E-1']], [self::LINE => ['D-1'], self::LINE2 => ['D-1']], [self::ORDER => ['S-1', 'D-1']]), 'Ereignis vor Lieferung und Lieferant');
+        static::assertSame([self::LINE => [], self::LINE2 => []], PositionStageProvider::mergeTracking($lines, [], [], []));
+    }
+
+    public function testStateFlowEventIsDispatchedAfterTheTransition(): void
+    {
+        $source = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Service/OrderFileService.php');
+        $internal = strpos($source, 'new PositionStateChangedEvent(');
+        $flow = strpos($source, 'new PositionStateFlowEvent(');
+        $log = strpos($source, "'state_changed', \$reason ?: null");
+        static::assertTrue($internal !== false && $flow !== false && $log !== false && $log < $internal && $internal < $flow, 'nach Protokoll und internem Ereignis');
+        static::assertTrue(str_contains($source, '$this->dispatcher->dispatch($event, $event->getName());'), 'unter dem Namen gesendet');
+        $flowCollector = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Subscriber/FlowEventCollectorSubscriber.php');
+        static::assertTrue(str_contains($flowCollector, 'PositionStateFlowEvent::class'), 'im Flow Builder');
+    }
+
+    public function testStateFlowEventWithShopware(): void
+    {
+        if (!interface_exists(\Shopware\Core\Framework\Event\FlowEventAware::class)) {
+            static::markTestSkipped('braucht Shopware');
+        }
+        $values = ['positionId' => self::POSITION, 'lineItemId' => self::LINE, 'orderId' => self::ORDER, 'from' => 'in_production', 'to' => 'cancelled',
+            'reason' => 'Kunde storniert', 'actor' => 'Max Muster'];
+        $event = new \Lohndruckerei\Ordo\Event\PositionStateFlowEvent($values, \Shopware\Core\Framework\Context::createDefaultContext());
+        static::assertSame('ordo.position.state_changed', $event->getName());
+        static::assertSame(StageEvents::ORDO_STATE_CHANGED, $event->getName(), 'gleicher Name wie der Auslöser im Katalog');
+        static::assertTrue($event instanceof \Shopware\Core\Framework\Event\FlowEventAware && $event instanceof \Shopware\Core\Framework\Event\OrderAware
+            && $event instanceof \Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware);
+        static::assertSame(self::ORDER, $event->getOrderId());
+        static::assertSame(['position' => $values], $event->getValues());
+        static::assertArrayHasKey('position', \Lohndruckerei\Ordo\Event\PositionStateFlowEvent::getAvailableData()->toArray());
+
+        // so hört Opus zu: nur nach Namen, getValues()['position']['to']
+        $dispatcher = new \Symfony\Component\EventDispatcher\EventDispatcher();
+        $seen = null;
+        $dispatcher->addListener('ordo.position.state_changed', static function (object $e) use (&$seen): void {
+            $seen = $e->getValues()['position']['to'];
+        });
+        $dispatcher->dispatch($event, $event->getName());
+        static::assertSame('cancelled', $seen);
+
+        // der Stand-Hörer nimmt den Namen nicht doppelt an (er hört auf das interne Ereignis)
+        static::assertSame(false, isset(\Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents()['ordo.position.state_changed']));
+        foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
+            static::assertSame(['onProtocolEvent', -200], \Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents()[$name]);
+        }
+    }
+
+    public const POSITION_ID = self::POSITION;
+
+    public static function line(): string
+    {
+        return self::LINE;
+    }
+
+    public static function order(): string
+    {
+        return self::ORDER;
+    }
+
+    /**
+     * Ablauf über den vorbelegten Katalog: so verhält sich StageService::apply mit den Regeln oben (ohne Datenbank).
+     */
+    public function testSeedFlowThroughAPosition(): void
+    {
+        $sim = new StageSimulation();
+        $sim->event('checkout.order.placed', null);
+        static::assertSame(['order_received', 'order_received'], $sim->now());
+        $sim->event('proba.artwork.status_changed', 'checking');
+        $sim->event('proba.artwork.status_changed', 'manual_review');
+        static::assertSame(['prepress_manual_review', 'prepress_check'], $sim->now(), 'intern: Kunde sieht weiter „Prüfung“');
+        $sim->event('state_enter.order_transaction.state.paid', null);
+        static::assertSame('prepress_manual_review', $sim->now()[0], 'Zahlung setzt nicht zurück');
+        $sim->event('proba.artwork.status_changed', 'released');
+        $sim->event('opus.step.started', 'lamination_started');
+        $sim->event('ordo.position.state_changed', PositionState::IN_PRODUCTION);
+        $sim->event('opus.job.started', 'lamination_started');
+        static::assertSame(['production_laminating', 'production_laminating'], $sim->now());
+        $sim->event('opus.step.started', 'uv_druck');
+        static::assertSame('production', $sim->now()[0], 'unbekannter Stationsschlüssel → Produktion');
+        $sim->event('opus.step.blocked', 'data_error');
+        static::assertSame('prepress_error', $sim->now()[0]);
+        $sim->event('opus.step.started', 'cutting_started');
+        $sim->event('ld_vectura.shipment.packed', null);
+        static::assertSame('production_cutting', $sim->now()[0], 'packed: nicht in Vectura schema 1, ohne Auslöser');
+        $sim->event('opus.step.started', 'packing_started');
+        static::assertSame(['shipping_packing', 'production_cutting'], $sim->now(), 'Verpackung von Opus, intern');
+        $sim->event('opus.job.finished', null);
+        static::assertSame(['shipping_handover', 'shipping_handover'], $sim->now());
+        $sim->event('ld_vectura.shipment.shipped', null);
+        $sim->event('ordo.position.state_changed', PositionState::SHIPPED);
+        $sim->event('ld_vectura.shipment.delivered', null);
+        static::assertSame(['shipping_shipped', 'shipping_shipped'], $sim->now(), 'Zustellung von Vectura setzt keinen Stand');
+        $sim->event('ordo.position.state_changed', PositionState::DELIVERED);
+        $sim->event('opus.step.started', 'print_started');
+        static::assertSame(['done', 'done'], $sim->now(), 'nach Abschluss keine Automatik mehr');
+        static::assertSame(['order_received', 'prepress_check', 'prepress_manual_review', 'production', 'production_laminating', 'production',
+            'prepress_error', 'production_cutting', 'shipping_packing', 'shipping_handover', 'shipping_shipped', 'done'], $sim->log, 'ein Protokolleintrag je Änderung');
+    }
+
+    // ------------------------------------------------------------------ Rechte, Tabellen, Verdrahtung
+
+    public function testPermissions(): void
+    {
+        foreach (OrdoAcl::ROLES as $name => [, $keys]) {
+            static::assertContains(OrdoAcl::STAGE, $keys, $name);
+        }
+        foreach (['ld_ordo_stage:read', 'ld_ordo_stage_translation:read', 'ld_ordo_stage_trigger:read'] as $privilege) {
+            static::assertContains($privilege, OrdoAcl::PRIVILEGES[OrdoAcl::VIEWER], $privilege);
+        }
+        static::assertContains('ld_ordo_stage:delete', OrdoAcl::PRIVILEGES[OrdoAcl::ADMIN]);
+        static::assertContains('ld_ordo_stage_trigger:create', OrdoAcl::PRIVILEGES[OrdoAcl::ADMIN]);
+        static::assertSame(false, \in_array('ld_ordo_stage:update', OrdoAcl::PRIVILEGES[OrdoAcl::STAGE], true), 'Stand setzen pflegt nicht den Katalog');
+
+        $acl = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Resources/app/administration/src/module/ld-ordo/acl/index.js');
+        static::assertTrue(str_contains($acl, "stage: { privileges: [], dependencies: ['ld_ordo.viewer'] }"), 'acl/index.js: Recht stage');
+        foreach ([...OrdoAcl::PRIVILEGES[OrdoAcl::ADMIN], 'ld_ordo_stage:read', 'ld_ordo_stage_trigger:read'] as $privilege) {
+            static::assertTrue(str_contains($acl, "'" . $privilege . "'"), 'acl/index.js: ' . $privilege);
+        }
+    }
+
+    public function testTablesMigrationAndWiring(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        $plugin = (string) file_get_contents($root . '/src/LdOrdo.php');
+        static::assertSame(1, preg_match("/'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage'/", $plugin), 'Stände nach den Positionen löschen (Fremdschlüssel)');
+
+        $migration = (string) file_get_contents($root . '/src/Migration/Migration1795000700StageCatalog.php');
+        static::assertTrue(str_contains($migration, 'return 1795000700;'));
+        static::assertTrue(str_contains($migration, "SELECT COUNT(*) FROM `ld_ordo_stage`"), 'Vorbelegung nur in leeren Katalog');
+        static::assertTrue(str_contains($migration, 'UNIQUE KEY `uniq.ld_ordo_stage_trigger.event` (`event_name`, `match_slot`)'));
+        static::assertTrue(str_contains($migration, 'ON DELETE RESTRICT'), 'Stand mit Positionen nicht löschbar');
+
+        $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
+        foreach (['StageService', 'StageSubscriber', 'StageCatalogValidator', 'PositionStageProvider" public="true"', 'StageController', 'OrdoStageDefinition', 'OrdoStageTriggerDefinition', 'OrdoStageTranslationDefinition'] as $needle) {
+            static::assertTrue(str_contains($services, $needle), 'services.xml: ' . $needle);
+        }
+
+        $subscriber = (string) file_get_contents($root . '/src/Subscriber/StageSubscriber.php');
+        static::assertTrue(str_contains($subscriber, 'StageEvents::NAMES') && str_contains($subscriber, 'StageEvents::VECTURA_EVENT_CLASS'));
+        static::assertSame(0, preg_match('/^use Lohndruckerei\\\\(Proba|Opus|Vectura)\\\\/m', $subscriber), 'keine Klassen anderer Plugins');
+
+        $flow = (string) file_get_contents($root . '/src/Subscriber/FlowEventCollectorSubscriber.php');
+        static::assertTrue(str_contains($flow, 'PositionStageChangedEvent::class'), 'Flow Builder kennt ordo.position.stage_changed');
+    }
+
+    public function testStageChangedEventWithShopware(): void
+    {
+        if (!interface_exists(\Shopware\Core\Framework\Event\FlowEventAware::class)) {
+            static::markTestSkipped('braucht Shopware');
+        }
+        $values = ['positionId' => self::POSITION, 'lineItemId' => self::LINE, 'orderId' => self::ORDER, 'stageId' => 'x', 'technicalName' => 'done'];
+        $event = new \Lohndruckerei\Ordo\Event\PositionStageChangedEvent($values, \Shopware\Core\Framework\Context::createDefaultContext());
+        static::assertSame('ordo.position.stage_changed', $event->getName());
+        static::assertSame(self::ORDER, $event->getOrderId());
+        static::assertSame(['stage' => $values], $event->getValues());
+
+        $events = \Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents();
+        foreach ([...StageEvents::PROBA, ...StageEvents::OPUS, ...StageEvents::VECTURA, 'state_enter.order_transaction.state.paid', StageEvents::VECTURA_EVENT_CLASS,
+            \Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent::class, \Lohndruckerei\Ordo\Event\PositionStateChangedEvent::class] as $name) {
+            static::assertArrayHasKey($name, $events, $name);
+        }
+        static::assertSame(false, isset($events['checkout.order.placed']), 'Shopware sendet die Bestellung unter dem Klassennamen');
+    }
+
+    public function testLanguageChain(): void
+    {
+        if (!class_exists(\Shopware\Core\Defaults::class)) {
+            static::markTestSkipped('braucht Shopware (Uuid)');
+        }
+        $de = str_repeat('d', 32);
+        static::assertSame([$de, \Shopware\Core\Defaults::LANGUAGE_SYSTEM], PositionStageProvider::chain([strtoupper($de), 'kaputt']));
+        $texts = [$de => [' ', null], \Shopware\Core\Defaults::LANGUAGE_SYSTEM => ['Prüfung', 'Wir prüfen.']];
+        static::assertSame('Prüfung', PositionStageProvider::pick($texts, PositionStageProvider::chain([$de]), 0), 'leerer Text → Rückfall');
+        static::assertSame('Wir prüfen.', PositionStageProvider::pick($texts, PositionStageProvider::chain([$de]), 1));
+        static::assertSame(null, PositionStageProvider::pick([], [$de], 0));
+    }
+
+    private static function payload(array $payload): object
+    {
+        return new class($payload) {
+            public function __construct(private readonly array $payload)
+            {
+            }
+
+            public function getPayload(): array
+            {
+                return $this->payload;
+            }
+        };
+    }
+
+    private static function opus(array $values): object
+    {
+        return self::values(['opus' => $values]);
+    }
+
+    private static function values(array $values): object
+    {
+        return new class($values) {
+            public function __construct(private readonly array $values)
+            {
+            }
+
+            public function getValues(): array
+            {
+                return $this->values;
+            }
+        };
+    }
+}
+
+/**
+ * Eine Position im Speicher, die Ereignisse mit dem vorbelegten Katalog und den Regeln von StageService::apply verarbeitet.
+ */
+final class StageSimulation
+{
+    public ?string $stage = null;
+    public ?string $customer = null;
+    /** @var list<string> */
+    public array $log = [];
+
+    public function event(string $eventName, ?string $matchKey): void
+    {
+        $triggers = [];
+        foreach (StageCatalog::TRIGGERS as [$event, $key, $stage]) {
+            if ($event === $eventName) {
+                $triggers[] = ['matchKey' => $key, 'active' => true, 'stageId' => $stage, 'stageActive' => true];
+            }
+        }
+        $target = StageRules::pickStage($triggers, $matchKey);
+        if ($target === null) {
+            return;
+        }
+        $position = ['stageId' => $this->stage, 'area' => $this->stage !== null ? StageCatalog::STAGES[$this->stage][0] : null, 'setAt' => null,
+            'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
+        if (StageRules::automaticSkip($position, ['stageId' => $target, 'area' => StageCatalog::STAGES[$target][0]], null, null) !== null) {
+            return;
+        }
+        $this->stage = $target;
+        if (StageRules::customerChanged(StageCatalog::STAGES[$target][1])) {
+            $this->customer = $target;
+        }
+        $this->log[] = $target;
+    }
+
+    /** @return array{0: ?string, 1: ?string} aktueller und kundensichtbarer Stand */
+    public function now(): array
+    {
+        return [$this->stage, $this->customer];
+    }
+}

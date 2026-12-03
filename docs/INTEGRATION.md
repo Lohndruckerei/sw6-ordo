@@ -51,9 +51,13 @@ von Ordo/Versandarbeitsplatz ausgelöst.
 **Sendungen (abgestimmt 2026-12-03, KONZEPT E25/E27):** Vertrag `sw6-vectura/docs/contract/sendungen.md` (schema 1,
 main 08b0247), noch nicht gebaut. Ordo übergibt Versandmeldungen der Lieferanten mit
 `ShipmentService::registerExternal` (externalId `ordo:<supplierReplyId>[:<n>]`, quantity optional, trackingCodes
-auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (seit Vectura main 3be7516 nur `ld_vectura.shipment.shipped` und `.cancelled`,
-mit eventId, actor, externalId; Benutzer 2026-12-03: nur „Versendet“ mit Sendungsnummer, keine Carrier-Zustände):
-shipped setzt Positionsstatus und Stand „Versendet“, cancelled nur Stand und Protokoll; „Verpackung“ kommt aus Opus. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
+auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (`ld_vectura.shipment.*`,
+mit eventId, actor, externalId). Vectura schema 1 hat nur noch `shipped` und `cancelled` (Vectura main 3be7516;
+bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht). Im Statuskatalog löst nur `shipped`
+„Versendet“ aus, mit Sendungsnummern. „Verpackung“ (intern) kommt von der Opus-Station Verpacken
+(`opus.step.started` [`packing_started`], Vorschlag). Für `packed`, `in_transit`, `delivered`, `exception` und `cancelled`
+gibt es keine Auslöser (Entscheidung Vectura f1, 2026-12-03: der genaue Zustellstatus fließt nicht ein); die Namen
+bleiben bekannt, damit der Betrieb sie selbst anlegen kann. Die Aufgabe bei `exception` kommt später. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
 Statuseintrag). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
 
 ## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)
@@ -308,6 +312,40 @@ mit `ld_ordo_message` (Fahrplan Schritt 7).
 ## Opus (neu)
 
 Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.
+
+## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
+
+Vertrag: docs/contract/admin-api.md 5.2 (Entitäten, Route, Regeln, Vorbelegung) und Store-API 0.2 (`customerStage`).
+Neben dem festen technischen Positionsstatus trägt jede Position einen frei gepflegten **Stand**. Ordo setzt ihn aus
+Ereignissen der anderen Plugins, nur nach deren Namen (`StageEvents::NAMES`) und deren Schlüssel; Ordo kennt keine
+Klassen von Proba, Opus oder Vectura. Fehlt ein Plugin, entfallen dessen Stände.
+
+| Plugin | Ereignis | Schlüssel (`matchKey`) | Positionen aus |
+|---|---|---|---|
+| Shopware | `checkout.order.placed`, `state_enter.order_transaction.state.*`, `state_enter.order_delivery.state.*` | – | `getOrderId()` (alle Positionen) |
+| Proba | `proba.artwork.status_changed` | `getArtwork()['status']` | `getArtwork()['lineItemId']` |
+| Opus (0.6) | `opus.job.*`, `opus.step.*` | `statusKey`; bei `step.blocked`/`unblocked` `blockReasonCode`, bei `job.cancelled` `cancelReasonCode` | `getValues()['opus']['lineItemId']` |
+| Vectura (schema 1) | `ld_vectura.shipment.*` und `ShipmentStatusEvent` (`getKey()`) | `reasonCode` | `getPayload()['lineItems'][].orderLineItemId` |
+| Partnerportal | `ld_partnerportal.reorder.placed` („Nachbestellung“) | – | `getPayload()['lineItemIds']`, leer = ganze Bestellung |
+| Ordo | `ordo.position.state_changed` (eigener Statuswechsel) | neuer Status | die Position |
+
+Nur ins Protokoll (kein Stand): `ld_partnerportal.commission.changed`, `ld_partnerportal.order.reference_changed`.
+
+- Doppelte Meldungen: gleiche `eventId` (Vectura) ändert nichts; Meldungen mit `occurredAt` vor dem aktuellen Stand
+  (Opus, Vectura) ebenfalls nicht. Opus-Stationsschlüssel ohne eigenen Auslöser landen bei „Produktion“.
+- Lesen: `Lohndruckerei\Ordo\Service\PositionStageProvider` (öffentlich, lose mit `on-invalid="null"`): `forLineItem`,
+  `forOrder`, `forLineItems`, `forOrders` (bis 25, mit abgeleitetem Bestellstand) und `historyForOrder`; Stand
+  `{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source}`, `visibility` `customer`
+  (Vorgabe, nie interne Stände) oder `internal`. `colorKey` ist semantisch (neutral, info, progress, success, warning,
+  danger), kein Hex-Wert.
+- Ereignis `ordo.position.stage_changed` (Flow Builder, `getValues()['stage']`, mit `key`, `visibility`, `area`,
+  `customerText`) nach jeder Änderung des Stands.
+- Ereignis `ordo.position.state_changed` (Flow Builder, `getValues()['position']` = `{positionId, lineItemId, orderId,
+  from, to, reason, actor}`) nach jedem Wechsel des technischen Status. Opus bricht bei `to = cancelled` den Job ab.
+- Partnerportal und Kundenkonto: Store-API `GET /store-api/ld-ordo/account/order/{orderId}/progress`, Feld
+  `positions[].customerStage` (nur kundensichtbare Stände).
+- **Abstimmung mit Opus:** Die vorbelegten Stationsschlüssel `rip_started`, `print_started`, `lamination_started`,
+  `cutting_started` und `shipping_ready` sind Vorschläge; sie müssen zu `statusOnStart`/`statusOnFinish` der Stationen passen.
 
 ## Belegte Namen
 

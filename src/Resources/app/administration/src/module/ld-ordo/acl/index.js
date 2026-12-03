@@ -15,6 +15,10 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_ordo_event:read',
                 // Aufgabenliste (Vertrag 5.1): Aufgaben aller Bereiche lesen; schreiben nur der Kern
                 'ld_ordo_task:read',
+                // Statuskatalog und Stand je Position (Vertrag 5.2): lesen
+                'ld_ordo_stage:read',
+                'ld_ordo_stage_translation:read',
+                'ld_ordo_stage_trigger:read',
                 'order:read',
                 'order_customer:read',
                 'order_line_item:read',
@@ -59,8 +63,18 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         production: { privileges: WORK, dependencies: ['ld_ordo.viewer'] },
         shipping: { privileges: WORK, dependencies: ['ld_ordo.viewer'] },
         purchase: { privileges: [], dependencies: ['ld_ordo.viewer', 'ld_mensura.purchase'] },
-        admin: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        // Einstellungen, ab 5.2 auch den Statuskatalog pflegen
+        admin: {
+            privileges: [
+                'ld_ordo_stage:create', 'ld_ordo_stage:update', 'ld_ordo_stage:delete',
+                'ld_ordo_stage_translation:create', 'ld_ordo_stage_translation:update', 'ld_ordo_stage_translation:delete',
+                'ld_ordo_stage_trigger:create', 'ld_ordo_stage_trigger:update', 'ld_ordo_stage_trigger:delete',
+            ],
+            dependencies: ['ld_ordo.viewer'],
+        },
         // Ordo Archiv (KONZEPT 8a): Druckdaten lesen und herunterladen, unabhängig vom Auftragsstand
         archive: { privileges: ['ld_ordo_archive_file:read'], dependencies: ['ld_ordo.viewer'] },
+        // Stand je Position von Hand setzen, mit Grund (KONZEPT E25, Route POST /position/{id}/stage)
+        stage: { privileges: [], dependencies: ['ld_ordo.viewer'] },
     },
 });

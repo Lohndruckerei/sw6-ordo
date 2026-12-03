@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Position;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderEntity;
+use Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
@@ -26,6 +27,14 @@ class OrdoPositionEntity extends Entity
     protected ?OrdoOrderEntity $ordoOrder = null;
     protected ?OrderLineItemEntity $orderLineItem = null;
     protected ?StateMachineStateEntity $stateMachineState = null;
+    protected ?string $stageId = null;
+    protected ?\DateTimeInterface $stageSetAt = null;
+    protected ?string $customerStageId = null;
+    protected ?\DateTimeInterface $customerStageSetAt = null;
+    protected ?string $stageSource = null;
+    protected ?string $customerStageSource = null;
+    protected ?OrdoStageEntity $stage = null;
+    protected ?OrdoStageEntity $customerStage = null;
 
     public function getOrdoOrderId(): string { return $this->ordoOrderId; }
     public function setOrdoOrderId(string $ordoOrderId): void { $this->ordoOrderId = $ordoOrderId; }
@@ -51,4 +60,13 @@ class OrdoPositionEntity extends Entity
     public function setOrderLineItem(?OrderLineItemEntity $orderLineItem): void { $this->orderLineItem = $orderLineItem; }
     public function getStateMachineState(): ?StateMachineStateEntity { return $this->stateMachineState; }
     public function setStateMachineState(?StateMachineStateEntity $state): void { $this->stateMachineState = $state; }
+
+    public function getStageId(): ?string { return $this->stageId; }
+    public function getStageSetAt(): ?\DateTimeInterface { return $this->stageSetAt; }
+    public function getCustomerStageId(): ?string { return $this->customerStageId; }
+    public function getCustomerStageSetAt(): ?\DateTimeInterface { return $this->customerStageSetAt; }
+    public function getStageSource(): ?string { return $this->stageSource; }
+    public function getCustomerStageSource(): ?string { return $this->customerStageSource; }
+    public function getStage(): ?OrdoStageEntity { return $this->stage; }
+    public function getCustomerStage(): ?OrdoStageEntity { return $this->customerStage; }
 }

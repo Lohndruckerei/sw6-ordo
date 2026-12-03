@@ -1,0 +1,366 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+/**
+ * Stand je Position setzen (KONZEPT E25, Vertrag admin-api.md 5.2). Der technische Positionsstatus bleibt unberührt.
+ *
+ * - `set()` von Hand: Recht `ld_ordo.stage` (Route), Grund Pflicht; Fehler → \InvalidArgumentException mit Text,
+ *   unbekannte Position → \OutOfBoundsException.
+ * - `apply()` automatisch aus einem Ereignis (Regeln in StageRules::automaticSkip); wirft nie, nur Log.
+ * Jede Änderung: Position (in einer Sperre je Position), Protokoll `stage_changed`, danach `ordo.position.stage_changed`.
+ */
+class StageService
+{
+    public const SOURCE_MANUAL = 'manual';
+    public const SOURCE_AUTOMATIC = 'automatic';
+    public const EVENT_TYPE = 'stage_changed';
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly OrderFileService $orderFileService,
+        private readonly PositionStageProvider $stageProvider,
+        private readonly EventDispatcherInterface $dispatcher,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * Von Hand setzen.
+     *
+     * @return array{stageId: string, stageSetAt: string, customerStageId: ?string, customerStageSetAt: ?string}
+     */
+    public function set(string $positionId, string $stageId, ?string $reason, Context $context): array
+    {
+        if (!Uuid::isValid($positionId)) {
+            throw new \OutOfBoundsException('Unbekannte Position.');
+        }
+        $positionId = strtolower($positionId);
+        $stage = Uuid::isValid($stageId) ? ($this->stageProvider->stages([strtolower($stageId)], [self::germanLanguage($this->connection)])[strtolower($stageId)] ?? null) : null;
+
+        $changed = $this->connection->transactional(function () use ($positionId, $stage, $stageId, $reason, $context): array {
+            $position = $this->lock($positionId);
+            if ($position === null) {
+                throw new \OutOfBoundsException('Unbekannte Position.');
+            }
+            $reason = StageRules::assertManual($stage, $position['stageId'], strtolower($stageId), $reason);
+
+            return $this->write($position, $stage, new \DateTimeImmutable('now', new \DateTimeZone('UTC')), [
+                'source' => self::SOURCE_MANUAL,
+                'reason' => $reason,
+                'eventName' => null,
+                'matchKey' => null,
+                'eventId' => null,
+                'occurredAt' => null,
+                'actor' => null,
+            ], $context);
+        });
+        $this->dispatch($changed, $context);
+
+        return [
+            'stageId' => $changed['stageId'],
+            'stageSetAt' => $changed['setAt'],
+            'customerStageId' => $changed['customerStageId'],
+            'customerStageSetAt' => $changed['customerStageSetAt'],
+        ];
+    }
+
+    /**
+     * Ein gelesenes Ereignis (StageEvents::read) anwenden. Gibt die Zahl geänderter Positionen zurück; wirft nie.
+     *
+     * @param array{eventName: string, matchKey: ?string, lineItemIds: list<string>, positionIds: list<string>, orderIds: list<string>, meta: array<string, mixed>} $read
+     */
+    public function handle(array $read, Context $context): int
+    {
+        return $this->apply($read['eventName'], $read['matchKey'], [
+            'lineItemIds' => $read['lineItemIds'],
+            'positionIds' => $read['positionIds'],
+            'orderIds' => $read['orderIds'],
+        ], $read['meta'], $context);
+    }
+
+    /**
+     * Automatisch setzen.
+     *
+     * @param array{lineItemIds?: list<string>, positionIds?: list<string>, orderIds?: list<string>} $target
+     * @param array{eventId?: ?string, occurredAt?: ?string, reason?: ?string, actor?: ?array<string, mixed>, trackingCodes?: list<string>} $meta
+     */
+    public function apply(string $eventName, ?string $matchKey, array $target, array $meta, Context $context): int
+    {
+        try {
+            $stageId = StageRules::pickStage($this->triggers($eventName), $matchKey);
+            if ($stageId === null) {
+                return 0;
+            }
+            $stage = $this->stageProvider->stages([$stageId], [self::germanLanguage($this->connection)])[$stageId] ?? null;
+            if ($stage === null) {
+                return 0;
+            }
+            $occurredAt = StageEvents::date($meta['occurredAt'] ?? null);
+            $setAt = $occurredAt?->setTimezone(new \DateTimeZone('UTC')) ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $eventId = \is_string($meta['eventId'] ?? null) ? $meta['eventId'] : null;
+
+            $count = 0;
+            foreach ($this->positionIds($target) as $positionId) {
+                try {
+                    $changed = $this->connection->transactional(function () use ($positionId, $stage, $eventId, $occurredAt, $setAt, $eventName, $matchKey, $meta): ?array {
+                        $position = $this->lock($positionId);
+                        if ($position === null) {
+                            return null;
+                        }
+                        $position['seenEventIds'] = $eventId !== null && $this->seen($positionId, $eventId) ? [$eventId] : [];
+                        if (StageRules::automaticSkip($position, ['stageId' => $stage['id'], 'area' => $stage['area']], $eventId, $occurredAt) !== null) {
+                            return null;
+                        }
+
+                        // Automatik ohne Benutzer im Protokoll, auch wenn ein Benutzer das Ereignis ausgelöst hat
+                        return $this->write($position, $stage, $setAt, [
+                            'source' => self::SOURCE_AUTOMATIC,
+                            'reason' => $meta['reason'] ?? null,
+                            'eventName' => $eventName,
+                            'matchKey' => $matchKey,
+                            'eventId' => $eventId,
+                            'occurredAt' => $meta['occurredAt'] ?? null,
+                            'actor' => $meta['actor'] ?? null,
+                            // Sendungsnummern aus dem Ereignis (Vectura `shipped`), nur wenn vorhanden
+                            ...(($meta['trackingCodes'] ?? []) !== [] ? ['trackingCodes' => $meta['trackingCodes']] : []),
+                        ], Context::createDefaultContext());
+                    });
+                } catch (\Throwable $e) {
+                    $this->logger->error('Ordo: Stand konnte nicht gesetzt werden', ['positionId' => $positionId, 'event' => $eventName, 'exception' => $e->getMessage()]);
+                    continue;
+                }
+                if ($changed !== null) {
+                    ++$count;
+                    $this->dispatch($changed, $context);
+                }
+            }
+
+            return $count;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Ereignis für den Stand nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
+
+            return 0;
+        }
+    }
+
+    /**
+     * Partnerportal-Ereignis nur ins Protokoll (StageEvents::readProtocol): ein Eintrag am Auftrag, gleiche `eventId`
+     * nur einmal. Wirft nie; gibt zurück, ob ein Eintrag geschrieben wurde.
+     *
+     * @param array{type: string, orderId: string, payload: array<string, mixed>} $protocol
+     */
+    public function protocol(array $protocol, Context $context): bool
+    {
+        try {
+            $ordoOrderId = $this->connection->fetchOne('SELECT LOWER(HEX(id)) FROM ld_ordo_order WHERE order_id = :id', ['id' => Uuid::fromHexToBytes($protocol['orderId'])]);
+            if (!\is_string($ordoOrderId)) {
+                return false;
+            }
+            $eventId = $protocol['payload']['eventId'] ?? null;
+            if (\is_string($eventId) && $this->connection->fetchOne(
+                'SELECT 1 FROM ld_ordo_event WHERE ordo_order_id = :order AND type = :type AND JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.eventId\')) = :eventId LIMIT 1',
+                ['order' => Uuid::fromHexToBytes($ordoOrderId), 'type' => $protocol['type'], 'eventId' => $eventId]
+            )) {
+                return false;
+            }
+            $this->orderFileService->log($ordoOrderId, $protocol['type'], null, $protocol['payload'], Context::createDefaultContext());
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Partnerportal-Ereignis nicht protokolliert', ['type' => $protocol['type'], 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * @return list<array{matchKey: ?string, active: bool, stageId: string, stageActive: bool}>
+     */
+    private function triggers(string $eventName): array
+    {
+        return array_map(static fn (array $row): array => [
+            'matchKey' => $row['match_key'] !== null ? (string) $row['match_key'] : null,
+            'active' => (bool) $row['active'],
+            'stageId' => (string) $row['stageId'],
+            'stageActive' => (bool) $row['stageActive'],
+        ], $this->connection->fetchAllAssociative(
+            'SELECT t.match_key, t.active, LOWER(HEX(t.stage_id)) AS stageId, s.active AS stageActive
+             FROM ld_ordo_stage_trigger t JOIN ld_ordo_stage s ON s.id = t.stage_id
+             WHERE t.event_name = :name',
+            ['name' => $eventName]
+        ));
+    }
+
+    /**
+     * @param array{lineItemIds?: list<string>, positionIds?: list<string>, orderIds?: list<string>} $target
+     *
+     * @return list<string>
+     */
+    private function positionIds(array $target): array
+    {
+        $valid = static fn (array $ids): array => array_values(array_unique(array_filter(array_map(static fn ($id) => \is_string($id) ? strtolower($id) : '', $ids), [Uuid::class, 'isValid'])));
+        $ids = $valid($target['positionIds'] ?? []);
+        foreach ([
+            'lineItemIds' => 'SELECT LOWER(HEX(id)) FROM ld_ordo_position WHERE order_line_item_id IN (:ids)',
+            'orderIds' => 'SELECT LOWER(HEX(p.id)) FROM ld_ordo_position p JOIN ld_ordo_order o ON o.id = p.ordo_order_id WHERE o.order_id IN (:ids)',
+        ] as $field => $sql) {
+            $list = $valid($target[$field] ?? []);
+            if ($list !== []) {
+                array_push($ids, ...$this->connection->fetchFirstColumn($sql, ['ids' => Uuid::fromHexToBytesList($list)], ['ids' => ArrayParameterType::BINARY]));
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Position sperren und lesen (innerhalb der Transaktion).
+     *
+     * @return array{id: string, ordoOrderId: string, lineItemId: string, orderId: string, stageId: ?string, area: ?string, technicalName: ?string, setAt: ?\DateTimeImmutable, state: ?string}|null
+     */
+    private function lock(string $positionId): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(p.id)) AS id, LOWER(HEX(p.ordo_order_id)) AS ordoOrderId, LOWER(HEX(p.order_line_item_id)) AS lineItemId,
+                    LOWER(HEX(o.order_id)) AS orderId, LOWER(HEX(p.stage_id)) AS stageId, p.stage_set_at, s.area, s.technical_name,
+                    st.technical_name AS state
+             FROM ld_ordo_position p
+             JOIN ld_ordo_order o ON o.id = p.ordo_order_id
+             LEFT JOIN ld_ordo_stage s ON s.id = p.stage_id
+             LEFT JOIN state_machine_state st ON st.id = p.state_id
+             WHERE p.id = :id FOR UPDATE',
+            ['id' => Uuid::fromHexToBytes($positionId)]
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'id' => $row['id'],
+            'ordoOrderId' => $row['ordoOrderId'],
+            'lineItemId' => $row['lineItemId'],
+            'orderId' => $row['orderId'],
+            'stageId' => $row['stageId'],
+            'area' => $row['area'] !== null ? (string) $row['area'] : null,
+            'technicalName' => $row['technical_name'] !== null ? (string) $row['technical_name'] : null,
+            'setAt' => $row['stage_set_at'] !== null ? new \DateTimeImmutable((string) $row['stage_set_at'], new \DateTimeZone('UTC')) : null,
+            'state' => $row['state'] !== null ? (string) $row['state'] : null,
+        ];
+    }
+
+    private function seen(string $positionId, string $eventId): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT 1 FROM ld_ordo_event WHERE position_id = :position AND type = :type
+             AND JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.eventId\')) = :eventId LIMIT 1',
+            ['position' => Uuid::fromHexToBytes($positionId), 'type' => self::EVENT_TYPE, 'eventId' => $eventId]
+        );
+    }
+
+    /**
+     * Position schreiben und protokollieren; gibt die Werte für das Ereignis zurück.
+     *
+     * @param array<string, mixed> $position
+     * @param array<string, mixed> $stage
+     * @param array<string, mixed> $origin
+     *
+     * @return array<string, mixed>
+     */
+    private function write(array $position, array $stage, \DateTimeImmutable $setAt, array $origin, Context $logContext): array
+    {
+        $at = $setAt->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $customer = StageRules::customerChanged($stage['visibility']);
+        $source = PositionStageProvider::source($origin['eventName']);
+        $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at, 'stage_source' => $source];
+        if ($customer) {
+            $update['customer_stage_id'] = Uuid::fromHexToBytes($stage['id']);
+            $update['customer_stage_set_at'] = $at;
+            $update['customer_stage_source'] = $source;
+        }
+        $this->connection->update('ld_ordo_position', $update, ['id' => Uuid::fromHexToBytes($position['id'])]);
+
+        $payload = [
+            'stageId' => $stage['id'],
+            'technicalName' => $stage['technicalName'],
+            'area' => $stage['area'],
+            'visibility' => $stage['visibility'],
+            'setAt' => $setAt->format(\DATE_ATOM),
+            'previousStageId' => $position['stageId'],
+            'previousTechnicalName' => $position['technicalName'],
+            'customerChanged' => $customer,
+            ...$origin,
+        ];
+        $this->orderFileService->log($position['ordoOrderId'], self::EVENT_TYPE, $stage['name'], $payload, $logContext, $position['id']);
+
+        $customerRow = $customer ? ['customerStageId' => $stage['id'], 'customerStageSetAt' => $setAt->format(\DATE_ATOM)] : $this->customerStage($position['id']);
+
+        return [
+            'positionId' => $position['id'],
+            'lineItemId' => $position['lineItemId'],
+            'orderId' => $position['orderId'],
+            ...$customerRow,
+            ...$payload,
+            'key' => $stage['technicalName'],
+            'customerText' => $stage['customerText'] ?? null,
+        ];
+    }
+
+    /**
+     * @return array{customerStageId: ?string, customerStageSetAt: ?string}
+     */
+    private function customerStage(string $positionId): array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(customer_stage_id)) AS id, customer_stage_set_at FROM ld_ordo_position WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($positionId)]
+        );
+
+        return [
+            'customerStageId' => $row !== false && $row['id'] !== null ? (string) $row['id'] : null,
+            'customerStageSetAt' => $row !== false && $row['customer_stage_set_at'] !== null ? PositionStageProvider::atom((string) $row['customer_stage_set_at']) : null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $changed
+     */
+    private function dispatch(array $changed, Context $context): void
+    {
+        $values = array_intersect_key($changed, array_flip([
+            'positionId', 'lineItemId', 'orderId', 'stageId', 'key', 'technicalName', 'area', 'visibility', 'customerText', 'previousStageId',
+            'previousTechnicalName', 'customerChanged', 'source', 'reason', 'eventName', 'matchKey', 'eventId',
+        ]));
+        try {
+            $event = new PositionStageChangedEvent($values, $context);
+            $this->dispatcher->dispatch($event, $event->getName());
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: ordo.position.stage_changed fehlgeschlagen', ['positionId' => $changed['positionId'], 'exception' => $e->getMessage()]);
+        }
+    }
+
+    /** Sprache für den Protokolltext (de-DE, sonst Systemsprache). */
+    private static function germanLanguage(Connection $connection): string
+    {
+        static $id = null;
+        if ($id === null) {
+            $found = $connection->fetchOne(
+                'SELECT LOWER(HEX(l.id)) FROM language l JOIN locale lo ON lo.id = l.locale_id WHERE lo.code = \'de-DE\' LIMIT 1'
+            );
+            $id = \is_string($found) ? $found : Defaults::LANGUAGE_SYSTEM;
+        }
+
+        return $id;
+    }
+}

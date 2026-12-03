@@ -24,6 +24,15 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Task\OrdoTaskDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_task"/>
         </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_stage"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageTranslationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_stage_translation"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageTriggerDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_stage_trigger"/>
+        </service>
 
         <!-- Rückverweise an Shopware-Entities (Bestellung, Position, Status) -->
         <service id="Lohndruckerei\Ordo\Extension\OrderExtension"/>
@@ -132,6 +141,7 @@
         <!-- Kundensicht (Vertrag docs/contract 0.1): Store-API und Erweiterung ldOrdoProgress im Kundenkonto -->
         <service id="Lohndruckerei\Ordo\Service\CustomerProgressLoader">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionStageProvider"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\AccountProgressSubscriber">
@@ -220,6 +230,39 @@
         </service>
 
         <service id="Lohndruckerei\Ordo\Controller\Api\OrdoController" public="true">
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!--
+            Statuskatalog und Stand je Position (KONZEPT E25, admin-api.md 5.2). Der Hörer nimmt Ereignisse nur nach
+            Namen an (StageEvents::NAMES); fehlt Proba, Opus oder Vectura, kommen deren Ereignisse nie.
+            PositionStageProvider ist öffentlich, damit Partnerportal, Proba und Opus ihn lose (on-invalid="null") nutzen.
+        -->
+        <service id="Lohndruckerei\Ordo\Service\PositionStageProvider" public="true">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\StageService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionStageProvider"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\StageSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\StageCatalogValidator">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\StageController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
