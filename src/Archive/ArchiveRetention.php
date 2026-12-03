@@ -10,6 +10,7 @@ use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Ordo\Core\Ordo\Archive\OrdoArchiveFileCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderCollection;
 use Lohndruckerei\Ordo\Event\ArchiveDeletedEvent;
+use Lohndruckerei\Ordo\Event\ArchiveFileEvent;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Psr\Log\LoggerInterface;
@@ -226,7 +227,7 @@ class ArchiveRetention
             ++$result['deleted'];
             $byOrder[$file['ordoOrderId']][] = ['archiveFileId' => $file['id'], 'name' => $file['name'], 'kind' => $file['kind'], 'version' => $file['version'], 'rule' => $file['rule'], 'missing' => $deletion['missing']];
 
-            $this->dispatcher->dispatch(new ArchiveDeletedEvent([
+            ArchiveFileEvent::dispatchTo($this->dispatcher, new ArchiveDeletedEvent([
                 'archiveFileId' => $file['id'],
                 'orderId' => $file['orderId'],
                 'lineItemId' => $file['lineItemId'],

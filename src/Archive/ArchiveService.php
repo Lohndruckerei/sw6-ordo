@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Ordo\Core\Ordo\Archive\OrdoArchiveFileCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Archive\OrdoArchiveFileDefinition;
+use Lohndruckerei\Ordo\Event\ArchiveFileEvent;
 use Lohndruckerei\Ordo\Event\ArchiveStoredEvent;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Psr\Log\LoggerInterface;
@@ -121,7 +122,7 @@ class ArchiveService
             ], $context, $order['positionId']);
         }
 
-        $this->dispatcher->dispatch(new ArchiveStoredEvent([
+        ArchiveFileEvent::dispatchTo($this->dispatcher, new ArchiveStoredEvent([
             'archiveFileId' => $id,
             'orderId' => $file['orderId'],
             'lineItemId' => $file['lineItemId'],
