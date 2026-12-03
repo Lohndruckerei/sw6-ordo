@@ -215,9 +215,9 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 | `state_enter.order_delivery.state.<status>` (Shopware, `shipped`, `shipped_partially`, `returned`, `cancelled`) | – | alle Positionen der Bestellung | – |
 | `proba.artwork.status_changed` | Proba-Status (`getArtwork()['status']`) | `lineItemId` | – |
 | `opus.job.created`, `opus.job.started`, `opus.job.finished`, `opus.step.ready`, `opus.step.started`, `opus.step.finished`, `opus.step.skipped` | `statusKey` (Opus 0.6) | `lineItemId` | `occurredAt` |
-| `opus.step.blocked`, `opus.step.unblocked` | `blockReasonCode` | `lineItemId` | `occurredAt` |
+| `opus.step.blocked`, `opus.step.unblocked`, `opus.step.problem_reported` | `blockReasonCode` | `lineItemId` | `occurredAt` |
 | `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `occurredAt` |
-| `ld_vectura.shipment.<key>` (`packed`, `shipped`, `in_transit`, `delivered`, `exception`, `cancelled`; Vectura schema 1) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt` |
+| `ld_vectura.shipment.<key>` (Vectura schema 1 sendet nur `shipped` und `cancelled`, Vectura main 3be7516; bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht. `packed`, `in_transit`, `delivered`, `exception` hört Ordo weiter, damit der Betrieb sie anlegen kann, wenn Vectura sie später sendet) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt`; `trackingCodes` (Sendungsnummern, siehe Stand) |
 | `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel, siehe unten) | neuer technischer Status (`to`) | die Position | – |
 | `ld_partnerportal.reorder.placed` (Partnerportal, `getPayload()`) | – | `lineItemIds` (leer = ganze Bestellung, dann `orderId`) | `eventId`, `occurredAt` |
 
@@ -228,7 +228,11 @@ Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo d
 1. Kein passender aktiver Auslöser → nichts.
 2. Gleiche `eventId` schon verarbeitet (Protokoll `stage_changed` der Position mit dieser `eventId`) → nichts.
 3. Stand schon gesetzt → nichts (kein Protokoll).
-4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung).
+4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung). `stageSetAt` ist
+   die Ereigniszeit (`occurredAt`, in UTC) der Meldung, die den Stand gesetzt hat; nur ohne `occurredAt` (Proba,
+   Shopware, von Hand) die Verarbeitungszeit. Verglichen wird auf die Millisekunde in UTC, nur **strikt kleiner** ist
+   veraltet: Opus erhöht innerhalb einer Aktion um je 1 ms, `opus.step.ready` trägt dieselbe Zeit wie das
+   `opus.step.finished` davor.
 5. Position im Bereich `done` → nichts; Stände des Bereichs `order` nur, solange die Position keinen Stand oder einen
    Stand des Bereichs `order` hat (z. B. Zahlungseingang nach der Datenprüfung setzt den Stand nicht zurück).
 6. Stornierte Position (technischer Status `cancelled`) → nichts.
@@ -247,7 +251,8 @@ Nutzlast der Portal-Ereignisse: `{eventId, name, orderId, lineItemIds, actorType
 `userName` = Benutzer bei Hand, leer bei Automatik. `payload`: `stageId`, `technicalName`, `area`, `visibility`, `setAt`,
 `previousStageId`, `previousTechnicalName`, `customerChanged` (bool), `source` (`manual`/`automatic`), `reason` (Hand:
 Grund; Automatik: Grund aus dem Ereignis, falls vorhanden), `eventName`, `matchKey`, `eventId`, `occurredAt`, `actor`
-(Automatik: Akteur aus dem Ereignis, z. B. `{type: user, name}` aus Opus, sonst `null`).
+(Automatik: Akteur aus dem Ereignis, z. B. `{type: user, name}` aus Opus, sonst `null`), `trackingCodes` (nur wenn das
+Ereignis Sendungsnummern trägt, z. B. `ld_vectura.shipment.shipped`).
 
 **Recht `ld_ordo.stage`** (Stand von Hand setzen): in den Rollenvorschlägen Chef, Kundenservice, Datenprüfung, Produktion,
 Versand; neu angelegte Rechte bekommen bestehende Rollen mit diesen Namen per Migration. Katalog pflegen: `ld_ordo.admin`.
@@ -267,9 +272,13 @@ Status, `reason` Grund des Wechsels oder `null`, `actor` Name des Benutzers bzw.
 
 **Lesend für andere Plugins** (Partnerportal, Proba, Opus): `Lohndruckerei\Ordo\Service\PositionStageProvider`
 (öffentlicher Dienst, lose mit `on-invalid="null"`). Ein **Stand** ist immer
-`{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source}`: `key` = `technicalName`, `name`
+`{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source, trackingCodes}`: `key` = `technicalName`, `name`
 und `customerText` (darf `null` sein) in der Sprache des Kontexts mit Rückfall auf die Systemsprache, `sort` = `position`
-im Bereich, `since` ISO 8601, `source` = Ereignisname oder `manual`. `$visibility` ist `customer` (Vorgabe: nur
+im Bereich, `since` ISO 8601, `source` = Ereignisname oder `manual`. `trackingCodes` (`string[]`, ab 0.4, kann leer sein)
+nur in den Bereichen `shipping` und `done`, sonst immer leer: die Sendungsnummern aus den Ereignissen der Position
+(Protokoll `stage_changed`); fehlen sie dort, die aus der Lieferung (`order_delivery.trackingCodes`, über die Positionen der
+Lieferung, ohne Zuordnung für alle Positionen) und aus den Versandmeldungen der Lieferanten (`supplier_order_shipped`,
+je Bestellung). Im Verlauf (`historyForOrder`) nur die aus dem Ereignis des Eintrags. `$visibility` ist `customer` (Vorgabe: nur
 kundensichtbare Stände, also der letzte sichtbare; interne kommen nie heraus) oder `internal` (alle Stände, aktueller
 Stand); andere Werte → `\InvalidArgumentException`.
 
@@ -299,25 +308,34 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | | `prepress_awaiting_data` Warten auf neue Daten | `proba.artwork.status_changed` [`customer_action`] |
 | | `prepress_error` Fehler | `opus.step.blocked` [`data_error`] |
 | | `prepress_question` Rückfrage | `proba.artwork.status_changed` [`question`] |
-| | `prepress_clarification` In Klärung | `proba.artwork.status_changed` [`exchange_requested`], `opus.step.blocked` [`exchange`] |
+| | `prepress_clarification` In Klärung | `proba.artwork.status_changed` [`exchange_requested`] |
 | production | `production` Produktion | `proba.artwork.status_changed` [`released`], `opus.step.started` (ohne Schlüssel = unbekannte Station), `ordo.position.state_changed` [`supplier_ordered`] |
 | | `production_rip` Rastern/Vorstufe | `opus.step.started` [`rip_started`] |
 | | `production_printing` Im Druck | `opus.step.started` [`print_started`] |
 | | `production_laminating` Laminieren | `opus.step.started` [`lamination_started`] |
 | | `production_cutting` Zuschnitt | `opus.step.started` [`cutting_started`] |
-| shipping | `shipping_packing` Verpackung (**intern**) | `ld_vectura.shipment.packed` |
+| shipping | `shipping_packing` Verpackung (**intern**) | `opus.step.started` [`packing_started`] (Station Verpacken) |
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
 | | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
-| done | `done` Abgeschlossen | `ld_vectura.shipment.delivered`, `ordo.position.state_changed` [`delivered`] |
+| done | `done` Abgeschlossen | `ordo.position.state_changed` [`delivered`] |
 
 Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
 Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
 Fehler, `progress` für Produktion und Übergabe an Versand, `neutral` für interne Stände.
 
-Die Opus-Schlüssel `rip_started`, `print_started`, `lamination_started`, `cutting_started`, `shipping_ready` sind
+Versand (Entscheidung des Benutzers zu Vectura f1, 2026-12-03: „Es braucht eigentlich nur "Versendet" und eine
+Sendungsnummer. Der genaue Status von den Versanddienstleistern muss nicht einfließen.“): nur Verpackung (intern),
+Übergabe an Versand und Versendet mit `trackingCodes`. **Nicht vorbelegt** sind Stände und Auslöser für
+`ld_vectura.shipment.packed`, `.in_transit`, `.delivered`, `.exception` und `.cancelled`. Die Aufgabe bei `exception` kommt
+**später**, wenn Vectura den Zustellstatus sendet.
+
+Die Opus-Schlüssel `rip_started`, `print_started`, `lamination_started`, `cutting_started`, `packing_started`, `shipping_ready` sind
 Vorschläge; Opus pflegt sie frei an der Station (`statusOnStart`/`statusOnFinish`), der Katalog muss dazu passen.
 Bewusst ohne Auslöser: `opus.job.started` (kommt nach `opus.step.started` und würde „Laminieren“ auf „Produktion“
-zurücksetzen) und `ordo.position.state_changed` [`in_production`] aus demselben Grund. Kundentexte de/en stehen in der
+zurücksetzen) und `ordo.position.state_changed` [`in_production`] aus demselben Grund; `opus.step.problem_reported`
+(kommt nur bei „Problem melden“ direkt nach `opus.step.blocked` mit denselben Werten, ein eigener Auslöser wäre doppelt;
+wer ihn trotzdem anlegt, bekommt bei gleichem Stand nichts, Regel 3) und `opus.step.blocked` [`exchange`] (den Stand
+beim Datentausch setzt Proba mit `exchange_requested`, nicht Opus; Opus-Vertrag 0.6). Kundentexte de/en stehen in der
 Migration; der Betrieb ändert sie im Katalog.
 
 **Offen für den Arbeitsplatz:** Pflege-Seite (Stände je Bereich sortieren, Auslöser, Warnung bei unbekanntem
