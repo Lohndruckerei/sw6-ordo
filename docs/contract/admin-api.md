@@ -215,7 +215,7 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 | `state_enter.order_delivery.state.<status>` (Shopware, `shipped`, `shipped_partially`, `returned`, `cancelled`) | – | alle Positionen der Bestellung | – |
 | `proba.artwork.status_changed` | Proba-Status (`getArtwork()['status']`) | `lineItemId` | – |
 | `opus.job.created`, `opus.job.started`, `opus.job.finished`, `opus.step.ready`, `opus.step.started`, `opus.step.finished`, `opus.step.skipped` | `statusKey` (Opus 0.6) | `lineItemId` | `occurredAt` |
-| `opus.step.blocked`, `opus.step.unblocked` | `blockReasonCode` | `lineItemId` | `occurredAt` |
+| `opus.step.blocked`, `opus.step.unblocked`, `opus.step.problem_reported` | `blockReasonCode` | `lineItemId` | `occurredAt` |
 | `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `occurredAt` |
 | `ld_vectura.shipment.<key>` (`packed`, `shipped`, `in_transit`, `delivered`, `exception`, `cancelled`; Vectura schema 1) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt` |
 | `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel, siehe unten) | neuer technischer Status (`to`) | die Position | – |
@@ -303,7 +303,7 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | | `prepress_awaiting_data` Warten auf neue Daten | `proba.artwork.status_changed` [`customer_action`] |
 | | `prepress_error` Fehler | `opus.step.blocked` [`data_error`] |
 | | `prepress_question` Rückfrage | `proba.artwork.status_changed` [`question`] |
-| | `prepress_clarification` In Klärung | `proba.artwork.status_changed` [`exchange_requested`], `opus.step.blocked` [`exchange`] |
+| | `prepress_clarification` In Klärung | `proba.artwork.status_changed` [`exchange_requested`] |
 | production | `production` Produktion | `proba.artwork.status_changed` [`released`], `opus.step.started` (ohne Schlüssel = unbekannte Station), `ordo.position.state_changed` [`supplier_ordered`] |
 | | `production_rip` Rastern/Vorstufe | `opus.step.started` [`rip_started`] |
 | | `production_printing` Im Druck | `opus.step.started` [`print_started`] |
@@ -321,7 +321,10 @@ Fehler, `progress` für Produktion und Übergabe an Versand, `neutral` für inte
 Die Opus-Schlüssel `rip_started`, `print_started`, `lamination_started`, `cutting_started`, `shipping_ready` sind
 Vorschläge; Opus pflegt sie frei an der Station (`statusOnStart`/`statusOnFinish`), der Katalog muss dazu passen.
 Bewusst ohne Auslöser: `opus.job.started` (kommt nach `opus.step.started` und würde „Laminieren“ auf „Produktion“
-zurücksetzen) und `ordo.position.state_changed` [`in_production`] aus demselben Grund. Kundentexte de/en stehen in der
+zurücksetzen) und `ordo.position.state_changed` [`in_production`] aus demselben Grund; `opus.step.problem_reported`
+(kommt nur bei „Problem melden“ direkt nach `opus.step.blocked` mit denselben Werten, ein eigener Auslöser wäre doppelt;
+wer ihn trotzdem anlegt, bekommt bei gleichem Stand nichts, Regel 3) und `opus.step.blocked` [`exchange`] (den Stand
+beim Datentausch setzt Proba mit `exchange_requested`, nicht Opus; Opus-Vertrag 0.6). Kundentexte de/en stehen in der
 Migration; der Betrieb ändert sie im Katalog.
 
 **Offen für den Arbeitsplatz:** Pflege-Seite (Stände je Bereich sortieren, Auslöser, Warnung bei unbekanntem
