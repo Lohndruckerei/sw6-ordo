@@ -74,7 +74,7 @@ final class StageEvents
      * Ereignis lesen.
      *
      * @return array{eventName: string, matchKey: ?string, lineItemIds: list<string>, positionIds: list<string>, orderIds: list<string>,
-     *               meta: array{eventId: ?string, occurredAt: ?string, reason: ?string, actor: ?array<string, mixed>}}|null
+     *               meta: array{eventId: ?string, occurredAt: ?string, reason: ?string, actor: ?array<string, mixed>, trackingCodes: list<string>}}|null
      *         null, wenn das Ereignis nicht zum Statuskatalog gehört oder keine Position benennt
      */
     public static function read(string $eventName, object $event): ?array
@@ -251,6 +251,7 @@ final class StageEvents
                 'occurredAt' => \is_string($occurredAt) && self::date($occurredAt) !== null ? $occurredAt : null,
                 'reason' => $reason,
                 'actor' => self::actor($data),
+                'trackingCodes' => self::trackingCodes($data['trackingCodes'] ?? null),
             ],
         ];
     }
@@ -290,6 +291,27 @@ final class StageEvents
         }
 
         return null;
+    }
+
+    /**
+     * Sendungsnummern (Vectura `trackingCodes`, auch `order_delivery.tracking_codes`): getrimmt, ohne leere und doppelte,
+     * je höchstens 64 Zeichen, höchstens 20.
+     *
+     * @return list<string>
+     */
+    public static function trackingCodes(mixed $codes): array
+    {
+        if (\is_string($codes)) {
+            $codes = json_decode($codes, true);
+        }
+        $result = [];
+        foreach (\is_array($codes) ? $codes : [] as $code) {
+            if (\is_string($code) && trim($code) !== '') {
+                $result[] = mb_substr(trim($code), 0, 64);
+            }
+        }
+
+        return \array_slice(array_values(array_unique($result)), 0, 20);
     }
 
     public static function date(?string $value): ?\DateTimeImmutable

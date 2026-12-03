@@ -52,8 +52,12 @@ von Ordo/Versandarbeitsplatz ausgelöst.
 main 08b0247), noch nicht gebaut. Ordo übergibt Versandmeldungen der Lieferanten mit
 `ShipmentService::registerExternal` (externalId `ordo:<supplierReplyId>[:<n>]`, quantity optional, trackingCodes
 auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (6 Schlüssel `ld_vectura.shipment.*`,
-mit eventId, actor, externalId): shipped/delivered setzen den Positionsstatus, die übrigen nur den Stand, exception
-legt eine Aufgabe an. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
+mit eventId, actor, externalId). Vectura schema 1 hat nur noch `shipped` und `cancelled` (Vectura main 3be7516;
+bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht). Im Statuskatalog löst nur `shipped`
+„Versendet“ aus, mit Sendungsnummern. „Verpackung“ (intern) kommt von der Opus-Station Verpacken
+(`opus.step.started` [`packing_started`], Vorschlag). Für `packed`, `in_transit`, `delivered`, `exception` und `cancelled`
+gibt es keine Auslöser (Entscheidung Vectura f1, 2026-12-03: der genaue Zustellstatus fließt nicht ein); die Namen
+bleiben bekannt, damit der Betrieb sie selbst anlegen kann. Die Aufgabe bei `exception` kommt später. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
 Statuseintrag). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
 
 ## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)

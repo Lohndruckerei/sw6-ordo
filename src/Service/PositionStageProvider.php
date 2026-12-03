@@ -14,7 +14,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Stand je Position lesen (KONZEPT E25, Vertrag admin-api.md 5.2) – für Partnerportal, Proba, Opus und die Kundensicht.
  * Lose einbinden: `<argument type="service" id="Lohndruckerei\Ordo\Service\PositionStageProvider" on-invalid="null"/>`.
  *
- * Ein Stand ist immer `{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source}`; Texte in der
+ * Ein Stand ist immer `{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source, trackingCodes}`;
+ * `trackingCodes` nur in den Bereichen Versand und Abgeschlossen, sonst leer. Texte in der
  * Sprache des Kontexts mit Rückfall auf die Systemsprache. `visibility` `customer` (Vorgabe) liefert nur kundensichtbare
  * Stände (den letzten sichtbaren), `internal` alle (den aktuellen).
  */
@@ -145,7 +146,8 @@ class PositionStageProvider
                 'visibility' => (string) ($payload['visibility'] ?? StageCatalog::CUSTOMER),
             ];
             $since = \is_string($payload['setAt'] ?? null) ? $payload['setAt'] : self::atom($createdAt);
-            $result[$lineItemId][] = self::present($stage, $since, self::source($payload['eventName'] ?? null));
+            $codes = self::hasTracking($stage['area']) ? StageEvents::trackingCodes($payload['trackingCodes'] ?? null) : [];
+            $result[$lineItemId][] = self::present($stage, $since, self::source($payload['eventName'] ?? null), $codes);
         }
 
         return $result;
@@ -232,9 +234,11 @@ class PositionStageProvider
      *
      * @param array<string, mixed> $stage
      *
-     * @return array{id: string, key: string, name: string, customerText: ?string, area: string, sort: int, colorKey: string, icon: ?string, visibility: string, since: ?string, source: string}
+     * @param list<string>         $trackingCodes
+     *
+     * @return array{id: string, key: string, name: string, customerText: ?string, area: string, sort: int, colorKey: string, icon: ?string, visibility: string, since: ?string, source: string, trackingCodes: list<string>}
      */
-    public static function present(array $stage, ?string $since, string $source): array
+    public static function present(array $stage, ?string $since, string $source, array $trackingCodes = []): array
     {
         return [
             'id' => (string) $stage['id'],
@@ -248,7 +252,105 @@ class PositionStageProvider
             'visibility' => (string) $stage['visibility'],
             'since' => $since,
             'source' => $source,
+            'trackingCodes' => self::hasTracking((string) $stage['area']) ? array_values($trackingCodes) : [],
         ];
+    }
+
+    /** Sendungsnummern gehören nur an Stände in Versand und Abgeschlossen. */
+    public static function hasTracking(string $area): bool
+    {
+        return $area === StageCatalog::AREA_SHIPPING || $area === StageCatalog::AREA_DONE;
+    }
+
+    /**
+     * Sendungsnummern je Position: aus den Ereignissen, die den Stand gesetzt haben (Protokoll `stage_changed`), sonst aus der
+     * Lieferung (`order_delivery.tracking_codes`, über `order_delivery_position`, ohne Zuordnung für alle Positionen) und den
+     * Versandmeldungen der Lieferanten (`supplier_order_shipped`, je Bestellung).
+     *
+     * @param array<string, string>       $lineItems      Bestellpositions-ID => Bestell-ID
+     * @param array<string, list<string>> $fromEvents     Bestellpositions-ID => Nummern
+     * @param array<string, list<string>> $fromDeliveries Bestellpositions-ID => Nummern
+     * @param array<string, list<string>> $fromSuppliers  Bestell-ID => Nummern
+     *
+     * @return array<string, list<string>>
+     */
+    public static function mergeTracking(array $lineItems, array $fromEvents, array $fromDeliveries, array $fromSuppliers): array
+    {
+        $result = [];
+        foreach ($lineItems as $lineItemId => $orderId) {
+            $codes = $fromEvents[$lineItemId] ?? [];
+            if ($codes === []) {
+                $codes = [...($fromDeliveries[$lineItemId] ?? []), ...($fromSuppliers[$orderId] ?? [])];
+            }
+            $result[$lineItemId] = StageEvents::trackingCodes($codes);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, string> $lineItems Bestellpositions-ID => Bestell-ID
+     *
+     * @return array<string, list<string>>
+     */
+    private function tracking(array $lineItems): array
+    {
+        if ($lineItems === []) {
+            return [];
+        }
+        $lineIds = Uuid::fromHexToBytesList(array_keys($lineItems));
+        $orderIds = Uuid::fromHexToBytesList(array_values(array_unique($lineItems)));
+
+        $fromEvents = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(p.order_line_item_id)) AS lineItemId, JSON_EXTRACT(e.payload, \'$.trackingCodes\') AS codes
+             FROM ld_ordo_event e JOIN ld_ordo_position p ON p.id = e.position_id
+             WHERE p.order_line_item_id IN (:lines) AND e.type = :type AND JSON_EXTRACT(e.payload, \'$.trackingCodes\') IS NOT NULL
+             ORDER BY e.created_at, e.id',
+            ['lines' => $lineIds, 'type' => StageService::EVENT_TYPE],
+            ['lines' => ArrayParameterType::BINARY]
+        ) as $row) {
+            $fromEvents[$row['lineItemId']] = [...($fromEvents[$row['lineItemId']] ?? []), ...StageEvents::trackingCodes($row['codes'])];
+        }
+
+        $fromDeliveries = [];
+        $deliveries = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(d.id)) AS id, LOWER(HEX(d.order_id)) AS orderId, d.tracking_codes AS codes,
+                    LOWER(HEX(dp.order_line_item_id)) AS lineItemId
+             FROM order_delivery d
+             LEFT JOIN order_delivery_position dp ON dp.order_delivery_id = d.id AND dp.version_id = d.version_id
+             WHERE d.order_id IN (:orders) AND d.version_id = :live',
+            ['orders' => $orderIds, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+            ['orders' => ArrayParameterType::BINARY]
+        );
+        $assigned = [];
+        foreach ($deliveries as $row) {
+            if ($row['lineItemId'] !== null) {
+                $assigned[$row['id']][$row['lineItemId']] = true;
+            }
+        }
+        foreach ($deliveries as $row) {
+            $codes = StageEvents::trackingCodes($row['codes']);
+            foreach ($lineItems as $lineItemId => $orderId) {
+                if ($codes !== [] && $orderId === $row['orderId'] && (!isset($assigned[$row['id']]) || isset($assigned[$row['id']][$lineItemId]))) {
+                    $fromDeliveries[$lineItemId] = [...($fromDeliveries[$lineItemId] ?? []), ...$codes];
+                }
+            }
+        }
+
+        $fromSuppliers = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(o.order_id)) AS orderId, JSON_EXTRACT(e.payload, \'$.trackingCodes\') AS codes
+             FROM ld_ordo_event e JOIN ld_ordo_order o ON o.id = e.ordo_order_id
+             WHERE o.order_id IN (:orders) AND e.type = :type
+             ORDER BY e.created_at, e.id',
+            ['orders' => $orderIds, 'type' => 'supplier_order_shipped'],
+            ['orders' => ArrayParameterType::BINARY]
+        ) as $row) {
+            $fromSuppliers[$row['orderId']] = [...($fromSuppliers[$row['orderId']] ?? []), ...StageEvents::trackingCodes($row['codes'])];
+        }
+
+        return self::mergeTracking($lineItems, $fromEvents, $fromDeliveries, $fromSuppliers);
     }
 
     public static function visibility(string $visibility): string
@@ -287,6 +389,13 @@ class PositionStageProvider
             ['ids' => ArrayParameterType::BINARY]
         );
         $stages = $this->stages(array_values(array_filter(array_column($rows, 'stageId'))), $languageChain);
+        $shipping = [];
+        foreach ($rows as $row) {
+            if (self::hasTracking($stages[$row['stageId'] ?? '']['area'] ?? '')) {
+                $shipping[(string) $row['lineItemId']] = (string) $row['orderId'];
+            }
+        }
+        $tracking = $this->tracking($shipping);
 
         $result = [];
         foreach ($rows as $row) {
@@ -298,7 +407,7 @@ class PositionStageProvider
                 'orderId' => $row['orderId'],
                 'lineItemId' => $row['lineItemId'],
                 'cancelled' => $row['state'] === PositionState::CANCELLED,
-                'stage' => $stage !== null ? self::present($stage, \is_string($row['setAt']) ? self::atom($row['setAt']) : null, self::source($row['source'])) : null,
+                'stage' => $stage !== null ? self::present($stage, \is_string($row['setAt']) ? self::atom($row['setAt']) : null, self::source($row['source']), $tracking[$row['lineItemId']] ?? []) : null,
             ];
         }
 

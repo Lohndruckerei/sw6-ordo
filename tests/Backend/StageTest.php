@@ -105,6 +105,15 @@ class StageTest extends TestCase
         static::assertSame(['Übergabe an Versand', 'Versendet'], $names('shipping'));
         static::assertSame(['Abgeschlossen'], $names('done'));
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_packing'][1]);
+        static::assertSame(['shipping_packing', 'shipping_handover', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
+            'Versand: Verpackung (intern), Übergabe, Versendet – kein Zustellstatus (Vectura f1)');
+        foreach (StageCatalog::TRIGGERS as [$event]) {
+            static::assertSame(false, \in_array($event, ['ld_vectura.shipment.packed', 'ld_vectura.shipment.in_transit', 'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled'], true), 'nicht vorbelegt: ' . $event);
+        }
+        static::assertSame(['opus.step.started', 'packing_started'], [StageCatalog::TRIGGERS[array_search('shipping_packing', array_column(StageCatalog::TRIGGERS, 2), true)][0], StageCatalog::TRIGGERS[array_search('shipping_packing', array_column(StageCatalog::TRIGGERS, 2), true)][1]]);
+        foreach (['ld_vectura.shipment.packed', 'ld_vectura.shipment.in_transit', 'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled'] as $name) {
+            static::assertTrue(StageEvents::isKnown($name), 'der Betrieb kann ' . $name . ' selbst anlegen');
+        }
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['prepress_manual_review'][1]);
     }
 
@@ -332,11 +341,16 @@ class StageTest extends TestCase
         static::assertSame(null, $read['matchKey']);
         static::assertSame('0196000000007000800000000000aa01', $read['meta']['eventId']);
         static::assertSame(['type' => 'integration', 'name' => 'Opus', 'userId' => null], $read['meta']['actor']);
+        static::assertSame(['00340434'], $read['meta']['trackingCodes'], 'Sendungsnummer aus dem Ereignis');
+        static::assertSame(['A', 'B'], StageEvents::trackingCodes([' A ', '', 'B', 'A', 7, null]));
+        static::assertSame(['X'], StageEvents::trackingCodes('["X"]'), 'JSON aus order_delivery.tracking_codes');
+        static::assertSame([], StageEvents::trackingCodes(null));
+        static::assertSame(20, \count(StageEvents::trackingCodes(array_map('strval', range(1, 30)))));
 
         // gleichnamiges Flow-Ereignis: gleicher Inhalt, nur über getValues()
-        $flow = self::values(['shipment' => ['key' => 'ld_vectura.shipment.exception', 'reasonCode' => 'address_invalid', 'reason' => 'Adresse unbekannt'] + self::VECTURA_SHIPPED]);
-        $read = StageEvents::read('ld_vectura.shipment.exception', $flow);
-        static::assertSame('address_invalid', $read['matchKey']);
+        $flow = self::values(['shipment' => ['key' => 'ld_vectura.shipment.cancelled', 'reasonCode' => 'wrong_address', 'reason' => 'Adresse unbekannt', 'customerActionRequired' => true] + self::VECTURA_SHIPPED]);
+        $read = StageEvents::read('ld_vectura.shipment.cancelled', $flow);
+        static::assertSame('wrong_address', $read['matchKey']);
         static::assertSame('Adresse unbekannt', $read['meta']['reason']);
 
         static::assertSame(null, StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, new \stdClass()), 'ohne getKey nichts');
@@ -437,8 +451,16 @@ class StageTest extends TestCase
 
         $present = PositionStageProvider::present(['id' => 'x', 'key' => 'done', 'technicalName' => 'done', 'name' => 'Abgeschlossen', 'customerText' => ' ', 'area' => 'done',
             'sort' => 10, 'colorKey' => 'success', 'icon' => 'regular-check-circle', 'visibility' => 'customer', 'active' => true], '2026-12-03T10:00:00+00:00', 'manual');
-        static::assertSame(['id', 'key', 'name', 'customerText', 'area', 'sort', 'colorKey', 'icon', 'visibility', 'since', 'source'], array_keys($present), 'Felder laut Vertrag');
+        static::assertSame(['id', 'key', 'name', 'customerText', 'area', 'sort', 'colorKey', 'icon', 'visibility', 'since', 'source', 'trackingCodes'], array_keys($present), 'Felder laut Vertrag');
         static::assertSame(null, $present['customerText'], 'leerer Kundentext → null');
+        static::assertSame([], $present['trackingCodes']);
+        static::assertSame(['1Z'], PositionStageProvider::present(['area' => 'shipping'] + $shipped, null, 'manual', ['1Z'])['trackingCodes']);
+        static::assertSame([], PositionStageProvider::present($check, null, 'manual', ['1Z'])['trackingCodes'], 'nur Versand und Abgeschlossen');
+
+        $lines = [self::LINE => self::ORDER, self::LINE2 => self::ORDER];
+        static::assertSame([self::LINE => ['E-1'], self::LINE2 => ['D-1', 'S-1']], PositionStageProvider::mergeTracking($lines,
+            [self::LINE => ['E-1']], [self::LINE => ['D-1'], self::LINE2 => ['D-1']], [self::ORDER => ['S-1', 'D-1']]), 'Ereignis vor Lieferung und Lieferant');
+        static::assertSame([self::LINE => [], self::LINE2 => []], PositionStageProvider::mergeTracking($lines, [], [], []));
     }
 
     public function testStateFlowEventIsDispatchedAfterTheTransition(): void
@@ -520,16 +542,21 @@ class StageTest extends TestCase
         $sim->event('opus.step.blocked', 'data_error');
         static::assertSame('prepress_error', $sim->now()[0]);
         $sim->event('opus.step.started', 'cutting_started');
-        $sim->event('opus.job.finished', null);
         $sim->event('ld_vectura.shipment.packed', null);
-        static::assertSame(['shipping_packing', 'shipping_handover'], $sim->now());
+        static::assertSame('production_cutting', $sim->now()[0], 'packed: nicht in Vectura schema 1, ohne Auslöser');
+        $sim->event('opus.step.started', 'packing_started');
+        static::assertSame(['shipping_packing', 'production_cutting'], $sim->now(), 'Verpackung von Opus, intern');
+        $sim->event('opus.job.finished', null);
+        static::assertSame(['shipping_handover', 'shipping_handover'], $sim->now());
         $sim->event('ld_vectura.shipment.shipped', null);
         $sim->event('ordo.position.state_changed', PositionState::SHIPPED);
         $sim->event('ld_vectura.shipment.delivered', null);
+        static::assertSame(['shipping_shipped', 'shipping_shipped'], $sim->now(), 'Zustellung von Vectura setzt keinen Stand');
+        $sim->event('ordo.position.state_changed', PositionState::DELIVERED);
         $sim->event('opus.step.started', 'print_started');
         static::assertSame(['done', 'done'], $sim->now(), 'nach Abschluss keine Automatik mehr');
         static::assertSame(['order_received', 'prepress_check', 'prepress_manual_review', 'production', 'production_laminating', 'production',
-            'prepress_error', 'production_cutting', 'shipping_handover', 'shipping_packing', 'shipping_shipped', 'done'], $sim->log, 'ein Protokolleintrag je Änderung');
+            'prepress_error', 'production_cutting', 'shipping_packing', 'shipping_handover', 'shipping_shipped', 'done'], $sim->log, 'ein Protokolleintrag je Änderung');
     }
 
     // ------------------------------------------------------------------ Rechte, Tabellen, Verdrahtung

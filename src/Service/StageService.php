@@ -94,7 +94,7 @@ class StageService
      * Automatisch setzen.
      *
      * @param array{lineItemIds?: list<string>, positionIds?: list<string>, orderIds?: list<string>} $target
-     * @param array{eventId?: ?string, occurredAt?: ?string, reason?: ?string, actor?: ?array<string, mixed>} $meta
+     * @param array{eventId?: ?string, occurredAt?: ?string, reason?: ?string, actor?: ?array<string, mixed>, trackingCodes?: list<string>} $meta
      */
     public function apply(string $eventName, ?string $matchKey, array $target, array $meta, Context $context): int
     {
@@ -133,6 +133,8 @@ class StageService
                             'eventId' => $eventId,
                             'occurredAt' => $meta['occurredAt'] ?? null,
                             'actor' => $meta['actor'] ?? null,
+                            // Sendungsnummern aus dem Ereignis (Vectura `shipped`), nur wenn vorhanden
+                            ...(($meta['trackingCodes'] ?? []) !== [] ? ['trackingCodes' => $meta['trackingCodes']] : []),
                         ], Context::createDefaultContext());
                     });
                 } catch (\Throwable $e) {

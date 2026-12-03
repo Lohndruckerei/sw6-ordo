@@ -92,7 +92,10 @@ final class StageCatalog
      * Vorbelegte Auslöser: [eventName, matchKey|null, technicalName des Stands].
      * Bewusst ohne `opus.job.started` und `ordo.position.state_changed` [in_production]: beide kommen nach
      * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen. Ohne `opus.step.blocked` [exchange]:
-     * den Stand beim Datentausch setzt Proba (`exchange_requested`), nicht Opus (Opus-Vertrag 0.6 c).
+     * den Stand beim Datentausch setzt Proba (`exchange_requested`), nicht Opus (Opus-Vertrag 0.6 c). Ohne `ld_vectura.shipment.in_transit`,
+     * `.delivered`, `.exception` und `.packed` (nicht in Vectura schema 1): der genaue Zustellstatus fließt nicht ein
+     * (Entscheidung Vectura f1, 2026-12-03); der Betrieb kann sie selbst anlegen. „Verpackung“ kommt von der Opus-Station
+     * Verpacken; `packing_started` ist ein Vorschlag und muss zu deren `statusOnStart` passen.
      *
      * @var list<array{0: string, 1: ?string, 2: string}>
      */
@@ -119,14 +122,13 @@ final class StageCatalog
         ['opus.step.started', 'cutting_started', 'production_cutting'],
         ['ordo.position.state_changed', PositionState::SUPPLIER_ORDERED, 'production'],
 
-        ['ld_vectura.shipment.packed', null, 'shipping_packing'],
+        ['opus.step.started', 'packing_started', 'shipping_packing'],
         ['opus.job.finished', null, 'shipping_handover'],
         ['opus.step.finished', 'shipping_ready', 'shipping_handover'],
         ['ordo.position.state_changed', PositionState::READY_TO_SHIP, 'shipping_handover'],
         ['ld_vectura.shipment.shipped', null, 'shipping_shipped'],
         ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],
 
-        ['ld_vectura.shipment.delivered', null, 'done'],
         ['ordo.position.state_changed', PositionState::DELIVERED, 'done'],
     ];
 
