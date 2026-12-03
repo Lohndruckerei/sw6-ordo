@@ -21,6 +21,9 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Archive\OrdoArchiveFileDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_archive_file"/>
         </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Task\OrdoTaskDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_task"/>
+        </service>
 
         <!-- Rückverweise an Shopware-Entities (Bestellung, Position, Status) -->
         <service id="Lohndruckerei\Ordo\Extension\OrderExtension"/>
@@ -48,9 +51,24 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderBuilder" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierOrderSubscriber"/>
+
+        <!-- Aufgabenliste (Vertrag admin-api.md 5.1): Proba optional (on-invalid="null"), Ordo läuft auch ohne -->
+        <service id="Lohndruckerei\Ordo\Service\TaskService">
+            <argument type="service" id="ld_ordo_task.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService" on-invalid="null"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\TaskSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+        </service>
 
         <!-- Auftragsverteilung: LieferLotse ist optional (on-invalid="null"), Ordo läuft auch ohne -->
         <service id="Lohndruckerei\Ordo\Service\AssignmentService">
@@ -171,6 +189,13 @@
             <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveProvider"/>
             <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveRetention"/>
             <argument type="service" id="ld_ordo_order.repository"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\TaskController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

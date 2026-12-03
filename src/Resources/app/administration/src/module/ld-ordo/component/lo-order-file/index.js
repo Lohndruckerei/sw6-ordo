@@ -344,6 +344,15 @@ export default {
                     count: payload.count ?? 0,
                 });
             }
+            if (['task_created', 'task_done', 'task_snoozed'].includes(event.type)) {
+                const typeKey = `ld-ordo.tasks.types.${payload.type}`;
+                const position = event.positionId ? this.positionLabel(event.positionId) : '';
+                return this.$tc(`ld-ordo.events.${event.type}`, {
+                    type: this.$te(typeKey) ? this.$tc(typeKey) : (payload.type || ''),
+                    position: position ? ` – „${position}“` : (payload.supplier ? ` – ${payload.supplier}` : ''),
+                    until: this.formatDateTime(payload.until),
+                });
+            }
             if (event.type === 'assigned') {
                 const target = payload.target === 'internal'
                     ? this.$tc('ld-ordo.assignment.internal')

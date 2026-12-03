@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+/**
+ * Reine Regeln der Aufgabenliste (Vertrag admin-api.md 5.1), ohne Shopware testbar: Arten, Bereiche, Schlüssel für
+ * „höchstens eine offene Aufgabe“, wann eine Aufgabe aus dem Proba-Stand erledigt ist, Zurückstellen und Rechte.
+ */
+final class TaskRules
+{
+    public const STATUS_OPEN = 'open';
+    public const STATUS_DONE = 'done';
+
+    public const ARTWORK_MISSING = 'artwork_missing';
+    public const APPROVAL_MISSING = 'approval_missing';
+    public const TARGET_OPEN = 'target_open';
+    public const SUPPLIER_ORDER_FAILED = 'supplier_order_failed';
+
+    /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
+    public const AREAS = [
+        self::ARTWORK_MISSING => 'service',
+        self::APPROVAL_MISSING => 'service',
+        self::TARGET_OPEN => 'service',
+        self::SUPPLIER_ORDER_FAILED => 'service',
+    ];
+
+    /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */
+    public const AREA_PRIVILEGES = [
+        'chef' => OrdoAcl::CHEF,
+        'service' => OrdoAcl::SERVICE,
+        'artwork' => OrdoAcl::ARTWORK,
+        'production' => OrdoAcl::PRODUCTION,
+        'shipping' => OrdoAcl::SHIPPING,
+    ];
+
+    /** Proba-Ereignisse, die eine Aufgabe anlegen (INTEGRATION „Erinnerungen und Aufgaben“). */
+    public const PROBA_EVENTS = [
+        'proba.artwork.reminders_exhausted' => self::ARTWORK_MISSING,
+        'proba.artwork.approval_reminders_exhausted' => self::APPROVAL_MISSING,
+    ];
+
+    /** Proba-Status, in denen der Anlass noch besteht. */
+    public const PROBA_OPEN_STATUS = [
+        self::ARTWORK_MISSING => ['missing', 'external_pending'],
+        self::APPROVAL_MISSING => ['awaiting_approval'],
+    ];
+
+    public const MAX_REASON = 500;
+
+    /** Schlüssel für „höchstens eine offene Aufgabe je Art“: Position, sonst Auftrag + Lieferant bzw. Auftrag. */
+    public static function dedupeKey(string $ordoOrderId, ?string $positionId, ?string $supplierId = null): string
+    {
+        if ($positionId !== null) {
+            return strtolower($positionId);
+        }
+
+        return strtolower($ordoOrderId) . ($supplierId !== null ? ':' . strtolower($supplierId) : '');
+    }
+
+    public static function area(string $type): string
+    {
+        return self::AREAS[$type] ?? 'service';
+    }
+
+    /**
+     * Besteht der Anlass einer Proba-Aufgabe beim aktuellen Proba-Status noch? `null` = kein Proba-Eintrag mehr.
+     */
+    public static function probaStillOpen(string $type, ?string $probaStatus): bool
+    {
+        return $probaStatus !== null && \in_array($probaStatus, self::PROBA_OPEN_STATUS[$type] ?? [], true);
+    }
+
+    /**
+     * Anlegen aus dem Proba-Ereignis: Kommt ein Status mit, muss er noch zum Anlass passen (sonst ist der Kunde schon
+     * dabei). Ohne Status wird angelegt.
+     */
+    public static function probaShouldCreate(string $type, ?string $probaStatus): bool
+    {
+        return $probaStatus === null || $probaStatus === '' || self::probaStillOpen($type, $probaStatus);
+    }
+
+    /**
+     * Prüft „zurückstellen bis“: Datum in der Zukunft, Grund Pflicht. Gibt den Zeitpunkt (UTC) zurück.
+     */
+    public static function snoozeUntil(mixed $until, mixed $reason, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        if (!\is_string($reason) || trim($reason) === '') {
+            throw new \DomainException('Zum Zurückstellen bitte einen Grund angeben, z. B. „Kunde ruft am Montag zurück“.');
+        }
+        if (!\is_string($until) || trim($until) === '') {
+            throw new \DomainException('Bitte angeben, bis wann die Aufgabe zurückgestellt wird.');
+        }
+        try {
+            $date = new \DateTimeImmutable(trim($until));
+        } catch (\Exception) {
+            throw new \DomainException('Das Datum zum Zurückstellen ist ungültig.');
+        }
+        $date = $date->setTimezone(new \DateTimeZone('UTC'));
+        if ($date <= $now) {
+            throw new \DomainException('Zurückstellen geht nur bis zu einem Zeitpunkt in der Zukunft.');
+        }
+
+        return $date;
+    }
+
+    /**
+     * Darf jemand Aufgaben dieses Bereichs erledigen bzw. zurückstellen? `$allowed` prüft ein Recht des Benutzers.
+     * Ordo-Bearbeiter (Chef, Kundenservice über ld_ordo.editor) dürfen alle, sonst nur das Bereichsrecht.
+     *
+     * @param callable(string): bool $allowed
+     */
+    public static function mayHandle(string $area, callable $allowed): bool
+    {
+        if ($allowed(OrdoAcl::EDITOR)) {
+            return true;
+        }
+        $privilege = self::AREA_PRIVILEGES[$area] ?? null;
+
+        return $privilege !== null && $allowed($privilege);
+    }
+
+    public static function reason(mixed $reason): ?string
+    {
+        if (!\is_string($reason) || trim($reason) === '') {
+            return null;
+        }
+
+        return mb_substr(trim($reason), 0, self::MAX_REASON);
+    }
+}

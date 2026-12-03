@@ -13,6 +13,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_ordo_order:read',
                 'ld_ordo_position:read',
                 'ld_ordo_event:read',
+                // Aufgabenliste (Vertrag 5.1): Aufgaben aller Bereiche lesen; schreiben nur der Kern
+                'ld_ordo_task:read',
                 'order:read',
                 'order_customer:read',
                 'order_line_item:read',

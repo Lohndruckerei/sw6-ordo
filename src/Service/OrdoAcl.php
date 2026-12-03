@@ -38,7 +38,7 @@ final class OrdoAcl
     /** Entity-Rechte je Schlüssel (wie die Administration sie beim Speichern einer Rolle einträgt). */
     public const PRIVILEGES = [
         self::VIEWER => [
-            'ld_ordo_order:read', 'ld_ordo_position:read', 'ld_ordo_event:read', 'order:read', 'order_customer:read',
+            'ld_ordo_order:read', 'ld_ordo_position:read', 'ld_ordo_event:read', 'ld_ordo_task:read', 'order:read', 'order_customer:read',
             'order_line_item:read', 'currency:read', 'state_machine:read', 'state_machine_state:read', 'state_machine_transition:read',
         ],
         self::EDITOR => [
