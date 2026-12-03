@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-03 · **0.2**: Aufgabenliste 5.1 im Kern umgesetzt (Branch kern/aufgabenliste); sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-03 · **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -24,7 +24,7 @@ Stand: 2026-12-03 · **0.2**: Aufgabenliste 5.1 im Kern umgesetzt (Branch kern/a
 | `GET /order/{ordoOrderId}/supplier-candidates` | `ld_ordo_position:read` | – | `cancelAvailable` (Storno-Dienst im LieferLotse vorhanden, ab Z4); je Position-ID: `cancelable`, `supplierOrderId`, `supplierOrderNumber`, `supplierOrderSupplier` (ab Z4), `target`, `source`, `supplierId`, `supplierName`, `internal`, `redirected`, `locked`, `changeable` (= nicht `locked`), `standardSupplierId`/`-Name` (E20), `suggested` (Mensura), `materialId`, `candidateSource` (`material`/`resolver`/`none`), `purchaseTotal` (nur mit EK-Recht), `candidates[]` `{supplierId, name, number, active, internal, standard, mensura, materialDefault, priority}` – Standard zuerst, dann Lieferanten des Materials bzw. SupplierResolver, INTERN zuletzt (ab Z3) | Akte |
 | `POST /position/{positionId}/cancel-redirect/preview` | `ld_ordo.editor` | `{reason?}` | `{available, supplierOrderId, number, supplierId, supplierName, positions, remaining, complete, mode, manual, manualMessage, phone, portalUrl, path, manualText, interfaceName, mail}`; `available` = LieferLotse ab 0.18.0 vorhanden; `mode` `send`/`portal`/`phone`/`blocked` (nach `manualTask`/`manualRequired` des LieferLotse, Portal trotz `available: true` von Hand); `manual` = `mode` ≠ `send`, dann kein Senden; `phone` nur bei `phone`, `portalUrl`/`path`/`manualText` (Storno-Text zum Übernehmen) nur bei `portal`; `mail` = LieferLotse `previewCancel` (`recipients`, `cc`, `senderName`, `subject`, `html`, `text`), nur mit Grund und bei `send` | `lo-assignment-modal` (Z4) |
 | `POST /position/{positionId}/cancel-redirect/send` | `ld_ordo.editor` | `{target, supplierId?, reason}` (`reason` Pflicht) | `{success, message, number, complete, mode, phone, portalUrl, path}`; `success` nur, wenn LieferLotse `cancel()` `success` meldet (dann umgeleitet), sonst Position unverändert und `mode`/`phone`/… aus den `details`; 400 mit Text, wenn nicht storno-fähig, Storno nicht verfügbar, gleicher Lieferant, von Hand zu stornieren (Portal/Telefon, mit Nummer) oder kein Grund | `lo-assignment-modal` (Z4) |
-| `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, `internal` (offene interne Positionen, gehen an Opus, nie in eine Lieferantenbestellung; ab Z2), gespeicherte Bestellungen | Akte |
+| `GET /order/{ordoOrderId}/supplier-orders` | `ld_ordo_order:read` | – | Gruppen je Lieferant, `internal` (offene interne Positionen, gehen an Opus, nie in eine Lieferantenbestellung; ab Z2), gespeicherte Bestellungen `orders[]`; je Bestellung `status` `sent`/`confirmed`/`failed`/`cancelled` (`confirmed` = Lieferant hat bestätigt, gilt sonst wie `sent`) und ab 0.3 `confirmedAt`, `confirmedDeliveryDate` (JJJJ-MM-TT, nur Anzeige; Termine Schritt 7), `supplierReference`, `replies[]` `{type: confirmation/shipment/error, at, reference, deliveryDate, carrier, trackingCodes[], lineItemIds[], errorCode, errorText, note, matchedBy}` (Antworten aus LieferLotse, älteste zuerst; `matchedBy` `number` bzw. `fallback` = über die letzte Bestellung des Lieferanten zugeordnet, dann beginnt `note` mit „Zugeordnet über letzte Bestellung des Lieferanten“). Sendungsnummern stehen nur hier und im Protokoll, nicht in `order_delivery` (Vectura) | Akte |
 | `POST /order/{ordoOrderId}/supplier/{supplierId}/{preview\|send}` | `ld_ordo.editor` | `{positionIds?}` | Vorschau bzw. Ergebnis | Akte |
 | `POST /order/{orderId}/ensure` | `ld_ordo_order:create` | – | `{id}` Akte anlegen, falls sie fehlt | Admin |
 | `POST /order/{ordoOrderId}/note` | `ld_ordo_event:create` | `{text}` | 204 | Akte |
@@ -41,6 +41,10 @@ Stand: 2026-12-03 · **0.2**: Aufgabenliste 5.1 im Kern umgesetzt (Branch kern/a
 - `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
   `assignmentSource`, `holdReason`, `orderLineItem`, `ordoOrder.order.orderCustomer`, `ordoOrderId`.
 - `ld_ordo_order`, `ld_ordo_event` (Protokoll), `state_machine_state` (Namen für `ld_ordo_position.state`).
+  Protokolltypen der Lieferanten-Antworten (0.3, Automatik): `supplier_order_confirmed` (`payload` `number`, `supplier`,
+  `reference`, `deliveryDate`), `supplier_order_shipped` (`carrier`, `trackingCodes`, `positions` = versendet, `alreadyShipped`
+  = waren schon versendet, nur vermerkt, `partial`, `skipped`), `supplier_order_rejected` (`errorCode`, `errorText`; `message` = Fehlertext). Alle drei mit `matchedBy`
+  (`fallback`: `message` beginnt mit „Zugeordnet über letzte Bestellung des Lieferanten“, `requestedNumber` = Nummer der Meldung).
   `ld_ordo_order.completedAt` (Abschluss: alle Positionen versendet, geliefert oder storniert; Beginn der
   Aufbewahrungsfrist), `archiveKeep`/`archiveKeepReason` („nicht löschen“) – ändern nur über `archive-keep`.
 - `ld_ordo_archive_file` (Recht `ld_ordo_archive_file:read` über `ld_ordo.archive`): Archiveinträge, Bestellung und
@@ -101,7 +105,7 @@ sie. Der Arbeitsplatz zeigt sie an und ruft die Routen auf.
 | `artwork_missing` | `proba.artwork.reminders_exhausted` (INTEGRATION.md, E7) | `service` | Proba-Status nicht mehr `missing`/`external_pending` |
 | `approval_missing` | `proba.artwork.approval_reminders_exhausted` | `service` | Freigabe erteilt bzw. kein offener Abzug mehr |
 | `target_open` | Position ohne Lieferant nach der Zuteilung (E18/E20) | `service` | Ziel gesetzt |
-| `supplier_order_failed` | `ld_ordo_supplier_order` mit Status `failed` | `service` | Bestellung dieses Lieferanten später `sent` |
+| `supplier_order_failed` | `ld_ordo_supplier_order` mit Status `failed`; ab 0.3 auch Fehler/Ablehnung des Lieferanten (`data.source = supplier_reply`, `errorCode`, `errorText`) | `service` | Bestellung dieses Lieferanten später `sent`, bestätigt oder versendet |
 
 Später z. B. Zahlungserinnerungen (E7, Schritt 6b/7), Termin überschritten (Schritt 7).
 
