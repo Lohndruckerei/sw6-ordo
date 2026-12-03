@@ -13,7 +13,8 @@
       "blocking": false,
       "action": { "type": "none", "url": null },
       "tracking": [],
-      "changedAt": "2026-11-27T13:45:00+00:00"
+      "changedAt": "2026-11-27T13:45:00+00:00",
+      "customerStage": { "technicalName": "production_laminating", "area": "production", "name": "Laminieren", "text": null, "since": "2026-11-30T09:42:00+00:00" }
     },
     {
       "lineItemId": "1a000000000000000000000000000008",
@@ -26,7 +27,8 @@
       "tracking": [
         { "code": "00340434161094042557", "carrier": "DHL", "url": "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=00340434161094042557" }
       ],
-      "changedAt": "2026-11-29T16:10:00+00:00"
+      "changedAt": "2026-11-29T16:10:00+00:00",
+      "customerStage": { "technicalName": "shipping_shipped", "area": "shipping", "name": "Versendet", "text": "Ihre Ware ist unterwegs.", "since": "2026-11-29T16:10:00+00:00" }
     },
     {
       "lineItemId": "1a000000000000000000000000000009",
@@ -37,7 +39,8 @@
       "blocking": false,
       "action": { "type": "none", "url": null },
       "tracking": [],
-      "changedAt": "2026-11-26T11:00:00+00:00"
+      "changedAt": "2026-11-26T11:00:00+00:00",
+      "customerStage": { "technicalName": "order_received", "area": "order", "name": "Eingang Ihrer Bestellung", "text": "Wir haben Ihre Bestellung erhalten.", "since": "2026-11-25T10:00:00+00:00" }
     }
   ]
 }
