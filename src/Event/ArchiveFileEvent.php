@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Event\EventData\ObjectType;
 use Shopware\Core\Framework\Event\FlowEventAware;
 use Shopware\Core\Framework\Event\OrderAware;
 use Symfony\Contracts\EventDispatcher\Event;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Gemeinsame Grundlage der Archiv-Ereignisse `ordo.archive.*` (INTEGRATION „Ordo Archiv (Q21)“). Im Flow Builder mit
@@ -28,6 +29,17 @@ abstract class ArchiveFileEvent extends Event implements FlowEventAware, OrderAw
         private readonly array $archive,
         private readonly Context $context,
     ) {
+    }
+
+    /**
+     * Unter dem Ereignisnamen (`ordo.archive.*`) senden, nicht nur unter dem Klassennamen: Proba, Opus und der Flow
+     * Builder hören auf den Namen (wie `OrderFileService::dispatchTargetChanged`).
+     */
+    public static function dispatchTo(EventDispatcherInterface $dispatcher, self $event): self
+    {
+        $dispatcher->dispatch($event, $event->getName());
+
+        return $event;
     }
 
     public static function getAvailableData(): EventDataCollection

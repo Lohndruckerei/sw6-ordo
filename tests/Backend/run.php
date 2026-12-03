@@ -7,6 +7,8 @@ declare(strict_types=1);
  * tests/Backend aus, mit Datenquellen (statische Methode aus #[DataProvider]). Mit PHPUnit laufen dieselben Tests normal.
  *
  * Aufruf im Container aus dem Plugin-Verzeichnis: php tests/Backend/run.php
+ * Liegt das Plugin in einem Shopware (custom/plugins/LdOrdo), wird dessen vendor/autoload.php geladen; Tests, die
+ * Shopware- oder Symfony-Klassen brauchen, melden sich ohne ihn als „übersprungen“ (markTestSkipped).
  */
 
 namespace PHPUnit\Framework {
@@ -39,6 +41,11 @@ namespace PHPUnit\Framework {
                 throw new \RuntimeException('nicht enthalten: ' . $message);
             }
 
+            public static function markTestSkipped(string $message = ''): never
+            {
+                throw new \PHPUnit\Framework\SkippedTestError($message);
+            }
+
             public static function assertArrayHasKey(int|string $key, array $array, string $message = ''): void
             {
                 ++self::$count;
@@ -46,6 +53,14 @@ namespace PHPUnit\Framework {
                     throw new \RuntimeException('Schlüssel fehlt: ' . $key . ' ' . $message);
                 }
             }
+        }
+    }
+}
+
+namespace PHPUnit\Framework {
+    if (!class_exists(SkippedTestError::class)) {
+        final class SkippedTestError extends \RuntimeException
+        {
         }
     }
 }
@@ -64,6 +79,11 @@ namespace PHPUnit\Framework\Attributes {
 
 namespace {
     $root = dirname(__DIR__, 2);
+    // Shopware-Autoloader (Plugin unter <shop>/custom/plugins/LdOrdo): Symfony- und Shopware-Klassen für Tests, die sie brauchen
+    $vendor = dirname($root, 3) . '/vendor/autoload.php';
+    if (is_file($vendor)) {
+        require $vendor;
+    }
     spl_autoload_register(static function (string $class) use ($root): void {
         foreach (['Lohndruckerei\\Ordo\\Tests\\' => '/tests/', 'Lohndruckerei\\Ordo\\' => '/src/'] as $prefix => $dir) {
             if (str_starts_with($class, $prefix)) {
@@ -78,6 +98,7 @@ namespace {
     });
 
     $failures = 0;
+    $skipped = [];
     foreach (glob(__DIR__ . '/*Test.php') ?: [] as $file) {
         $class = 'Lohndruckerei\\Ordo\\Tests\\Backend\\' . basename($file, '.php');
         $reflection = new ReflectionClass($class);
@@ -90,6 +111,8 @@ namespace {
             foreach ($sets as $name => $args) {
                 try {
                     (new $class())->{$method->getName()}(...$args);
+                } catch (PHPUnit\Framework\SkippedTestError $e) {
+                    $skipped[] = basename($file, '.php') . "::{$method->getName()} $name – " . $e->getMessage();
                 } catch (Throwable $e) {
                     ++$failures;
                     fwrite(STDERR, "✗ " . basename($file, '.php') . "::{$method->getName()} $name\n  " . str_replace("\n", "\n  ", $e->getMessage()) . "\n");
@@ -98,6 +121,9 @@ namespace {
         }
     }
 
+    foreach ($skipped as $line) {
+        echo "○ übersprungen: $line\n";
+    }
     echo $failures ? "✗ $failures Tests fehlgeschlagen.\n" : '✓ Backend: ' . PHPUnit\Framework\TestCase::$count . " Prüfungen bestanden.\n";
     exit($failures ? 1 : 0);
 }
