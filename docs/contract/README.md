@@ -7,7 +7,9 @@ Hier beschreibt der Kern (früher Backend) die Store-API, die das Frontend (Stor
 als JSON-Schema (`schema/`) und Beispielfälle (`fixtures/`). Vertragsänderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Store-API **0.1 (Entwurf)**: Auftragsstand je Position im Kundenkonto (KONZEPT E9), nur lesend.
+Stand: 2026-12-03 · Store-API **0.2 (Entwurf)**: zusätzlich `customerStage` je Position, der letzte kundensichtbare
+Stand aus dem Statuskatalog (KONZEPT E25, Abschnitt „Stand je Position“). **0.1**: Auftragsstand je Position im
+Kundenkonto (KONZEPT E9), nur lesend.
 Die Aktionen selbst (Upload, Freigabe, Bezahlen) gehören Proba bzw. dem Zahlungsanbieter; Ordo liefert nur die Adresse.
 
 | Datei | Inhalt |
@@ -50,6 +52,23 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 - `changedAt` = letzter Eintrag der State-Machine-Historie der Position (jeder Ordo-Wechsel, auch Automatik, läuft
   über die `StateMachineRegistry`); ohne Wechsel (Status `new`) `createdAt` der Position.
 
+## Stand je Position (0.2, KONZEPT E25)
+Neben der festen Kundenstufe (`stage`) trägt jede Position `customerStage`: den letzten **kundensichtbaren** Stand aus
+dem Ordo-Statuskatalog (Admin-API 5.2), oder `null`, solange keiner gesetzt ist.
+
+| Feld | Inhalt |
+|---|---|
+| `technicalName` | Schlüssel des Stands, z. B. `prepress_check`; frei gepflegt, keine feste Liste |
+| `area` | `order` Bestellung · `prepress` Druckvorstufe · `production` Produktion · `shipping` Versand · `done` Abschluss – für die Stand-Leiste |
+| `name` | Name in der Sprache des Kontexts (Store-API: Sprache des Sales-Channel-Kontexts, Storefront: der Seite) |
+| `text` | Kundentext in dieser Sprache oder `null` |
+| `since` | seit wann der Stand gilt (ATOM, UTC) |
+
+- Interne Stände (z. B. „Verpackung“, „Manuelle Prüfung“) erscheinen nie; es bleibt der letzte sichtbare stehen.
+- `stage`, `action` und `blocking` bleiben maßgeblich für Knöpfe und Zähler; `customerStage` ist nur Anzeige.
+- Bestellungen ohne Akte (`tracked: false`) haben keine Positionen, also auch keinen Stand.
+- Die Seitenerweiterung `ldOrdoProgress` enthält dasselbe Feld.
+
 ## Aktion und Adresse
 - Je Position genau eine Aktion. `action.url` ist eine absolute Storefront-Adresse oder `null`.
 - Unbekannte `action.type` (später z. B. `answer` bei `question`) zeigt das Frontend wie `none`, ohne Knopf.
@@ -63,7 +82,7 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 - Ordo koppelt lose: Ist Proba nicht installiert, bleibt `url` bei `upload`/`approve` `null`.
 
 ## Nie enthalten
-Lieferant, Ziel intern/extern, Zuteilungsquelle, Sperrgrund, EK/Marge, Mitarbeiter, Protokoll.
+Interne Stände des Statuskatalogs, Lieferant, Ziel intern/extern, Zuteilungsquelle, Sperrgrund, EK/Marge, Mitarbeiter, Protokoll.
 
 ## Sendungen
 `tracking` je Position, ab `shipped`. Bis Fahrplan-Schritt 9: Quelle `order_delivery.trackingCodes`, `url` aus der
@@ -76,8 +95,8 @@ Tracking-URL der Versandart, `carrier` = Name der Versandart, an allen versendet
 |---|---|
 | `fixtures/progress/daten-fehlen-und-in-pruefung.json` | Platte ohne Daten (Upload-Knopf), Flyer in Prüfung |
 | `fixtures/progress/daten-fehlerhaft.json` | Banner, Daten abgelehnt (`reason: rejected`), Upload-Knopf |
-| `fixtures/progress/freigabe-und-zahlung-offen.json` | Korrekturabzug und Zahlung offen, beide noch ohne Adresse (`url: null`); dritte Position in Bearbeitung |
-| `fixtures/progress/in-produktion-und-versendet.json` | eine Position in Produktion, eine versendet mit DHL-Tracking, eine storniert |
+| `fixtures/progress/freigabe-und-zahlung-offen.json` | Korrekturabzug und Zahlung offen, beide noch ohne Adresse (`url: null`); dritte Position in Bearbeitung, noch ohne Stand (`customerStage: null`) |
+| `fixtures/progress/in-produktion-und-versendet.json` | eine Position in Produktion (Stand „Laminieren“ ohne Kundentext), eine versendet mit DHL-Tracking, eine storniert (letzter sichtbarer Stand bleibt) |
 | `fixtures/progress/ohne-auftragsakte.json` | alte Bestellung ohne Ordo-Akte (`tracked: false`) |
 
 Die Fragen an das Backend (Seitenerweiterung, `changedAt`, Tracking) sind geklärt und oben eingearbeitet
