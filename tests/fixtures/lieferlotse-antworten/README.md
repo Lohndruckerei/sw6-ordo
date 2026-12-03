@@ -13,5 +13,6 @@ Zum Testen von `SupplierReplyService` im Shop. `NUMMER` = Nummer der Lieferanten
 | `4-fehler.xml` | Aufgabe „Lieferantenbestellung fehlgeschlagen“ mit Fehlertext; erneutes `1-bestaetigung.xml` erledigt sie |
 | `5-unbekannt.xml` | LieferLotse: `unmatched` (keine Bestellung); Ordo: nichts |
 
-Dieselbe Datei zweimal: LieferLotse vermerkt sie als `duplicate` und meldet sie nicht erneut. Für den Ordo-Schutz
-(gleiche `messageId`) `lieferlotse:inbox:process` erneut laufen lassen – Ordo übernimmt nichts doppelt.
+Dieselbe Datei zweimal: LieferLotse vermerkt sie als `duplicate` und meldet sie nicht erneut. Ordo schützt zusätzlich
+über die `messageId` (Tabelle `ld_ordo_supplier_reply`), falls dieselbe Meldung doch noch einmal ankommt; geprüft wird
+das in `SQL: SELECT message_id, status FROM ld_ordo_supplier_reply`.
