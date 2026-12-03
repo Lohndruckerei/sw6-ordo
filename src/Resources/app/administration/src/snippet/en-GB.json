@@ -85,6 +85,9 @@
             "supplier_order_failed": "Supplier order {number} to {supplier} failed",
             "supplier_order_cancelled": "Cancellation sent to {supplier} ({number})",
             "supplier_order_cancel_failed": "Cancellation to {supplier} failed ({number})",
+            "supplier_order_confirmed": "{supplier} confirmed {number}{details}",
+            "supplier_order_shipped": "{supplier} reports shipment for {number}{details}",
+            "supplier_order_rejected": "{supplier} reports an error for {number}{details}",
             "archive_stored": "Archive: file for “{position}” stored ({kind}, version {version})",
             "archive_read": "Archive: file for “{position}” retrieved ({kind}, version {version})",
             "archive_deleted": "Archive: {count} file(s) deleted according to the retention rule",
@@ -215,11 +218,16 @@
             "status": {
                 "sent": "Sent",
                 "failed": "Failed",
-                "cancelled": "Cancelled"
+                "cancelled": "Cancelled",
+                "confirmed": "Confirmed"
             },
             "internalTitle": "Internal, goes to Opus",
             "internalHint": "These positions are made by internal production; they are not part of any supplier order.",
-            "cancelledPositions": "{count} item cancelled | {count} items cancelled"
+            "cancelledPositions": "{count} item cancelled | {count} items cancelled",
+            "confirmedDelivery": "confirmed: {date}",
+            "reference": "Supplier reference: {reference}",
+            "tracking": "Shipping: {text}",
+            "rejected": "Error: {text}"
         },
         "states": {
             "new": "New",
@@ -275,6 +283,13 @@
                 "target_open": "Set target (no supplier found)",
                 "supplier_order_failed": "Supplier order failed – resend or redirect"
             }
+        },
+        "eventDetails": {
+                "deliveryDate": "delivery date {date}",
+                "reference": "reference {reference}",
+                "shipped": "{count} position shipped | {count} positions shipped",
+                "partial": "{count} partial quantity, position stays open | {count} partial quantities, positions stay open",
+                "skipped": "{count} position not switched (status) | {count} positions not switched (status)"
         },
         "archive": {
             "title": "Archive (artwork)",

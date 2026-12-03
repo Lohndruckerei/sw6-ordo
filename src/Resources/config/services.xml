@@ -52,9 +52,27 @@
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderBuilder" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReplyService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierOrderSubscriber"/>
+
+        <!--
+            Antworten der Lieferanten (LieferLotse ab 0.19.0, „Eingang auswerten“). Der Listener hört nur auf den
+            Klassennamen als String; ohne LieferLotse wird er nie aufgerufen, Ordo läuft unverändert.
+        -->
+        <service id="Lohndruckerei\Ordo\Service\SupplierReplyService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="ld_ordo_supplier_order.repository"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\SupplierReplySubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReplyService"/>
+            <argument type="service" id="logger"/>
+        </service>
 
         <!-- Aufgabenliste (Vertrag admin-api.md 5.1): Proba optional (on-invalid="null"), Ordo läuft auch ohne -->
         <service id="Lohndruckerei\Ordo\Service\TaskService">

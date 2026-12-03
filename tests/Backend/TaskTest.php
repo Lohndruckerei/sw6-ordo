@@ -148,7 +148,8 @@ class TaskTest extends TestCase
         static::assertTrue(str_contains($services, 'Lohndruckerei\\Ordo\\Subscriber\\TaskSubscriber'));
 
         // zuerst löschen (Fremdschlüssel auf Akte und Position)
-        static::assertTrue(str_contains((string) file_get_contents($root . '/src/LdOrdo.php'), "TABLES = ['ld_ordo_task', "));
+        $plugin = (string) file_get_contents($root . '/src/LdOrdo.php');
+        static::assertSame(1, preg_match("/TABLES = \\[[^\\]]*'ld_ordo_task'[^\\]]*'ld_ordo_position'/", $plugin), 'ld_ordo_task vor ld_ordo_position');
         $migration = (string) file_get_contents($root . '/src/Migration/Migration1795000500Task.php');
         static::assertTrue(str_contains($migration, 'UNIQUE KEY `uniq.ld_ordo_task.open_key` (`open_key`)'));
         static::assertTrue(str_contains($migration, "IF(`status` = 'open'"));

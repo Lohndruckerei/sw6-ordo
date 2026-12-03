@@ -24,7 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 
 /**
  * Gespeicherte Lieferantenbestellung (KONZEPT 9, E16/E17). LieferLotse baut und sendet, Ordo speichert Inhalt und Ergebnis.
- * Status: sent, failed, cancelled (ganz storniert); Teilstornos in `cancellations` (Z4). Lieferant nur per ID (lose Kopplung), Name/Nummer als Schnappschuss.
+ * Status: sent, confirmed (Lieferant hat bestätigt), failed, cancelled (ganz storniert); Teilstornos in `cancellations` (Z4). Lieferant nur per ID (lose Kopplung), Name/Nummer als Schnappschuss.
  */
 class OrdoSupplierOrderDefinition extends EntityDefinition
 {
@@ -33,6 +33,10 @@ class OrdoSupplierOrderDefinition extends EntityDefinition
     public const STATUS_SENT = 'sent';
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELLED = 'cancelled';
+    /** Lieferant hat bestätigt (Antwort über LieferLotse ab 0.19.0); gilt sonst wie `sent`. */
+    public const STATUS_CONFIRMED = 'confirmed';
+    /** Beim Lieferanten aktiv bestellt: zählt für Storno/Umleiten und den Zähler von Folgebestellungen. */
+    public const ACTIVE = [self::STATUS_SENT, self::STATUS_CONFIRMED];
 
     public function getEntityName(): string
     {
@@ -73,6 +77,9 @@ class OrdoSupplierOrderDefinition extends EntityDefinition
             new JsonField('payload', 'payload'),
             new JsonField('cancellations', 'cancellations'),
             new DateTimeField('sent_at', 'sentAt'),
+            new DateTimeField('confirmed_at', 'confirmedAt'),
+            new DateField('confirmed_delivery_date', 'confirmedDeliveryDate'),
+            new StringField('supplier_reference', 'supplierReference', 128),
             new StringField('user_name', 'userName'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'supplier_order_id'),

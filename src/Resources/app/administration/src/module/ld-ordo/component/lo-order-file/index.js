@@ -333,6 +333,13 @@ export default {
                     to: this.stateName(payload.to),
                 });
             }
+            if (['supplier_order_confirmed', 'supplier_order_shipped', 'supplier_order_rejected'].includes(event.type)) {
+                return this.$tc(`ld-ordo.events.${event.type}`, {
+                    number: payload.number || '',
+                    supplier: payload.supplier || '',
+                    details: this.replyDetails(event.type, payload),
+                });
+            }
             if (['supplier_order_sent', 'supplier_order_failed', 'supplier_order_cancelled', 'supplier_order_cancel_failed'].includes(event.type)) {
                 return this.$tc(`ld-ordo.events.${event.type}`, { number: payload.number || '', supplier: payload.supplier || '' });
             }
@@ -364,6 +371,34 @@ export default {
                 });
             }
             return this.$tc(`ld-ordo.events.${event.type}`, { count: payload.positions ?? 0 });
+        },
+
+        /** Zusatz zu Lieferanten-Antworten (LieferLotse 0.19.0): Termin, Referenz, Sendungen, Fehlertext. */
+        replyDetails(type, payload) {
+            const parts = [];
+            if (type === 'supplier_order_confirmed') {
+                if (payload.deliveryDate) {
+                    parts.push(this.$tc('ld-ordo.eventDetails.deliveryDate', 0, { date: this.formatDate(payload.deliveryDate) }));
+                }
+                if (payload.reference) {
+                    parts.push(this.$tc('ld-ordo.eventDetails.reference', 0, { reference: payload.reference }));
+                }
+            } else if (type === 'supplier_order_shipped') {
+                const tracking = [payload.carrier, (payload.trackingCodes || []).join(', ')].filter(Boolean).join(': ');
+                if (tracking) {
+                    parts.push(tracking);
+                }
+                parts.push(this.$tc('ld-ordo.eventDetails.shipped', payload.positions ?? 0, { count: payload.positions ?? 0 }));
+                if (payload.partial) {
+                    parts.push(this.$tc('ld-ordo.eventDetails.partial', payload.partial, { count: payload.partial }));
+                }
+                if (payload.skipped?.length) {
+                    parts.push(this.$tc('ld-ordo.eventDetails.skipped', payload.skipped.length, { count: payload.skipped.length }));
+                }
+            } else if (payload.errorCode) {
+                parts.push(payload.errorCode);
+            }
+            return parts.length ? ` – ${parts.join(' · ')}` : '';
         },
 
         formatDate(value) {
