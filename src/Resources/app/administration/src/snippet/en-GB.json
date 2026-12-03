@@ -289,7 +289,9 @@
                 "reference": "reference {reference}",
                 "shipped": "{count} position shipped | {count} positions shipped",
                 "partial": "{count} partial quantity, position stays open | {count} partial quantities, positions stay open",
-                "skipped": "{count} position not switched (status) | {count} positions not switched (status)"
+                "skipped": "{count} position not switched (status) | {count} positions not switched (status)",
+                "alreadyShipped": "{count} position already shipped | {count} positions already shipped",
+                "fallback": "matched via the supplier’s latest order – please check"
         },
         "archive": {
             "title": "Archive (artwork)",

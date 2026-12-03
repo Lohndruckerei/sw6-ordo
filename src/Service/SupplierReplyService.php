@@ -15,7 +15,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Übernimmt Antworten der Lieferanten aus LieferLotse (ab 0.19.0, „Eingang auswerten“):
  * - `confirmation`: Lieferantenbestellung → `confirmed`, Liefertermin (nur gespeichert) und Referenz des Lieferanten;
- * - `shipment`: betroffene Positionen → „Versendet“ (Übergang `ship`), Spediteur und Sendungsnummern im Protokoll;
+ * - `shipment`: betroffene Positionen → „Versendet“ (Übergang `ship`), Spediteur und Sendungsnummern nur in Ordo
+ *   (Protokoll, ld_ordo_supplier_reply) – Shopware-Lieferungen (`order_delivery.trackingCodes`) bleiben Vectura-Sache;
+ *   schon versendete Positionen nur im Protokoll;
  *   Teillieferung über `items`, Teilmengen schalten nicht;
  * - `error`: Aufgabe `supplier_order_failed` mit Fehlertext; Bestätigung oder Versand erledigen sie automatisch.
  * Jede Übernahme steht als Automatik im Auftragsprotokoll. Dieselbe `messageId` wird nur einmal übernommen
@@ -130,7 +132,10 @@ class SupplierReplyService
                 'lineItemIds' => $data['result']['lineItemIds'] ?? [],
                 'errorCode' => $data['errorCode'] ?? null,
                 'errorText' => $data['errorText'] ?? null,
-                'note' => $data['note'] ?? null,
+                'note' => ($data['result']['matchedBy'] ?? null) === SupplierReplyRules::MATCHED_BY_FALLBACK
+                    ? trim(SupplierReplyRules::FALLBACK_NOTE . (($data['note'] ?? null) ? ' – ' . $data['note'] : ''))
+                    : ($data['note'] ?? null),
+                'matchedBy' => $data['result']['matchedBy'] ?? SupplierReplyRules::MATCHED_BY_NUMBER,
             ];
         }
 
@@ -157,15 +162,19 @@ class SupplierReplyService
         $types = ['active' => ArrayParameterType::STRING];
 
         $row = false;
+        $matchedBy = SupplierReplyRules::MATCHED_BY_NUMBER;
         if ($reply['supplierOrderNumber'] !== null) {
             $row = $this->connection->fetchAssociative(\sprintf($sql, 'AND so.`number` = :number'), $params + ['number' => $reply['supplierOrderNumber']], $types);
         }
         if ($row === false) {
+            // Ersatzweg: Nummer fehlt oder passt nicht → letzte aktive Bestellung dieses Lieferanten (im Protokoll kenntlich)
+            $matchedBy = SupplierReplyRules::MATCHED_BY_FALLBACK;
             $row = $this->connection->fetchAssociative(\sprintf($sql, 'AND so.`status` IN (:active)'), $params, $types);
         }
         if ($row === false) {
             return null;
         }
+        $row['matchedBy'] = $matchedBy;
         $row['lineItemIds'] = json_decode((string) $row['lineItemIds'], true) ?: [];
         $payload = json_decode((string) $row['payload'], true) ?: [];
         $row['payloadItems'] = \is_array($payload['items'] ?? null) ? array_values($payload['items']) : [];
@@ -195,7 +204,7 @@ class SupplierReplyService
         $context = Context::createDefaultContext();
         $this->supplierOrderRepository->update([$update], $context);
 
-        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_confirmed', $reply['note'], $this->payload($order, $reply, [
+        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_confirmed', $this->message($order, $reply['note']), $this->payload($order, $reply, [
             'reference' => $reply['reference'],
             'deliveryDate' => $reply['deliveryDate'],
             'statusKept' => !isset($update['status']) ? $order['status'] : null,
@@ -220,13 +229,16 @@ class SupplierReplyService
         $reason = \sprintf('Versandmeldung %s%s', $order['number'], $text !== '' ? ' – ' . $text : '');
 
         $shipped = [];
+        $already = [];
         $skipped = [];
         foreach ($positions as $lineItemId => $position) {
             if (\in_array($lineItemId, $affected['partial'], true)) {
                 continue; // Teilmenge: Position bleibt, steht nur im Protokoll
             }
             if (!\in_array($position['state'], SupplierReplyRules::SHIPPABLE, true)) {
-                if ($position['state'] !== PositionState::SHIPPED && $position['state'] !== PositionState::DELIVERED) {
+                if ($position['state'] === PositionState::SHIPPED || $position['state'] === PositionState::DELIVERED) {
+                    $already[] = $position['id']; // schon versendet: nur Protokoll, kein Fehler
+                } else {
                     $skipped[] = ['positionId' => $position['id'], 'state' => $position['state']];
                 }
                 continue;
@@ -240,10 +252,11 @@ class SupplierReplyService
         }
 
         $context = Context::createDefaultContext();
-        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $reply['note'], $this->payload($order, $reply, [
+        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $this->message($order, $reply['note']), $this->payload($order, $reply, [
             'carrier' => $reply['carrier'],
             'trackingCodes' => $reply['trackingCodes'],
             'positions' => \count($shipped),
+            'alreadyShipped' => \count($already),
             'partial' => \count($affected['partial']),
             'skipped' => $skipped,
             'unknownItems' => $affected['unknown'],
@@ -251,7 +264,7 @@ class SupplierReplyService
         $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
             \sprintf('Lieferant hat %s versendet', $order['number']), $reply['supplierId']);
 
-        return ['lineItemIds' => $affected['lineItemIds'], 'shipped' => $shipped, 'partial' => $affected['partial'], 'skipped' => $skipped];
+        return ['lineItemIds' => $affected['lineItemIds'], 'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $affected['partial'], 'skipped' => $skipped];
     }
 
     /**
@@ -264,7 +277,7 @@ class SupplierReplyService
     {
         $text = $reply['errorText'] ?? $reply['note'] ?? 'Lieferant meldet einen Fehler (ohne Text).';
         $context = Context::createDefaultContext();
-        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_rejected', $text, $this->payload($order, $reply, [
+        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_rejected', $this->message($order, $text), $this->payload($order, $reply, [
             'errorCode' => $reply['errorCode'],
             'errorText' => $reply['errorText'],
         ]), $context);
@@ -297,7 +310,19 @@ class SupplierReplyService
             'supplierOrderId' => $order['id'],
             'messageId' => $reply['messageId'],
             'fileName' => $reply['fileName'],
+            'matchedBy' => $order['matchedBy'],
+            'requestedNumber' => $order['matchedBy'] === SupplierReplyRules::MATCHED_BY_FALLBACK ? $reply['supplierOrderNumber'] : null,
         ] + array_filter($extra, static fn ($v): bool => $v !== null && $v !== []);
+    }
+
+    /** Text fürs Protokoll; beim Ersatzweg mit Hinweis, damit eine falsche Zuordnung auffällt. */
+    private function message(array $order, ?string $text): ?string
+    {
+        if ($order['matchedBy'] !== SupplierReplyRules::MATCHED_BY_FALLBACK) {
+            return $text;
+        }
+
+        return trim(SupplierReplyRules::FALLBACK_NOTE . ($text !== null && $text !== '' ? ' – ' . $text : ''));
     }
 
     /**
@@ -336,7 +361,7 @@ class SupplierReplyService
         $data = $this->connection->fetchOne('SELECT `data` FROM `ld_ordo_supplier_reply` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($rowId)]);
         $data = (\is_string($data) ? json_decode($data, true) : null) ?: [];
         if ($result !== null) {
-            $data['result'] = $result;
+            $data['result'] = $result + ($order !== null ? ['matchedBy' => $order['matchedBy']] : []);
         }
         $this->connection->executeStatement(
             'UPDATE `ld_ordo_supplier_reply` SET `status` = :status, `ordo_order_id` = :ordo, `supplier_order_id` = :so, `data` = :data, `updated_at` = NOW(3) WHERE `id` = :id',

@@ -24,6 +24,11 @@ final class SupplierReplyRules
     public const STATUS_UNMATCHED = 'unmatched';
     public const STATUS_ERROR = 'error';
 
+    /** Wie die Antwort der Lieferantenbestellung zugeordnet wurde. */
+    public const MATCHED_BY_NUMBER = 'number';
+    public const MATCHED_BY_FALLBACK = 'fallback';
+    public const FALLBACK_NOTE = 'Zugeordnet über letzte Bestellung des Lieferanten';
+
     /** Positionsstatus, aus denen eine Versandmeldung „Versendet“ schaltet (Übergang `ship`). */
     public const SHIPPABLE = [PositionState::SUPPLIER_ORDERED, PositionState::READY_TO_SHIP];
 

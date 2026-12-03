@@ -392,11 +392,17 @@ export default {
                 if (payload.partial) {
                     parts.push(this.$tc('ld-ordo.eventDetails.partial', payload.partial, { count: payload.partial }));
                 }
+                if (payload.alreadyShipped) {
+                    parts.push(this.$tc('ld-ordo.eventDetails.alreadyShipped', payload.alreadyShipped, { count: payload.alreadyShipped }));
+                }
                 if (payload.skipped?.length) {
                     parts.push(this.$tc('ld-ordo.eventDetails.skipped', payload.skipped.length, { count: payload.skipped.length }));
                 }
             } else if (payload.errorCode) {
                 parts.push(payload.errorCode);
+            }
+            if (payload.matchedBy === 'fallback') {
+                parts.push(this.$tc('ld-ordo.eventDetails.fallback'));
             }
             return parts.length ? ` – ${parts.join(' · ')}` : '';
         },

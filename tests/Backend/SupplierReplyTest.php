@@ -153,6 +153,13 @@ class SupplierReplyTest extends TestCase
         $service = (string) file_get_contents($root . '/src/Service/SupplierReplyService.php');
         static::assertTrue(str_contains($service, 'INSERT IGNORE INTO `ld_ordo_supplier_reply`'));
 
+        // Ersatzweg kenntlich, schon versendet nur Protokoll, Sendungsnummern nur in Ordo (order_delivery ist Vectura-Sache)
+        static::assertTrue(str_contains($service, '$matchedBy = SupplierReplyRules::MATCHED_BY_FALLBACK;'));
+        static::assertTrue(str_contains($service, "'matchedBy' => \$order['matchedBy'],"));
+        static::assertTrue(str_contains($service, '$already[] = $position[\'id\']; // schon versendet'));
+        static::assertSame(0, preg_match('/order_delivery/', (string) preg_replace('~/\*.*?\*/~s', '', $service)), 'keine Shopware-Lieferungen anfassen');
+        static::assertSame('Zugeordnet über letzte Bestellung des Lieferanten', SupplierReplyRules::FALLBACK_NOTE);
+
         $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
         static::assertTrue(str_contains($services, 'Lohndruckerei\\Ordo\\Subscriber\\SupplierReplySubscriber'));
 

@@ -289,7 +289,9 @@
                 "reference": "Referenz {reference}",
                 "shipped": "{count} Position versendet | {count} Positionen versendet",
                 "partial": "{count} Teilmenge, Position bleibt offen | {count} Teilmengen, Positionen bleiben offen",
-                "skipped": "{count} Position nicht geschaltet (Status) | {count} Positionen nicht geschaltet (Status)"
+                "skipped": "{count} Position nicht geschaltet (Status) | {count} Positionen nicht geschaltet (Status)",
+                "alreadyShipped": "{count} Position war schon versendet | {count} Positionen waren schon versendet",
+                "fallback": "zugeordnet über letzte Bestellung des Lieferanten – bitte prüfen"
         },
         "archive": {
             "title": "Archiv (Druckdaten)",
