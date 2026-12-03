@@ -130,6 +130,7 @@ final class StageCatalog
         ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],
 
         ['ordo.position.state_changed', PositionState::DELIVERED, 'done'],
+        ['ordo.order.completed', null, 'done'],
     ];
 
     private function __construct()

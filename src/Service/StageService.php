@@ -91,6 +91,32 @@ class StageService
     }
 
     /**
+     * Auftrag abgeschlossen (alle Positionen in PositionState::FINISHED, ArchiveRetention::updateCompletion): Auslöser
+     * `ordo.order.completed` für alle Positionen des Auftrags – stornierte bekommen keinen Stand, schon abgeschlossene
+     * bleiben (Regeln 5/6 in StageRules::automaticSkip). Wirft nie.
+     */
+    public function completeOrder(string $ordoOrderId, Context $context): int
+    {
+        try {
+            if (!Uuid::isValid($ordoOrderId)) {
+                return 0;
+            }
+            $positionIds = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(id)) FROM ld_ordo_position WHERE ordo_order_id = :id',
+                ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]
+            );
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Abschluss für den Stand nicht auswertbar', ['ordoOrderId' => $ordoOrderId, 'exception' => $e->getMessage()]);
+
+            return 0;
+        }
+
+        return $this->apply(StageEvents::ORDO_ORDER_COMPLETED, null, ['positionIds' => $positionIds], [
+            'reason' => 'Alle Positionen versendet, geliefert oder storniert',
+        ], $context);
+    }
+
+    /**
      * Automatisch setzen.
      *
      * @param array{lineItemIds?: list<string>, positionIds?: list<string>, orderIds?: list<string>} $target
