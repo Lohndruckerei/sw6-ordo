@@ -33,6 +33,15 @@ export default {
             </mt-banner>
             <p v-if="!cancelPossible">{{ $tc('ld-ordo.cancel.orderInfo', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}</p>
             <pre v-if="cancelInfo.manual && cancelInfo.manualText" class="lo-order-detail__message">{{ cancelInfo.manualText }}</pre>
+            <mt-button
+                v-if="cancelInfo.mode === 'portal' && cancelInfo.manualText"
+                variant="secondary"
+                size="small"
+                :disabled="!reason.trim() || isPreviewing"
+                @click="loadPreview"
+            >
+                {{ $tc('ld-ordo.cancel.portalTextWithReason') }}
+            </mt-button>
             <mt-banner v-if="cancelPossible" variant="critical" :title="$tc('ld-ordo.cancel.warningTitle')">
                 {{ $tc('ld-ordo.cancel.warning', { supplier: cancelInfo.supplierName || '–', number: cancelInfo.number }) }}
                 {{ cancelInfo.complete ? $tc('ld-ordo.cancel.complete') : $tc('ld-ordo.cancel.partial', { count: cancelInfo.remaining - 1 }) }}

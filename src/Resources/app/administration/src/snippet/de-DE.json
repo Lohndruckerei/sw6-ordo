@@ -257,7 +257,8 @@
             "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
             "orderInfo": "Bestellung {number} bei {supplier}.",
             "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
-            "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord"
+            "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord",
+            "portalTextWithReason": "Storno-Text mit Grund erzeugen"
         }
     },
     "global": {

@@ -160,4 +160,11 @@ class CancelRedirectTest extends TestCase
         // Mail-Fehler ohne Details: kein manueller Weg bekannt
         static::assertSame(SupplierOrderManager::CANCEL_SEND, SupplierOrderManager::cancelChannel([])['mode']);
     }
+
+    public function testPortalTextWithoutPlaceholderReason(): void
+    {
+        $text = "STORNO – bitte im Lieferantenportal stornieren\n\nBestellung: 10006-COMDATEK-2\n\nPositionen:\n- 100 x Flyer A5\n\nGrund: (Grund folgt)\n";
+        static::assertSame("STORNO – bitte im Lieferantenportal stornieren\n\nBestellung: 10006-COMDATEK-2\n\nPositionen:\n- 100 x Flyer A5\n", SupplierOrderManager::withoutPreviewReason($text));
+        static::assertSame(null, SupplierOrderManager::withoutPreviewReason(null));
+    }
 }

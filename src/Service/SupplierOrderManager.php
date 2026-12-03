@@ -323,6 +323,19 @@ class SupplierOrderManager
     }
 
     /**
+     * Text der Vorschau ohne die Zeile mit dem Platzhalter-Grund (solange noch kein Grund eingegeben ist).
+     */
+    public static function withoutPreviewReason(?string $text): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        $lines = array_filter(explode("\n", $text), static fn (string $line): bool => !str_contains($line, self::PREVIEW_REASON));
+
+        return rtrim(implode("\n", $lines)) . "\n";
+    }
+
+    /**
      * Darf diese Position über „Stornieren und umleiten“ umgeleitet werden? Nur „Beim Lieferanten bestellt“ mit einer
      * gesendeten Lieferantenbestellung, in der sie noch nicht storniert ist. Interne Positionen in Produktion nicht (Opus).
      *
@@ -430,7 +443,7 @@ class SupplierOrderManager
             'phone' => $channel['phone'],
             'portalUrl' => $channel['portalUrl'],
             'path' => $channel['path'],
-            'manualText' => $channel['text'],
+            'manualText' => $reason !== '' ? $channel['text'] : self::withoutPreviewReason($channel['text']),
             'interfaceName' => \is_string($preview['interfaceName'] ?? null) ? $preview['interfaceName'] : null,
             'mail' => $reason !== '' ? $channel['mail'] : null,
         ];

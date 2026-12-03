@@ -257,7 +257,8 @@
             "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
             "orderInfo": "Order {number} at {supplier}.",
             "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
-            "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord"
+            "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord",
+            "portalTextWithReason": "Create cancellation text with reason"
         }
     },
     "global": {
