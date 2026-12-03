@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StateMachineStateField;
@@ -74,6 +75,8 @@ class OrdoPositionDefinition extends EntityDefinition
             new FkField('customer_stage_id', 'customerStageId', OrdoStageDefinition::class),
             new DateTimeField('customer_stage_set_at', 'customerStageSetAt'),
             new StringField('customer_stage_source', 'customerStageSource', 128),
+            // Kennzeichen „Nachbestellung“ (Proba Q49, Vertrag 0.7); schreibt nur ReorderService
+            new JsonField('reorder', 'reorder'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             new ManyToOneAssociationField('supplierOrder', 'supplier_order_id', OrdoSupplierOrderDefinition::class, 'id', false),

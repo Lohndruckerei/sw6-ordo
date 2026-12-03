@@ -99,7 +99,8 @@
             "stage_changed_manual": "{position}: stage “{stage}” set{reason}",
             "stage_changed_automatic": "{position}: stage “{stage}” (automatic){reason}",
             "partnerportal_commission_changed": "Partner portal: commission changed",
-            "partnerportal_reference_changed": "Partner portal: order reference changed"
+            "partnerportal_reference_changed": "Partner portal: order reference changed",
+            "reorder_marked": "Reorder noted"
         },
         "transition": {
             "forward": "Forward",

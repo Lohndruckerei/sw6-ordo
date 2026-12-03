@@ -20,6 +20,7 @@ class OrdoOrderEntity extends Entity
     protected ?\DateTimeInterface $completedAt = null;
     protected bool $archiveKeep = false;
     protected ?string $archiveKeepReason = null;
+    protected bool $isReorder = false;
     protected ?OrderEntity $order = null;
     protected ?OrdoPositionCollection $positions = null;
     protected ?OrdoEventCollection $events = null;
@@ -37,6 +38,8 @@ class OrdoOrderEntity extends Entity
     public function setArchiveKeep(bool $archiveKeep): void { $this->archiveKeep = $archiveKeep; }
     public function getArchiveKeepReason(): ?string { return $this->archiveKeepReason; }
     public function setArchiveKeepReason(?string $archiveKeepReason): void { $this->archiveKeepReason = $archiveKeepReason; }
+    public function isReorder(): bool { return $this->isReorder; }
+    public function setIsReorder(bool $isReorder): void { $this->isReorder = $isReorder; }
     public function getOrder(): ?OrderEntity { return $this->order; }
     public function setOrder(?OrderEntity $order): void { $this->order = $order; }
     public function getPositions(): ?OrdoPositionCollection { return $this->positions; }

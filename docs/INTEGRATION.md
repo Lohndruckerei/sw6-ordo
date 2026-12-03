@@ -60,6 +60,19 @@ gibt es keine Auslöser (Entscheidung Vectura f1, 2026-12-03: der genaue Zustell
 bleiben bekannt, damit der Betrieb sie selbst anlegen kann. Die Aufgabe bei `exception` kommt später. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
 Statuseintrag). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
 
+## Nachbestellung (Q49)
+
+Proba Q49 (Proba main 7838d9f, Admin-API 0.10): Bei einer Nachbestellung aus dem Partnerportal übernimmt Proba die zuletzt
+freigegebene Druckdatenversion und meldet `proba.artwork.reused` (`getArtwork()`: id, orderId, lineItemId, versionId,
+versionNumber, fileName, `reuse` {sourceOrderId, sourceOrderNumber, sourceLineItemId, sourceArtworkId, sourceVersionId,
+sourceVersionNumber, sameTarget, changed[]}, portalEventId, actorType, actor, occurredAt). **Umgesetzt in Ordo
+(kern/nachbestellung, 2026-12-03, Migration 1795000900):** `ReorderSubscriber` hört nur nach den Namen auf
+`proba.artwork.reused` und `ld_partnerportal.reorder.placed`. `ReorderService` speichert das Kennzeichen
+`ld_ordo_position.reorder` (`artworkReused` true bzw. false ohne Datenübernahme) und `ld_ordo_order.isReorder`, dazu
+Protokoll `reorder_marked`. Gleiche `artworkId` + `versionId` zweimal ändert nichts. Regeln in `ReorderRules`, Vertrag
+admin-api.md 0.7. Chip und Filter in Akte und Auftragsliste baut der Arbeitsplatz. Den Stand „Nachbestellung“ setzt
+weiter der Statuskatalog (`ld_partnerportal.reorder.placed` → `order_reorder`).
+
 ## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)
 
 | Was | Nutzung in Ordo |
