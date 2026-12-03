@@ -228,7 +228,11 @@ Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo d
 1. Kein passender aktiver Auslöser → nichts.
 2. Gleiche `eventId` schon verarbeitet (Protokoll `stage_changed` der Position mit dieser `eventId`) → nichts.
 3. Stand schon gesetzt → nichts (kein Protokoll).
-4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung).
+4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung). `stageSetAt` ist
+   die Ereigniszeit (`occurredAt`, in UTC) der Meldung, die den Stand gesetzt hat; nur ohne `occurredAt` (Proba,
+   Shopware, von Hand) die Verarbeitungszeit. Verglichen wird auf die Millisekunde in UTC, nur **strikt kleiner** ist
+   veraltet: Opus erhöht innerhalb einer Aktion um je 1 ms, `opus.step.ready` trägt dieselbe Zeit wie das
+   `opus.step.finished` davor.
 5. Position im Bereich `done` → nichts; Stände des Bereichs `order` nur, solange die Position keinen Stand oder einen
    Stand des Bereichs `order` hat (z. B. Zahlungseingang nach der Datenprüfung setzt den Stand nicht zurück).
 6. Stornierte Position (technischer Status `cancelled`) → nichts.
