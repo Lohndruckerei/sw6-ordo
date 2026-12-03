@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-03 · **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25); **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-03 · **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -55,8 +55,9 @@ Stand: 2026-12-03 · **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT 
   leer oder ≤ jetzt); Zähler je Bereich per Aggregation `terms` auf `area`.
 - `ld_ordo_stage` (Statuskatalog, übersetzbar) und `ld_ordo_stage_trigger` (Auslöser), Felder in 5.2. Lesen mit
   `ld_ordo_stage:read`/`ld_ordo_stage_trigger:read` (in `ld_ordo.viewer`); pflegen über die DAL mit `ld_ordo.admin`
-  (`create`/`update`/`delete`). Am `ld_ordo_position` ab 0.4 `stageId`/`stageSetAt` (aktueller Stand) und
-  `customerStageId`/`customerStageSetAt` (letzter kundensichtbarer Stand), Assoziationen `stage` und `customerStage`;
+  (`create`/`update`/`delete`). Am `ld_ordo_position` ab 0.4 `stageId`/`stageSetAt`/`stageSource` (aktueller Stand)
+  und `customerStageId`/`customerStageSetAt`/`customerStageSource` (letzter kundensichtbarer Stand; `…Source` =
+  Ereignisname oder `manual`), Assoziationen `stage` und `customerStage`;
   ändern nur über `POST /position/{positionId}/stage` bzw. die Automatik.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
@@ -186,7 +187,8 @@ der Plugins oder von Hand, jede Änderung im Protokoll. Der Stand ändert nie de
 | `visibility` | `customer` (Kunde sieht ihn) oder `internal` (nur Mitarbeiter) |
 | `area` | `order` Bestellung, `prepress` Druckvorstufe, `production` Produktion, `shipping` Versand, `done` Abschluss |
 | `position` | Reihenfolge innerhalb des Bereichs (aufsteigend) |
-| `color`, `icon` | optional: `#rrggbb` bzw. Shopware-Icon-Name (z. B. `regular-truck`); fehlt sie, nimmt der Arbeitsplatz die Bereichsfarbe |
+| `colorKey` | semantische Farbe: `neutral`, `info`, `progress`, `success`, `warning`, `danger` (Vorgabe `neutral`). Kein Hex-Wert – die Farben ordnet das Admin-Design bzw. das Theme zu |
+| `icon` | optional: Icon-Schlüssel (Bezeichner, keine Grafik), z. B. `regular-truck` (Meteor-Icon der Administration) |
 | `active` | inaktive Stände setzt weder die Automatik noch die Hand; gesetzte bleiben stehen |
 | `triggers` | Auslöser (unten) |
 
@@ -216,7 +218,8 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 | `opus.step.blocked`, `opus.step.unblocked` | `blockReasonCode` | `lineItemId` | `occurredAt` |
 | `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `occurredAt` |
 | `ld_vectura.shipment.<key>` (`packed`, `shipped`, `in_transit`, `delivered`, `exception`, `cancelled`; Vectura schema 1) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt` |
-| `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel) | neuer technischer Status | die Position | – |
+| `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel, siehe unten) | neuer technischer Status (`to`) | die Position | – |
+| `ld_partnerportal.reorder.placed` (Partnerportal, `getPayload()`) | – | `lineItemIds` (leer = ganze Bestellung, dann `orderId`) | `eventId`, `occurredAt` |
 
 Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo darauf hört (Liste in
 `StageEvents::NAMES`; der Arbeitsplatz zeigt bei anderen Namen „Ordo hört (noch) nicht auf dieses Ereignis“).
@@ -234,8 +237,14 @@ Von Hand gilt nur: Stand aktiv, Grund Pflicht, nicht der schon gesetzte. Alles i
 **Kundensichtbarer Stand:** Ist der neue Stand `customer`, wird er auch `customerStageId`/`customerStageSetAt`. Ein
 `internal`-Stand ändert nur `stageId`; der Kunde sieht weiter den letzten sichtbaren (Store-API 0.2, docs/contract/README.md).
 
+**Nur Protokoll, kein Stand** (Partnerportal, `getPayload()` wie oben, Feld `data` unverändert übernommen):
+`ld_partnerportal.commission.changed` → Protokolltyp `partnerportal_commission_changed`,
+`ld_partnerportal.order.reference_changed` → `partnerportal_reference_changed`; je Meldung ein Eintrag am Auftrag (ohne
+Position), `payload` `{eventId, name, lineItemIds, actorType, actor, occurredAt, data}`, gleiche `eventId` nur einmal.
+Nutzlast der Portal-Ereignisse: `{eventId, name, orderId, lineItemIds, actorType: customer, actor, occurredAt, data}`.
+
 **Protokoll `stage_changed`** (`ld_ordo_event`, mit `positionId`): `message` = Name des neuen Stands (de-DE), `userId`/
-`userName` = Benutzer bei Hand, leer bei Automatik. `payload`: `stageId`, `technicalName`, `area`, `visibility`,
+`userName` = Benutzer bei Hand, leer bei Automatik. `payload`: `stageId`, `technicalName`, `area`, `visibility`, `setAt`,
 `previousStageId`, `previousTechnicalName`, `customerChanged` (bool), `source` (`manual`/`automatic`), `reason` (Hand:
 Grund; Automatik: Grund aus dem Ereignis, falls vorhanden), `eventName`, `matchKey`, `eventId`, `occurredAt`, `actor`
 (Automatik: Akteur aus dem Ereignis, z. B. `{type: user, name}` aus Opus, sonst `null`).
@@ -245,13 +254,33 @@ Versand; neu angelegte Rechte bekommen bestehende Rollen mit diesen Namen per Mi
 
 **Ordo-Ereignis `ordo.position.stage_changed`** (Flow Builder mit `order` und `stage`), nach dem Speichern und Protokollieren;
 andere Plugins hören lose auf den Namen und lesen `getValues()['stage']`: `{positionId, lineItemId, orderId, stageId,
-technicalName, area, visibility, previousStageId, previousTechnicalName, customerChanged, source, reason, eventName,
-matchKey, eventId}`. Ordo hört nicht auf sein eigenes Ereignis (keine Schleife).
+key, technicalName, area, visibility, customerText, previousStageId, previousTechnicalName, customerChanged, source,
+reason, eventName, matchKey, eventId}` (`key` = `technicalName`; `customerText` in de-DE, sonst Systemsprache, kann
+`null` sein). Ordo hört nicht auf sein eigenes Ereignis (keine Schleife).
 
-**Lesend für andere Plugins:** `Lohndruckerei\Ordo\Service\PositionStageProvider` (lose: `on-invalid="null"`):
-`forLineItem(string $lineItemId, Context $ctx): ?array` und `forOrder(string $orderId, Context $ctx): array<lineItemId, array>`,
-je Eintrag `{positionId, lineItemId, stage: {id, technicalName, name, customerText, area, visibility, color, icon, setAt}|null,
-customerStage: {…wie stage}|null}` in der Sprache des Kontexts. Fehlt die Akte, `null` bzw. leer.
+**Ordo-Ereignis `ordo.position.state_changed`** (Flow Builder mit `order` und `position`; für Opus 0.6): nach jedem
+gespeicherten und protokollierten Wechsel des **technischen** Positionsstatus (dort, wo intern `PositionStateChangedEvent`
+kommt), auch bei Automatik. `FlowEventAware`, `OrderAware`, `ScalarValuesAware`; andere Plugins hören lose auf den Namen
+und lesen `getValues()['position']`: `{positionId, lineItemId, orderId, from, to, reason, actor}` – `from`/`to` technische
+Status, `reason` Grund des Wechsels oder `null`, `actor` Name des Benutzers bzw. `system` bei Automatik (wie
+`ordo.position.target_changed`). Opus bricht bei `to = cancelled` den Job ab, ohne `ld_ordo_position` zu lesen.
+
+**Lesend für andere Plugins** (Partnerportal, Proba, Opus): `Lohndruckerei\Ordo\Service\PositionStageProvider`
+(öffentlicher Dienst, lose mit `on-invalid="null"`). Ein **Stand** ist immer
+`{id, key, name, customerText, area, sort, colorKey, icon, visibility, since, source}`: `key` = `technicalName`, `name`
+und `customerText` (darf `null` sein) in der Sprache des Kontexts mit Rückfall auf die Systemsprache, `sort` = `position`
+im Bereich, `since` ISO 8601, `source` = Ereignisname oder `manual`. `$visibility` ist `customer` (Vorgabe: nur
+kundensichtbare Stände, also der letzte sichtbare; interne kommen nie heraus) oder `internal` (alle Stände, aktueller
+Stand); andere Werte → `\InvalidArgumentException`.
+
+| Methode | Ergebnis |
+|---|---|
+| `forLineItem(string $lineItemId, Context $ctx, string $visibility = 'customer'): ?array` | Stand der Position oder `null` (kein Stand, keine Ordo-Position) |
+| `forOrder(string $orderId, Context $ctx, string $visibility = 'customer'): array` | `lineItemId → Stand\|null`; ohne Akte leer |
+| `forOrders(array $orderIds, string $visibility = 'customer', ?Context $ctx = null): array` | bis 25 Bestellungen (mehr → `\InvalidArgumentException`); `orderId → {orderStage: Stand\|null, positions: {lineItemId → Stand\|null}}`; Bestellungen ohne Akte fehlen. `orderStage` = Stand der Position, die am weitesten zurück ist (kleinster Bereich in der Reihenfolge `order` … `done`, dann kleinstes `sort`); stornierte Positionen und Positionen ohne Stand zählen nicht |
+| `historyForOrder(string $orderId, string $visibility = 'customer', ?Context $ctx = null): array` | `lineItemId → list<Stand>`, älteste zuerst, aus dem Protokoll `stage_changed`; bei `customer` nur kundensichtbare Stände. Ein inzwischen gelöschter Stand erscheint mit `key` als `name` |
+
+`$ctx` null = Systemsprache.
 
 **Vorbelegung** (Migration, nur wenn `ld_ordo_stage` leer ist; danach pflegt der Betrieb):
 
@@ -262,6 +291,7 @@ customerStage: {…wie stage}|null}` in der Sprache des Kontexts. Fehlt die Akte
 | | `order_review` Prüfung Ihrer Bestellung | von Hand |
 | | `order_question` Rückfrage | von Hand |
 | | `order_clarification` In Klärung | von Hand |
+| | `order_reorder` Nachbestellung | `ld_partnerportal.reorder.placed` |
 | prepress | `prepress_received` Eingang Druckvorstufe | `proba.artwork.status_changed` [`in_work`] |
 | | `prepress_check` Prüfung | `proba.artwork.status_changed` [`checking`] |
 | | `prepress_manual_review` Manuelle Prüfung (**intern**) | `proba.artwork.status_changed` [`manual_review`] |
@@ -279,6 +309,10 @@ customerStage: {…wie stage}|null}` in der Sprache des Kontexts. Fehlt die Akte
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
 | | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
 | done | `done` Abgeschlossen | `ld_vectura.shipment.delivered`, `ordo.position.state_changed` [`delivered`] |
+
+Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
+Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
+Fehler, `progress` für Produktion und Übergabe an Versand, `neutral` für interne Stände.
 
 Die Opus-Schlüssel `rip_started`, `print_started`, `lamination_started`, `cutting_started`, `shipping_ready` sind
 Vorschläge; Opus pflegt sie frei an der Station (`statusOnStart`/`statusOnFinish`), der Katalog muss dazu passen.
