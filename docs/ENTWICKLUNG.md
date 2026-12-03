@@ -63,12 +63,13 @@ Befehle, die Cache oder Build anfassen, **nur über `docker/sw`** (gemeinsame Sp
 ```bash
 SW=~/projekte/sw6-entwicklung-lohndruckerei/docker/sw
 $SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOrdo && bin/console cache:clear"
-$SW -u root chmod -R a+rwX custom/plugins/LdOrdo/src/Resources/public
 $SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
-$SW -u root chown -R 1000:1000 custom/plugins/LdOrdo/src/Resources/public
 ```
-Der Admin-Build baut alle Plugins mit; Plugins, deren `public` nicht www-data gehört, bricht er mit EACCES ab
-(ihr Stand bleibt unverändert) – für Ordo zählt nur „Building plugin LdOrdo“ ohne Fehler. Nach dem Build **nur
+Rechte seit 2026-12-03 (`../CLAUDE.md` „Bauen im Container“): `claude_ai` und www-data teilen GID 1000, `docker/sw`
+läuft mit umask 002, `src/Resources` ist gruppenschreibbar – **kein chmod/chown** mehr auf Build-Ordner; bei EACCES
+einmal `docker/rechte.sh`. Der Admin-Build baut alle Plugins mit und schreibt damit auch in fremde Ordner (und andere
+Sitzungen in Ordos Ordner): für Ordo zählt „Building plugin LdOrdo“ ohne Fehler; fremde geänderte Build-Dateien in
+sw6-ordo nicht committen, sondern auf dem eigenen Stand neu bauen bzw. zurücksetzen. Nach dem Build **nur
 Ordos eigene Build-Dateien committen** (`git add src/Resources/public/administration` in sw6-ordo), fremde Plugin-Ordner
 nie anfassen; ist ein anderer Ordner gerade für einen Test belegt, vorher bei dessen Hauptsitzung fragen
 (`../CLAUDE.md` „Ein Build baut alle Plugins“). Nach einem Build im Browser **echt neu laden**, ein Routenwechsel lädt
