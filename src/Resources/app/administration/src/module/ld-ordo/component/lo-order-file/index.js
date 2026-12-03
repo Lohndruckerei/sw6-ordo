@@ -360,6 +360,15 @@ export default {
                     until: this.formatDateTime(payload.until),
                 });
             }
+            if (event.type === 'stage_changed') {
+                // Stand je Position (Vertrag 5.2): message = Name des neuen Stands
+                const reason = payload.reason ? ` – ${payload.reason}` : '';
+                return this.$tc(`ld-ordo.events.stage_changed_${payload.source === 'manual' ? 'manual' : 'automatic'}`, {
+                    position: this.positionLabel(event.positionId),
+                    stage: event.message || payload.technicalName || '',
+                    reason,
+                });
+            }
             if (event.type === 'assigned') {
                 const target = payload.target === 'internal'
                     ? this.$tc('ld-ordo.assignment.internal')

@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+/**
+ * Regeln für den Stand je Position (KONZEPT E25, Vertrag admin-api.md 5.2) – ohne Datenbank, damit sie prüfbar sind.
+ */
+final class StageRules
+{
+    public const SKIP_NO_TRIGGER = 'no_trigger';
+    public const SKIP_DUPLICATE = 'duplicate_event';
+    public const SKIP_SAME = 'same_stage';
+    public const SKIP_OUTDATED = 'outdated';
+    public const SKIP_DONE = 'done';
+    public const SKIP_BACK_TO_ORDER = 'back_to_order';
+    public const SKIP_CANCELLED = 'cancelled';
+
+    private function __construct()
+    {
+    }
+
+    /**
+     * Auslöser wählen: zuerst der aktive mit genau diesem Schlüssel, sonst der aktive ohne Schlüssel (Rückfall).
+     * Ist der Stand des gewählten Auslösers inaktiv, passiert nichts (kein Rückfall auf den allgemeinen).
+     *
+     * @param list<array{matchKey: ?string, active: bool, stageId: string, stageActive: bool}> $triggers Auslöser eines Ereignisnamens
+     */
+    public static function pickStage(array $triggers, ?string $matchKey): ?string
+    {
+        $matchKey = self::key($matchKey);
+        $exact = null;
+        $fallback = null;
+        foreach ($triggers as $trigger) {
+            if (!$trigger['active']) {
+                continue;
+            }
+            $key = self::key($trigger['matchKey']);
+            if ($key === null) {
+                $fallback ??= $trigger;
+            } elseif ($matchKey !== null && $key === $matchKey) {
+                $exact ??= $trigger;
+            }
+        }
+        $chosen = $exact ?? $fallback;
+
+        return $chosen !== null && $chosen['stageActive'] ? $chosen['stageId'] : null;
+    }
+
+    /**
+     * Darf die Automatik den Stand setzen? null = ja, sonst der Grund, warum nicht (SKIP_*).
+     *
+     * @param array{stageId: ?string, area: ?string, setAt: ?\DateTimeImmutable, state: ?string, seenEventIds: list<string>} $position
+     * @param array{stageId: string, area: string} $target
+     */
+    public static function automaticSkip(array $position, array $target, ?string $eventId, ?\DateTimeImmutable $occurredAt): ?string
+    {
+        if ($position['state'] === PositionState::CANCELLED) {
+            return self::SKIP_CANCELLED;
+        }
+        if ($eventId !== null && \in_array($eventId, $position['seenEventIds'], true)) {
+            return self::SKIP_DUPLICATE;
+        }
+        if ($position['stageId'] === $target['stageId']) {
+            return self::SKIP_SAME;
+        }
+        // auf die Sekunde: Ereignisse einer Aktion tragen dieselbe Zeit (Opus 0.6), Ordo speichert Millisekunden
+        if ($occurredAt !== null && $position['setAt'] !== null && $occurredAt->getTimestamp() < $position['setAt']->getTimestamp()) {
+            return self::SKIP_OUTDATED;
+        }
+        if ($position['area'] === StageCatalog::AREA_DONE) {
+            return self::SKIP_DONE;
+        }
+        if ($target['area'] === StageCatalog::AREA_ORDER && $position['stageId'] !== null && $position['area'] !== StageCatalog::AREA_ORDER) {
+            return self::SKIP_BACK_TO_ORDER;
+        }
+
+        return null;
+    }
+
+    /**
+     * Prüfung beim Setzen von Hand; Ausnahme mit Text für den Benutzer.
+     *
+     * @param array{active: bool}|null $stage
+     */
+    public static function assertManual(?array $stage, ?string $currentStageId, string $stageId, ?string $reason): string
+    {
+        $reason = trim((string) $reason);
+        if ($reason === '') {
+            throw new \InvalidArgumentException('Bitte einen Grund angeben.');
+        }
+        if (mb_strlen($reason) > 500) {
+            throw new \InvalidArgumentException('Der Grund darf höchstens 500 Zeichen lang sein.');
+        }
+        if ($stage === null) {
+            throw new \InvalidArgumentException('Unbekannter Stand.');
+        }
+        if (!$stage['active']) {
+            throw new \InvalidArgumentException('Dieser Stand ist nicht aktiv.');
+        }
+        if ($currentStageId === $stageId) {
+            throw new \InvalidArgumentException('Dieser Stand ist schon gesetzt.');
+        }
+
+        return $reason;
+    }
+
+    /**
+     * Werte eines Stands beim Speichern über die DAL (Pflege-Seite) prüfen.
+     *
+     * @param array<string, mixed> $payload Spalten (`technical_name`, `visibility`, `area`, `color`) des Schreibbefehls
+     *
+     * @return array<string, string> Feld => Fehlertext; leer = in Ordnung
+     */
+    public static function catalogViolations(array $payload, bool $insert, ?string $existingTechnicalName): array
+    {
+        $errors = [];
+        if ($insert || \array_key_exists('technical_name', $payload)) {
+            $name = $payload['technical_name'] ?? null;
+            if (!StageCatalog::isTechnicalName(\is_string($name) ? $name : null)) {
+                $errors['technicalName'] = 'Technischer Name: nur a–z, 0–9, _ . -, höchstens 64 Zeichen.';
+            } elseif (!$insert && $existingTechnicalName !== null && $name !== $existingTechnicalName) {
+                $errors['technicalName'] = 'Der technische Name lässt sich nach dem Anlegen nicht mehr ändern.';
+            }
+        }
+        if (($insert || \array_key_exists('visibility', $payload)) && !\in_array($payload['visibility'] ?? StageCatalog::CUSTOMER, StageCatalog::VISIBILITIES, true)) {
+            $errors['visibility'] = 'Sichtbarkeit: customer oder internal.';
+        }
+        if (($insert || \array_key_exists('area', $payload)) && !StageCatalog::isArea(\is_string($payload['area'] ?? null) ? $payload['area'] : null)) {
+            $errors['area'] = 'Bereich: order, prepress, production, shipping oder done.';
+        }
+        $color = $payload['color'] ?? null;
+        if ($color !== null && (!\is_string($color) || preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1)) {
+            $errors['color'] = 'Farbe als #rrggbb, z. B. #1a7f37.';
+        }
+
+        return $errors;
+    }
+
+    /** Wird der kundensichtbare Stand mitgeändert? */
+    public static function customerChanged(string $visibility): bool
+    {
+        return $visibility === StageCatalog::CUSTOMER;
+    }
+
+    /** Schlüssel vereinheitlichen: getrimmt, leer → null, höchstens 64 Zeichen. */
+    public static function key(mixed $key): ?string
+    {
+        if (!\is_string($key) && !\is_int($key)) {
+            return null;
+        }
+        $key = trim((string) $key);
+
+        return $key === '' ? null : mb_substr($key, 0, 64);
+    }
+}

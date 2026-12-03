@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+/**
+ * Statuskatalog (KONZEPT E25, Vertrag admin-api.md 5.2): Bereiche, Sichtbarkeit und die Vorbelegung bei der Installation.
+ * Nur Daten, ohne Datenbank – die Migration schreibt sie, nur wenn `ld_ordo_stage` leer ist; danach pflegt der Betrieb.
+ */
+final class StageCatalog
+{
+    public const AREA_ORDER = 'order';
+    public const AREA_PREPRESS = 'prepress';
+    public const AREA_PRODUCTION = 'production';
+    public const AREA_SHIPPING = 'shipping';
+    public const AREA_DONE = 'done';
+
+    /** Bereiche in der Reihenfolge der Stand-Leiste. */
+    public const AREAS = [self::AREA_ORDER, self::AREA_PREPRESS, self::AREA_PRODUCTION, self::AREA_SHIPPING, self::AREA_DONE];
+
+    public const CUSTOMER = 'customer';
+    public const INTERNAL = 'internal';
+    public const VISIBILITIES = [self::CUSTOMER, self::INTERNAL];
+
+    public const TECHNICAL_NAME = '/^[a-z0-9_.-]{1,64}$/';
+
+    /**
+     * Vorbelegung: technicalName => [Bereich, Sichtbarkeit, Name de, Name en, Kundentext de, Kundentext en, Icon].
+     * Reihenfolge innerhalb des Bereichs = Reihenfolge hier.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string, 4: ?string, 5: ?string, 6: ?string}>
+     */
+    public const STAGES = [
+        'order_received' => [self::AREA_ORDER, self::CUSTOMER, 'Eingang Ihrer Bestellung', 'Order received',
+            'Wir haben Ihre Bestellung erhalten.', 'We have received your order.', 'regular-shopping-bag'],
+        'payment_received' => [self::AREA_ORDER, self::CUSTOMER, 'Zahlung eingegangen', 'Payment received',
+            'Ihre Zahlung ist bei uns eingegangen.', 'We have received your payment.', 'regular-money-bill'],
+        'order_review' => [self::AREA_ORDER, self::CUSTOMER, 'Prüfung Ihrer Bestellung', 'Reviewing your order',
+            'Wir prüfen Ihre Bestellung.', 'We are reviewing your order.', 'regular-search'],
+        'order_question' => [self::AREA_ORDER, self::CUSTOMER, 'Rückfrage', 'Query',
+            'Wir haben eine Rückfrage zu Ihrer Bestellung und melden uns bei Ihnen.', 'We have a question about your order and will contact you.', 'regular-question-circle'],
+        'order_clarification' => [self::AREA_ORDER, self::CUSTOMER, 'In Klärung', 'Being clarified',
+            'Wir klären noch Einzelheiten zu Ihrer Bestellung.', 'We are clarifying some details of your order.', 'regular-comments'],
+
+        'prepress_received' => [self::AREA_PREPRESS, self::CUSTOMER, 'Eingang Druckvorstufe', 'Received in prepress',
+            'Ihre Druckdaten sind in der Druckvorstufe eingegangen.', 'Your print files have arrived in prepress.', 'regular-file'],
+        'prepress_check' => [self::AREA_PREPRESS, self::CUSTOMER, 'Prüfung', 'Checking files',
+            'Wir prüfen Ihre Druckdaten.', 'We are checking your print files.', 'regular-search'],
+        'prepress_manual_review' => [self::AREA_PREPRESS, self::INTERNAL, 'Manuelle Prüfung', 'Manual review',
+            null, null, 'regular-eye'],
+        'prepress_approval' => [self::AREA_PREPRESS, self::CUSTOMER, 'Druckfreigabe', 'Print approval',
+            'Bitte geben Sie den Korrekturabzug frei.', 'Please approve the proof.', 'regular-check-square'],
+        'prepress_awaiting_data' => [self::AREA_PREPRESS, self::CUSTOMER, 'Warten auf neue Daten', 'Waiting for new files',
+            'Ihre Druckdaten sind leider nicht druckfähig. Bitte laden Sie neue Daten hoch.', 'Unfortunately your print files cannot be printed. Please upload new files.', 'regular-upload'],
+        'prepress_error' => [self::AREA_PREPRESS, self::CUSTOMER, 'Fehler', 'Error in files',
+            'Bei Ihren Druckdaten ist ein Fehler aufgefallen. Wir melden uns bei Ihnen.', 'We found an error in your print files and will contact you.', 'regular-exclamation-triangle'],
+        'prepress_question' => [self::AREA_PREPRESS, self::CUSTOMER, 'Rückfrage', 'Query',
+            'Wir haben eine Rückfrage zu Ihren Druckdaten.', 'We have a question about your print files.', 'regular-question-circle'],
+        'prepress_clarification' => [self::AREA_PREPRESS, self::CUSTOMER, 'In Klärung', 'Being clarified',
+            'Wir klären Ihre Druckdaten.', 'We are clarifying your print files.', 'regular-comments'],
+
+        'production' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Produktion', 'Production',
+            'Ihr Auftrag ist in der Produktion.', 'Your order is in production.', 'regular-cog'],
+        'production_rip' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Rastern/Vorstufe', 'RIP / pre-press',
+            'Ihre Daten werden für den Druck aufbereitet.', 'Your files are being prepared for printing.', 'regular-layer-group'],
+        'production_printing' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Im Druck', 'Printing',
+            'Ihr Auftrag wird gedruckt.', 'Your order is being printed.', 'regular-printer'],
+        'production_laminating' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Laminieren', 'Laminating',
+            'Ihr Druck wird laminiert.', 'Your print is being laminated.', 'regular-layer-group'],
+        'production_cutting' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Zuschnitt', 'Cutting',
+            'Ihr Druck wird zugeschnitten.', 'Your print is being cut.', 'regular-crop'],
+
+        'shipping_packing' => [self::AREA_SHIPPING, self::INTERNAL, 'Verpackung', 'Packing',
+            null, null, 'regular-box'],
+        'shipping_handover' => [self::AREA_SHIPPING, self::CUSTOMER, 'Übergabe an Versand', 'Handed over for shipping',
+            'Ihr Auftrag ist fertig und geht in den Versand.', 'Your order is finished and is being handed over for shipping.', 'regular-dolly'],
+        'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Versendet', 'Shipped',
+            'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck'],
+
+        'done' => [self::AREA_DONE, self::CUSTOMER, 'Abgeschlossen', 'Completed',
+            'Ihr Auftrag ist abgeschlossen.', 'Your order is completed.', 'regular-check-circle'],
+    ];
+
+    /**
+     * Vorbelegte Auslöser: [eventName, matchKey|null, technicalName des Stands].
+     * Bewusst ohne `opus.job.started` und `ordo.position.state_changed` [in_production]: beide kommen nach
+     * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen.
+     *
+     * @var list<array{0: string, 1: ?string, 2: string}>
+     */
+    public const TRIGGERS = [
+        ['checkout.order.placed', null, 'order_received'],
+        ['state_enter.order_transaction.state.paid', null, 'payment_received'],
+
+        ['proba.artwork.status_changed', 'in_work', 'prepress_received'],
+        ['proba.artwork.status_changed', 'checking', 'prepress_check'],
+        ['proba.artwork.status_changed', 'manual_review', 'prepress_manual_review'],
+        ['proba.artwork.status_changed', 'awaiting_approval', 'prepress_approval'],
+        ['proba.artwork.status_changed', 'approved', 'prepress_approval'],
+        ['proba.artwork.status_changed', 'customer_action', 'prepress_awaiting_data'],
+        ['proba.artwork.status_changed', 'question', 'prepress_question'],
+        ['proba.artwork.status_changed', 'exchange_requested', 'prepress_clarification'],
+        ['proba.artwork.status_changed', 'released', 'production'],
+        ['opus.step.blocked', 'data_error', 'prepress_error'],
+        ['opus.step.blocked', 'exchange', 'prepress_clarification'],
+
+        ['opus.step.started', null, 'production'],
+        ['opus.step.started', 'rip_started', 'production_rip'],
+        ['opus.step.started', 'print_started', 'production_printing'],
+        ['opus.step.started', 'lamination_started', 'production_laminating'],
+        ['opus.step.started', 'cutting_started', 'production_cutting'],
+        ['ordo.position.state_changed', PositionState::SUPPLIER_ORDERED, 'production'],
+
+        ['ld_vectura.shipment.packed', null, 'shipping_packing'],
+        ['opus.job.finished', null, 'shipping_handover'],
+        ['opus.step.finished', 'shipping_ready', 'shipping_handover'],
+        ['ordo.position.state_changed', PositionState::READY_TO_SHIP, 'shipping_handover'],
+        ['ld_vectura.shipment.shipped', null, 'shipping_shipped'],
+        ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],
+
+        ['ld_vectura.shipment.delivered', null, 'done'],
+        ['ordo.position.state_changed', PositionState::DELIVERED, 'done'],
+    ];
+
+    private function __construct()
+    {
+    }
+
+    public static function isArea(?string $area): bool
+    {
+        return \in_array($area, self::AREAS, true);
+    }
+
+    /** Stelle des Bereichs in der Stand-Leiste (0 = Bestellung), unbekannt → -1. */
+    public static function areaIndex(?string $area): int
+    {
+        $index = array_search($area, self::AREAS, true);
+
+        return \is_int($index) ? $index : -1;
+    }
+
+    public static function isTechnicalName(?string $name): bool
+    {
+        return \is_string($name) && preg_match(self::TECHNICAL_NAME, $name) === 1;
+    }
+}

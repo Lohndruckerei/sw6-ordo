@@ -18,11 +18,14 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - Sendungen (bis Schritt 9): order_delivery.tracking_codes, Link und Name aus der Versandart; je Position über
  *   order_delivery_position, ohne Zuordnung an allen Positionen der Bestellung
  * - Aktions-Adressen: noch keine Quelle (Proba-Kundenkonto, Zahlungslink) → url null
+ * - customerStage (0.2, KONZEPT E25): letzter kundensichtbarer Stand, Texte in der Sprache des Kontexts
  */
 class CustomerProgressLoader
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly ?PositionStageProvider $stageProvider = null,
+    ) {
     }
 
     /**
@@ -74,14 +77,21 @@ class CustomerProgressLoader
             ['ids' => ArrayParameterType::BINARY]
         ));
 
+        $rows = $this->positions($ids);
+        $stages = $this->stageProvider?->stages(array_values(array_filter(array_column($rows, 'customerStageId'))), [$languageId]) ?? [];
+
         $positions = [];
-        foreach ($this->positions($ids) as $row) {
+        foreach ($rows as $row) {
+            $stage = $stages[$row['customerStageId'] ?? ''] ?? null;
             $positions[$row['orderId']][] = [
                 'lineItemId' => $row['lineItemId'],
                 'label' => (string) $row['label'],
                 'quantity' => (int) $row['quantity'],
                 'state' => (string) $row['state'],
                 'changedAt' => self::atom((string) ($row['changedAt'] ?? $row['createdAt'])),
+                'customerStage' => $stage !== null && $row['customerStageSetAt'] !== null
+                    ? [...$stage, 'since' => self::atom((string) $row['customerStageSetAt'])]
+                    : null,
             ];
         }
 
@@ -111,6 +121,7 @@ class CustomerProgressLoader
         return $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(o.order_id)) AS orderId, LOWER(HEX(li.id)) AS lineItemId, li.label, li.quantity,
                     s.technical_name AS state, p.created_at AS createdAt,
+                    LOWER(HEX(p.customer_stage_id)) AS customerStageId, p.customer_stage_set_at AS customerStageSetAt,
                     (SELECT MAX(h.created_at) FROM state_machine_history h
                      WHERE h.entity_name = :entity AND h.referenced_id = p.id) AS changedAt
              FROM ld_ordo_position p

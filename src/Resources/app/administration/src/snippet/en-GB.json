@@ -95,7 +95,9 @@
             "archive_keep_off": "Archive: “do not delete” removed",
             "task_created": "Task created: {type}{position}",
             "task_done": "Task done: {type}{position}",
-            "task_snoozed": "Task snoozed until {until}: {type}{position}"
+            "task_snoozed": "Task snoozed until {until}: {type}{position}",
+            "stage_changed_manual": "{position}: stage “{stage}” set{reason}",
+            "stage_changed_automatic": "{position}: stage “{stage}” (automatic){reason}"
         },
         "transition": {
             "forward": "Forward",
@@ -285,13 +287,13 @@
             }
         },
         "eventDetails": {
-                "deliveryDate": "delivery date {date}",
-                "reference": "reference {reference}",
-                "shipped": "{count} position shipped | {count} positions shipped",
-                "partial": "{count} partial quantity, position stays open | {count} partial quantities, positions stay open",
-                "skipped": "{count} position not switched (status) | {count} positions not switched (status)",
-                "alreadyShipped": "{count} position already shipped | {count} positions already shipped",
-                "fallback": "matched via the supplier’s latest order – please check"
+            "deliveryDate": "delivery date {date}",
+            "reference": "reference {reference}",
+            "shipped": "{count} position shipped | {count} positions shipped",
+            "partial": "{count} partial quantity, position stays open | {count} partial quantities, positions stay open",
+            "skipped": "{count} position not switched (status) | {count} positions not switched (status)",
+            "alreadyShipped": "{count} position already shipped | {count} positions already shipped",
+            "fallback": "matched via the supplier’s latest order – please check"
         },
         "archive": {
             "title": "Archive (artwork)",
@@ -348,8 +350,9 @@
                 "production": "Production (queue)",
                 "shipping": "Shipping (queue)",
                 "purchase": "Purchase price and margin (requires Mensura purchase right)",
-                "admin": "Workflow settings (coming)",
-                "archive": "Archive: read and download artwork"
+                "admin": "Workflow settings and stage catalogue",
+                "archive": "Archive: read and download artwork",
+                "stage": "Set the stage of an item manually"
             }
         }
     },
@@ -361,7 +364,9 @@
             "targetChanged": "Position target changed (assignment or redirect)",
             "archive": "Archive",
             "stored": "File stored in the archive",
-            "deleted": "Archive file deleted by retention rule"
+            "deleted": "Archive file deleted by retention rule",
+            "stage_changed": "Stage of the item changed",
+            "stageChanged": "Stage of the item changed"
         }
     }
 }

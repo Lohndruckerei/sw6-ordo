@@ -309,6 +309,31 @@ mit `ld_ordo_message` (Fahrplan Schritt 7).
 
 Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.
 
+## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
+
+Vertrag: docs/contract/admin-api.md 5.2 (Entitäten, Route, Regeln, Vorbelegung) und Store-API 0.2 (`customerStage`).
+Neben dem festen technischen Positionsstatus trägt jede Position einen frei gepflegten **Stand**. Ordo setzt ihn aus
+Ereignissen der anderen Plugins, nur nach deren Namen (`StageEvents::NAMES`) und deren Schlüssel; Ordo kennt keine
+Klassen von Proba, Opus oder Vectura. Fehlt ein Plugin, entfallen dessen Stände.
+
+| Plugin | Ereignis | Schlüssel (`matchKey`) | Positionen aus |
+|---|---|---|---|
+| Shopware | `checkout.order.placed`, `state_enter.order_transaction.state.*`, `state_enter.order_delivery.state.*` | – | `getOrderId()` (alle Positionen) |
+| Proba | `proba.artwork.status_changed` | `getArtwork()['status']` | `getArtwork()['lineItemId']` |
+| Opus (0.6) | `opus.job.*`, `opus.step.*` | `statusKey`; bei `step.blocked`/`unblocked` `blockReasonCode`, bei `job.cancelled` `cancelReasonCode` | `getValues()['opus']['lineItemId']` |
+| Vectura (schema 1) | `ld_vectura.shipment.*` und `ShipmentStatusEvent` (`getKey()`) | `reasonCode` | `getPayload()['lineItems'][].orderLineItemId` |
+| Ordo | `ordo.position.state_changed` (eigener Statuswechsel) | neuer Status | die Position |
+
+- Doppelte Meldungen: gleiche `eventId` (Vectura) ändert nichts; Meldungen mit `occurredAt` vor dem aktuellen Stand
+  (Opus, Vectura) ebenfalls nicht. Opus-Stationsschlüssel ohne eigenen Auslöser landen bei „Produktion“.
+- Lesen: `Lohndruckerei\Ordo\Service\PositionStageProvider::forLineItem` / `forOrder` / `forLineItems` (öffentlich,
+  lose mit `on-invalid="null"`), je Position aktueller und letzter kundensichtbarer Stand in der Sprache des Kontexts.
+- Ereignis `ordo.position.stage_changed` (Flow Builder, `getValues()['stage']`) nach jeder Änderung.
+- Partnerportal und Kundenkonto: Store-API `GET /store-api/ld-ordo/account/order/{orderId}/progress`, Feld
+  `positions[].customerStage` (nur kundensichtbare Stände).
+- **Abstimmung mit Opus:** Die vorbelegten Stationsschlüssel `rip_started`, `print_started`, `lamination_started`,
+  `cutting_started` und `shipping_ready` sind Vorschläge; sie müssen zu `statusOnStart`/`statusOnFinish` der Stationen passen.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

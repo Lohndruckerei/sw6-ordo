@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Position;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderDefinition;
+use Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageDefinition;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -65,10 +67,17 @@ class OrdoPositionDefinition extends EntityDefinition
             new StringField('assignment_source', 'assignmentSource', 16),
             new FkField('supplier_order_id', 'supplierOrderId', OrdoSupplierOrderDefinition::class),
             new StringField('hold_reason', 'holdReason', 500),
+            // Stand je Position (KONZEPT E25, admin-api.md 5.2): aktueller und letzter kundensichtbarer, nur über StageService
+            new FkField('stage_id', 'stageId', OrdoStageDefinition::class),
+            new DateTimeField('stage_set_at', 'stageSetAt'),
+            new FkField('customer_stage_id', 'customerStageId', OrdoStageDefinition::class),
+            new DateTimeField('customer_stage_set_at', 'customerStageSetAt'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             new ManyToOneAssociationField('supplierOrder', 'supplier_order_id', OrdoSupplierOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('stateMachineState', 'state_id', StateMachineStateDefinition::class, 'id', true),
+            new ManyToOneAssociationField('stage', 'stage_id', OrdoStageDefinition::class, 'id', false),
+            new ManyToOneAssociationField('customerStage', 'customer_stage_id', OrdoStageDefinition::class, 'id', false),
         ]);
     }
 }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 /**
- * Kundensicht des Auftragsstands (KONZEPT E9, Vertrag docs/contract 0.1): interne Positionsstatus → Kundenstufe,
- * Aktion und Sendungen. Nur die Regel, ohne Datenbank (die Daten lädt CustomerProgressLoader).
+ * Kundensicht des Auftragsstands (KONZEPT E9, Vertrag docs/contract 0.1/0.2): interne Positionsstatus → Kundenstufe,
+ * Aktion und Sendungen, ab 0.2 der letzte kundensichtbare Stand (`customerStage`, KONZEPT E25). Nur die Regel, ohne Datenbank (die Daten lädt CustomerProgressLoader).
  *
  * Enthält nie interne Daten: Lieferant, Ziel, Zuteilung, Sperrgrund, EK/Marge, Mitarbeiter, Protokoll.
  */
@@ -68,8 +68,8 @@ final class CustomerProgress
     /**
      * Auftragsstand einer Bestellung (Schema order-progress.schema.json).
      *
-     * @param list<array{lineItemId: string, label: string, quantity: int, state: string, changedAt: string}> $positions
-     *        in der Reihenfolge der Bestellung; `changedAt` als ATOM-Zeitpunkt
+     * @param list<array{lineItemId: string, label: string, quantity: int, state: string, changedAt: string, customerStage?: ?array<string, mixed>}> $positions
+     *        in der Reihenfolge der Bestellung; `changedAt` als ATOM-Zeitpunkt; `customerStage` siehe customerStage()
      * @param array<string, list<array{code: string, carrier: ?string, url: ?string}>> $tracking Bestellpositions-ID => Sendungen
      * @param array<string, string> $actionUrls Bestellpositions-ID => Adresse der Aktion (Proba, Zahlungsanbieter), sonst null
      *
@@ -100,6 +100,7 @@ final class CustomerProgress
                 'action' => ['type' => $action, 'url' => $url],
                 'tracking' => \in_array($stage, self::WITH_TRACKING, true) ? array_values($tracking[$position['lineItemId']] ?? []) : [],
                 'changedAt' => $position['changedAt'],
+                'customerStage' => self::customerStage($position['customerStage'] ?? null),
             ];
         }
 
@@ -109,6 +110,33 @@ final class CustomerProgress
             'tracked' => $tracked,
             'actionRequired' => $actionRequired,
             'positions' => $result,
+        ];
+    }
+
+    /**
+     * Kundensichtbarer Stand (Store-API 0.2): nur Stände mit Sichtbarkeit `customer`, sonst null.
+     *
+     * @param array<string, mixed>|null $stage `{technicalName, area, name, customerText|text, visibility, setAt|since}`
+     *
+     * @return array{technicalName: string, area: string, name: string, text: ?string, since: string}|null
+     */
+    public static function customerStage(?array $stage): ?array
+    {
+        if ($stage === null || ($stage['visibility'] ?? StageCatalog::CUSTOMER) !== StageCatalog::CUSTOMER) {
+            return null;
+        }
+        $since = $stage['since'] ?? $stage['setAt'] ?? null;
+        if (!\is_string($since) || !StageCatalog::isArea($stage['area'] ?? null)) {
+            return null;
+        }
+        $text = $stage['text'] ?? $stage['customerText'] ?? null;
+
+        return [
+            'technicalName' => (string) $stage['technicalName'],
+            'area' => (string) $stage['area'],
+            'name' => (string) $stage['name'],
+            'text' => \is_string($text) && trim($text) !== '' ? $text : null,
+            'since' => $since,
         ];
     }
 

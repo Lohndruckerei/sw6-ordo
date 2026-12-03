@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+/**
+ * Ereignisse, auf die der Statuskatalog hört (Vertrag admin-api.md 5.2), und das tolerante Auslesen ihres Inhalts.
+ * Ordo kennt keine Klassen der anderen Plugins: Es liest nur, was das Ereignis über `getPayload()`, `getArtwork()`,
+ * `getValues()` bzw. `getOrderId()` herausgibt. Fehlt etwas, ist das Ergebnis leer – nie ein Fehler.
+ */
+final class StageEvents
+{
+    /** Ordos eigener technischer Statuswechsel (PositionStateChangedEvent), `matchKey` = neuer Status. */
+    public const ORDO_STATE_CHANGED = 'ordo.position.state_changed';
+
+    /** Vectura: PHP-Ereignis mit `getKey()` und `getPayload()` (sendungen.md, schema 1). */
+    public const VECTURA_EVENT_CLASS = 'Lohndruckerei\Vectura\Event\ShipmentStatusEvent';
+
+    public const SHOPWARE_ORDER_PLACED = 'checkout.order.placed';
+
+    /** Shopware-Ereignisse mit Bestellung (`OrderAware`), wirken auf alle Positionen der Bestellung. */
+    public const SHOPWARE = [
+        self::SHOPWARE_ORDER_PLACED,
+        'state_enter.order_transaction.state.paid',
+        'state_enter.order_transaction.state.authorized',
+        'state_enter.order_transaction.state.paid_partially',
+        'state_enter.order_transaction.state.refunded',
+        'state_enter.order_transaction.state.cancelled',
+        'state_enter.order_transaction.state.failed',
+        'state_enter.order_delivery.state.shipped',
+        'state_enter.order_delivery.state.shipped_partially',
+        'state_enter.order_delivery.state.returned',
+        'state_enter.order_delivery.state.cancelled',
+    ];
+
+    public const PROBA = ['proba.artwork.status_changed'];
+
+    public const OPUS = [
+        'opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled',
+        'opus.step.ready', 'opus.step.started', 'opus.step.finished', 'opus.step.skipped',
+        'opus.step.blocked', 'opus.step.unblocked',
+    ];
+
+    public const VECTURA = [
+        'ld_vectura.shipment.packed', 'ld_vectura.shipment.shipped', 'ld_vectura.shipment.in_transit',
+        'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled',
+    ];
+
+    /** Alle Namen, die ein Auslöser im Katalog tragen kann und auf die Ordo hört. */
+    public const NAMES = [...self::SHOPWARE, ...self::PROBA, ...self::OPUS, ...self::VECTURA, self::ORDO_STATE_CHANGED];
+
+    private const HEX = '/^[0-9a-f]{32}$/';
+
+    private function __construct()
+    {
+    }
+
+    public static function isKnown(string $eventName): bool
+    {
+        return \in_array($eventName, self::NAMES, true);
+    }
+
+    /**
+     * Ereignis lesen.
+     *
+     * @return array{eventName: string, matchKey: ?string, lineItemIds: list<string>, positionIds: list<string>, orderIds: list<string>,
+     *               meta: array{eventId: ?string, occurredAt: ?string, reason: ?string, actor: ?array<string, mixed>}}|null
+     *         null, wenn das Ereignis nicht zum Statuskatalog gehört oder keine Position benennt
+     */
+    public static function read(string $eventName, object $event): ?array
+    {
+        if ($eventName === self::VECTURA_EVENT_CLASS) {
+            $key = self::call($event, 'getKey');
+            if (!\is_string($key)) {
+                return null;
+            }
+            $eventName = $key;
+        }
+        if (!self::isKnown($eventName)) {
+            return null;
+        }
+
+        if ($eventName === self::ORDO_STATE_CHANGED) {
+            $positionId = self::id($event->positionId ?? null);
+
+            return $positionId === null ? null : self::result($eventName, StageRules::key($event->to ?? null), [], [$positionId], [], []);
+        }
+
+        $data = self::data($event);
+        $lineItemIds = self::lineItemIds($data);
+        $orderIds = [];
+        if (\in_array($eventName, self::SHOPWARE, true) || $lineItemIds === []) {
+            $orderId = self::id(self::call($event, 'getOrderId') ?? ($data['orderId'] ?? null));
+            $orderIds = $orderId !== null ? [$orderId] : [];
+            if (\in_array($eventName, self::SHOPWARE, true)) {
+                $lineItemIds = [];
+            }
+        }
+        if ($lineItemIds === [] && $orderIds === []) {
+            return null;
+        }
+
+        return self::result($eventName, self::matchKey($eventName, $data), $lineItemIds, [], $orderIds, $data);
+    }
+
+    /** Schlüssel des Ereignisses (Tabelle im Vertrag). */
+    public static function matchKey(string $eventName, array $data): ?string
+    {
+        return StageRules::key(match (true) {
+            str_starts_with($eventName, 'proba.artwork.') => $data['status'] ?? null,
+            $eventName === 'opus.step.blocked', $eventName === 'opus.step.unblocked' => $data['blockReasonCode'] ?? null,
+            $eventName === 'opus.job.cancelled' => $data['cancelReasonCode'] ?? null,
+            str_starts_with($eventName, 'opus.') => $data['statusKey'] ?? null,
+            str_starts_with($eventName, 'ld_vectura.shipment.') => $data['reasonCode'] ?? null,
+            default => null,
+        });
+    }
+
+    /**
+     * Inhalt des Ereignisses als Feld-Liste: `getPayload()` (Vectura), `getArtwork()` (Proba), sonst aus `getValues()`
+     * das Feld mit den Angaben zur Position (Opus `opus`), sonst `getValues()` selbst.
+     *
+     * @return array<string, mixed>
+     */
+    public static function data(object $event): array
+    {
+        foreach (['getPayload', 'getArtwork'] as $method) {
+            $value = self::call($event, $method);
+            if (\is_array($value)) {
+                return $value;
+            }
+        }
+        $values = self::call($event, 'getValues');
+        if (!\is_array($values)) {
+            return [];
+        }
+        if (self::describesPosition($values)) {
+            return $values;
+        }
+        foreach ($values as $value) {
+            if (\is_array($value) && self::describesPosition($value)) {
+                return $value;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return list<string>
+     */
+    public static function lineItemIds(array $data): array
+    {
+        $ids = [];
+        $single = self::id($data['lineItemId'] ?? $data['orderLineItemId'] ?? null);
+        if ($single !== null) {
+            $ids[] = $single;
+        }
+        foreach (\is_array($data['lineItems'] ?? null) ? $data['lineItems'] : [] as $item) {
+            $id = self::id(\is_array($item) ? ($item['orderLineItemId'] ?? $item['lineItemId'] ?? null) : $item);
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private static function describesPosition(array $data): bool
+    {
+        return isset($data['lineItemId']) || isset($data['lineItems']) || isset($data['orderLineItemId']);
+    }
+
+    /**
+     * @param list<string>         $lineItemIds
+     * @param list<string>         $positionIds
+     * @param list<string>         $orderIds
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    private static function result(string $eventName, ?string $matchKey, array $lineItemIds, array $positionIds, array $orderIds, array $data): array
+    {
+        $eventId = $data['eventId'] ?? null;
+        $occurredAt = $data['occurredAt'] ?? null;
+        $reason = null;
+        foreach (['reason', 'blockReason', 'cancelReason', 'skipReason'] as $field) {
+            if (\is_string($data[$field] ?? null) && trim($data[$field]) !== '') {
+                $reason = mb_substr(trim($data[$field]), 0, 500);
+                break;
+            }
+        }
+
+        return [
+            'eventName' => $eventName,
+            'matchKey' => $matchKey,
+            'lineItemIds' => $lineItemIds,
+            'positionIds' => $positionIds,
+            'orderIds' => $orderIds,
+            'meta' => [
+                'eventId' => \is_string($eventId) && trim($eventId) !== '' ? mb_substr(trim($eventId), 0, 64) : null,
+                'occurredAt' => \is_string($occurredAt) && self::date($occurredAt) !== null ? $occurredAt : null,
+                'reason' => $reason,
+                'actor' => self::actor($data),
+            ],
+        ];
+    }
+
+    /**
+     * Akteur: Opus `actor` {type, name, userId}; Vectura `actorType`/`actorName`/`actorUserId`; Proba `actorType`/`actor`.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array{type: ?string, name: ?string, userId: ?string}|null
+     */
+    private static function actor(array $data): ?array
+    {
+        if (\is_array($data['actor'] ?? null)) {
+            $actor = $data['actor'];
+
+            return [
+                'type' => \is_string($actor['type'] ?? null) ? $actor['type'] : null,
+                'name' => \is_string($actor['name'] ?? null) ? $actor['name'] : null,
+                'userId' => self::id($actor['userId'] ?? null),
+            ];
+        }
+        if (\is_string($data['actorType'] ?? null)) {
+            $name = $data['actorName'] ?? null;
+            $userId = $data['actorUserId'] ?? (\is_string($data['actor'] ?? null) ? $data['actor'] : null);
+
+            return [
+                'type' => $data['actorType'],
+                'name' => \is_string($name) ? $name : null,
+                'userId' => self::id($userId),
+            ];
+        }
+
+        return null;
+    }
+
+    public static function date(?string $value): ?\DateTimeImmutable
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+        try {
+            return new \DateTimeImmutable($value);
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    private static function id(mixed $value): ?string
+    {
+        if (!\is_string($value)) {
+            return null;
+        }
+        $value = strtolower(trim($value));
+
+        return preg_match(self::HEX, $value) === 1 ? $value : null;
+    }
+
+    private static function call(object $event, string $method): mixed
+    {
+        if (!method_exists($event, $method)) {
+            return null;
+        }
+        try {
+            return $event->{$method}();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+}
