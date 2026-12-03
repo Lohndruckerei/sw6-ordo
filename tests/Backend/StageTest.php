@@ -175,13 +175,42 @@ class StageTest extends TestCase
         static::assertSame(StageRules::SKIP_DUPLICATE, StageRules::automaticSkip(['seenEventIds' => ['e1']] + $position, $prod, 'e1', null));
         static::assertSame(null, StageRules::automaticSkip(['seenEventIds' => ['e1']] + $position, $prod, 'e2', null));
         static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T10:59:59+01:00')));
-        static::assertSame(null, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T11:00:00+01:00')), 'gleiche Sekunde zählt nicht als veraltet');
+        static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T11:00:00.499+01:00')), '1 ms früher ist veraltet');
+        static::assertSame(null, StageRules::automaticSkip($position, $prod, null, new \DateTimeImmutable('2026-12-03T11:00:00.500+01:00')), 'gleiche Zeit (andere Zeitzone) ist nicht veraltet');
         static::assertSame(StageRules::SKIP_DONE, StageRules::automaticSkip(['stageId' => 'done', 'area' => 'done'] + $position, $prod, null, null));
         static::assertSame(StageRules::SKIP_BACK_TO_ORDER, StageRules::automaticSkip($position, ['stageId' => 'paid', 'area' => 'order'], null, null));
         static::assertSame(null, StageRules::automaticSkip(['stageId' => 'received', 'area' => 'order'] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
         static::assertSame(null, StageRules::automaticSkip(['stageId' => null, 'area' => null, 'setAt' => null] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
         static::assertSame(StageRules::SKIP_CANCELLED, StageRules::automaticSkip(['state' => PositionState::CANCELLED] + $position, $prod, null, null));
         static::assertSame(null, StageRules::automaticSkip(['stageId' => 'prod', 'area' => 'production'] + $position, ['stageId' => 'error', 'area' => 'prepress'], null, null), 'Datenfehler in der Produktion darf zurück in die Druckvorstufe');
+    }
+
+    /**
+     * Opus (Auskunft Opus Kern): step.finished und step.ready mit gleicher Zeit, dann step.started +1 ms – alle drei greifen.
+     * Ordo speichert als Zeit des Stands die Ereigniszeit (StageService::apply), nicht die Verarbeitungszeit.
+     */
+    public function testOpusSequenceWithEqualAndOneMillisecondTimes(): void
+    {
+        $position = ['stageId' => 'laminating', 'area' => 'production', 'setAt' => new \DateTimeImmutable('2026-11-30T09:42:00.000Z'), 'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
+        $events = [
+            ['opus.step.finished', 'laminated', '2026-11-30T10:45:00.120+01:00'],
+            ['opus.step.ready', 'ready_cut', '2026-11-30T10:45:00.120+01:00'],
+            ['opus.step.started', 'cutting', '2026-11-30T10:45:00.121+01:00'],
+        ];
+        $applied = [];
+        foreach ($events as [$name, $stage, $at]) {
+            $occurredAt = new \DateTimeImmutable($at);
+            if (StageRules::automaticSkip($position, ['stageId' => $stage, 'area' => 'production'], null, $occurredAt) === null) {
+                $applied[] = $name;
+                // wie StageService::write: stage_set_at = occurredAt in UTC
+                $position = ['stageId' => $stage, 'setAt' => $occurredAt->setTimezone(new \DateTimeZone('UTC'))] + $position;
+            }
+        }
+        static::assertSame(['opus.step.finished', 'opus.step.ready', 'opus.step.started'], $applied);
+        static::assertSame('cutting', $position['stageId']);
+        static::assertSame(StageRules::SKIP_OUTDATED, StageRules::automaticSkip($position, ['stageId' => 'late', 'area' => 'production'], null, new \DateTimeImmutable('2026-11-30T10:45:00.120+01:00')), 'danach ist die ältere Zeit veraltet');
+        static::assertSame(StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.121Z')), StageRules::millis(new \DateTimeImmutable('2026-11-30T10:45:00.121+01:00')), 'Zeitzone egal');
+        static::assertSame(1, StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.121Z')) - StageRules::millis(new \DateTimeImmutable('2026-11-30T09:45:00.120Z')));
     }
 
     public function testManualRules(): void

@@ -65,8 +65,10 @@ final class StageRules
         if ($position['stageId'] === $target['stageId']) {
             return self::SKIP_SAME;
         }
-        // auf die Sekunde: Ereignisse einer Aktion tragen dieselbe Zeit (Opus 0.6), Ordo speichert Millisekunden
-        if ($occurredAt !== null && $position['setAt'] !== null && $occurredAt->getTimestamp() < $position['setAt']->getTimestamp()) {
+        // `setAt` ist die Ereigniszeit der Meldung, die den Stand gesetzt hat (sonst die Verarbeitungszeit). Vergleich auf
+        // die Millisekunde in UTC, nur strikt kleiner ist veraltet: Opus schickt step.ready mit derselben Zeit wie das
+        // step.finished davor und erhöht innerhalb einer Aktion um je 1 ms.
+        if ($occurredAt !== null && $position['setAt'] !== null && self::millis($occurredAt) < self::millis($position['setAt'])) {
             return self::SKIP_OUTDATED;
         }
         if ($position['area'] === StageCatalog::AREA_DONE) {
@@ -135,6 +137,12 @@ final class StageRules
         }
 
         return $errors;
+    }
+
+    /** Millisekunden seit 1970 (UTC), unabhängig von der Zeitzone der Angabe. */
+    public static function millis(\DateTimeInterface $time): int
+    {
+        return (int) $time->format('U') * 1000 + (int) $time->format('v');
     }
 
     /** Wird der kundensichtbare Stand mitgeändert? */
