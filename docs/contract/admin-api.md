@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-03 · **0.2**: Aufgabenliste 5.1 im Kern umgesetzt (Branch kern/aufgabenliste); sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -33,6 +33,10 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | `GET /archive/{archiveFileId}/download` | `ld_ordo.archive` | – | Datei (Anhang, `Content-Type` = MIME); 410 `LD_ORDO__ARCHIVE_DELETED` nach dem Löschlauf, 404 bei fehlender Datei; jeder Abruf zählt und steht im Protokoll (`archive_read`) | Akte, Proba-/Opus-Akte |
 | `GET /archive/due?limit=` | `ld_ordo.archive` | `limit` 1–1000 (Vorgabe 500) | `{active, rules: {default, kinds}, count, size, files[]}` – fällig beim nächsten Löschlauf (auch wenn er aus ist), je Datei `id, ordoOrderId, orderNumber, positionLabel, name, kind, version, size, completedAt, dueAt, months, rule` | Arbeitsplatz (Übersicht „fällig“, folgt) |
 
+| `POST /task/{taskId}/done` | `ld_ordo_task:read` + Bereichsrecht der Aufgabe (`service` → `ld_ordo.service`, `artwork`, `production`, `shipping`, `chef`) oder `ld_ordo.editor` (sonst 403) | `{reason?}` | 204; 400, wenn schon erledigt; Protokoll `task_done` (5.1) | Arbeitsplatz (Aufgabenliste) |
+| `POST /task/{taskId}/snooze` | wie `done` | `{until, reason}` (`until` ISO 8601 in der Zukunft, Grund Pflicht) | 204; setzt `snoozedUntil`, Aufgabe bleibt `open`; Protokoll `task_snoozed` | Arbeitsplatz |
+| `POST /task/{taskId}/restart-approval-reminders` | `ld_ordo.editor` | `{reason?}` | 204; nur `approval_missing`: ruft lose Probas `ApprovalReminderService::restart(sourceRef)` und erledigt die Aufgabe; ohne Proba, ohne offenen Abzug oder andere Art 400 `LD_ORDO__INVALID` | Arbeitsplatz |
+
 ## 3. Entities (nur lesen)
 - `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
   `assignmentSource`, `holdReason`, `orderLineItem`, `ordoOrder.order.orderCustomer`, `ordoOrderId`.
@@ -41,6 +45,9 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
   Aufbewahrungsfrist), `archiveKeep`/`archiveKeepReason` („nicht löschen“) – ändern nur über `archive-keep`.
 - `ld_ordo_archive_file` (Recht `ld_ordo_archive_file:read` über `ld_ordo.archive`): Archiveinträge, Bestellung und
   Position lose per `orderId`/`orderLineItemId`. Dateien nur über die Download-Route, nie über Pfade.
+- `ld_ordo_task` (Recht `ld_ordo_task:read` in `ld_ordo.viewer`, also jede Ordo-Rolle; schreibt nur der Kern, 5.1):
+  Felder wie 5.1, dazu Assoziationen `ordoOrder` und `position`. Offene Aufgaben: `status = open` und (`snoozedUntil`
+  leer oder ≤ jetzt); Zähler je Bereich per Aggregation `terms` auf `area`.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
@@ -56,12 +63,12 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 ## 5. Offen (Wünsche des Arbeitsplatzes hier eintragen)
 | Thema | Bedarf | Kern-Schritt |
 |---|---|---|
-| Aufgabenliste | Aufgaben je Bereich anlegen, erledigen, zurückstellen (Entwurf 5.1) | Entwurf vom Arbeitsplatz, Kern-Schritt offen |
+| Aufgabenliste | Aufgaben je Bereich anlegen, erledigen, zurückstellen (5.1) | Kern umgesetzt (kern/aufgabenliste, Routen in 2); Arbeitsplatz-UI offen (arbeitsplatz/aufgabenliste) |
 | Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
 | Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |
 | Lieferscheine in der Akte | Absender, Kommission, Kundenlieferschein und neutralen Lieferschein anzeigen; Warnung vor dem Senden, wenn einer fehlt; Aktion „Kundenlieferschein hochladen/ersetzen“ (PDF ≤ 10 MB, privat, protokolliert) – INTEGRATION.md „Lieferscheine“ | Kern, noch nicht geplant |
 
-### 5.1 Entwurf Aufgabenliste (Arbeitsplatz, 2026-12-01; Fragen vom Benutzer entschieden, Kern-Abstimmung offen)
+### 5.1 Aufgabenliste (Entwurf Arbeitsplatz 2026-12-01, vom Benutzer freigegeben 2026-12-03, im Kern umgesetzt)
 
 Ziel (KONZEPT 1 und 7 „Aufgabenliste statt Menüs“, E7, E18): Was ein Mensch tun muss, steht als **Aufgabe** im
 Arbeitsplatz des zuständigen Bereichs, nicht nur als Status in der Warteschlange. Der Kern legt Aufgaben an und schließt
@@ -131,3 +138,22 @@ lesbar, siehe Entscheidung 2); Zähler je Bereich per Aggregation `terms` auf `a
   `OrdoAcl::mayHandle` bzw. den Rechten der Routen oben.
 - Im Arbeitsplatz: Reiter aller Bereiche sichtbar, eigene Bereiche zuerst, fremde mit Hinweis „nur ansehen“ und ohne
   Aktionsknöpfe (Umsetzung Arbeitsplatz, keine Änderung an `AREAS`).
+
+**Präzisierungen des Kerns (2026-12-03, an Ordo-Entwicklung gemeldet)**
+- Eindeutigkeit: höchstens eine offene Aufgabe je `type` + Schlüssel – Schlüssel ist die Position, bei
+  `supplier_order_failed` Auftrag + Lieferant (`positionId` leer). In der Datenbank gesichert (eindeutige Spalte `open_key`,
+  nur bei `open` gefüllt). Zurückgestellte Aufgaben zählen als offen; ein erneutes Ereignis legt keine zweite an.
+- `artwork_missing`/`approval_missing`: `source = proba`, `sourceRef` = Probas `artworkId`, `data` {`artworkId`, `status`,
+  `reminderNumber`, `maxReminders`}. Angelegt nur, wenn der Proba-Status im Ereignis noch zum Anlass passt; erledigt
+  automatisch nach jedem `proba.artwork.*`-Ereignis, wenn `ArtworkStatusProvider` einen anderen Status meldet (bzw. keinen
+  Eintrag mehr). Ohne Proba gibt es diese Aufgaben nicht.
+- `target_open`: nach jeder automatischen Zuteilung für Positionen ohne Ziel (nicht abgeschlossen/storniert); erledigt bei
+  `ordo.position.target_changed` mit Ziel.
+- `supplier_order_failed`: `sourceRef` = ID der fehlgeschlagenen `ld_ordo_supplier_order` (leer, wenn schon das automatische
+  Senden scheitert), `data` {`supplierId`, `supplier`, `number`, `message`, `automatic?`}. Erledigt, wenn eine Bestellung an
+  diesen Lieferanten gesendet ist oder keine offene, unbestellte Position dieses Lieferanten mehr übrig ist (storniert,
+  umgeleitet).
+- Position storniert → alle offenen Aufgaben der Position erledigt (Automatik).
+- Protokoll (`ld_ordo_event`): `task_created`, `task_done` (`payload.automatic`), `task_snoozed` (`payload.until`), jeweils
+  mit `taskId`, `type`; Automatik ohne Benutzer. Texte der Arten für die Akte: Snippet `ld-ordo.tasks.types.<type>` (Kern).
+- Alle vier Arten der ersten Stufe haben den Bereich `service`. Unbekannte Aufgabe → 404.
