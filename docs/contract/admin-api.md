@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-03 · **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-03 · **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -219,6 +219,7 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 | `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `occurredAt` |
 | `ld_vectura.shipment.<key>` (Vectura schema 1 sendet nur `shipped` und `cancelled`, Vectura main 3be7516; bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht. `packed`, `in_transit`, `delivered`, `exception` hört Ordo weiter, damit der Betrieb sie anlegen kann, wenn Vectura sie später sendet) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt`; `trackingCodes` (Sendungsnummern, siehe Stand) |
 | `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel, siehe unten) | neuer technischer Status (`to`) | die Position | – |
+| `ordo.order.completed` (Ordo selbst, ab 0.5; kein eigenes Ereignis, nur Auslöser: nach einem Statuswechsel, wenn **alle** Positionen des Auftrags `shipped`, `delivered` oder `cancelled` sind, dieselbe Prüfung wie `completedAt` im Archiv) | – | alle Positionen des Auftrags (stornierte bekommen keinen Stand, Regel 6) | –; `reason` „Alle Positionen versendet, geliefert oder storniert“ |
 | `ld_partnerportal.reorder.placed` (Partnerportal, `getPayload()`) | – | `lineItemIds` (leer = ganze Bestellung, dann `orderId`) | `eventId`, `occurredAt` |
 
 Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo darauf hört (Liste in
@@ -317,7 +318,7 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | shipping | `shipping_packing` Verpackung (**intern**) | `opus.step.started` [`packing_started`] (Station Verpacken) |
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
 | | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
-| done | `done` Abgeschlossen | `ordo.position.state_changed` [`delivered`] |
+| done | `done` Abgeschlossen | `ordo.order.completed` (ab 0.5, für bestehende Kataloge per Migration 1795000800), `ordo.position.state_changed` [`delivered`] |
 
 Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
 Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
@@ -328,6 +329,12 @@ Sendungsnummer. Der genaue Status von den Versanddienstleistern muss nicht einfl
 Übergabe an Versand und Versendet mit `trackingCodes`. **Nicht vorbelegt** sind Stände und Auslöser für
 `ld_vectura.shipment.packed`, `.in_transit`, `.delivered`, `.exception` und `.cancelled`. Die Aufgabe bei `exception` kommt
 **später**, wenn Vectura den Zustellstatus sendet.
+
+Abschluss (ab 0.5): Den Status `delivered` meldet seit Vectura f1 niemand mehr automatisch. „Abgeschlossen“ setzt deshalb
+`ordo.order.completed`, sobald alle Positionen des Auftrags fertig sind (z. B. eine versendet und eine storniert), an allen
+nicht stornierten Positionen. Ein Teilversand schließt nichts ab. Wird der Auftrag später wieder offen (z. B. Rücksendung),
+bleibt „Abgeschlossen“ stehen (Regel 5); `completedAt` im Archiv wird dagegen geleert. Reihenfolge: zuerst der Stand aus dem
+Statuswechsel selbst (z. B. „Versendet“), dann „Abgeschlossen“.
 
 Die Opus-Schlüssel `rip_started`, `print_started`, `lamination_started`, `cutting_started`, `packing_started`, `shipping_ready` sind
 Vorschläge; Opus pflegt sie frei an der Station (`statusOnStart`/`statusOnFinish`), der Katalog muss dazu passen.
