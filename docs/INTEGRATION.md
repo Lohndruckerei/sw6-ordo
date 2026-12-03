@@ -48,6 +48,14 @@ Mensura-Store/Admin-API bzw. einen noch zu vereinbarenden Service (bei Mensura a
 **Lücke:** Ein **Lieferschein** ist in keinem Plugin geplant → Shopware-Dokument „Lieferschein“ nutzen,
 von Ordo/Versandarbeitsplatz ausgelöst.
 
+**Sendungen (abgestimmt 2026-12-03, KONZEPT E25/E27):** Vertrag `sw6-vectura/docs/contract/sendungen.md` (schema 1,
+main 08b0247), noch nicht gebaut. Ordo übergibt Versandmeldungen der Lieferanten mit
+`ShipmentService::registerExternal` (externalId `ordo:<supplierReplyId>[:<n>]`, quantity optional, trackingCodes
+auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (6 Schlüssel `ld_vectura.shipment.*`,
+mit eventId, actor, externalId): shipped/delivered setzen den Positionsstatus, die übrigen nur den Stand, exception
+legt eine Aufgabe an. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
+Statuseintrag). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
+
 ## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)
 
 | Was | Nutzung in Ordo |
