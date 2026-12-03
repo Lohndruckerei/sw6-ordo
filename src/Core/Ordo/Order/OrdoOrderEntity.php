@@ -17,6 +17,9 @@ class OrdoOrderEntity extends Entity
     protected string $orderId;
     protected string $orderVersionId;
     protected ?string $note = null;
+    protected ?\DateTimeInterface $completedAt = null;
+    protected bool $archiveKeep = false;
+    protected ?string $archiveKeepReason = null;
     protected ?OrderEntity $order = null;
     protected ?OrdoPositionCollection $positions = null;
     protected ?OrdoEventCollection $events = null;
@@ -28,6 +31,12 @@ class OrdoOrderEntity extends Entity
     public function setOrderVersionId(string $orderVersionId): void { $this->orderVersionId = $orderVersionId; }
     public function getNote(): ?string { return $this->note; }
     public function setNote(?string $note): void { $this->note = $note; }
+    public function getCompletedAt(): ?\DateTimeInterface { return $this->completedAt; }
+    public function setCompletedAt(?\DateTimeInterface $completedAt): void { $this->completedAt = $completedAt; }
+    public function isArchiveKeep(): bool { return $this->archiveKeep; }
+    public function setArchiveKeep(bool $archiveKeep): void { $this->archiveKeep = $archiveKeep; }
+    public function getArchiveKeepReason(): ?string { return $this->archiveKeepReason; }
+    public function setArchiveKeepReason(?string $archiveKeepReason): void { $this->archiveKeepReason = $archiveKeepReason; }
     public function getOrder(): ?OrderEntity { return $this->order; }
     public function setOrder(?OrderEntity $order): void { $this->order = $order; }
     public function getPositions(): ?OrdoPositionCollection { return $this->positions; }

@@ -226,6 +226,9 @@ Position, z. B. Auftragsblatt, Korrekturabzug). Proba und Opus liefern ein und l
   Löschen zeigt eine Liste, was beim nächsten Lauf fällig ist; einzelne Aufträge lassen sich davon ausnehmen
   („nicht löschen“, z. B. Stammkunde mit Nachdruck).
 - **Offen (Benutzer):** Ablageort bei der Einrichtung.
+- **Umgesetzt (Kern, 2026-12-03):** Abschluss des Auftrags = alle Positionen versendet, geliefert oder storniert
+  (`ld_ordo_order.completed_at`, wird bei Wiederöffnen geleert); Vorgabe „unbegrenzt“ und Löschlauf aus, bis der Benutzer
+  Dauer und Löschlauf einstellt. Ablage vorerst im privaten Shopware-Dateisystem, austauschbar (INTEGRATION „Ordo Archiv“).
 
 ## 9. Datenmodell (Entwurf)
 
@@ -240,7 +243,7 @@ Präfix `ld_ordo_`. Fremde Daten nur per ID ohne Fremdschlüssel (lose Kopplung)
 | `ld_ordo_message` | Kommunikation: Richtung, Kanal, Empfänger, Betreff, Mail-Template, Anhänge |
 | `ld_ordo_rule` | Automatik-Regeln (Zuordnung, Freigabe, Erinnerungen) mit Shopware-Regel-ID |
 | `ld_ordo_message_template` | vordefinierte Texte (Fehlermeldungen, Rückfragen) für den Kundenservice |
-| `ld_ordo_archive_file` | Ordo Archiv (8a): Bestellung, Position (IDs lose), Herkunft (`proba`/`opus`/`ordo`), Art (`artwork`, `job_sheet`, `proof` …), Version, Dateiname, Pfad, sha256, Größe, MIME, eingeliefert von/am, Abrufe |
+| `ld_ordo_archive_file` | Ordo Archiv (8a): Bestellung, Position (IDs lose), Herkunft (`proba`/`opus`/`ordo`), Art (`artwork`, `job_sheet`, `proof` …), Version, Dateiname, Pfad, sha256, Größe, MIME, eingeliefert von/am, Abrufe(Anzahl, zuletzt), gelöscht am und Lösch-Nachweis (Regel, Frist, Lauf) |
 
 ## 10. Fahrplan
 

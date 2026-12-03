@@ -9,6 +9,9 @@ use Lohndruckerei\Ordo\Core\Ordo\Event\OrdoEventDefinition;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionDefinition;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -49,6 +52,10 @@ class OrdoOrderDefinition extends EntityDefinition
             (new FkField('order_id', 'orderId', OrderDefinition::class))->addFlags(new Required()),
             (new ReferenceVersionField(OrderDefinition::class))->addFlags(new Required()),
             new LongTextField('note', 'note'),
+            // Ordo Archiv (8a): Abschluss = Beginn der Aufbewahrungsfrist; „nicht löschen“ je Auftrag
+            new DateTimeField('completed_at', 'completedAt'),
+            new BoolField('archive_keep', 'archiveKeep'),
+            new StringField('archive_keep_reason', 'archiveKeepReason', 500),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

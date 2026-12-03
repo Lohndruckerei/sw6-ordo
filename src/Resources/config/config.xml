@@ -17,6 +17,65 @@
     </card>
 
     <card>
+        <title>Ordo archive (artwork)</title>
+        <title lang="de-DE">Ordo Archiv (Druckdaten)</title>
+
+        <input-field type="int">
+            <name>archiveRetentionMonths</name>
+            <label>Retention period (months)</label>
+            <label lang="de-DE">Aufbewahrungsdauer (Monate)</label>
+            <helpText>Applies to all archived files whose type has no own value below. Counted from the completion of the order (all items shipped, delivered or cancelled). 0 = unlimited. Example: 24 – artwork of an order completed on 15 Jan 2026 is due from 15 Jan 2028.</helpText>
+            <helpText lang="de-DE">Gilt für alle Archivdateien, deren Art unten keinen eigenen Wert hat. Gezählt ab Abschluss des Auftrags (alle Positionen versendet, geliefert oder storniert). 0 = unbegrenzt. Beispiel: 24 – Druckdaten eines am 15.01.2026 abgeschlossenen Auftrags sind ab 15.01.2028 fällig.</helpText>
+            <defaultValue>0</defaultValue>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="int">
+            <name>archiveRetentionArtwork</name>
+            <label>Retention for artwork (months)</label>
+            <label lang="de-DE">Aufbewahrung Druckdaten (Monate)</label>
+            <helpText>Type „artwork“ (released print files from Proba). Empty = like the general period, 0 = unlimited. Example: 36 for reorders after up to three years.</helpText>
+            <helpText lang="de-DE">Art „artwork“ (freigegebene Druckdateien aus Proba). Leer = wie die allgemeine Dauer, 0 = unbegrenzt. Beispiel: 36 für Nachdrucke bis zu drei Jahre später.</helpText>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="int">
+            <name>archiveRetentionJobSheet</name>
+            <label>Retention for job sheets (months)</label>
+            <label lang="de-DE">Aufbewahrung Auftragsblätter (Monate)</label>
+            <helpText>Type „job_sheet“. Empty = like the general period, 0 = unlimited. Example: 72 (6 years like business letters).</helpText>
+            <helpText lang="de-DE">Art „job_sheet“. Leer = wie die allgemeine Dauer, 0 = unbegrenzt. Beispiel: 72 (6 Jahre wie Geschäftsbriefe).</helpText>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="int">
+            <name>archiveRetentionProof</name>
+            <label>Retention for proofs (months)</label>
+            <label lang="de-DE">Aufbewahrung Korrekturabzüge (Monate)</label>
+            <helpText>Type „proof“. Empty = like the general period, 0 = unlimited. Example: 12.</helpText>
+            <helpText lang="de-DE">Art „proof“. Leer = wie die allgemeine Dauer, 0 = unbegrenzt. Beispiel: 12.</helpText>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="textarea">
+            <name>archiveRetentionOther</name>
+            <label>Retention for further types</label>
+            <label lang="de-DE">Aufbewahrung weiterer Arten</label>
+            <helpText>One line per type: technical name = months (0 = unlimited). Example: „photo_proof = 6“. Types without a line use the general period.</helpText>
+            <helpText lang="de-DE">Je Zeile eine Art: technischer Name = Monate (0 = unbegrenzt). Beispiel: „photo_proof = 6“. Arten ohne Zeile nutzen die allgemeine Dauer.</helpText>
+        </input-field>
+
+        <input-field type="bool">
+            <name>archiveDeletionActive</name>
+            <label>Deletion run active</label>
+            <label lang="de-DE">Löschlauf aktiv</label>
+            <helpText>Off (default): nothing is deleted; the order file and „ordo:archive:retention --dry-run“ only show what would be due. On: the daily scheduled task deletes due files. The archive entry stays as proof (who, when, sha256, rule). Orders marked „do not delete“ are skipped.</helpText>
+            <helpText lang="de-DE">Aus (Vorgabe): Es wird nichts gelöscht; Auftragsakte und „ordo:archive:retention --dry-run“ zeigen nur, was fällig wäre. An: Die tägliche geplante Aufgabe löscht fällige Dateien. Der Archiveintrag bleibt als Nachweis (wer, wann, sha256, Regel). Aufträge mit „nicht löschen“ bleiben unberührt.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+    </card>
+
+    <card>
         <title>Administration</title>
         <title lang="de-DE">Administration</title>
 

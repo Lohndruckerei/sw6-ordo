@@ -58,5 +58,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         shipping: { privileges: WORK, dependencies: ['ld_ordo.viewer'] },
         purchase: { privileges: [], dependencies: ['ld_ordo.viewer', 'ld_mensura.purchase'] },
         admin: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        // Ordo Archiv (KONZEPT 8a): Druckdaten lesen und herunterladen, unabhängig vom Auftragsstand
+        archive: { privileges: ['ld_ordo_archive_file:read'], dependencies: ['ld_ordo.viewer'] },
     },
 });

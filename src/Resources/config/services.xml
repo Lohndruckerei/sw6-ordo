@@ -18,6 +18,9 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_supplier_order"/>
         </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Archive\OrdoArchiveFileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_archive_file"/>
+        </service>
 
         <!-- Rückverweise an Shopware-Entities (Bestellung, Position, Status) -->
         <service id="Lohndruckerei\Ordo\Extension\OrderExtension"/>
@@ -102,6 +105,72 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Store\CustomerProgressController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\CustomerProgressLoader"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!--
+            Ordo Archiv (KONZEPT 8a, INTEGRATION „Ordo Archiv (Q21)“). Ablage: eigenes Flysystem-Dateisystem, Vorgabe
+            Unterordner plugins/ld_ordo/archiv im privaten Shopware-Dateisystem (shopware.filesystem.private, meist files/).
+            Austauschbar ohne Code: den Dienst ld_ordo.archive.filesystem in config/packages/*.yaml neu definieren
+            (Beispiel in docs/INTEGRATION.md), z. B. über FilesystemFactory::factory mit type local/sftp/amazon-s3.
+        -->
+        <service id="ld_ordo.archive.filesystem" class="Shopware\Core\Framework\Adapter\Filesystem\PrefixFilesystem">
+            <argument type="service" id="shopware.filesystem.private"/>
+            <argument>plugins/ld_ordo/archiv</argument>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Archive\ArchiveService" public="true">
+            <argument type="service" id="ld_ordo_archive_file.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="ld_ordo.archive.filesystem"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Archive\ArchiveProvider" public="true">
+            <argument type="service" id="ld_ordo_archive_file.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="ld_ordo.archive.filesystem"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Archive\ArchiveRetention" public="true">
+            <argument type="service" id="ld_ordo_archive_file.repository"/>
+            <argument type="service" id="ld_ordo_order.repository"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="ld_ordo.archive.filesystem"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Archive\ArchiveRetentionTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Archive\ArchiveRetentionTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveRetention"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\ArchiveCompletionSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveRetention"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Command\ArchiveRetentionCommand">
+            <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveRetention"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\ArchiveController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveProvider"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Archive\ArchiveRetention"/>
+            <argument type="service" id="ld_ordo_order.repository"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

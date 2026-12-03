@@ -28,11 +28,19 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | `POST /order/{ordoOrderId}/supplier/{supplierId}/{preview\|send}` | `ld_ordo.editor` | `{positionIds?}` | Vorschau bzw. Ergebnis | Akte |
 | `POST /order/{orderId}/ensure` | `ld_ordo_order:create` | – | `{id}` Akte anlegen, falls sie fehlt | Admin |
 | `POST /order/{ordoOrderId}/note` | `ld_ordo_event:create` | `{text}` | 204 | Akte |
+| `GET /order/{ordoOrderId}/archive` | `ld_ordo.archive` | – | `{completedAt, keep, keepReason, deletionActive, files[]}`; `files` wie `ArchiveProvider::forOrder` (`id, name, kind, version, sha256, size, source, createdAt, mimeType, lineItemId, positionLabel, accessCount, deletedAt, deletion`) plus `rule` (Text) und `dueAt` (löschbar ab; `null` = unbegrenzt oder Auftrag offen) (Archiv 8a) | `lo-archive-files` (Akte) |
+| `POST /order/{ordoOrderId}/archive-keep` | `ld_ordo.archive` + `ld_ordo.editor` | `{keep: bool, reason?}` | 204; Protokoll `archive_keep_on`/`_off` | `lo-archive-files` |
+| `GET /archive/{archiveFileId}/download` | `ld_ordo.archive` | – | Datei (Anhang, `Content-Type` = MIME); 410 `LD_ORDO__ARCHIVE_DELETED` nach dem Löschlauf, 404 bei fehlender Datei; jeder Abruf zählt und steht im Protokoll (`archive_read`) | Akte, Proba-/Opus-Akte |
+| `GET /archive/due?limit=` | `ld_ordo.archive` | `limit` 1–1000 (Vorgabe 500) | `{active, rules: {default, kinds}, count, size, files[]}` – fällig beim nächsten Löschlauf (auch wenn er aus ist), je Datei `id, ordoOrderId, orderNumber, positionLabel, name, kind, version, size, completedAt, dueAt, months, rule` | Arbeitsplatz (Übersicht „fällig“, folgt) |
 
 ## 3. Entities (nur lesen)
 - `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
   `assignmentSource`, `holdReason`, `orderLineItem`, `ordoOrder.order.orderCustomer`, `ordoOrderId`.
 - `ld_ordo_order`, `ld_ordo_event` (Protokoll), `state_machine_state` (Namen für `ld_ordo_position.state`).
+  `ld_ordo_order.completedAt` (Abschluss: alle Positionen versendet, geliefert oder storniert; Beginn der
+  Aufbewahrungsfrist), `archiveKeep`/`archiveKeepReason` („nicht löschen“) – ändern nur über `archive-keep`.
+- `ld_ordo_archive_file` (Recht `ld_ordo_archive_file:read` über `ld_ordo.archive`): Archiveinträge, Bestellung und
+  Position lose per `orderId`/`orderLineItemId`. Dateien nur über die Download-Route, nie über Pfade.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
@@ -41,6 +49,7 @@ Stand: 2026-12-01 · **0.1**: beschreibt den Ist-Stand nach Fahrplan-Schritt 6a 
 | `lo-order-file` (Prop `ordo-order-id`, Event `loaded`) | die Akte, auch im Arbeitsplatz eingebettet |
 | `lo-transition-modal` (Props `position`, `transitions`, `action`, `state-names`; Events `close`, `done`) | Statuswechsel mit Grund |
 | `lo-position-state` (Prop `state`) | Status-Chip |
+| `lo-archive-files` (Prop `ordo-order-id`) | Archiv der Akte (in `lo-order-file` mit `ld_ordo.archive`) |
 | `constants.js`: `AREAS` (Bereich → Recht, Icon, Status), `COMPLETE` (Status → „Abschließen“-Aktion), `designState` | Bereiche und Schritte des Arbeitsplatzes; Änderungen daran sind Kern-Sache (Rechte, Status-Maschine) |
 | Rahmen, Guard, Erklärkarte | aus ld-admin-design (`lo-workspace-frame`, `workspace.js`, `lo-info-card`, DESIGN.md 7.12) |
 

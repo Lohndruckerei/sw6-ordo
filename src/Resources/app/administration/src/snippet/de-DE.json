@@ -84,7 +84,12 @@
             "supplier_order_sent": "Lieferantenbestellung {number} an {supplier} gesendet",
             "supplier_order_failed": "Lieferantenbestellung {number} an {supplier} fehlgeschlagen",
             "supplier_order_cancelled": "Storno an {supplier} gesendet ({number})",
-            "supplier_order_cancel_failed": "Storno an {supplier} fehlgeschlagen ({number})"
+            "supplier_order_cancel_failed": "Storno an {supplier} fehlgeschlagen ({number})",
+            "archive_stored": "Archiv: Datei zu „{position}“ eingeliefert ({kind}, Version {version})",
+            "archive_read": "Archiv: Datei zu „{position}“ abgerufen ({kind}, Version {version})",
+            "archive_deleted": "Archiv: {count} Datei(en) nach Aufbewahrungsregel gelöscht",
+            "archive_keep_on": "Archiv: „nicht löschen“ gesetzt",
+            "archive_keep_off": "Archiv: „nicht löschen“ aufgehoben"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -257,7 +262,42 @@
             "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
             "orderInfo": "Bestellung {number} bei {supplier}.",
             "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
-            "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord"
+            "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord",
+            "portalTextWithReason": "Storno-Text mit Grund erzeugen"
+        },
+        "archive": {
+            "title": "Archiv (Druckdaten)",
+            "completedAt": "Auftrag abgeschlossen",
+            "notCompleted": "noch offen – die Aufbewahrungsfrist beginnt mit dem Abschluss",
+            "deletion": "Löschlauf",
+            "deletionOn": "aktiv (täglich)",
+            "deletionOff": "aus – es wird nichts gelöscht",
+            "keep": "Nicht löschen",
+            "keepHelp": "Nimmt alle Archivdateien dieses Auftrags vom Löschlauf aus, egal wie lange die Aufbewahrung eingestellt ist. Beispiel: Stammkunde bestellt jedes Jahr nach.",
+            "keepReason": "Grund für „nicht löschen“",
+            "keepReasonHelp": "Wird beim Umschalten mit ins Protokoll geschrieben. Beispiel: „Jährlicher Nachdruck Kalender“.",
+            "keepReasonPlaceholder": "z. B. Jährlicher Nachdruck Kalender",
+            "keepOn": "„Nicht löschen“ gesetzt.",
+            "keepOff": "„Nicht löschen“ aufgehoben.",
+            "emptyTitle": "Noch keine Dateien im Archiv",
+            "emptyText": "Hier erscheinen die freigegebenen Druckdaten und Auftragsblätter, sobald Proba oder Opus sie einliefern.",
+            "columnFile": "Datei",
+            "columnSize": "Größe",
+            "columnStored": "Eingeliefert",
+            "columnRetention": "Aufbewahrung",
+            "version": "Version {version}",
+            "dueAt": "löschbar ab {date}",
+            "noDue": "kein Löschtermin",
+            "deletedAt": "gelöscht am {date}",
+            "download": "Herunterladen",
+            "downloadHelp": "Lädt die archivierte Datei herunter; der Abruf steht im Protokoll.",
+            "downloadError": "Die Datei konnte nicht heruntergeladen werden.",
+            "error": "Das Archiv konnte nicht geladen werden.",
+            "kinds": {
+                "artwork": "Druckdaten",
+                "job_sheet": "Auftragsblatt",
+                "proof": "Korrekturabzug"
+            }
         }
     },
     "global": {
@@ -280,7 +320,8 @@
                 "production": "Produktion (Warteschlange)",
                 "shipping": "Versand (Warteschlange)",
                 "purchase": "EK und Marge (setzt Mensura-Recht EK voraus)",
-                "admin": "Workflow-Einstellungen (folgt)"
+                "admin": "Workflow-Einstellungen (folgt)",
+                "archive": "Archiv: Druckdaten lesen und herunterladen"
             }
         }
     },
@@ -289,7 +330,10 @@
             "ordo": "Ordo (Auftragsworkflow)",
             "position": "Position",
             "target_changed": "Ziel der Position geändert (Zuteilung oder Umleitung)",
-            "targetChanged": "Ziel der Position geändert (Zuteilung oder Umleitung)"
+            "targetChanged": "Ziel der Position geändert (Zuteilung oder Umleitung)",
+            "archive": "Archiv",
+            "stored": "Datei ins Archiv eingeliefert",
+            "deleted": "Archivdatei nach Aufbewahrungsregel gelöscht"
         }
     }
 }

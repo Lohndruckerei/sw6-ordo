@@ -84,7 +84,12 @@
             "supplier_order_sent": "Supplier order {number} sent to {supplier}",
             "supplier_order_failed": "Supplier order {number} to {supplier} failed",
             "supplier_order_cancelled": "Cancellation sent to {supplier} ({number})",
-            "supplier_order_cancel_failed": "Cancellation to {supplier} failed ({number})"
+            "supplier_order_cancel_failed": "Cancellation to {supplier} failed ({number})",
+            "archive_stored": "Archive: file for “{position}” stored ({kind}, version {version})",
+            "archive_read": "Archive: file for “{position}” retrieved ({kind}, version {version})",
+            "archive_deleted": "Archive: {count} file(s) deleted according to the retention rule",
+            "archive_keep_on": "Archive: “do not delete” set",
+            "archive_keep_off": "Archive: “do not delete” removed"
         },
         "transition": {
             "forward": "Forward",
@@ -257,7 +262,42 @@
             "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
             "orderInfo": "Order {number} at {supplier}.",
             "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
-            "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord"
+            "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord",
+            "portalTextWithReason": "Create cancellation text with reason"
+        },
+        "archive": {
+            "title": "Archive (artwork)",
+            "completedAt": "Order completed",
+            "notCompleted": "still open – the retention period starts with completion",
+            "deletion": "Deletion run",
+            "deletionOn": "active (daily)",
+            "deletionOff": "off – nothing is deleted",
+            "keep": "Do not delete",
+            "keepHelp": "Excludes all archive files of this order from the deletion run, regardless of the retention setting. Example: regular customer reorders every year.",
+            "keepReason": "Reason for “do not delete”",
+            "keepReasonHelp": "Written to the log when switching. Example: “Annual reprint of the calendar”.",
+            "keepReasonPlaceholder": "e.g. Annual reprint of the calendar",
+            "keepOn": "“Do not delete” set.",
+            "keepOff": "“Do not delete” removed.",
+            "emptyTitle": "No files in the archive yet",
+            "emptyText": "Released artwork and job sheets appear here as soon as Proba or Opus store them.",
+            "columnFile": "File",
+            "columnSize": "Size",
+            "columnStored": "Stored",
+            "columnRetention": "Retention",
+            "version": "Version {version}",
+            "dueAt": "deletable from {date}",
+            "noDue": "no deletion date",
+            "deletedAt": "deleted on {date}",
+            "download": "Download",
+            "downloadHelp": "Downloads the archived file; the access is logged.",
+            "downloadError": "The file could not be downloaded.",
+            "error": "The archive could not be loaded.",
+            "kinds": {
+                "artwork": "Artwork",
+                "job_sheet": "Job sheet",
+                "proof": "Proof"
+            }
         }
     },
     "global": {
@@ -280,7 +320,8 @@
                 "production": "Production (queue)",
                 "shipping": "Shipping (queue)",
                 "purchase": "Purchase price and margin (requires Mensura purchase right)",
-                "admin": "Workflow settings (coming)"
+                "admin": "Workflow settings (coming)",
+                "archive": "Archive: read and download artwork"
             }
         }
     },
@@ -289,7 +330,10 @@
             "ordo": "Ordo (order workflow)",
             "position": "Position",
             "target_changed": "Position target changed (assignment or redirect)",
-            "targetChanged": "Position target changed (assignment or redirect)"
+            "targetChanged": "Position target changed (assignment or redirect)",
+            "archive": "Archive",
+            "stored": "File stored in the archive",
+            "deleted": "Archive file deleted by retention rule"
         }
     }
 }
