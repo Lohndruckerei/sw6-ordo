@@ -13,7 +13,8 @@
       "blocking": true,
       "action": { "type": "approve", "url": null },
       "tracking": [],
-      "changedAt": "2026-11-28T10:30:00+00:00"
+      "changedAt": "2026-11-28T10:30:00+00:00",
+      "customerStage": { "technicalName": "prepress_approval", "area": "prepress", "name": "Druckfreigabe", "text": "Bitte geben Sie den Korrekturabzug frei.", "since": "2026-11-28T10:30:00+00:00" }
     },
     {
       "lineItemId": "1a000000000000000000000000000005",
@@ -24,7 +25,8 @@
       "blocking": true,
       "action": { "type": "pay", "url": null },
       "tracking": [],
-      "changedAt": "2026-11-28T09:00:00+00:00"
+      "changedAt": "2026-11-28T09:00:00+00:00",
+      "customerStage": { "technicalName": "order_received", "area": "order", "name": "Eingang Ihrer Bestellung", "text": "Wir haben Ihre Bestellung erhalten.", "since": "2026-11-28T09:00:00+00:00" }
     },
     {
       "lineItemId": "1a000000000000000000000000000006",
@@ -35,7 +37,8 @@
       "blocking": false,
       "action": { "type": "none", "url": null },
       "tracking": [],
-      "changedAt": "2026-11-28T09:00:00+00:00"
+      "changedAt": "2026-11-28T09:00:00+00:00",
+      "customerStage": null
     }
   ]
 }

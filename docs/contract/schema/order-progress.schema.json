@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "order-progress.schema.json",
   "title": "Auftragsstand einer Bestellung für das Kundenkonto (KONZEPT E9)",
-  "description": "Kundenstufe je Position mit der nötigen Aktion. Enthält nie interne Daten (Lieferant, Ziel intern/extern, Sperrgrund, EK/Marge, Mitarbeiter). Ordo Store-API 0.1.",
+  "description": "Kundenstufe je Position mit der nötigen Aktion. Enthält nie interne Daten (Lieferant, Ziel intern/extern, Sperrgrund, EK/Marge, Mitarbeiter). Ordo Store-API 0.2 (0.1 + customerStage).",
   "type": "object",
   "additionalProperties": false,
   "required": ["orderId", "orderNumber", "tracked", "actionRequired", "positions"],
@@ -45,7 +45,7 @@
     "position": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["lineItemId", "label", "quantity", "stage", "reason", "blocking", "action", "tracking", "changedAt"],
+      "required": ["lineItemId", "label", "quantity", "stage", "reason", "blocking", "action", "tracking", "changedAt", "customerStage"],
       "properties": {
         "lineItemId": { "$ref": "#/$defs/id" },
         "label": { "type": "string", "description": "Bezeichnung der Bestellposition (order_line_item.label)" },
@@ -75,7 +75,27 @@
             }
           }
         },
-        "changedAt": { "type": "string", "format": "date-time", "description": "Zeitpunkt des letzten Statuswechsels der Position" }
+        "changedAt": { "type": "string", "format": "date-time", "description": "Zeitpunkt des letzten Statuswechsels der Position" },
+        "customerStage": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/customerStage" }],
+          "description": "0.2: letzter kundensichtbarer Stand aus dem Ordo-Statuskatalog (KONZEPT E25), null solange keiner gesetzt ist. Interne Stände erscheinen nie."
+        }
+      }
+    },
+    "customerStage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["technicalName", "area", "name", "text", "since"],
+      "properties": {
+        "technicalName": { "type": "string", "pattern": "^[a-z0-9_.-]{1,64}$", "description": "Schlüssel des Stands; frei gepflegt, das Frontend wertet ihn nicht als feste Liste aus" },
+        "area": {
+          "type": "string",
+          "enum": ["order", "prepress", "production", "shipping", "done"],
+          "description": "Bereich für die Stand-Leiste: Bestellung, Druckvorstufe, Produktion, Versand, Abschluss"
+        },
+        "name": { "type": "string", "description": "Name des Stands in der Sprache des Kontexts" },
+        "text": { "type": ["string", "null"], "description": "Kundentext in der Sprache des Kontexts, null wenn keiner gepflegt ist" },
+        "since": { "type": "string", "format": "date-time", "description": "seit wann der Stand gilt (ATOM, UTC)" }
       }
     },
     "action": {
