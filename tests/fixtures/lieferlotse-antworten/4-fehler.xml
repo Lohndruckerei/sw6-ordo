@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fehler/Ablehnung: legt die Aufgabe „Lieferantenbestellung fehlgeschlagen“ an; danach 1-bestaetigung.xml erledigt sie. -->
+<SupplierMessage type="error">
+    <OrderNumber>NUMMER</OrderNumber>
+    <Error><Code>MAT-404</Code><Text>Material Aluverbund 3 mm derzeit nicht lieferbar</Text></Error>
+</SupplierMessage>

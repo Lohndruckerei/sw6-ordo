@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Auftragsbestätigung. NUMMER durch die Nummer der Lieferantenbestellung ersetzen (Akte → Lieferantenbestellungen, z. B. 10006-D-100). -->
+<SupplierMessage type="confirmation">
+    <OrderNumber>NUMMER</OrderNumber>
+    <Reference>AB-2026-4711</Reference>
+    <Date>2026-12-03</Date>
+    <DeliveryDate>2026-12-10</DeliveryDate>
+    <Note>Danke für Ihren Auftrag.</Note>
+</SupplierMessage>

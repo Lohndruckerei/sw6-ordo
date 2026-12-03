@@ -31,8 +31,8 @@ class SupplierOrderManager
 {
     public const CONFIG_AUTO_SEND = 'LdOrdo.config.autoSendSupplierOrders';
 
-    /** = OrdoSupplierOrderDefinition::STATUS_SENT (hier als Wert, damit die reinen Regeln ohne Shopware testbar sind). */
-    private const ORDER_SENT = 'sent';
+    /** = OrdoSupplierOrderDefinition::ACTIVE (gesendet bzw. bestätigt; als Wert, damit die reinen Regeln ohne Shopware testbar sind). */
+    private const ORDER_ACTIVE = ['sent', 'confirmed'];
 
     /** Storno-Wege nach LieferLotse `previewCancel` (cancelChannel): Ordo sendet nur bei `send`. */
     public const CANCEL_SEND = 'send';
@@ -72,6 +72,7 @@ class SupplierOrderManager
         private readonly ?SupplierOrderBuilder $builder = null,
         private readonly ?SupplierOrderService $sender = null,
         private readonly ?TaskService $tasks = null,
+        private readonly ?SupplierReplyService $replies = null,
     ) {
     }
 
@@ -135,6 +136,7 @@ class SupplierOrderManager
         }
 
         $orders = [];
+        $replies = $this->replies?->forSupplierOrders(array_values(($file->getSupplierOrders() ?? new OrdoSupplierOrderCollection())->getIds())) ?? [];
         foreach ($file->getSupplierOrders() ?? [] as $order) {
             $orders[] = [
                 'id' => $order->getId(),
@@ -150,6 +152,10 @@ class SupplierOrderManager
                 'cancelledPositions' => \count($order->getCancelledLineItemIds()),
                 'cancellations' => $order->getCancellations(),
                 'sentAt' => $order->getSentAt()?->format(\DATE_ATOM),
+                'confirmedAt' => $order->getConfirmedAt()?->format(\DATE_ATOM),
+                'confirmedDeliveryDate' => $order->getConfirmedDeliveryDate()?->format('Y-m-d'),
+                'supplierReference' => $order->getSupplierReference(),
+                'replies' => $replies[$order->getId()] ?? [],
                 'createdAt' => $order->getCreatedAt()?->format(\DATE_ATOM),
                 'userName' => $order->getUserName(),
                 'payload' => $order->getPayload(),
@@ -365,7 +371,7 @@ class SupplierOrderManager
     public static function isCancelable(?string $state, ?string $supplierOrderStatus, string $lineItemId, array $cancelledLineItemIds): bool
     {
         return $state === PositionState::SUPPLIER_ORDERED
-            && $supplierOrderStatus === self::ORDER_SENT
+            && \in_array($supplierOrderStatus, self::ORDER_ACTIVE, true)
             && !\in_array(strtolower($lineItemId), array_map('strtolower', $cancelledLineItemIds), true);
     }
 
@@ -653,7 +659,7 @@ class SupplierOrderManager
 
         // Folgebestellungen beim selben Lieferanten bekommen einen Zähler: 10006-COMDATEK-2
         $sent = ($file->getSupplierOrders() ?? new OrdoSupplierOrderCollection())->filter(
-            static fn ($o): bool => $o->getSupplierId() === $supplierId && $o->getStatus() === SupplierOrderDefinition::STATUS_SENT
+            static fn ($o): bool => $o->getSupplierId() === $supplierId && \in_array($o->getStatus(), SupplierOrderDefinition::ACTIVE, true)
         )->count();
         if ($sent > 0) {
             $supplierOrder->setNumber($supplierOrder->getNumber() . '-' . ($sent + 1));

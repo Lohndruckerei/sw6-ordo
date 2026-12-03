@@ -79,11 +79,20 @@ export default {
                         <div class="lo-muted">{{ order.supplierName }} · {{ $tc('ld-ordo.supplierOrders.positions', order.positions, { count: order.positions }) }}<template v-if="order.partial"> · {{ $tc('ld-ordo.supplierOrders.partial') }}</template><template v-if="order.cancelledPositions && order.status !== 'cancelled'"> · {{ $tc('ld-ordo.supplierOrders.cancelledPositions', order.cancelledPositions, { count: order.cancelledPositions }) }}</template></div>
                     </td>
                     <td>
-                        <lo-status :state="order.status === 'sent' ? 'ok' : 'err'" :label="$tc('ld-ordo.supplierOrders.status.' + order.status)" />
+                        <lo-status :state="['sent', 'confirmed'].includes(order.status) ? 'ok' : 'err'" :label="$tc('ld-ordo.supplierOrders.status.' + order.status)" />
                         <div class="lo-muted">{{ order.resultMessage }}</div>
+                        <div v-if="order.supplierReference" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.reference', 0, { reference: order.supplierReference }) }}</div>
+                        <div v-for="(reply, index) in (order.replies || []).filter((r) => r.type !== 'confirmation')" :key="index" class="lo-muted">
+                            {{ reply.type === 'shipment'
+                                ? $tc('ld-ordo.supplierOrders.tracking', 0, { text: [reply.carrier, (reply.trackingCodes || []).join(', ')].filter(Boolean).join(': ') || '–' })
+                                : $tc('ld-ordo.supplierOrders.rejected', 0, { text: reply.errorText || reply.errorCode || '–' }) }}
+                        </div>
                     </td>
                     <td>{{ order.interfaceName || '–' }}</td>
-                    <td>{{ formatDate(order.deliveryDate) }}</td>
+                    <td>
+                        {{ formatDate(order.deliveryDate) }}
+                        <div v-if="order.confirmedDeliveryDate" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.confirmedDelivery', 0, { date: formatDate(order.confirmedDeliveryDate) }) }}</div>
+                    </td>
                     <td>{{ formatDateTime(order.sentAt || order.createdAt) }}<div class="lo-muted">{{ order.userName || $tc('ld-ordo.detail.automatic') }}</div></td>
                 </tr>
             </tbody>

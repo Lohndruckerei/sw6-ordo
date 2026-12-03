@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Teillieferung: nur Position 1 der Lieferantenbestellung, volle Menge (MENGE = bestellte Menge, kleiner = Teilmenge). -->
+<SupplierMessage type="shipment">
+    <OrderNumber>NUMMER</OrderNumber>
+    <Date>2026-12-04</Date>
+    <Carrier>DHL</Carrier>
+    <TrackingCodes>
+        <TrackingCode>00340434161234567890</TrackingCode>
+    </TrackingCodes>
+    <Items>
+        <Item><Position>1</Position><Quantity>MENGE</Quantity></Item>
+    </Items>
+</SupplierMessage>

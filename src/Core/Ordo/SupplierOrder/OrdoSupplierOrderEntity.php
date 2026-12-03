@@ -31,6 +31,9 @@ class OrdoSupplierOrderEntity extends Entity
     /** @var list<array<string, mixed>>|null */
     protected ?array $cancellations = null;
     protected ?\DateTimeInterface $sentAt = null;
+    protected ?\DateTimeInterface $confirmedAt = null;
+    protected ?\DateTimeInterface $confirmedDeliveryDate = null;
+    protected ?string $supplierReference = null;
     protected ?string $userName = null;
     protected ?OrdoOrderEntity $ordoOrder = null;
     protected ?OrdoPositionCollection $positions = null;
@@ -61,6 +64,9 @@ class OrdoSupplierOrderEntity extends Entity
         ) ?: [[]])));
     }
     public function getSentAt(): ?\DateTimeInterface { return $this->sentAt; }
+    public function getConfirmedAt(): ?\DateTimeInterface { return $this->confirmedAt; }
+    public function getConfirmedDeliveryDate(): ?\DateTimeInterface { return $this->confirmedDeliveryDate; }
+    public function getSupplierReference(): ?string { return $this->supplierReference; }
     public function getUserName(): ?string { return $this->userName; }
     public function getOrdoOrder(): ?OrdoOrderEntity { return $this->ordoOrder; }
     public function getPositions(): ?OrdoPositionCollection { return $this->positions; }

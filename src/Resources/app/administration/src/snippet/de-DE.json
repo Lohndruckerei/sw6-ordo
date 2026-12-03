@@ -85,6 +85,9 @@
             "supplier_order_failed": "Lieferantenbestellung {number} an {supplier} fehlgeschlagen",
             "supplier_order_cancelled": "Storno an {supplier} gesendet ({number})",
             "supplier_order_cancel_failed": "Storno an {supplier} fehlgeschlagen ({number})",
+            "supplier_order_confirmed": "{supplier} hat {number} bestätigt{details}",
+            "supplier_order_shipped": "{supplier} meldet Versand zu {number}{details}",
+            "supplier_order_rejected": "{supplier} meldet Fehler zu {number}{details}",
             "archive_stored": "Archiv: Datei zu „{position}“ eingeliefert ({kind}, Version {version})",
             "archive_read": "Archiv: Datei zu „{position}“ abgerufen ({kind}, Version {version})",
             "archive_deleted": "Archiv: {count} Datei(en) nach Aufbewahrungsregel gelöscht",
@@ -215,11 +218,16 @@
             "status": {
                 "sent": "Gesendet",
                 "failed": "Fehlgeschlagen",
-                "cancelled": "Storniert"
+                "cancelled": "Storniert",
+                "confirmed": "Bestätigt"
             },
             "internalTitle": "Intern, geht an Opus",
             "internalHint": "Diese Positionen fertigt die interne Produktion; sie kommen in keine Lieferantenbestellung.",
-            "cancelledPositions": "{count} Position storniert | {count} Positionen storniert"
+            "cancelledPositions": "{count} Position storniert | {count} Positionen storniert",
+            "confirmedDelivery": "bestätigt: {date}",
+            "reference": "Referenz des Lieferanten: {reference}",
+            "tracking": "Versand: {text}",
+            "rejected": "Fehler: {text}"
         },
         "states": {
             "new": "Neu",
@@ -275,6 +283,15 @@
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten"
             }
+        },
+        "eventDetails": {
+                "deliveryDate": "Liefertermin {date}",
+                "reference": "Referenz {reference}",
+                "shipped": "{count} Position versendet | {count} Positionen versendet",
+                "partial": "{count} Teilmenge, Position bleibt offen | {count} Teilmengen, Positionen bleiben offen",
+                "skipped": "{count} Position nicht geschaltet (Status) | {count} Positionen nicht geschaltet (Status)",
+                "alreadyShipped": "{count} Position war schon versendet | {count} Positionen waren schon versendet",
+                "fallback": "zugeordnet über letzte Bestellung des Lieferanten – bitte prüfen"
         },
         "archive": {
             "title": "Archiv (Druckdaten)",
