@@ -49,7 +49,10 @@ Mensura-Store/Admin-API bzw. einen noch zu vereinbarenden Service (bei Mensura a
 von Ordo/Versandarbeitsplatz ausgelöst.
 
 **Sendungen (abgestimmt 2026-12-03, KONZEPT E25/E27):** Vertrag `sw6-vectura/docs/contract/sendungen.md` (schema 1,
-main 08b0247), noch nicht gebaut. Ordo übergibt Versandmeldungen der Lieferanten mit
+main 08b0247; umgesetzt in Vectura 0.5.0, main 0c49279). **Umgesetzt in Ordo (kern/vectura-sendungen, 2026-12-03):**
+`SupplierReplyService::handOver` nach Ordos eigener Übernahme (Status, Sendungsnummern), Dienst lose per
+`on-invalid="null"`; Warnungen → Protokoll `vectura_shipment_warnings`, `ShipmentException` → `vectura_shipment_failed` und
+Aufgabe `shipment_handover_failed` (Kundenservice); Ergebnis als `replies[].handover` (Admin-API 0.6). Ordo übergibt Versandmeldungen der Lieferanten mit
 `ShipmentService::registerExternal` (externalId `ordo:<supplierReplyId>[:<n>]`, quantity optional, trackingCodes
 auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (`ld_vectura.shipment.*`,
 mit eventId, actor, externalId). Vectura schema 1 hat nur noch `shipped` und `cancelled` (Vectura main 3be7516;
@@ -57,8 +60,8 @@ bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht
 „Versendet“ aus, mit Sendungsnummern. „Verpackung“ (intern) kommt von der Opus-Station Verpacken
 (`opus.step.started` [`packing_started`], Vorschlag). Für `packed`, `in_transit`, `delivered`, `exception` und `cancelled`
 gibt es keine Auslöser (Entscheidung Vectura f1, 2026-12-03: der genaue Zustellstatus fließt nicht ein); die Namen
-bleiben bekannt, damit der Betrieb sie selbst anlegen kann. Die Aufgabe bei `exception` kommt später. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe (kein zweiter
-Statuseintrag). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
+bleiben bekannt, damit der Betrieb sie selbst anlegen kann. Die Aufgabe bei `exception` kommt später. Ereignisse mit `externalId` `ordo:…` stammen aus der eigenen Übergabe: `StageEvents::read` wertet sie nicht aus (kein
+zweiter Statuseintrag, kein zweiter Stand; `shipmentId`/`trackingUrls` kommen aus der Antwort von `registerExternal`). Nachziehen: `ShipmentStatusProvider::forOrder`. Nur wenn `container->has(...)`.
 
 ## Proba (Schritt 6a: Druckdaten-Hälfte des Freigabe-Tors)
 

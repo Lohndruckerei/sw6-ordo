@@ -99,7 +99,9 @@
             "stage_changed_manual": "{position}: stage “{stage}” set{reason}",
             "stage_changed_automatic": "{position}: stage “{stage}” (automatic){reason}",
             "partnerportal_commission_changed": "Partner portal: commission changed",
-            "partnerportal_reference_changed": "Partner portal: order reference changed"
+            "partnerportal_reference_changed": "Partner portal: order reference changed",
+            "vectura_shipment_failed": "Shipment for {number} not handed over to Vectura",
+            "vectura_shipment_warnings": "Notes from Vectura for {number}"
         },
         "transition": {
             "forward": "Forward",
@@ -285,7 +287,8 @@
                 "artwork_missing": "Contact customer about missing artwork",
                 "approval_missing": "Contact customer about print approval",
                 "target_open": "Set target (no supplier found)",
-                "supplier_order_failed": "Supplier order failed – resend or redirect"
+                "supplier_order_failed": "Supplier order failed – resend or redirect",
+                "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually"
             }
         },
         "eventDetails": {

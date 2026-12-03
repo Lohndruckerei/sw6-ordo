@@ -76,6 +76,8 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="logger"/>
+            <!-- Vectura optional (Vertrag sendungen.md schema 1): ohne Vectura null, Ordo übernimmt wie bisher -->
+            <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentService" on-invalid="null"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierReplySubscriber">
