@@ -11,6 +11,7 @@ use Lohndruckerei\LieferLotse\Service\Resolver\SupplierResolver;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -18,7 +19,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Zuteilung je Position (KONZEPT E18, Reihenfolge E20): 1. Lieferant aus dem Mensura-Schnappschuss, 2. Standard-Lieferant
+ * Zuteilung je Position (KONZEPT E18, Reihenfolge E20): 0. Testposition (Kunden-Mail auf TEST_DOMAINS) → „INTERN“,
+ * 1. Lieferant aus dem Mensura-Schnappschuss, 2. Standard-Lieferant
  * des Materials im LieferLotse (MaterialSupplierProvider), 3. LieferLotse-Kandidat mit höchster Priorität
  * (SupplierResolver); sonst bleibt das Ziel offen. Interner Lieferant („INTERN“) → Ziel `internal`.
  * Mensura und LieferLotse sind optional (lose Kopplung): Mensura nur über seine Tabelle, LieferLotse nur, wenn die
@@ -33,6 +35,14 @@ class AssignmentService
     public const SOURCE_MENSURA = 'mensura';
     public const SOURCE_LIEFERLOTSE = 'lieferlotse';
     public const SOURCE_MANUAL = 'manual';
+
+    /**
+     * Testregel (mit Proba abgestimmt, 2026-12-03): Bestellungen, deren Kunden-Mail auf eine dieser Domains endet
+     * (Groß-/Kleinschreibung egal), sind Testbestellungen; ihre Positionen gehen bei der Zuteilung immer an „INTERN“,
+     * vor der Reihenfolge von E20, als `manual` mit Grund „Testposition“.
+     */
+    public const TEST_DOMAINS = ['example.com', 'example.test'];
+    public const TEST_REASON = 'Testposition';
 
     /** Fester Lieferant „INTERN“ im LieferLotse (`LdLieferLotse::INTERNAL_SUPPLIER_ID`); entscheidend ist `internal`. */
     public const INTERNAL_SUPPLIER_ID = 'fb8d3cd2c98a7e4dbdbd07537038621a';
@@ -65,7 +75,10 @@ class AssignmentService
      * sind. Ist der gewählte Lieferant intern („INTERN“), wird das Ziel `internal` mit dessen ID gespeichert.
      * Gibt die Zuteilungen für Protokoll und Ereignis zurück.
      *
-     * @return list<array{positionId: string, lineItemId: string, label: string, target: string, supplierId: string, supplier: ?string, internal: bool, source: string}>
+     * Testbestellung (TEST_DOMAINS): alle Positionen Ziel `internal` mit „INTERN“ (ohne LieferLotse `supplierId` null),
+     * Quelle `manual`, Grund „Testposition“.
+     *
+     * @return list<array{positionId: string, lineItemId: string, label: string, target: string, supplierId: ?string, supplier: ?string, internal: bool, source: string, reason: ?string}>
      */
     public function assignOpen(string $ordoOrderId, Context $context): array
     {
@@ -76,20 +89,23 @@ class AssignmentService
             return [];
         }
 
+        $orderId = $positions->first()?->getOrderLineItem()?->getOrderId();
         $lineItemIds = array_values($positions->map(static fn (OrdoPositionEntity $p): string => $p->getOrderLineItemId()));
-        $standards = $this->standards($lineItemIds, $positions->first()?->getOrderLineItem()?->getOrderId(), $context);
-        $suppliers = $this->suppliers(array_values(array_unique(array_filter(array_column($standards, 'supplierId')))));
+        $test = self::isTestEmail($this->customerEmail($orderId));
+        $standards = $test ? [] : $this->standards($lineItemIds, $orderId, $context);
+        $internalId = $test ? $this->internalSupplierId() : null;
+        $suppliers = $this->suppliers(array_values(array_unique(array_filter([...array_column($standards, 'supplierId'), $internalId]))));
 
         $updates = [];
         $result = [];
         foreach ($positions as $position) {
             $lineItemId = $position->getOrderLineItemId();
-            $choice = $standards[$lineItemId] ?? null;
+            $choice = $test ? ['supplierId' => $internalId, 'source' => self::SOURCE_MANUAL] : ($standards[$lineItemId] ?? null);
             if ($choice === null) {
                 continue; // Ziel bleibt offen
             }
             $supplierId = $choice['supplierId'];
-            $internal = $suppliers[$supplierId]['internal'] ?? false;
+            $internal = $test || ($suppliers[$supplierId]['internal'] ?? false);
             $target = self::targetFor($internal);
             $updates[] = ['id' => $position->getId(), 'target' => $target, 'supplierId' => $supplierId, 'assignmentSource' => $choice['source']];
             $result[] = [
@@ -101,6 +117,7 @@ class AssignmentService
                 'supplier' => $suppliers[$supplierId]['name'] ?? null,
                 'internal' => $internal,
                 'source' => $choice['source'],
+                'reason' => $test ? self::TEST_REASON : null,
             ];
         }
 
@@ -177,7 +194,20 @@ class AssignmentService
         return null;
     }
 
-    public static function targetFor(bool $internal): string
+    /** Testregel als reine Regel: Mail endet auf @example.com bzw. @example.test (Groß-/Kleinschreibung egal). */
+    public static function isTestEmail(?string $email): bool
+    {
+        $email = strtolower(trim((string) $email));
+        foreach (self::TEST_DOMAINS as $domain) {
+            if (str_ends_with($email, '@' . $domain)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+        public static function targetFor(bool $internal): string
     {
         return $internal ? self::TARGET_INTERNAL : self::TARGET_SUPPLIER;
     }
@@ -492,7 +522,21 @@ class AssignmentService
         return $positions;
     }
 
-    private function columnExists(string $table, string $column): bool
+    /** Kunden-Mail der Bestellung (Live-Version, `order_customer.email`). */
+    private function customerEmail(?string $orderId): ?string
+    {
+        if ($orderId === null || !Uuid::isValid($orderId)) {
+            return null;
+        }
+        $email = $this->connection->fetchOne(
+            'SELECT `email` FROM `order_customer` WHERE `order_id` = :id AND `order_version_id` = :live LIMIT 1',
+            ['id' => Uuid::fromHexToBytes($orderId), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+
+        return \is_string($email) ? $email : null;
+    }
+
+        private function columnExists(string $table, string $column): bool
     {
         $key = $table . '.' . $column;
 

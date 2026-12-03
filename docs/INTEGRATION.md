@@ -106,6 +106,13 @@ erscheint.
 Vertrag in Proba freigegeben: sw6-proba `main` 0823824, docs/contract/uebergabe.md **1.0** (Ordo-Teil wie hier
 beschrieben). KONZEPT E20, E21, 8a. Umsetzung in Schritten „Ziel zuerst“ (Z1–Z4, Branch `kern/ziel-umleitung`).
 
+**Testregel (mit Proba abgestimmt, vom Benutzer gewünscht, 2026-12-03, Branch kern/testziel):** Endet die Kunden-Mail
+der Bestellung (`order_customer.email`) auf `@example.com` oder `@example.test` (Groß-/Kleinschreibung egal; keine
+Bestellnummern, keine Tags), ist jede Position eine **Testposition**. Bei der Zuteilung gilt dann vor der Reihenfolge
+von E20 immer: Ziel `internal` mit „INTERN“, `assignment_source = manual`, Grund „Testposition“ – mit Protokoll
+`assigned` und `ordo.position.target_changed` wie gewohnt. `PositionTargetProvider::forLineItem` liefert internal/INTERN,
+Proba übernimmt das unverändert. Umleiten von Hand bleibt möglich (Pflichtgrund wie Z3).
+
 **In Ordo umgesetzt (Z1, 2026-12-02):** Zuteilung in der Reihenfolge von E20 (`AssignmentService::standards()`/`choose()`,
 `MaterialSupplierProvider` per `on-invalid="null"`, `ld_supplier_material` nur gelesen, wenn vorhanden), interner
 Lieferant → `target = internal` mit dessen `supplierId` (bei Ziel intern von Hand: „INTERN“ bzw. erster aktiver
