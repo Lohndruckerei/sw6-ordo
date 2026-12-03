@@ -1,0 +1,17 @@
+# Beispieldateien: Antworten der Lieferanten (LieferLotse 0.19.0)
+
+Zum Testen von `SupplierReplyService` im Shop. `NUMMER` = Nummer der Lieferantenbestellung aus der Akte
+(z. B. `10006-D-100`), `MENGE` = bestellte Menge der Position 1. Einspielen mit der Lieferantennummer `LIEFERANT`:
+
+    docker/sw "bin/console lieferlotse:inbox:import LIEFERANT custom/plugins/LdOrdo/tests/fixtures/lieferlotse-antworten/1-bestaetigung.xml"
+
+| Datei | Erwartung in Ordo |
+|---|---|
+| `1-bestaetigung.xml` | Lieferantenbestellung „Bestätigt“, Liefertermin 10.12.2026, Referenz AB-2026-4711; Protokoll „… hat … bestätigt“ |
+| `2-versand-teil.xml` | nur Position 1 „Versendet“ (mit kleinerer MENGE: bleibt stehen, „Teilmenge“ im Protokoll) |
+| `3-versand-rest.xml` | übrige Positionen „Versendet“, GLS mit zwei Sendungsnummern |
+| `4-fehler.xml` | Aufgabe „Lieferantenbestellung fehlgeschlagen“ mit Fehlertext; erneutes `1-bestaetigung.xml` erledigt sie |
+| `5-unbekannt.xml` | LieferLotse: `unmatched` (keine Bestellung); Ordo: nichts |
+
+Dieselbe Datei zweimal: LieferLotse vermerkt sie als `duplicate` und meldet sie nicht erneut. Für den Ordo-Schutz
+(gleiche `messageId`) `lieferlotse:inbox:process` erneut laufen lassen – Ordo übernimmt nichts doppelt.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bestellnummer gibt es, Lieferantenbestellung bei Ordo nicht (z. B. anderer Lieferant): nur Log, nichts in der Akte. -->
+<SupplierMessage type="confirmation">
+    <OrderNumber>BESTELLNR-XYZ-999</OrderNumber>
+    <Reference>AB-0000</Reference>
+</SupplierMessage>

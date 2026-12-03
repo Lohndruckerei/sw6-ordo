@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Versand ohne Positionen: gilt für alle Positionen der Lieferantenbestellung (schon versendete bleiben). -->
+<SupplierMessage type="shipment">
+    <OrderNumber>NUMMER</OrderNumber>
+    <Carrier>GLS</Carrier>
+    <TrackingCodes>
+        <TrackingCode>ZZ1234567890</TrackingCode>
+        <TrackingCode>ZZ1234567891</TrackingCode>
+    </TrackingCodes>
+</SupplierMessage>
