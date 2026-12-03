@@ -89,7 +89,10 @@
             "archive_read": "Archiv: Datei zu „{position}“ abgerufen ({kind}, Version {version})",
             "archive_deleted": "Archiv: {count} Datei(en) nach Aufbewahrungsregel gelöscht",
             "archive_keep_on": "Archiv: „nicht löschen“ gesetzt",
-            "archive_keep_off": "Archiv: „nicht löschen“ aufgehoben"
+            "archive_keep_off": "Archiv: „nicht löschen“ aufgehoben",
+            "task_created": "Aufgabe angelegt: {type}{position}",
+            "task_done": "Aufgabe erledigt: {type}{position}",
+            "task_snoozed": "Aufgabe zurückgestellt bis {until}: {type}{position}"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -264,6 +267,14 @@
             "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
             "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord",
             "portalTextWithReason": "Storno-Text mit Grund erzeugen"
+        },
+        "tasks": {
+            "types": {
+                "artwork_missing": "Kunden wegen fehlender Druckdaten kontaktieren",
+                "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
+                "target_open": "Ziel festlegen (kein Lieferant gefunden)",
+                "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten"
+            }
         },
         "archive": {
             "title": "Archiv (Druckdaten)",

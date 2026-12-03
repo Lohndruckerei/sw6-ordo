@@ -93,7 +93,10 @@ deshalb immer neu über `ArtworkStatusProvider`. `ordo:order:sync --artwork` ble
 | `proba.artwork.approval_reminders_exhausted` (nach der dritten Erinnerung) | Aufgabe „Kunden wegen Druckfreigabe kontaktieren“; Knopf „Erinnerungen neu starten“ ruft lose `Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService::restart(string $artworkId, ?string $reason, Context $context)` (public; ohne offenen Abzug `WorkflowException` 409 `PROBA__APPROVAL_NOT_OPEN`) |
 | `proba.artwork.approval_expired` (Link abgelaufen, einmalig; Status bleibt `awaiting_approval`) | nur Neulesen und Protokoll |
 
-**Offen in Ordo:** Aufgaben gibt es noch nicht (Arbeitsplatz-Aufgabenliste, KONZEPT 1/6). Bis dahin zeigt **Proba**
+**In Ordo umgesetzt (Kern, 2026-12-03, Branch kern/aufgabenliste):** Aufgaben `artwork_missing` und `approval_missing`
+aus den beiden `…reminders_exhausted`-Ereignissen, automatisch erledigt nach dem Proba-Stand, „Erinnerungen neu starten“ über
+`POST /task/{taskId}/restart-approval-reminders` (docs/contract/admin-api.md 5.1). Die Anzeige im Arbeitsplatz folgt.
+**Offen:** Bis die Arbeitsplatz-Aufgabenliste läuft, zeigt **Proba**
 diese Fälle (auch `reminders_exhausted` bei fehlenden Daten) in Listen und Zählern seines Arbeitsplatzes (Benutzer,
 2026-11-30). Kommt die Ordo-Aufgabenliste, wird mit Proba abgestimmt, dass jeder Fall nur an einer Stelle als Aufgabe
 erscheint.

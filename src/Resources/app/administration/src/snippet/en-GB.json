@@ -89,7 +89,10 @@
             "archive_read": "Archive: file for “{position}” retrieved ({kind}, version {version})",
             "archive_deleted": "Archive: {count} file(s) deleted according to the retention rule",
             "archive_keep_on": "Archive: “do not delete” set",
-            "archive_keep_off": "Archive: “do not delete” removed"
+            "archive_keep_off": "Archive: “do not delete” removed",
+            "task_created": "Task created: {type}{position}",
+            "task_done": "Task done: {type}{position}",
+            "task_snoozed": "Task snoozed until {until}: {type}{position}"
         },
         "transition": {
             "forward": "Forward",
@@ -264,6 +267,14 @@
             "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
             "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord",
             "portalTextWithReason": "Create cancellation text with reason"
+        },
+        "tasks": {
+            "types": {
+                "artwork_missing": "Contact customer about missing artwork",
+                "approval_missing": "Contact customer about print approval",
+                "target_open": "Set target (no supplier found)",
+                "supplier_order_failed": "Supplier order failed – resend or redirect"
+            }
         },
         "archive": {
             "title": "Archive (artwork)",

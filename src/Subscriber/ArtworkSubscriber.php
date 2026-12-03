@@ -25,6 +25,8 @@ class ArtworkSubscriber implements EventSubscriberInterface
         'proba.artwork.status_changed', 'proba.artwork.uploaded', 'proba.artwork.quick_checked', 'proba.artwork.checked', 'proba.artwork.rejected',
         'proba.artwork.question', 'proba.artwork.approval_requested', 'proba.artwork.awaiting', 'proba.artwork.received',
         'proba.artwork.approved', 'proba.artwork.released', 'proba.artwork.superseded',
+        // Aufgabenliste (E7): Akte notfalls anlegen, bevor TaskSubscriber die Aufgabe anlegt
+        'proba.artwork.reminders_exhausted', 'proba.artwork.approval_reminders_exhausted',
     ];
 
     public function __construct(

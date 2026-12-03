@@ -71,6 +71,7 @@ class SupplierOrderManager
         private readonly SystemConfigService $systemConfig,
         private readonly ?SupplierOrderBuilder $builder = null,
         private readonly ?SupplierOrderService $sender = null,
+        private readonly ?TaskService $tasks = null,
     ) {
     }
 
@@ -230,6 +231,20 @@ class SupplierOrderManager
             'partial' => $partial,
         ], $context);
 
+        // Aufgabenliste (5.1): Fehlschlag → Aufgabe je Auftrag + Lieferant, späteres Senden erledigt sie
+        $supplierId = strtolower($supplierOrder->getSupplier()->getId());
+        if ($result->success) {
+            $this->tasks?->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $ordoOrderId, null,
+                \sprintf('Lieferantenbestellung %s gesendet', $supplierOrder->getNumber()), $supplierId);
+        } else {
+            $this->tasks?->raise(TaskRules::SUPPLIER_ORDER_FAILED, $ordoOrderId, null, 'ordo', $id, [
+                'supplierId' => $supplierId,
+                'supplier' => $supplierOrder->getSupplier()->getName(),
+                'number' => $supplierOrder->getNumber(),
+                'message' => mb_substr((string) $result->message, 0, 1000),
+            ], $supplierId, $result->message);
+        }
+
         if ($result->success) {
             $reason = \sprintf('Lieferantenbestellung %s gesendet', $supplierOrder->getNumber());
             foreach ($positions as $position) {
@@ -264,6 +279,12 @@ class SupplierOrderManager
                     $this->send($position->getOrdoOrderId(), $group['supplierId'], null, $context);
                 } catch (\DomainException $e) {
                     $this->orderFileService->log($position->getOrdoOrderId(), 'supplier_order_failed', $e->getMessage(), ['automatic' => true], $context);
+                    $this->tasks?->raise(TaskRules::SUPPLIER_ORDER_FAILED, $position->getOrdoOrderId(), null, 'ordo', null, [
+                        'supplierId' => strtolower($group['supplierId']),
+                        'supplier' => $group['supplierName'] ?? null,
+                        'message' => mb_substr($e->getMessage(), 0, 1000),
+                        'automatic' => true,
+                    ], strtolower($group['supplierId']), $e->getMessage());
                 }
             }
         }

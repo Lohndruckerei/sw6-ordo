@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderCollection;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
+use Lohndruckerei\Ordo\Event\PositionsAssignedEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
@@ -123,12 +124,15 @@ class OrderFileService
     }
 
     /**
-     * Automatische Zuteilung offener Positionen (E18/E20) mit Protokoll und Ereignis `ordo.position.target_changed`.
+     * Automatische Zuteilung offener Positionen (E18/E20) mit Protokoll und Ereignis `ordo.position.target_changed`;
+     * danach immer PositionsAssignedEvent (Aufgabe „Ziel offen“).
      */
     public function assign(string $ordoOrderId, Context $context): void
     {
         $assigned = $this->assignmentService->assignOpen($ordoOrderId, $context);
         if ($assigned === []) {
+            $this->dispatcher->dispatch(new PositionsAssignedEvent($ordoOrderId, $context));
+
             return;
         }
         $orderId = $this->orderIdOf($ordoOrderId, $context);
@@ -145,6 +149,7 @@ class OrderFileService
                     $row['internal'], $row['source'], self::REASON_AUTOMATIC, $context);
             }
         }
+        $this->dispatcher->dispatch(new PositionsAssignedEvent($ordoOrderId, $context));
     }
 
     /**
