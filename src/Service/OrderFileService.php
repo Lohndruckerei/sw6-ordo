@@ -133,7 +133,7 @@ class OrderFileService
         }
         $orderId = $this->orderIdOf($ordoOrderId, $context);
         foreach ($assigned as $row) {
-            $this->log($ordoOrderId, 'assigned', null, [
+            $this->log($ordoOrderId, 'assigned', $row['reason'] ?? null, [
                 'target' => $row['target'],
                 'supplierId' => $row['supplierId'],
                 'supplier' => $row['supplier'],
@@ -142,7 +142,7 @@ class OrderFileService
             ], $context, $row['positionId']);
             if ($orderId !== null) {
                 $this->dispatchTargetChanged($row['lineItemId'], $orderId, null, null, $row['target'], $row['supplierId'],
-                    $row['internal'], $row['source'], self::REASON_AUTOMATIC, $context);
+                    $row['internal'], $row['source'], $row['reason'] ?? self::REASON_AUTOMATIC, $context);
             }
         }
     }
