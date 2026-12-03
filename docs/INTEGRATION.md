@@ -326,6 +326,7 @@ Klassen von Proba, Opus oder Vectura. Fehlt ein Plugin, entfallen dessen Stände
 | Proba | `proba.artwork.status_changed` | `getArtwork()['status']` | `getArtwork()['lineItemId']` |
 | Opus (0.6) | `opus.job.*`, `opus.step.*` | `statusKey`; bei `step.blocked`/`unblocked` `blockReasonCode`, bei `job.cancelled` `cancelReasonCode` | `getValues()['opus']['lineItemId']` |
 | Vectura (schema 1) | `ld_vectura.shipment.*` und `ShipmentStatusEvent` (`getKey()`) | `reasonCode` | `getPayload()['lineItems'][].orderLineItemId` |
+| Ordo | `ordo.order.completed` (kein Ereignis: `ArchiveCompletionSubscriber` nach `ArchiveRetention::updateCompletion`, wenn alle Positionen `PositionState::FINISHED` sind; Priorität -300, also nach dem Stand aus dem Statuswechsel) | – | alle Positionen des Auftrags, stornierte ohne Stand |
 | Partnerportal | `ld_partnerportal.reorder.placed` („Nachbestellung“) | – | `getPayload()['lineItemIds']`, leer = ganze Bestellung |
 | Ordo | `ordo.position.state_changed` (eigener Statuswechsel) | neuer Status | die Position |
 

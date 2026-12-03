@@ -13,6 +13,8 @@ final class StageEvents
 {
     /** Ordos eigener technischer Statuswechsel (PositionStateChangedEvent), `matchKey` = neuer Status. */
     public const ORDO_STATE_CHANGED = 'ordo.position.state_changed';
+    /** Ordo intern: alle Positionen des Auftrags fertig (PositionState::FINISHED); kein eigenes Ereignis, StageService::completeOrder. */
+    public const ORDO_ORDER_COMPLETED = 'ordo.order.completed';
 
     /** Vectura: PHP-Ereignis mit `getKey()` und `getPayload()` (sendungen.md, schema 1). */
     public const VECTURA_EVENT_CLASS = 'Lohndruckerei\Vectura\Event\ShipmentStatusEvent';
@@ -57,7 +59,7 @@ final class StageEvents
     ];
 
     /** Alle Namen, die ein Auslöser im Katalog tragen kann und auf die Ordo hört. */
-    public const NAMES = [...self::SHOPWARE, ...self::PROBA, ...self::OPUS, ...self::VECTURA, ...self::PARTNERPORTAL, self::ORDO_STATE_CHANGED];
+    public const NAMES = [...self::SHOPWARE, ...self::PROBA, ...self::OPUS, ...self::VECTURA, ...self::PARTNERPORTAL, self::ORDO_STATE_CHANGED, self::ORDO_ORDER_COMPLETED];
 
     private const HEX = '/^[0-9a-f]{32}$/';
 

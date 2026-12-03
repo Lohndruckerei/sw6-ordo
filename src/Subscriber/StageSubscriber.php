@@ -28,7 +28,7 @@ class StageSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         // nach den übrigen Listenern (Akte anlegen, ArtworkSync, Aufgaben), damit Positionen und Status schon stehen
-        $events = array_fill_keys(array_diff(StageEvents::NAMES, [StageEvents::SHOPWARE_ORDER_PLACED, StageEvents::ORDO_STATE_CHANGED]), ['onEvent', -200]);
+        $events = array_fill_keys(array_diff(StageEvents::NAMES, [StageEvents::SHOPWARE_ORDER_PLACED, StageEvents::ORDO_STATE_CHANGED, StageEvents::ORDO_ORDER_COMPLETED]), ['onEvent', -200]);
         $events[StageEvents::VECTURA_EVENT_CLASS] = ['onEvent', -200];
         // Shopware sendet die Bestellung unter dem Klassennamen, Ordo seinen Statuswechsel ebenso
         $events[CheckoutOrderPlacedEvent::class] = ['onOrderPlaced', -200];

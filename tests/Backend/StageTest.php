@@ -605,6 +605,39 @@ class StageTest extends TestCase
         static::assertTrue(str_contains($flow, 'PositionStageChangedEvent::class'), 'Flow Builder kennt ordo.position.stage_changed');
     }
 
+    /** Abschluss: alle Positionen in PositionState::FINISHED → „Abgeschlossen“ über `ordo.order.completed`. */
+    public function testOrderCompletedTrigger(): void
+    {
+        static::assertTrue(StageEvents::isKnown(StageEvents::ORDO_ORDER_COMPLETED));
+        static::assertSame('ordo.order.completed', StageEvents::ORDO_ORDER_COMPLETED);
+        static::assertTrue(\in_array(['ordo.order.completed', null, 'done'], StageCatalog::TRIGGERS, true));
+        static::assertTrue(\in_array(['ordo.position.state_changed', PositionState::DELIVERED, 'done'], StageCatalog::TRIGGERS, true), 'delivered bleibt');
+        static::assertSame([PositionState::SHIPPED, PositionState::DELIVERED, PositionState::CANCELLED], PositionState::FINISHED);
+
+        $root = \dirname(__DIR__, 2);
+        if (interface_exists(\Symfony\Component\EventDispatcher\EventSubscriberInterface::class)) {
+            static::assertSame(false, isset(\Lohndruckerei\Ordo\Subscriber\StageSubscriber::getSubscribedEvents()[StageEvents::ORDO_ORDER_COMPLETED]), 'kein Ereignis, nur Auslöser');
+            $sub = \Lohndruckerei\Ordo\Subscriber\ArchiveCompletionSubscriber::getSubscribedEvents();
+            static::assertSame(['onStateChanged', -300], $sub[\Lohndruckerei\Ordo\Event\PositionStateChangedEvent::class], 'nach dem Stand aus dem Statuswechsel (-200)');
+        } else {
+            static::assertTrue(str_contains((string) file_get_contents($root . '/src/Subscriber/ArchiveCompletionSubscriber.php'), "['onStateChanged', -300]"), 'nach dem Stand aus dem Statuswechsel (-200)');
+            static::assertTrue(str_contains((string) file_get_contents($root . '/src/Subscriber/StageSubscriber.php'), 'StageEvents::ORDO_ORDER_COMPLETED]'), 'kein Ereignis, nur Auslöser');
+        }
+        $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
+        static::assertSame(1, preg_match('#ArchiveCompletionSubscriber">\s*<argument[^>]*ArchiveRetention"/>\s*<argument[^>]*logger"/>\s*<argument[^>]*StageService"/>#', $services), 'StageService verdrahtet');
+        $migration = (string) file_get_contents($root . '/src/Migration/Migration1795000800StageOrderCompleted.php');
+        static::assertTrue(str_contains($migration, 'return 1795000800;') && str_contains($migration, "technical_name = 'done'"));
+
+        // Regeln: stornierte Positionen bekommen nichts, abgeschlossene bleiben, Versand → Abgeschlossen geht
+        $done = ['stageId' => 'done', 'area' => StageCatalog::AREA_DONE];
+        $position = ['stageId' => 'shipped', 'area' => StageCatalog::AREA_SHIPPING, 'setAt' => null, 'state' => PositionState::SHIPPED, 'seenEventIds' => []];
+        static::assertSame(null, StageRules::automaticSkip($position, $done, null, null));
+        static::assertSame(StageRules::SKIP_CANCELLED, StageRules::automaticSkip(['stageId' => null, 'area' => null, 'state' => PositionState::CANCELLED] + $position, $done, null, null));
+        static::assertSame(StageRules::SKIP_SAME, StageRules::automaticSkip(['stageId' => 'done', 'area' => StageCatalog::AREA_DONE] + $position, $done, null, null));
+        static::assertSame(true, \Lohndruckerei\Ordo\Archive\ArchiveRetention::isComplete(3, 3));
+        static::assertSame(false, \Lohndruckerei\Ordo\Archive\ArchiveRetention::isComplete(3, 2), 'Teilversand');
+    }
+
     public function testStageChangedEventWithShopware(): void
     {
         if (!interface_exists(\Shopware\Core\Framework\Event\FlowEventAware::class)) {

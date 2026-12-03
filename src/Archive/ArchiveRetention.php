@@ -270,11 +270,12 @@ class ArchiveRetention
     /**
      * Abschluss der Akte nachführen (nach jedem Statuswechsel): alle Positionen versendet, geliefert oder storniert →
      * `completedAt` (bleibt beim ersten Abschluss stehen), sonst leer (wieder offen → Frist beginnt später neu).
+     * Gibt zurück, ob der Auftrag jetzt abgeschlossen ist.
      */
-    public function updateCompletion(string $ordoOrderId): void
+    public function updateCompletion(string $ordoOrderId): bool
     {
         if (!Uuid::isValid($ordoOrderId)) {
-            return;
+            return false;
         }
         $row = $this->connection->fetchAssociative(
             'SELECT COUNT(*) AS `total`, SUM(s.`technical_name` IN (:finished)) AS `finished`
@@ -290,6 +291,8 @@ class ArchiveRetention
                 : 'UPDATE `ld_ordo_order` SET `completed_at` = NULL WHERE `id` = :id',
             ['id' => Uuid::fromHexToBytes($ordoOrderId)],
         );
+
+        return $complete;
     }
 
     public static function isComplete(int $total, int $finished): bool
