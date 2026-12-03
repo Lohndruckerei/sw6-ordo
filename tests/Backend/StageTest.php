@@ -263,6 +263,51 @@ class StageTest extends TestCase
         static::assertSame([self::LINE], $finished['lineItemIds']);
     }
 
+    /**
+     * Alle Ereignisse aus Opus `docs/contract/fixtures/events/v06` (Kopie in tests/fixtures/opus-0.6), wie sie
+     * `getValues()['opus']` liefert.
+     */
+    public function testRealOpusEvents(): void
+    {
+        $files = glob(\dirname(__DIR__) . '/fixtures/opus-0.6/*.json') ?: [];
+        static::assertSame(10, \count($files), 'Opus-Beispielfälle 0.6');
+        $names = [];
+        foreach ($files as $file) {
+            $values = json_decode((string) file_get_contents($file), true);
+            $name = $values['name'];
+            $names[$name] = true;
+            static::assertTrue(StageEvents::isKnown($name), 'Ordo hört auf ' . $name);
+            $read = StageEvents::read($name, self::opus($values));
+            static::assertSame($name, $read['eventName'], basename($file));
+            static::assertSame([$values['lineItemId']], $read['lineItemIds'], basename($file));
+            static::assertSame($values['occurredAt'], $read['meta']['occurredAt'], basename($file));
+            static::assertSame($values['actor']['type'], $read['meta']['actor']['type'], basename($file));
+            $expected = match (true) {
+                \in_array($name, ['opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported'], true) => $values['blockReasonCode'],
+                $name === 'opus.job.cancelled' => $values['cancelReasonCode'],
+                default => $values['statusKey'],
+            };
+            static::assertSame($expected, $read['matchKey'], basename($file));
+        }
+        static::assertArrayHasKey('opus.step.problem_reported', $names);
+
+        $problem = StageEvents::read('opus.step.problem_reported', self::opus(json_decode((string) file_get_contents(\dirname(__DIR__) . '/fixtures/opus-0.6/step-problem-reported-data-error.json'), true)));
+        static::assertSame('data_error', $problem['matchKey']);
+        static::assertSame('Datenfehler: Schnittkontur fehlt', $problem['meta']['reason']);
+
+        // kommt direkt nach opus.step.blocked mit denselben Werten: ohne eigenen Auslöser kein zweiter Wechsel
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'lamination_started');
+        $sim->event('opus.step.blocked', 'data_error');
+        $sim->event('opus.step.problem_reported', 'data_error');
+        static::assertSame(['production_laminating', 'prepress_error'], $sim->log);
+        $sim->event('opus.step.blocked', 'exchange');
+        static::assertSame('prepress_error', $sim->now()[0], 'Datentausch: Stand kommt von Proba, nicht von Opus');
+        foreach (StageCatalog::TRIGGERS as [$event]) {
+            static::assertSame(false, $event === 'opus.step.problem_reported', 'kein Auslöser für problem_reported');
+        }
+    }
+
     public function testVecturaEventFromContract(): void
     {
         // PHP-Ereignis ShipmentStatusEvent (getKey/getPayload), Ordo hört auf den Klassennamen als String

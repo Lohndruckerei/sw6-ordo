@@ -91,7 +91,8 @@ final class StageCatalog
     /**
      * Vorbelegte Auslöser: [eventName, matchKey|null, technicalName des Stands].
      * Bewusst ohne `opus.job.started` und `ordo.position.state_changed` [in_production]: beide kommen nach
-     * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen.
+     * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen. Ohne `opus.step.blocked` [exchange]:
+     * den Stand beim Datentausch setzt Proba (`exchange_requested`), nicht Opus (Opus-Vertrag 0.6 c).
      *
      * @var list<array{0: string, 1: ?string, 2: string}>
      */
@@ -110,7 +111,6 @@ final class StageCatalog
         ['proba.artwork.status_changed', 'exchange_requested', 'prepress_clarification'],
         ['proba.artwork.status_changed', 'released', 'production'],
         ['opus.step.blocked', 'data_error', 'prepress_error'],
-        ['opus.step.blocked', 'exchange', 'prepress_clarification'],
 
         ['opus.step.started', null, 'production'],
         ['opus.step.started', 'rip_started', 'production_rip'],

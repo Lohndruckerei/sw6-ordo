@@ -39,7 +39,7 @@ final class StageEvents
     public const OPUS = [
         'opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled',
         'opus.step.ready', 'opus.step.started', 'opus.step.finished', 'opus.step.skipped',
-        'opus.step.blocked', 'opus.step.unblocked',
+        'opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported',
     ];
 
     public const VECTURA = [
@@ -151,7 +151,7 @@ final class StageEvents
     {
         return StageRules::key(match (true) {
             str_starts_with($eventName, 'proba.artwork.') => $data['status'] ?? null,
-            $eventName === 'opus.step.blocked', $eventName === 'opus.step.unblocked' => $data['blockReasonCode'] ?? null,
+            \in_array($eventName, ['opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported'], true) => $data['blockReasonCode'] ?? null,
             $eventName === 'opus.job.cancelled' => $data['cancelReasonCode'] ?? null,
             str_starts_with($eventName, 'opus.') => $data['statusKey'] ?? null,
             str_starts_with($eventName, 'ld_vectura.shipment.') => $data['reasonCode'] ?? null,
