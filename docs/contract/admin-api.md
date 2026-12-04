@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-03 · **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-04 · **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -64,6 +64,18 @@ Stand: 2026-12-03 · **0.6**: Versandmeldungen der Lieferanten an Vectura (`hand
   und `customerStageId`/`customerStageSetAt`/`customerStageSource` (letzter kundensichtbarer Stand; `…Source` =
   Ereignisname oder `manual`), Assoziationen `stage` und `customerStage`;
   ändern nur über `POST /position/{positionId}/stage` bzw. die Automatik.
+- **Nachbestellung** (ab 0.7, Proba Q49; nur lesen, schreibt nur der Kern): `ld_ordo_position.reorder` (JSON oder `null`)
+  `{sourceOrderId, sourceOrderNumber, sourceLineItemId, artworkReused, sameTarget, changed[], fileName, artworkId, versionId,
+  versionNumber, portalEventId, source, markedAt}` – `artworkReused: true` aus `proba.artwork.reused` (Druckdaten übernommen,
+  `sameTarget`/`changed[]` wie Proba, z. B. `materialId`), `false` aus `ld_partnerportal.reorder.placed` ohne Übernahme
+  (Quelle aus `data.mapping` {neu: alt} bzw. `data.sourceOrderId`; `sourceOrderNumber` dann oft `null`); `source` =
+  Ereignisname, `markedAt` ISO 8601. Dieselbe `artworkId` + `versionId` noch einmal ändert nichts, eine neue Version ersetzt
+  das Kennzeichen; `reorder.placed` setzt nur, wenn noch keins da ist (nie von übernommen zurück auf nicht übernommen).
+  Das Kennzeichen bleibt bei Stand- und Statuswechseln stehen. `ld_ordo_order.isReorder` (bool) = mindestens eine Position
+  mit Kennzeichen, für den Filter „Nachbestellung“ der Auftragsliste (`equals isReorder true`); in der Positionsliste
+  `not(equals reorder null)`. Protokoll `reorder_marked` an der Position (Automatik): `message` lesbar, z. B.
+  „Nachbestellung aus Bestellung 10057 – Druckdaten übernommen (schild.pdf), geändert: materialId“, `payload` = Kennzeichen
+  + `updated` (bool). Anzeige als Chip „Nachbestellung“: Arbeitsplatz, später.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
