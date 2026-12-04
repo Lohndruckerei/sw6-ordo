@@ -334,6 +334,18 @@
                 "job_sheet": "Auftragsblatt",
                 "proof": "Korrekturabzug"
             }
+        },
+        "stages": {
+            "opusStepStarted": {
+                "rip_started": "Rastern/Vorstufe",
+                "print_started": "Im Druck",
+                "lamination_started": "Laminieren",
+                "cutting_started": "Zuschnitt",
+                "weeding_started": "Wird entgittert",
+                "application_tape_started": "Übertragungspapier wird aufgebracht",
+                "sorting_started": "Wird sortiert",
+                "packing_started": "Verpackung"
+            }
         }
     },
     "global": {

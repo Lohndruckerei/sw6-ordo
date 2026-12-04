@@ -373,6 +373,14 @@ Nur ins Protokoll (kein Stand): `ld_partnerportal.commission.changed`, `ld_partn
   `positions[].customerStage` (nur kundensichtbare Stände).
 - **Abstimmung mit Opus:** Die vorbelegten Stationsschlüssel `rip_started`, `print_started`, `lamination_started`,
   `cutting_started` und `shipping_ready` sind Vorschläge; sie müssen zu `statusOnStart`/`statusOnFinish` der Stationen passen.
+- **Opus-Stände nach dem Zuschnitt (kern/opus-staende, 2026-12-04):** Opus meldet bei `opus.step.started` zusätzlich
+  `weeding_started` („Wird entgittert“), `application_tape_started` („Übertragungspapier wird aufgebracht“) und
+  `sorting_started` („Wird sortiert“). Vorbelegt als `production_weeding`, `production_application_tape`, `production_sorting`
+  im Bereich Produktion nach „Zuschnitt“, **nur intern** (Entscheidung des Benutzers: der Kunde sieht weiter „Zuschnitt“
+  bis „Übergabe an Versand“). Bestehende Kataloge per Migration 1795001000: legt nur fehlende Stände und Auslöser an,
+  ändert und verschiebt nichts, was der Betrieb angelegt hat (eigener Stand gleichen Namens oder eigener Auslöser für den
+  Schlüssel bleibt), in einen leeren Katalog schreibt sie nichts. Snippets `ld-ordo.stages.opusStepStarted.<Schlüssel>`
+  (de/en) benennen die Opus-Schlüssel für die Pflege-Seite.
 
 ## Belegte Namen
 
