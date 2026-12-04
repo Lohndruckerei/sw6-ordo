@@ -343,9 +343,9 @@ Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status 
 `opus.step.rerouted` (`getValues()['opus']`, Schritt = Ausgangsschritt, `eventId` Pflicht, dazu `reroute` {fromStepId,
 toStepId, toStationId, toStationName, reasonCode, reason, toDataCheck, versionId, newStepIds, skippedStepIds, …}). Opus
 bricht den Job dabei nicht ab und legt keinen neuen an. Ordo hört nach dem Namen
-(`StageEvents::OPUS_REROUTED`, in `StageEvents::NAMES`, ohne Opus-Klassen) und schreibt je Position nur einen
+(`StageEvents::OPUS_REROUTED`, in `StageEvents::NAMES`, ohne Opus-Klassen; `isKnown` false, kein Auslöser) und schreibt je Position nur einen
 Protokolleintrag `opus_rerouted` „Umgeleitet von <stationName> nach <toStationName>: <reason>“ (Akteur aus `actor`, wenn
-ein Benutzer umgeleitet hat, sonst Automatik); Payload `eventId`, `jobId`, `jobNumber`, `stepId` (= `fromStepId`), `toStepId`, `versionId`, Stationen,
+ein Benutzer umgeleitet hat, sonst Automatik); Payload `eventId`, `jobId`, `jobNumber`, `stepId`, `fromStepId`, `toStepId`, `versionId`, Stationen,
 `reasonCode`, `reason`, `toDataCheck`, `fromStatusKey`/`toStatusKey`, `newStepIds`, `skippedStepIds`, `actor`, `occurredAt`.
 **Kein Stand** aus dem Umleiten: der Stand kommt weiter aus `opus.step.started` an der Zielstation (auch rückwärts), bei
 `toDataCheck` von Proba (`proba.artwork.status_changed`). Der technische Positionsstatus bleibt „In Produktion“ (KONZEPT
