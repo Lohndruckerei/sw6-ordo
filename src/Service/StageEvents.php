@@ -165,6 +165,8 @@ final class StageEvents
      * `opus.step.rerouted` lesen (Opus 0.8): Protokoll je Position, kein Stand. Ohne Bestellposition null (ein Job ist
      * immer eine Position; ohne `lineItemId` würde es die ganze Bestellung treffen).
      *
+     * Opus main 61a321a: `eventId` Pflicht (32 Hex klein), `reroute.fromStepId`, `reroute.versionId`; der Job bleibt bestehen.
+     *
      * @return array{lineItemIds: list<string>, message: string, payload: array<string, mixed>}|null
      */
     public static function readRerouted(string $eventName, object $event): ?array
@@ -195,7 +197,8 @@ final class StageEvents
                 'actor' => $meta['actor'],
                 'jobId' => self::id($data['jobId'] ?? null),
                 'jobNumber' => $text($data['jobNumber'] ?? null, 64),
-                'stepId' => self::id($data['stepId'] ?? null),
+                // Ausgangsschritt: `reroute.fromStepId` (Opus main 61a321a), sonst `stepId` des Ereignisses
+                'stepId' => self::id($reroute['fromStepId'] ?? null) ?? self::id($data['stepId'] ?? null),
                 'stationId' => self::id($data['stationId'] ?? null),
                 'stationName' => $from,
                 'toStepId' => self::id($reroute['toStepId'] ?? null),
@@ -206,6 +209,8 @@ final class StageEvents
                 'toDataCheck' => ($reroute['toDataCheck'] ?? false) === true,
                 'fromStatusKey' => StageRules::key($reroute['fromStatusKey'] ?? null),
                 'toStatusKey' => StageRules::key($reroute['toStatusKey'] ?? null),
+                // Proba-Version bei „zurück zur Prüfung“, sonst null
+                'versionId' => self::id($reroute['versionId'] ?? null),
                 'newStepIds' => $ids($reroute['newStepIds'] ?? null),
                 'skippedStepIds' => $ids($reroute['skippedStepIds'] ?? null),
             ],
