@@ -346,6 +346,13 @@
                 "sorting_started": "Sorting",
                 "packing_started": "Packing"
             }
+        },
+        "vecturaWarnings": {
+            "quantity_exceeded": "Excess quantity: {reported} instead of {ordered}",
+            "tracking_code_invalid": "Tracking number {trackingCode} invalid, skipped",
+            "carrier_unknown": "Carrier for {trackingCode} not recognised",
+            "duplicate_tracking": "Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email.",
+            "duplicate_tracking_added": "Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email. {count} line item added. | Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email. {count} line items added."
         }
     },
     "global": {

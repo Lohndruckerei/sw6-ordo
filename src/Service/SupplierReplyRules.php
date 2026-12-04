@@ -390,10 +390,31 @@ final class SupplierReplyRules
                 'quantity_exceeded' => \sprintf('Mehrmenge: %s statt %s', $warning['reported'] ?? '?', $warning['ordered'] ?? '?'),
                 'tracking_code_invalid' => \sprintf('Sendungsnummer %s ungültig, übersprungen', $warning['trackingCode'] ?? '?'),
                 'carrier_unknown' => \sprintf('Versanddienst zu %s nicht erkannt', $warning['trackingCode'] ?? '?'),
+                'duplicate_tracking' => self::duplicateText($warning),
                 default => (string) ($warning['code'] ?? 'Hinweis'),
             };
         }
 
         return implode('; ', $texts);
+    }
+
+    /**
+     * Vectura sendungen.md 5.3 (Fall 2): alle Nummern stecken schon in einer Sendung der Bestellung; Vectura legt keine
+     * neue Sendung an und schickt keine Mail (`created` = false), trägt aber fehlende Positionen bzw. Mengen nach.
+     *
+     * @param array<mixed> $warning {code, shipmentId, externalId, trackingCodes[], addedLineItems[{orderLineItemId, quantity}]}
+     */
+    private static function duplicateText(array $warning): string
+    {
+        $codes = array_values(array_filter(\is_array($warning['trackingCodes'] ?? null) ? $warning['trackingCodes'] : [], 'is_string'));
+        $text = 'Wiederholte Versandmeldung: Sendung schon vorhanden'
+            . ($codes === [] ? '' : \sprintf(' (%s %s)', \count($codes) === 1 ? 'Sendungsnummer' : 'Sendungsnummern', implode(', ', $codes)))
+            . ', keine neue Sendung und keine Mail.';
+        $added = \count(array_filter(\is_array($warning['addedLineItems'] ?? null) ? $warning['addedLineItems'] : [], 'is_array'));
+        if ($added > 0) {
+            $text .= \sprintf(' %d %s ergänzt.', $added, $added === 1 ? 'Position' : 'Positionen');
+        }
+
+        return $text;
     }
 }
