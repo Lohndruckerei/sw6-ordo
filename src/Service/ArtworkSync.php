@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 /**
  * Gleicht den Ordo-Positionsstatus mit dem Druckdaten-Stand aus Proba ab (Freigabe-Tor, Schritt 6a).
@@ -18,6 +19,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * freigegeben wird dann von Hand. Jeder Wechsel läuft über OrderFileService (Protokoll als „Automatik“, Grund mit
  * Proba-Status) und löst PositionStateChangedEvent aus – bei „Freigegeben“ also auch das automatische Senden an den
  * Lieferanten, wenn eingeschaltet (E16).
+ *
+ * Zahlung: Status und Zahlart der letzten `order_transaction`. Bei Zahlarten ohne Zahlungseingang am Tor (E29,
+ * Einstellung `gateDeferredPaymentMethods`) reicht eine Zahlung, die nicht gescheitert, storniert oder erstattet ist.
  */
 class ArtworkSync
 {
@@ -25,6 +29,7 @@ class ArtworkSync
         private readonly Connection $connection,
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
+        private readonly SystemConfigService $systemConfig,
         private readonly ?ArtworkStatusProvider $artworkStatusProvider = null,
     ) {
     }
@@ -57,12 +62,14 @@ class ArtworkSync
         }
 
         $artwork = $this->artworkStatusProvider->forOrder($orderId, $context);
-        $payment = $this->paymentState($orderId);
+        $payment = $this->payment($orderId);
+        $deferred = $payment !== null && ArtworkGate::deferredMethod($this->deferredConfig(), $payment['methodId'], $payment['technicalName']);
+        $paymentState = $payment['state'] ?? null;
         $changed = 0;
 
         foreach ($positions as $position) {
             $artworkStatus = $artwork[$position['lineItemId']]['status'] ?? null;
-            $target = ArtworkGate::target($position['state'], $artworkStatus, $payment);
+            $target = ArtworkGate::target($position['state'], $artworkStatus, $paymentState, $deferred);
             if ($target === null) {
                 continue;
             }
@@ -72,7 +79,7 @@ class ArtworkSync
                 $this->orderFileService->transition(
                     $position['id'],
                     ArtworkGate::ACTIONS[$target],
-                    $this->reason($artworkStatus, $payment, $target, $trigger),
+                    $this->reason($artworkStatus, $paymentState, $target, $trigger, ArtworkGate::deferredReason($paymentState, $deferred, $payment['name'] ?? null)),
                     Context::createDefaultContext()
                 );
                 ++$changed;
@@ -110,23 +117,59 @@ class ArtworkSync
         ], $rows);
     }
 
-    /** Status der letzten Zahlung der Bestellung (Shopware `order_transaction.state`). */
-    private function paymentState(string $orderId): ?string
+    /**
+     * Letzte Zahlung der Bestellung (Shopware `order_transaction`): Status, Zahlart-ID, technischer Name und Name der
+     * Zahlart (Systemsprache), oder null ohne Zahlung.
+     *
+     * @return array{state: string, methodId: ?string, technicalName: ?string, name: ?string}|null
+     */
+    private function payment(string $orderId): ?array
     {
-        $state = $this->connection->fetchOne(
-            'SELECT s.technical_name FROM order_transaction t
+        $row = $this->connection->fetchAssociative(
+            'SELECT s.technical_name AS state, LOWER(HEX(t.payment_method_id)) AS methodId, pm.technical_name AS technicalName,
+                    pmt.name AS name
+             FROM order_transaction t
              JOIN state_machine_state s ON s.id = t.state_id
+             LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
+             LEFT JOIN payment_method_translation pmt ON pmt.payment_method_id = t.payment_method_id AND pmt.language_id = :language
              WHERE t.order_id = :orderId AND t.version_id = :version
              ORDER BY t.created_at DESC LIMIT 1',
-            ['orderId' => Uuid::fromHexToBytes($orderId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+            [
+                'orderId' => Uuid::fromHexToBytes($orderId),
+                'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+            ]
         );
+        if ($row === false) {
+            return null;
+        }
 
-        return $state === false ? null : (string) $state;
+        return [
+            'state' => (string) $row['state'],
+            'methodId' => $row['methodId'] !== null ? (string) $row['methodId'] : null,
+            'technicalName' => $row['technicalName'] !== null ? (string) $row['technicalName'] : null,
+            'name' => $row['name'] !== null ? (string) $row['name'] : null,
+        ];
     }
 
-    private function reason(?string $artworkStatus, ?string $payment, string $target, string $trigger): string
+    /**
+     * Einstellung „Tor ohne Zahlungseingang“ (Zahlart-IDs); null, solange sie nie gespeichert wurde (dann Vorgabe).
+     *
+     * @return list<string>|null
+     */
+    private function deferredConfig(): ?array
+    {
+        $value = $this->systemConfig->get(ArtworkGate::CONFIG_DEFERRED);
+
+        return \is_array($value) ? array_values(array_map('strval', $value)) : null;
+    }
+
+    private function reason(?string $artworkStatus, ?string $payment, string $target, string $trigger, ?string $deferredReason = null): string
     {
         $text = \sprintf('Proba: Druckdaten „%s“ (%s)', (string) $artworkStatus, $trigger);
+        if ($target === PositionState::RELEASED && $deferredReason !== null) {
+            return $text . '; ' . $deferredReason . ' – Freigabe-Tor offen';
+        }
         if ($target === PositionState::RELEASED) {
             return $text . \sprintf('; Zahlung „%s“ – Freigabe-Tor offen', (string) $payment);
         }
