@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-04 · **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-04 · **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -239,9 +239,10 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 | `state_enter.order_transaction.state.<status>` (Shopware, `paid`, `authorized`, `paid_partially`, `refunded`, `cancelled`, `failed`) | – | alle Positionen der Bestellung | – |
 | `state_enter.order_delivery.state.<status>` (Shopware, `shipped`, `shipped_partially`, `returned`, `cancelled`) | – | alle Positionen der Bestellung | – |
 | `proba.artwork.status_changed` | Proba-Status (`getArtwork()['status']`) | `lineItemId` | – |
-| `opus.job.created`, `opus.job.started`, `opus.job.finished`, `opus.step.ready`, `opus.step.started`, `opus.step.finished`, `opus.step.skipped` | `statusKey` (Opus 0.6) | `lineItemId` | `occurredAt` |
-| `opus.step.blocked`, `opus.step.unblocked`, `opus.step.problem_reported` | `blockReasonCode` | `lineItemId` | `occurredAt` |
-| `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `occurredAt` |
+| `opus.job.created`, `opus.job.started`, `opus.job.finished`, `opus.step.ready`, `opus.step.started`, `opus.step.finished`, `opus.step.skipped` | `statusKey` (Opus 0.6) | `lineItemId` | `eventId` (ab Opus 0.8, wenn vorhanden), `occurredAt` |
+| `opus.step.blocked`, `opus.step.unblocked`, `opus.step.problem_reported` | `blockReasonCode` | `lineItemId` | `eventId` (ab Opus 0.8, wenn vorhanden), `occurredAt` |
+| `opus.job.cancelled` | `cancelReasonCode` | `lineItemId` | `eventId` (ab Opus 0.8, wenn vorhanden), `occurredAt` |
+| `opus.step.rerouted` (ab 1.0, Opus 0.8) | – (**kein Stand**, nur Protokoll, siehe unten) | `lineItemId` | `eventId` (wenn vorhanden), `occurredAt` |
 | `ld_vectura.shipment.<key>` (Vectura schema 1 sendet nur `shipped` und `cancelled`, Vectura main 3be7516; bei `cancelled` sind `reasonCode`, `reason` und `customerActionRequired` Pflicht. `packed`, `in_transit`, `delivered`, `exception` hört Ordo weiter, damit der Betrieb sie anlegen kann, wenn Vectura sie später sendet; ab 0.6 werden Ereignisse mit `externalId` `ordo:…` (eigene Übergabe) **nicht** ausgewertet: Status und Stand hat Ordo bei der Versandmeldung schon gesetzt, Teilmengen bewusst nicht) | `reasonCode` | `lineItems[].orderLineItemId` | `eventId`, `occurredAt`; `trackingCodes` (Sendungsnummern, siehe Stand) |
 | `ordo.position.state_changed` (Ordo selbst, nach jedem technischen Statuswechsel, siehe unten) | neuer technischer Status (`to`) | die Position | – |
 | `ordo.order.completed` (Ordo selbst, ab 0.5; kein eigenes Ereignis, nur Auslöser: nach einem Statuswechsel, wenn **alle** Positionen des Auftrags `shipped`, `delivered` oder `cancelled` sind, dieselbe Prüfung wie `completedAt` im Archiv) | – | alle Positionen des Auftrags (stornierte bekommen keinen Stand, Regel 6) | –; `reason` „Alle Positionen versendet, geliefert oder storniert“ |
@@ -249,6 +250,8 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 
 Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo darauf hört (Liste in
 `StageEvents::NAMES`; der Arbeitsplatz zeigt bei anderen Namen „Ordo hört (noch) nicht auf dieses Ereignis“).
+`opus.step.rerouted` hört Ordo (Protokoll), es setzt aber nie einen Stand: `StageEvents::isKnown` ist dafür false, die
+Pflegeseite zeigt einen Auslöser darauf wie bei anderen Namen als „Ordo hört (noch) nicht auf dieses Ereignis“.
 
 **Regeln der Automatik** (`StageService::apply`), je Position:
 1. Kein passender aktiver Auslöser → nichts.
@@ -257,8 +260,9 @@ Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo d
 4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung). `stageSetAt` ist
    die Ereigniszeit (`occurredAt`, in UTC) der Meldung, die den Stand gesetzt hat; nur ohne `occurredAt` (Proba,
    Shopware, von Hand) die Verarbeitungszeit. Verglichen wird auf die Millisekunde in UTC, nur **strikt kleiner** ist
-   veraltet: Opus erhöht innerhalb einer Aktion um je 1 ms, `opus.step.ready` trägt dieselbe Zeit wie das
-   `opus.step.finished` davor.
+   veraltet: Ereignisse derselben Opus-Aktion tragen dieselbe Zeit (z. B. `opus.step.ready` wie das `opus.step.finished`
+   davor, `rerouted` und `ready` beim Umleiten); ab Opus 0.8 hat das nächste Ereignis eines Jobs immer ein späteres
+   `occurredAt` als das, das den letzten Stand gesetzt hat (Opus main 61a321a, „Zeitfolge“).
 5. Position im Bereich `done` → nichts; Stände des Bereichs `order` nur, solange die Position keinen Stand oder einen
    Stand des Bereichs `order` hat (z. B. Zahlungseingang nach der Datenprüfung setzt den Stand nicht zurück).
 6. Stornierte Position (technischer Status `cancelled`) → nichts.
@@ -272,6 +276,20 @@ Von Hand gilt nur: Stand aktiv, Grund Pflicht, nicht der schon gesetzte. Alles i
 `ld_partnerportal.order.reference_changed` → `partnerportal_reference_changed`; je Meldung ein Eintrag am Auftrag (ohne
 Position), `payload` `{eventId, name, lineItemIds, actorType, actor, occurredAt, data}`, gleiche `eventId` nur einmal.
 Nutzlast der Portal-Ereignisse: `{eventId, name, orderId, lineItemIds, actorType: customer, actor, occurredAt, data}`.
+
+**Opus Umleiten (ab 1.0, Opus 0.8 main 61a321a, KONZEPT E28):** `opus.step.rerouted` → je Position ein Eintrag
+`opus_rerouted` (mit `positionId`), `message` „Umgeleitet von <stationName> nach <toStationName>: <reason>“ (fehlende Teile
+entfallen; ohne `reason` der Hinweis `note`). `userId`/`userName` = Benutzer aus `actor` (`type user` mit `userId`), sonst
+leer (Automatik). `payload` `{eventId, name, occurredAt, actor, jobId, jobNumber, stepId (= `reroute.fromStepId`, sonst `stepId`), fromStepId (`reroute.fromStepId`, ohne null), stationId, stationName, toStepId,
+toStationId, toStationName, reasonCode (reprint, data_error, other_machine, packing_error, other), reason, toDataCheck,
+fromStatusKey, toStatusKey, versionId (Proba-Version, nur bei `toDataCheck`, sonst null), newStepIds, skippedStepIds}`. Opus bricht den
+Job beim Umleiten nicht ab und legt keinen neuen an (kein `opus.job.cancelled`/`created`). Kein Stand und kein Statuswechsel: der Stand kommt aus
+`opus.step.started` an der Zielstation, bei `toDataCheck` von Proba; der technische Status bleibt „In Produktion“.
+Doppelt: gleiche `eventId` an der Position (bei `opus.step.rerouted` Pflicht, 32 Hex klein, dieselbe Zustellung = dieselbe `eventId`), ohne `eventId` (vor Opus 0.8) gleicher `stepId` und `toStepId` → kein zweiter Eintrag.
+**Kennzeichen „verlässt den geplanten Weg“** (`offRoute`, wie Opus `JobStatusProvider` 0.8): Ordo liest den Provider nicht
+und speichert keine Spalte; der Arbeitsplatz leitet es ab: Position hat mindestens einen Eintrag `opus_rerouted`
+(`ld_ordo_event` Filter `type` + `positionId`); Anzahl und letztes Umleiten aus denselben Einträgen. Es bleibt bis zum Ende
+stehen. Snippets `ld-ordo.events.opus_rerouted`, `ld-ordo.reroute.title`/`help`/`count`/`toDataCheck`/`reasonCodes.<code>`.
 
 **Protokoll `stage_changed`** (`ld_ordo_event`, mit `positionId`): `message` = Name des neuen Stands (de-DE), `userId`/
 `userName` = Benutzer bei Hand, leer bei Automatik. `payload`: `stageId`, `technicalName`, `area`, `visibility`, `setAt`,
