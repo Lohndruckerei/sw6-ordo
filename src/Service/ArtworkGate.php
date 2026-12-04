@@ -9,8 +9,10 @@ namespace Lohndruckerei\Ordo\Service;
  * sind und die Zahlung erfüllt ist. Hier steht nur die Regel, ohne Datenbank; den Abgleich macht ArtworkSync.
  *
  * Druckdaten: Status aus Proba (`ArtworkStatusProvider`, Schlüssel wie Proba `ArtworkStatus`, nur als Strings, damit
- * Ordo ohne Proba lauffähig bleibt). Zahlung (Schritt 6a): letzte Shopware-Zahlung bezahlt oder autorisiert;
- * Rechnungskauf/SEPA (E1) folgen mit Schritt 6b.
+ * Ordo ohne Proba lauffähig bleibt). Zahlung (Schritt 6a): letzte Shopware-Zahlung bezahlt oder autorisiert.
+ * Zahlarten ohne Zahlungseingang am Tor (KONZEPT E29, Einstellung `gateDeferredPaymentMethods`, Vorgabe Rechnung und
+ * Lastschrift): dort gilt die Zahlung als erfüllt, solange sie nicht gescheitert, storniert, erstattet oder
+ * zurückgebucht ist. Die Neuprüfung bei Zahlungseingang folgt mit Schritt 6b.
  */
 final class ArtworkGate
 {
@@ -31,6 +33,18 @@ final class ArtworkGate
 
     /** Shopware-Zahlungsstatus (`order_transaction.state`), die als erfüllt gelten. */
     public const PAYMENT_DONE = ['paid', 'authorized'];
+
+    /**
+     * Zahlungsstatus, die auch bei Zahlarten ohne Zahlungseingang (E29) das Tor schließen: gescheitert, storniert,
+     * (teil-)erstattet, zurückgebucht (z. B. Rücklastschrift).
+     */
+    public const PAYMENT_BLOCKED = ['failed', 'cancelled', 'refunded', 'refunded_partially', 'chargeback'];
+
+    /** Vorgabe der Einstellung `gateDeferredPaymentMethods`, solange sie nie gespeichert wurde (technische Namen). */
+    public const DEFERRED_DEFAULT = ['payment_invoicepayment', 'payment_debitpayment'];
+
+    /** Systemkonfiguration: Shopware-Zahlarten (IDs), bei denen das Tor nicht auf den Zahlungseingang wartet. */
+    public const CONFIG_DEFERRED = 'LdOrdo.config.gateDeferredPaymentMethods';
 
     /** Aus diesen Ordo-Status darf die Automatik schalten: vor dem Tor, aber nie aus „Angehalten“. */
     public const AUTOMATIC_FROM = [
@@ -58,23 +72,63 @@ final class ArtworkGate
         return \in_array($artworkStatus, self::ARTWORK_READY, true);
     }
 
-    public static function paymentDone(?string $paymentState): bool
+    /**
+     * @param bool $deferred Zahlart ohne Zahlungseingang am Tor (E29): erfüllt, solange es eine Zahlung gibt und sie
+     *                       nicht in PAYMENT_BLOCKED steht
+     */
+    public static function paymentDone(?string $paymentState, bool $deferred = false): bool
     {
-        return \in_array($paymentState, self::PAYMENT_DONE, true);
+        if (\in_array($paymentState, self::PAYMENT_DONE, true)) {
+            return true;
+        }
+
+        return $deferred && $paymentState !== null && !\in_array($paymentState, self::PAYMENT_BLOCKED, true);
+    }
+
+    /**
+     * Gehört die Zahlart zu denen ohne Zahlungseingang am Tor? `$configured` ist der Wert der Einstellung (IDs) oder
+     * null, solange sie nie gespeichert wurde – dann gilt DEFERRED_DEFAULT nach technischem Namen. Eine leere Liste
+     * heißt: keine Zahlart, alle warten auf den Zahlungseingang.
+     *
+     * @param list<string>|null $configured
+     */
+    public static function deferredMethod(?array $configured, ?string $paymentMethodId, ?string $technicalName): bool
+    {
+        if ($configured === null) {
+            return $technicalName !== null && \in_array($technicalName, self::DEFERRED_DEFAULT, true);
+        }
+
+        return $paymentMethodId !== null && \in_array(strtolower($paymentMethodId), array_map(static fn ($id): string => strtolower((string) $id), $configured), true);
+    }
+
+    /**
+     * Lesbarer Grund fürs Protokoll, wenn die Zahlungs-Hälfte nach E29 erfüllt ist, z. B. „Rechnung: Zahlung bei
+     * Fälligkeit (Zahlung „open“)“. Bei bezahlt oder autorisiert null (dann reicht der Zahlungsstatus).
+     */
+    public static function deferredReason(?string $paymentState, bool $deferred, ?string $paymentMethodName): ?string
+    {
+        if (!$deferred || \in_array($paymentState, self::PAYMENT_DONE, true) || !self::paymentDone($paymentState, true)) {
+            return null;
+        }
+        $name = trim((string) $paymentMethodName);
+
+        return \sprintf('%s: Zahlung bei Fälligkeit (Zahlung „%s“)', $name !== '' ? $name : 'Zahlart ohne Zahlungseingang', (string) $paymentState);
     }
 
     /**
      * Zielstatus der Position nach Proba und Zahlung, oder null (nichts zu tun: kein Proba-Status, unbekannter
      * Status, Position schon hinter dem Tor oder angehalten, oder schon im Ziel).
+     *
+     * @param bool $deferred Zahlart ohne Zahlungseingang am Tor (E29), siehe deferredMethod()
      */
-    public static function target(?string $currentState, ?string $artworkStatus, ?string $paymentState): ?string
+    public static function target(?string $currentState, ?string $artworkStatus, ?string $paymentState, bool $deferred = false): ?string
     {
         if ($artworkStatus === null || !\in_array($currentState, self::AUTOMATIC_FROM, true)) {
             return null;
         }
 
         if (self::artworkReady($artworkStatus)) {
-            $target = self::paymentDone($paymentState) ? PositionState::RELEASED : PositionState::AWAITING_PAYMENT;
+            $target = self::paymentDone($paymentState, $deferred) ? PositionState::RELEASED : PositionState::AWAITING_PAYMENT;
         } else {
             $target = self::ARTWORK_STATES[$artworkStatus] ?? null;
         }

@@ -103,13 +103,24 @@ protokolliert mit Proba-Status als Grund):
 | `customer_action` | `artwork_rejected` Daten fehlerhaft |
 | `question` | `awaiting_info` Warten auf Infos |
 | `awaiting_approval` | `awaiting_approval` Warten auf Freigabe |
-| `approved`, `released` | Druckdaten in Ordnung → Zahlung prüfen: bezahlt/autorisiert → `released`, sonst `awaiting_payment` |
+| `approved`, `released` | Druckdaten in Ordnung → Zahlung prüfen: bezahlt/autorisiert (bei Zahlarten ohne Zahlungseingang, E29: nicht gescheitert/storniert/erstattet) → `released`, sonst `awaiting_payment` |
 | `exchange_requested` | keine Änderung (Datentausch nach dem Tor regelt Proba/Opus) |
 
 - **Tor öffnet bei `approved`** (druckfertig), nicht erst bei `released`: Proba-`released` ist die Übergabe an
   Produktion/Lieferant, die erst nach dem Ordo-Tor kommt. Wohin die Position geht, entscheidet Ordo.
-- Zahlungs-Hälfte in 6a nur einfach: letzte `order_transaction` im Status `paid` oder `authorized`. Rechnungskauf/SEPA (E1)
-  und Neuprüfung bei Zahlungseingang folgen in 6b.
+- Zahlungs-Hälfte: Status und Zahlart der letzten `order_transaction` (Live-Version, neueste zuerst). Erfüllt bei `paid`
+  oder `authorized`.
+- **Zahlarten ohne Zahlungseingang am Tor (KONZEPT E29, Branch `kern/zahlarten-tor`, 2026-12-04; Migration 1795001100):**
+  Einstellung `LdOrdo.config.gateDeferredPaymentMethods` (Karte „Freigabe-Tor“, Mehrfachauswahl von Zahlart-IDs). Für diese
+  Zahlarten ist die Zahlungs-Hälfte erfüllt, sobald es eine Zahlung gibt, die nicht `failed`, `cancelled`, `refunded`,
+  `refunded_partially` oder `chargeback` (Rücklastschrift) ist; alle anderen warten weiter auf `paid`/`authorized`.
+  Vorgabe Rechnung (`payment_invoicepayment`) und Lastschrift (`payment_debitpayment`): die Migration trägt deren IDs ein,
+  wenn die Einstellung noch nie gespeichert wurde; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
+  Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
+  Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
+  Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
+- Neuprüfung bei Zahlungseingang (Zahlung kommt nach „Warten auf Zahlung“) und Sperre nach einer später gescheiterten
+  Zahlung folgen in 6b.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
