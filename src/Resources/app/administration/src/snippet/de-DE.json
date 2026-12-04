@@ -335,6 +335,13 @@
                 "proof": "Korrekturabzug"
             }
         },
+        "vecturaWarnings": {
+            "quantity_exceeded": "Mehrmenge: {reported} statt {ordered}",
+            "tracking_code_invalid": "Sendungsnummer {trackingCode} ungültig, übersprungen",
+            "carrier_unknown": "Versanddienst zu {trackingCode} nicht erkannt",
+            "duplicate_tracking": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail.",
+            "duplicate_tracking_added": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Position ergänzt. | Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Positionen ergänzt."
+        },
         "stages": {
             "opusStepStarted": {
                 "rip_started": "Rastern/Vorstufe",
@@ -346,13 +353,6 @@
                 "sorting_started": "Wird sortiert",
                 "packing_started": "Verpackung"
             }
-        },
-        "vecturaWarnings": {
-            "quantity_exceeded": "Mehrmenge: {reported} statt {ordered}",
-            "tracking_code_invalid": "Sendungsnummer {trackingCode} ungültig, übersprungen",
-            "carrier_unknown": "Versanddienst zu {trackingCode} nicht erkannt",
-            "duplicate_tracking": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail.",
-            "duplicate_tracking_added": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Position ergänzt. | Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Positionen ergänzt."
         }
     },
     "global": {
