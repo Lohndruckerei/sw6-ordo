@@ -461,6 +461,8 @@ class StageTest extends TestCase
         static::assertSame([self::LINE => ['E-1'], self::LINE2 => ['D-1', 'S-1']], PositionStageProvider::mergeTracking($lines,
             [self::LINE => ['E-1']], [self::LINE => ['D-1'], self::LINE2 => ['D-1']], [self::ORDER => ['S-1', 'D-1']]), 'Ereignis vor Lieferung und Lieferant');
         static::assertSame([self::LINE => [], self::LINE2 => []], PositionStageProvider::mergeTracking($lines, [], [], []));
+        static::assertSame([self::LINE => ['S-1', 'L-1'], self::LINE2 => ['S-1', 'L-2']], PositionStageProvider::mergeTracking($lines, [], [],
+            [self::ORDER => ['S-1']], [self::LINE2 => ['L-2'], self::LINE => ['L-1']]), 'ab 0.8 je Position, ältere Meldungen je Bestellung');
     }
 
     public function testStateFlowEventIsDispatchedAfterTheTransition(): void

@@ -70,7 +70,7 @@ class SupplierReplyTest extends TestCase
         static::assertSame('AB-77', $reply['reference']);
         static::assertSame('2026-12-10', $reply['deliveryDate']);
         static::assertSame(['00340434', '00340435'], $reply['trackingCodes']);
-        static::assertSame([['position' => 2, 'productNumber' => null, 'quantity' => 100]], $reply['items']);
+        static::assertSame([['position' => 2, 'productNumber' => null, 'quantity' => 100, 'trackingCodes' => []]], $reply['items'], 'ohne eigene Nummern: leere Liste');
         static::assertSame(false, \array_key_exists('price', $reply));
     }
 
@@ -325,7 +325,8 @@ class SupplierReplyTest extends TestCase
             return $service;
         };
         $handOver = static fn (object $service, array $reply, array $matched) => (new \ReflectionMethod($service, 'handOver'))->invoke($service,
-            ['ordoOrderId' => self::ORDER, 'id' => self::C, 'number' => '10006-D-100', 'supplierName' => 'Druckerei D', 'matchedBy' => 'number'], $reply, $matched, self::REPLY_ID);
+            ['ordoOrderId' => self::ORDER, 'id' => self::C, 'number' => '10006-D-100', 'supplierName' => 'Druckerei D', 'matchedBy' => 'number'], $reply, $matched,
+            SupplierReplyRules::shipmentGroups($reply, $matched), self::REPLY_ID);
         $reply = self::shipmentReply();
         $matched = SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, []);
 
@@ -338,7 +339,10 @@ class SupplierReplyTest extends TestCase
         $result = $handOver($make($vectura), $reply, $matched);
         static::assertSame('ordo:' . self::REPLY_ID, $vectura->calls[0]['externalId']);
         static::assertSame(['status' => 'registered', 'externalId' => 'ordo:' . self::REPLY_ID, 'shipmentId' => 'abcdef00000000000000000000000001',
-            'trackingUrls' => ['https://dhl.test/00340434'], 'created' => true, 'warnings' => $vectura->answer['warnings']], $result);
+            'shipmentIds' => ['abcdef00000000000000000000000001'], 'trackingUrls' => ['https://dhl.test/00340434'], 'created' => true,
+            'warnings' => $vectura->answer['warnings']], array_diff_key($result, ['shipments' => true]));
+        static::assertSame(1, \count($result['shipments']), 'ohne eigene Nummern: eine Sendung (Regel 1)');
+        static::assertSame(null, $result['shipments'][0]['n']);
         static::assertSame('vectura_shipment_warnings', $files->entries[0]['type'], 'Warnungen ins Protokoll');
         static::assertSame('Vectura zu 10006-D-100: Mehrmenge: 550 statt 500', $files->entries[0]['message']);
         static::assertSame(['resolve', TaskRules::SHIPMENT_HANDOVER_FAILED, self::SUPPLIER], $taskService->entries[0]);
@@ -359,7 +363,8 @@ class SupplierReplyTest extends TestCase
             }
         };
         $failed = $handOver($make($vectura), $reply, $matched);
-        static::assertSame(['status' => 'failed', 'externalId' => 'ordo:' . self::REPLY_ID, 'errorCode' => 'delivery_not_found', 'error' => 'Die Bestellung hat keine Lieferung.'], $failed);
+        static::assertSame(['status' => 'failed', 'externalId' => 'ordo:' . self::REPLY_ID, 'errorCode' => 'delivery_not_found', 'error' => 'Die Bestellung hat keine Lieferung.'],
+            array_diff_key($failed, ['shipments' => true]));
         static::assertSame('vectura_shipment_failed', $files->entries[0]['type']);
         static::assertSame('delivery_not_found', $files->entries[0]['payload']['errorCode']);
         static::assertSame(['raise', TaskRules::SHIPMENT_HANDOVER_FAILED, self::REPLY_ID, self::SUPPLIER], \array_slice($taskService->entries[0], 0, 4), 'Aufgabe für den Kundenservice');
@@ -368,6 +373,160 @@ class SupplierReplyTest extends TestCase
         $files->entries = [];
         $vectura->fail = new \LogicException('kaputt');
         static::assertSame('error', $handOver($make($vectura), $reply, $matched)['errorCode'], 'fremde Ausnahme: Code error');
+    }
+
+    /** Admin-API 0.8 (LieferLotse 0.20.2): Sendungen je Position aus `items[].trackingCodes`. */
+    public function testShipmentGroupsPerPosition(): void
+    {
+        $reply = self::shipmentReply([
+            'trackingCodes' => ['P1', 'P2', 'P3', 'X9'],
+            'items' => [
+                ['position' => 1, 'quantity' => 500, 'trackingCodes' => ['P1', 'P2']],
+                ['position' => 2, 'quantity' => 100, 'trackingCodes' => []],
+                ['position' => 3, 'quantity' => 1, 'trackingCodes' => ['P2', 'P1']],
+                ['position' => 9, 'quantity' => 1, 'trackingCodes' => ['P3']],
+            ],
+        ]);
+        static::assertSame(['P1', 'P2'], $reply['items'][0]['trackingCodes']);
+        $matched = SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, []);
+        static::assertSame([self::A => ['P1', 'P2'], self::B => [], self::C => ['P2', 'P1']], $matched['codes']);
+
+        $groups = SupplierReplyRules::shipmentGroups($reply, $matched);
+        static::assertSame([
+            ['n' => 1, 'lineItemIds' => [self::A, self::C], 'trackingCodes' => ['P1', 'P2']],
+            // Rest: Nummern der Meldung ohne alle items[].trackingCodes (auch Position 9, nicht zugeordnet)
+            ['n' => 2, 'lineItemIds' => [self::B], 'trackingCodes' => ['X9']],
+        ], $groups, 'gleiche Nummernliste = eine Sendung, Rest als weitere');
+        static::assertSame($groups, SupplierReplyRules::shipmentGroups($reply, SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, [])), 'stabil');
+        static::assertSame([self::A => ['P1', 'P2'], self::C => ['P1', 'P2'], self::B => ['X9']], SupplierReplyRules::lineItemTracking($groups));
+
+        $now = new \DateTimeImmutable('2026-12-04T10:00:00+00:00');
+        $first = SupplierReplyRules::handoverInput($reply, $matched, self::REPLY_ID, $now, $groups[0]);
+        static::assertSame('ordo:' . self::REPLY_ID . ':1', $first['externalId']);
+        static::assertSame([['orderLineItemId' => self::A, 'quantity' => 500], ['orderLineItemId' => self::C, 'quantity' => 1]], $first['lineItems']);
+        static::assertSame(['P1', 'P2'], $first['trackingCodes']);
+        static::assertSame('ordo:' . self::REPLY_ID . ':2', SupplierReplyRules::handoverInput($reply, $matched, self::REPLY_ID, $now, $groups[1])['externalId']);
+
+        // Rest ohne übrige Nummer: Sendung ohne Nummer
+        $noRest = self::shipmentReply(['trackingCodes' => ['P1'], 'items' => [['position' => 1, 'trackingCodes' => ['P1']], ['position' => 2, 'trackingCodes' => []]]]);
+        $groups = SupplierReplyRules::shipmentGroups($noRest, SupplierReplyRules::matchItems($noRest['items'], self::PAYLOAD, []));
+        static::assertSame([['n' => 1, 'lineItemIds' => [self::A], 'trackingCodes' => ['P1']], ['n' => 2, 'lineItemIds' => [self::B], 'trackingCodes' => []]], $groups);
+
+        // jede Position eigene Nummern: n in der Reihenfolge der items, kein Rest
+        $each = self::shipmentReply(['trackingCodes' => ['P1', 'P2'], 'items' => [['position' => 2, 'trackingCodes' => ['P2']], ['position' => 1, 'trackingCodes' => ['P1']]]]);
+        $groups = SupplierReplyRules::shipmentGroups($each, SupplierReplyRules::matchItems($each['items'], self::PAYLOAD, []));
+        static::assertSame([['n' => 1, 'lineItemIds' => [self::B], 'trackingCodes' => ['P2']], ['n' => 2, 'lineItemIds' => [self::A], 'trackingCodes' => ['P1']]], $groups);
+
+        // keine eigenen Nummern (auch ohne items): wie bisher eine Sendung mit allen Nummern, externalId ohne :n
+        $plain = self::shipmentReply();
+        $groups = SupplierReplyRules::shipmentGroups($plain, SupplierReplyRules::matchItems($plain['items'], self::PAYLOAD, []));
+        static::assertSame([['n' => null, 'lineItemIds' => [self::A, self::B], 'trackingCodes' => ['00340434']]], $groups);
+        static::assertSame('ordo:' . self::REPLY_ID, SupplierReplyRules::handoverInput($plain, SupplierReplyRules::matchItems($plain['items'], self::PAYLOAD, []), self::REPLY_ID, $now, $groups[0])['externalId']);
+        $whole = self::shipmentReply(['items' => []]);
+        static::assertSame([['n' => null, 'lineItemIds' => [self::A, self::B, self::C], 'trackingCodes' => ['00340434']]],
+            SupplierReplyRules::shipmentGroups($whole, SupplierReplyRules::matchItems([], self::PAYLOAD, [])));
+        static::assertSame([], SupplierReplyRules::shipmentGroups($plain, ['lineItemIds' => [], 'codes' => []]), 'nichts zugeordnet');
+    }
+
+    /** Mehrere Sendungen: je Sendung ein Aufruf, Aufgabe erledigt sich erst, wenn alle übergeben sind. */
+    public function testHandoverPerShipment(): void
+    {
+        if (!class_exists(\Shopware\Core\Framework\Context::class)) {
+            static::markTestSkipped('braucht Shopware (Context)');
+        }
+        $files = new class extends \Lohndruckerei\Ordo\Service\OrderFileService {
+            public array $entries = [];
+
+            public function __construct()
+            {
+            }
+
+            public function log(string $ordoOrderId, string $type, ?string $message, ?array $payload, \Shopware\Core\Framework\Context $context, ?string $positionId = null): void
+            {
+                $this->entries[] = ['type' => $type, 'payload' => $payload];
+            }
+        };
+        $taskService = new class extends \Lohndruckerei\Ordo\Service\TaskService {
+            public array $entries = [];
+
+            public function __construct()
+            {
+            }
+
+            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null): ?string
+            {
+                $this->entries[] = ['raise', $data];
+
+                return 'task';
+            }
+
+            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null): int
+            {
+                $this->entries[] = ['resolve'];
+
+                return 0;
+            }
+        };
+        $vectura = new class {
+            public array $calls = [];
+            /** externalIds, die scheitern */
+            public array $fail = [];
+
+            public function registerExternal(array $input, \Shopware\Core\Framework\Context $context): array
+            {
+                $this->calls[] = $input['externalId'];
+                if (\in_array($input['externalId'], $this->fail, true)) {
+                    throw new \RuntimeException('Lieferung fehlt');
+                }
+                $n = \count($this->calls);
+
+                return ['shipmentId' => str_repeat((string) $n, 32), 'trackingUrls' => array_map(static fn (string $c): string => 'https://t.test/' . $c, $input['trackingCodes']),
+                    'created' => true, 'warnings' => []];
+            }
+        };
+        $service = (new \ReflectionClass(\Lohndruckerei\Ordo\Service\SupplierReplyService::class))->newInstanceWithoutConstructor();
+        (function () use ($files, $taskService, $vectura): void {
+            $this->orderFileService = $files;
+            $this->tasks = $taskService;
+            $this->logger = new \Psr\Log\NullLogger();
+            $this->vecturaShipments = $vectura;
+        })->call($service);
+        $reply = self::shipmentReply(['trackingCodes' => ['P1', 'P2', 'R1'], 'items' => [
+            ['position' => 1, 'trackingCodes' => ['P1']], ['position' => 2, 'trackingCodes' => ['P2']], ['position' => 3, 'trackingCodes' => []],
+        ]]);
+        $matched = SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, []);
+        $run = static fn () => (new \ReflectionMethod($service, 'handOver'))->invoke($service,
+            ['ordoOrderId' => self::ORDER, 'id' => self::C, 'number' => '10006-D-100', 'supplierName' => 'Druckerei D', 'matchedBy' => 'number'], $reply, $matched,
+            SupplierReplyRules::shipmentGroups($reply, $matched), self::REPLY_ID);
+
+        $result = $run();
+        $id = 'ordo:' . self::REPLY_ID;
+        static::assertSame([$id . ':1', $id . ':2', $id . ':3'], $vectura->calls);
+        static::assertSame('registered', $result['status']);
+        static::assertSame([str_repeat('1', 32), str_repeat('2', 32), str_repeat('3', 32)], $result['shipmentIds'], 'alle shipmentIds');
+        static::assertSame(['https://t.test/P1', 'https://t.test/P2', 'https://t.test/R1'], $result['trackingUrls'], 'alle trackingUrls');
+        static::assertSame([['resolve']], $taskService->entries, 'alle übergeben: Aufgabe erledigt');
+
+        // eine Sendung scheitert: Fehler ins Protokoll, Aufgabe offen (nicht erledigt), Rest übergeben
+        $vectura->calls = [];
+        $vectura->fail = [$id . ':2'];
+        $taskService->entries = [];
+        $files->entries = [];
+        $result = $run();
+        static::assertSame('partial', $result['status']);
+        static::assertSame([$id . ':1', $id . ':3'], array_column(array_filter($result['shipments'], static fn (array $s): bool => $s['status'] === 'registered'), 'externalId'));
+        static::assertSame(['vectura_shipment_failed'], array_column($files->entries, 'type'));
+        static::assertSame($id . ':2', $files->entries[0]['payload']['externalId']);
+        static::assertSame([self::B], $files->entries[0]['payload']['lineItemIds']);
+        static::assertSame(1, \count($taskService->entries));
+        static::assertSame('raise', $taskService->entries[0][0], 'nicht erledigt, solange eine Sendung fehlt');
+        static::assertSame([$id . ':2'], $taskService->entries[0][1]['externalIds']);
+
+        // alle scheitern
+        $vectura->fail = [$id . ':1', $id . ':2', $id . ':3'];
+        $taskService->entries = [];
+        static::assertSame('failed', $run()['status']);
+        static::assertSame('raise', $taskService->entries[0][0]);
     }
 
     public function testHandoverWiring(): void
