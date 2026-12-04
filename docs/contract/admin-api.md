@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-04 · **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-04 · **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -340,10 +340,16 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | | `production_printing` Im Druck | `opus.step.started` [`print_started`] |
 | | `production_laminating` Laminieren | `opus.step.started` [`lamination_started`] |
 | | `production_cutting` Zuschnitt | `opus.step.started` [`cutting_started`] |
+| | `production_weeding` Wird entgittert (**intern**, ab 0.9) | `opus.step.started` [`weeding_started`] |
+| | `production_application_tape` Übertragungspapier wird aufgebracht (**intern**, ab 0.9) | `opus.step.started` [`application_tape_started`] |
+| | `production_sorting` Wird sortiert (**intern**, ab 0.9) | `opus.step.started` [`sorting_started`] |
 | shipping | `shipping_packing` Verpackung (**intern**) | `opus.step.started` [`packing_started`] (Station Verpacken) |
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
 | | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
 | done | `done` Abgeschlossen | `ordo.order.completed` (ab 0.5, für bestehende Kataloge per Migration 1795000800), `ordo.position.state_changed` [`delivered`] |
+
+Die drei Opus-Stände ab 0.9 kommen in bestehende Kataloge per Migration 1795001000: nur fehlende Stände und Auslöser,
+nichts vom Betrieb Angelegtes wird geändert oder verschoben; Position direkt nach „Zuschnitt“, sonst am Ende der Produktion.
 
 Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
 Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
