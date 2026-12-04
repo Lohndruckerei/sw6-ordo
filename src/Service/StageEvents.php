@@ -21,6 +21,13 @@ final class StageEvents
 
     public const SHOPWARE_ORDER_PLACED = 'checkout.order.placed';
 
+    /**
+     * Opus 0.8 Umleiten (contract/umleiten): nur Protokoll `opus_rerouted` je Position, **kein Stand** (der kommt aus
+     * `opus.step.started` am Ziel bzw. bei `toDataCheck` von Proba); der technische Positionsstatus bleibt (KONZEPT E28).
+     */
+    public const OPUS_REROUTED = 'opus.step.rerouted';
+    public const REROUTED_TYPE = 'opus_rerouted';
+
     /** Shopware-Ereignisse mit Bestellung (`OrderAware`), wirken auf alle Positionen der Bestellung. */
     public const SHOPWARE = [
         self::SHOPWARE_ORDER_PLACED,
@@ -41,7 +48,7 @@ final class StageEvents
     public const OPUS = [
         'opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled',
         'opus.step.ready', 'opus.step.started', 'opus.step.finished', 'opus.step.skipped',
-        'opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported',
+        'opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported', self::OPUS_REROUTED,
     ];
 
     public const VECTURA = [
@@ -67,9 +74,13 @@ final class StageEvents
     {
     }
 
+    /**
+     * Wirkt ein Auslöser im Katalog auf dieses Ereignis? `opus.step.rerouted` hört Ordo zwar (NAMES), setzt aber nie einen
+     * Stand – deshalb nicht „bekannt“ für die Pflegeseite.
+     */
     public static function isKnown(string $eventName): bool
     {
-        return \in_array($eventName, self::NAMES, true);
+        return $eventName !== self::OPUS_REROUTED && \in_array($eventName, self::NAMES, true);
     }
 
     /**
@@ -89,6 +100,7 @@ final class StageEvents
             $eventName = $key;
         }
         if (!self::isKnown($eventName)) {
+            // auch `opus.step.rerouted`: Umleiten setzt keinen Stand (readRerouted)
             return null;
         }
 
@@ -151,6 +163,69 @@ final class StageEvents
                 'data' => \is_array($data['data'] ?? null) ? $data['data'] : null,
             ],
         ];
+    }
+
+    /**
+     * `opus.step.rerouted` lesen (Opus 0.8): Protokoll je Position, kein Stand. Ohne Bestellposition null (ein Job ist
+     * immer eine Position; ohne `lineItemId` würde es die ganze Bestellung treffen).
+     *
+     * Opus main 61a321a: `eventId` Pflicht (32 Hex klein), `reroute.fromStepId`, `reroute.versionId`; der Job bleibt bestehen.
+     *
+     * @return array{lineItemIds: list<string>, message: string, payload: array<string, mixed>}|null
+     */
+    public static function readRerouted(string $eventName, object $event): ?array
+    {
+        if ($eventName !== self::OPUS_REROUTED) {
+            return null;
+        }
+        $data = self::data($event);
+        $lineItemIds = self::lineItemIds($data);
+        if ($lineItemIds === []) {
+            return null;
+        }
+        $reroute = \is_array($data['reroute'] ?? null) ? $data['reroute'] : [];
+        $text = static fn (mixed $value, int $length = 255): ?string => \is_string($value) && trim($value) !== '' ? mb_substr(trim($value), 0, $length) : null;
+        $ids = static fn (mixed $list): array => array_values(array_filter(array_map(self::id(...), \is_array($list) ? $list : [])));
+        $meta = self::result($eventName, null, $lineItemIds, [], [], $data)['meta'];
+        $from = $text($data['stationName'] ?? null);
+        $to = $text($reroute['toStationName'] ?? null);
+        $reason = $text($reroute['reason'] ?? null, 500) ?? $text($data['note'] ?? null, 500);
+
+        return [
+            'lineItemIds' => $lineItemIds,
+            'message' => self::reroutedMessage($from, $to, $reason),
+            'payload' => [
+                'eventId' => $meta['eventId'],
+                'name' => $eventName,
+                'occurredAt' => $meta['occurredAt'],
+                'actor' => $meta['actor'],
+                'jobId' => self::id($data['jobId'] ?? null),
+                'jobNumber' => $text($data['jobNumber'] ?? null, 64),
+                // Ausgangsschritt: `reroute.fromStepId` (Opus main 61a321a), sonst `stepId` des Ereignisses
+                'stepId' => self::id($reroute['fromStepId'] ?? null) ?? self::id($data['stepId'] ?? null),
+                'fromStepId' => self::id($reroute['fromStepId'] ?? null),
+                'stationId' => self::id($data['stationId'] ?? null),
+                'stationName' => $from,
+                'toStepId' => self::id($reroute['toStepId'] ?? null),
+                'toStationId' => self::id($reroute['toStationId'] ?? null),
+                'toStationName' => $to,
+                'reasonCode' => $text($reroute['reasonCode'] ?? null, 64),
+                'reason' => $reason,
+                'toDataCheck' => ($reroute['toDataCheck'] ?? false) === true,
+                'fromStatusKey' => StageRules::key($reroute['fromStatusKey'] ?? null),
+                'toStatusKey' => StageRules::key($reroute['toStatusKey'] ?? null),
+                // Proba-Version bei „zurück zur Prüfung“, sonst null
+                'versionId' => self::id($reroute['versionId'] ?? null),
+                'newStepIds' => $ids($reroute['newStepIds'] ?? null),
+                'skippedStepIds' => $ids($reroute['skippedStepIds'] ?? null),
+            ],
+        ];
+    }
+
+    /** „Umgeleitet von <stationName> nach <toStationName>: <reason>“; fehlende Teile entfallen. */
+    public static function reroutedMessage(?string $from, ?string $to, ?string $reason): string
+    {
+        return 'Umgeleitet' . ($from !== null ? ' von ' . $from : '') . ($to !== null ? ' nach ' . $to : '') . ($reason !== null ? ': ' . $reason : '');
     }
 
     /** Schlüssel des Ereignisses (Tabelle im Vertrag). */

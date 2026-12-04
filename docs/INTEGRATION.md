@@ -339,6 +339,24 @@ mit `ld_ordo_message` (Fahrplan Schritt 7).
 
 Siehe dessen `docs/KONZEPT.md`, Abschnitt Schnittstellen. Ordo liest den Status über `JobStatusProvider` und hört auf `opus.*`.
 
+**Umleiten (Opus 0.8, sw6-opus main 61a321a, kern/opus-umleiten 2026-12-04, Admin-API 1.0):** Opus meldet
+`opus.step.rerouted` (`getValues()['opus']`, Schritt = Ausgangsschritt, `eventId` Pflicht, dazu `reroute` {fromStepId,
+toStepId, toStationId, toStationName, reasonCode, reason, toDataCheck, versionId, newStepIds, skippedStepIds, …}). Opus
+bricht den Job dabei nicht ab und legt keinen neuen an. Ordo hört nach dem Namen
+(`StageEvents::OPUS_REROUTED`, in `StageEvents::NAMES`, ohne Opus-Klassen; `isKnown` false, kein Auslöser) und schreibt je Position nur einen
+Protokolleintrag `opus_rerouted` „Umgeleitet von <stationName> nach <toStationName>: <reason>“ (Akteur aus `actor`, wenn
+ein Benutzer umgeleitet hat, sonst Automatik); Payload `eventId`, `jobId`, `jobNumber`, `stepId`, `fromStepId`, `toStepId`, `versionId`, Stationen,
+`reasonCode`, `reason`, `toDataCheck`, `fromStatusKey`/`toStatusKey`, `newStepIds`, `skippedStepIds`, `actor`, `occurredAt`.
+**Kein Stand** aus dem Umleiten: der Stand kommt weiter aus `opus.step.started` an der Zielstation (auch rückwärts), bei
+`toDataCheck` von Proba (`proba.artwork.status_changed`). Der technische Positionsstatus bleibt „In Produktion“ (KONZEPT
+E28). Doppelte Ereignisse verwirft Ordo über `eventId` (Opus 0.8 bei allen `opus.*`, dieselbe Zustellung = dieselbe
+`eventId`), ohne `eventId` (älteres Opus) über gleichen Ausgangs- und Zielschritt. Zeitfolge: Ereignisse derselben
+Aktion tragen denselben Zeitpunkt, das nächste stand-setzende Ereignis eines Jobs immer einen späteren – Ordos Regel
+„nur strikt älter ist veraltet“ passt dazu. Kennzeichen „verlässt den geplanten Weg“ (`offRoute`): Ordo liest Opus'
+`JobStatusProvider` heute nicht, deshalb abgeleitet aus dem Protokoll – mindestens ein `opus_rerouted` an der Position,
+bleibt stehen (wie bei Opus); keine neue Spalte. Beispielfälle in `tests/fixtures/opus-0.8`, Snippets
+`ld-ordo.events.opus_rerouted` und `ld-ordo.reroute.*` (Kennzeichen, Grund-Codes).
+
 ## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
 
 Vertrag: docs/contract/admin-api.md 5.2 (Entitäten, Route, Regeln, Vorbelegung) und Store-API 0.2 (`customerStage`).
@@ -356,7 +374,8 @@ Klassen von Proba, Opus oder Vectura. Fehlt ein Plugin, entfallen dessen Stände
 | Partnerportal | `ld_partnerportal.reorder.placed` („Nachbestellung“) | – | `getPayload()['lineItemIds']`, leer = ganze Bestellung |
 | Ordo | `ordo.position.state_changed` (eigener Statuswechsel) | neuer Status | die Position |
 
-Nur ins Protokoll (kein Stand): `ld_partnerportal.commission.changed`, `ld_partnerportal.order.reference_changed`.
+Nur ins Protokoll (kein Stand): `ld_partnerportal.commission.changed`, `ld_partnerportal.order.reference_changed`,
+Opus `opus.step.rerouted` (je Position `opus_rerouted`, Abschnitt Opus).
 
 - Doppelte Meldungen: gleiche `eventId` (Vectura) ändert nichts; Meldungen mit `occurredAt` vor dem aktuellen Stand
   (Opus, Vectura) ebenfalls nicht. Opus-Stationsschlüssel ohne eigenen Auslöser landen bei „Produktion“.

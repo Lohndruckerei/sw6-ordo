@@ -33,6 +33,8 @@ class StageSubscriber implements EventSubscriberInterface
         // Shopware sendet die Bestellung unter dem Klassennamen, Ordo seinen Statuswechsel ebenso
         $events[CheckoutOrderPlacedEvent::class] = ['onOrderPlaced', -200];
         $events[PositionStateChangedEvent::class] = ['onPositionStateChanged', -200];
+        // Opus Umleiten: nur Protokoll je Position, kein Stand
+        $events[StageEvents::OPUS_REROUTED] = ['onRerouted', -200];
         // Partnerportal: Kommission und Referenz nur ins Protokoll
         foreach (array_keys(StageEvents::PROTOCOL_ONLY) as $name) {
             $events[$name] = ['onProtocolEvent', -200];
@@ -65,6 +67,18 @@ class StageSubscriber implements EventSubscriberInterface
             }
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Partnerportal-Ereignis nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    public function onRerouted(object $event, string $eventName): void
+    {
+        try {
+            $rerouted = StageEvents::readRerouted($eventName, $event);
+            if ($rerouted !== null) {
+                $this->stageService->rerouted($rerouted, Context::createDefaultContext());
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Opus-Umleiten nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
         }
     }
 

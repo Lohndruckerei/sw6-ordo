@@ -102,7 +102,8 @@
             "partnerportal_reference_changed": "Partner portal: order reference changed",
             "vectura_shipment_failed": "Shipment for {number} not handed over to Vectura",
             "vectura_shipment_warnings": "Notes from Vectura for {number}",
-            "reorder_marked": "Reorder noted"
+            "reorder_marked": "Reorder noted",
+            "opus_rerouted": "Rerouted from {stationName} to {toStationName}"
         },
         "transition": {
             "forward": "Forward",
@@ -353,6 +354,19 @@
                 "sorting_started": "Sorting",
                 "packing_started": "Packing"
             }
+        },
+        "reroute": {
+            "title": "Off the planned route",
+            "help": "Production (Opus) has rerouted this line item at least once, e.g. back to printing because the laminate is wavy. The flag stays until the end.",
+            "count": "Rerouted {count}×",
+            "reasonCodes": {
+                "reprint": "Reprint",
+                "data_error": "Faulty artwork",
+                "other_machine": "Other machine",
+                "packing_error": "Packing error",
+                "other": "Other"
+            },
+            "toDataCheck": "Back to artwork check"
         }
     },
     "global": {
