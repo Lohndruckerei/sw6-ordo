@@ -266,7 +266,8 @@ class PositionStageProvider
      * Sendungsnummern je Position: aus den Ereignissen, die den Stand gesetzt haben (Protokoll `stage_changed`), sonst aus der
      * Lieferung (`order_delivery.tracking_codes`, über `order_delivery_position`, ohne Zuordnung für alle Positionen) und den
      * Versandmeldungen der Lieferanten (`supplier_order_shipped`: ab 0.8 je Position aus `lineItemTracking`, ältere
-     * Meldungen ohne dieses Feld je Bestellung).
+     * Meldungen ohne dieses Feld je Bestellung). Reihenfolge: Ereignisse, dann `lineItemTracking` allein (ohne Lieferungs-
+     * und Bestellnummern), sonst Lieferung und Bestellnummern zusammen.
      *
      * @param array<string, string>       $lineItems         Bestellpositions-ID => Bestell-ID
      * @param array<string, list<string>> $fromEvents        Bestellpositions-ID => Nummern
@@ -282,7 +283,12 @@ class PositionStageProvider
         foreach ($lineItems as $lineItemId => $orderId) {
             $codes = $fromEvents[$lineItemId] ?? [];
             if ($codes === []) {
-                $codes = [...($fromDeliveries[$lineItemId] ?? []), ...($fromSuppliers[$orderId] ?? []), ...($fromSupplierLines[$lineItemId] ?? [])];
+                // Nummern je Position aus der Versandmeldung gehen vor: Vectura schreibt alle Nummern in die Lieferung,
+                // die meist alle Positionen umfasst (sonst stünden an jeder Position alle Nummern).
+                $codes = $fromSupplierLines[$lineItemId] ?? [];
+            }
+            if ($codes === []) {
+                $codes = [...($fromDeliveries[$lineItemId] ?? []), ...($fromSuppliers[$orderId] ?? [])];
             }
             $result[$lineItemId] = StageEvents::trackingCodes($codes);
         }

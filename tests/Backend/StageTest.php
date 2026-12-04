@@ -461,8 +461,17 @@ class StageTest extends TestCase
         static::assertSame([self::LINE => ['E-1'], self::LINE2 => ['D-1', 'S-1']], PositionStageProvider::mergeTracking($lines,
             [self::LINE => ['E-1']], [self::LINE => ['D-1'], self::LINE2 => ['D-1']], [self::ORDER => ['S-1', 'D-1']]), 'Ereignis vor Lieferung und Lieferant');
         static::assertSame([self::LINE => [], self::LINE2 => []], PositionStageProvider::mergeTracking($lines, [], [], []));
-        static::assertSame([self::LINE => ['S-1', 'L-1'], self::LINE2 => ['S-1', 'L-2']], PositionStageProvider::mergeTracking($lines, [], [],
-            [self::ORDER => ['S-1']], [self::LINE2 => ['L-2'], self::LINE => ['L-1']]), 'ab 0.8 je Position, ältere Meldungen je Bestellung');
+        static::assertSame([self::LINE => ['L-1'], self::LINE2 => ['L-2']], PositionStageProvider::mergeTracking($lines, [], [],
+            [self::ORDER => ['S-1']], [self::LINE2 => ['L-2'], self::LINE => ['L-1']]), 'ab 0.8 je Position, ohne Bestellnummern');
+        // Shop-Test 10012: Vectura schreibt alle Nummern in eine Lieferung für beide Positionen, lineItemTracking je Position
+        static::assertSame([self::LINE => ['A1', 'A2'], self::LINE2 => ['B1']], PositionStageProvider::mergeTracking($lines, [],
+            [self::LINE => ['A1', 'A2', 'B1'], self::LINE2 => ['A1', 'A2', 'B1']], [self::ORDER => ['A1', 'A2', 'B1']],
+            [self::LINE => ['A1', 'A2'], self::LINE2 => ['B1']]), 'nur die Nummern der Position, nicht die der Lieferung');
+        static::assertSame([self::LINE => ['A1', 'A2'], self::LINE2 => ['A1', 'A2', 'B1']], PositionStageProvider::mergeTracking($lines, [],
+            [self::LINE => ['A1', 'A2', 'B1'], self::LINE2 => ['A1', 'A2', 'B1']], [], [self::LINE => ['A1', 'A2'], self::LINE2 => []]),
+            'Position ohne lineItemTracking-Nummern: wie bisher aus der Lieferung');
+        static::assertSame([self::LINE => ['E-1'], self::LINE2 => ['B1']], PositionStageProvider::mergeTracking($lines, [self::LINE => ['E-1']],
+            [], [], [self::LINE => ['A1'], self::LINE2 => ['B1']]), 'Ereignis geht weiter vor');
     }
 
     public function testStateFlowEventIsDispatchedAfterTheTransition(): void
