@@ -250,7 +250,8 @@ genau diesem `matchKey`, sonst der aktive ohne `matchKey`; ist dessen Stand inak
 
 Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo darauf hört (Liste in
 `StageEvents::NAMES`; der Arbeitsplatz zeigt bei anderen Namen „Ordo hört (noch) nicht auf dieses Ereignis“).
-`opus.step.rerouted` steht in `StageEvents::NAMES`, setzt aber nie einen Stand; ein Auslöser darauf wirkt nicht.
+`opus.step.rerouted` hört Ordo (Protokoll), es setzt aber nie einen Stand: `StageEvents::isKnown` ist dafür false, die
+Pflegeseite zeigt einen Auslöser darauf wie bei anderen Namen als „Ordo hört (noch) nicht auf dieses Ereignis“.
 
 **Regeln der Automatik** (`StageService::apply`), je Position:
 1. Kein passender aktiver Auslöser → nichts.
@@ -279,7 +280,7 @@ Nutzlast der Portal-Ereignisse: `{eventId, name, orderId, lineItemIds, actorType
 **Opus Umleiten (ab 1.0, Opus 0.8 main 61a321a, KONZEPT E28):** `opus.step.rerouted` → je Position ein Eintrag
 `opus_rerouted` (mit `positionId`), `message` „Umgeleitet von <stationName> nach <toStationName>: <reason>“ (fehlende Teile
 entfallen; ohne `reason` der Hinweis `note`). `userId`/`userName` = Benutzer aus `actor` (`type user` mit `userId`), sonst
-leer (Automatik). `payload` `{eventId, name, occurredAt, actor, jobId, jobNumber, stepId (= `reroute.fromStepId`, sonst `stepId`), stationId, stationName, toStepId,
+leer (Automatik). `payload` `{eventId, name, occurredAt, actor, jobId, jobNumber, stepId (= `reroute.fromStepId`, sonst `stepId`), fromStepId (`reroute.fromStepId`, ohne null), stationId, stationName, toStepId,
 toStationId, toStationName, reasonCode (reprint, data_error, other_machine, packing_error, other), reason, toDataCheck,
 fromStatusKey, toStatusKey, versionId (Proba-Version, nur bei `toDataCheck`, sonst null), newStepIds, skippedStepIds}`. Opus bricht den
 Job beim Umleiten nicht ab und legt keinen neuen an (kein `opus.job.cancelled`/`created`). Kein Stand und kein Statuswechsel: der Stand kommt aus
