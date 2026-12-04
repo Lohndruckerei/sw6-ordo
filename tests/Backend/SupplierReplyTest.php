@@ -223,6 +223,14 @@ class SupplierReplyTest extends TestCase
             ['code' => 'carrier_unknown', 'trackingCode' => '123'],
             ['code' => 'neu'], 'kaputt',
         ]));
+        static::assertSame('Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer 00340434), keine neue Sendung und keine Mail.', SupplierReplyRules::warningText([
+            ['code' => 'duplicate_tracking', 'shipmentId' => 'x', 'externalId' => 'ordo:1', 'trackingCodes' => ['00340434'], 'addedLineItems' => []],
+        ]), 'Wiederholung ohne Nachtrag');
+        static::assertSame('Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummern A1, B2), keine neue Sendung und keine Mail. 2 Positionen ergänzt.', SupplierReplyRules::warningText([
+            ['code' => 'duplicate_tracking', 'shipmentId' => 'x', 'externalId' => null, 'trackingCodes' => ['A1', 'B2'],
+                'addedLineItems' => [['orderLineItemId' => self::A, 'quantity' => null], ['orderLineItemId' => self::B, 'quantity' => 5]]],
+        ]), 'Wiederholung mit Nachtrag');
+        static::assertSame('Wiederholte Versandmeldung: Sendung schon vorhanden, keine neue Sendung und keine Mail.', SupplierReplyRules::warningText([['code' => 'duplicate_tracking']]), 'Felder fehlen: kein Fehler');
         static::assertSame(TaskRules::SHIPMENT_HANDOVER_FAILED, 'shipment_handover_failed');
         static::assertSame('service', TaskRules::area(TaskRules::SHIPMENT_HANDOVER_FAILED));
     }
@@ -353,6 +361,24 @@ class SupplierReplyTest extends TestCase
         $again = $handOver($make($vectura), $reply, $matched);
         static::assertSame(false, $again['created'], 'gleiche externalId: dieselbe Sendung');
         static::assertSame([], $files->entries, 'ohne Warnungen kein Eintrag');
+
+        // Vectura sendungen.md 5.3 Fall 2: dieselben Nummern schon in einer Sendung (andere externalId), Positionen nachgetragen
+        $files->entries = [];
+        $taskService->entries = [];
+        $duplicate = ['code' => 'duplicate_tracking', 'shipmentId' => 'abcdef00000000000000000000000001', 'externalId' => 'manual:1',
+            'trackingCodes' => ['00340434'], 'addedLineItems' => [['orderLineItemId' => self::B, 'quantity' => 250]]];
+        $vectura->answer = ['shipmentId' => 'abcdef00000000000000000000000001', 'trackingUrls' => ['https://dhl.test/00340434'], 'created' => false, 'warnings' => [$duplicate]];
+        $repeated = $handOver($make($vectura), $reply, $matched);
+        static::assertSame('registered', $repeated['status'], 'Wiederholung: Übergabe gilt als übergeben');
+        static::assertSame(false, $repeated['created']);
+        static::assertSame(['abcdef00000000000000000000000001'], $repeated['shipmentIds']);
+        static::assertSame([$duplicate], $repeated['warnings']);
+        static::assertSame(['resolve', TaskRules::SHIPMENT_HANDOVER_FAILED, self::SUPPLIER], $taskService->entries[0], 'keine Aufgabe, nur erledigen');
+        static::assertSame(1, \count($taskService->entries));
+        static::assertSame('vectura_shipment_warnings', $files->entries[0]['type']);
+        static::assertSame('Vectura zu 10006-D-100: Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer 00340434), keine neue Sendung und keine Mail. 1 Position ergänzt.',
+            $files->entries[0]['message']);
+        static::assertSame(false, \array_key_exists('notifyCustomer', $vectura->calls[\count($vectura->calls) - 1]), 'notifyCustomer setzt Ordo nicht (Vorgabe bei supplier)');
 
         $files->entries = [];
         $taskService->entries = [];
