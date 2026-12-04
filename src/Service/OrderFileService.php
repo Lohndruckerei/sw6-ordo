@@ -11,6 +11,8 @@ use Lohndruckerei\Ordo\Event\PositionsAssignedEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -55,6 +57,7 @@ class OrderFileService
         private readonly StateMachineRegistry $stateMachineRegistry,
         private readonly AssignmentService $assignmentService,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -248,6 +251,12 @@ class OrderFileService
 
     /**
      * Führt einen Statuswechsel aus und protokolliert ihn. Wirft eine Exception, wenn der Übergang nicht erlaubt ist.
+     *
+     * Fehler fremder Plugins brechen einen gespeicherten Wechsel nie ab (Testbericht F16): Shopware speichert den Status,
+     * bevor es die Ereignisse der Zustandsmaschine (`state_machine.transition`, `state_enter/leave.*`) verschickt; wirft
+     * dort ein Listener, steht der Wechsel schon. Dann laufen Protokoll und Ordos Folgen trotzdem (nur Log). Danach
+     * `PositionStateChangedEvent` (Ordos eigene Folgen: Stand, Aufgaben, Senden an den Lieferanten, Abschluss) und zuletzt
+     * das Flow-Ereignis `ordo.position.state_changed` für andere Plugins, Flows und Mails – beide abgesichert.
      */
     public function transition(string $positionId, string $action, ?string $reason, Context $context): OrdoPositionEntity
     {
@@ -258,10 +267,23 @@ class OrderFileService
             throw new MissingPrivilegeException([OrdoAcl::EDITOR]);
         }
 
-        $this->stateMachineRegistry->transition(
-            new Transition(PositionState::ENTITY, $positionId, $action, PositionState::FIELD),
-            $context
-        );
+        try {
+            $this->stateMachineRegistry->transition(
+                new Transition(PositionState::ENTITY, $positionId, $action, PositionState::FIELD),
+                $context
+            );
+        } catch (\Throwable $e) {
+            // nicht gewechselt (Übergang nicht erlaubt, gesperrt …): Fehler wie bisher nach außen
+            if ($this->position($positionId, $context)->getStateMachineState()?->getTechnicalName() === $from) {
+                throw $e;
+            }
+            $this->logger->error('Ordo: Fehler nach dem Statuswechsel in einem Listener der Zustandsmaschine (Wechsel ist gespeichert)', [
+                'positionId' => $positionId,
+                'event' => 'state_machine.' . PositionState::ENTITY,
+                'action' => $action,
+                'exception' => $e->getMessage(),
+            ]);
+        }
 
         $after = $this->position($positionId, $context);
         $to = $after->getStateMachineState()?->getTechnicalName();
@@ -280,21 +302,39 @@ class OrderFileService
             'to' => $to,
         ], $context, $positionId);
 
-        $this->dispatcher->dispatch(new PositionStateChangedEvent($positionId, $after->getOrdoOrderId(), $from, $to, $context));
-
-        // benanntes Flow-Ereignis für andere Plugins (Opus 0.6: Job abbrechen bei `cancelled`), Vertrag 5.2
-        $orderId = $this->orderIdOf($after->getOrdoOrderId(), $context);
-        if ($orderId !== null) {
-            $event = new PositionStateFlowEvent([
+        try {
+            // Ordos eigene Folgen; Listener, die fremden Code aufrufen, sichern sich selbst ab (SupplierOrderSubscriber, Stand)
+            $this->dispatcher->dispatch(new PositionStateChangedEvent($positionId, $after->getOrdoOrderId(), $from, $to, $context));
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Folgen des Statuswechsels nicht vollständig ausgeführt (Wechsel ist gespeichert)', [
                 'positionId' => $positionId,
-                'lineItemId' => $after->getOrderLineItemId(),
-                'orderId' => $orderId,
-                'from' => $from,
-                'to' => $to,
-                'reason' => $reason ?: null,
-                'actor' => $this->user($context)['name'] ?? 'system',
-            ], $context);
-            $this->dispatcher->dispatch($event, $event->getName());
+                'event' => PositionStateChangedEvent::class,
+                'exception' => $e->getMessage(),
+            ]);
+        }
+
+        // benanntes Flow-Ereignis für andere Plugins (Opus 0.6: Job abbrechen bei `cancelled`), Vertrag 5.2; Flows und Mails
+        // fremder Plugins dürfen den Wechsel nicht abbrechen
+        try {
+            $orderId = $this->orderIdOf($after->getOrdoOrderId(), $context);
+            if ($orderId !== null) {
+                $event = new PositionStateFlowEvent([
+                    'positionId' => $positionId,
+                    'lineItemId' => $after->getOrderLineItemId(),
+                    'orderId' => $orderId,
+                    'from' => $from,
+                    'to' => $to,
+                    'reason' => $reason ?: null,
+                    'actor' => $this->user($context)['name'] ?? 'system',
+                ], $context);
+                $this->dispatcher->dispatch($event, $event->getName());
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Flow-Ereignis nach dem Statuswechsel fehlgeschlagen (Wechsel ist gespeichert)', [
+                'positionId' => $positionId,
+                'event' => PositionStateFlowEvent::EVENT_NAME,
+                'exception' => $e->getMessage(),
+            ]);
         }
 
         return $after;
