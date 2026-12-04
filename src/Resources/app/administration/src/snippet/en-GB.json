@@ -101,7 +101,8 @@
             "partnerportal_commission_changed": "Partner portal: commission changed",
             "partnerportal_reference_changed": "Partner portal: order reference changed",
             "vectura_shipment_failed": "Shipment for {number} not handed over to Vectura",
-            "vectura_shipment_warnings": "Notes from Vectura for {number}"
+            "vectura_shipment_warnings": "Notes from Vectura for {number}",
+            "reorder_marked": "Reorder noted"
         },
         "transition": {
             "forward": "Forward",

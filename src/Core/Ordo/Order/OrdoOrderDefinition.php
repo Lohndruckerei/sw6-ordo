@@ -56,6 +56,8 @@ class OrdoOrderDefinition extends EntityDefinition
             new DateTimeField('completed_at', 'completedAt'),
             new BoolField('archive_keep', 'archiveKeep'),
             new StringField('archive_keep_reason', 'archiveKeepReason', 500),
+            // mindestens eine Position mit Kennzeichen „Nachbestellung“ (Filter der Auftragsliste); schreibt nur ReorderService
+            new BoolField('is_reorder', 'isReorder'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

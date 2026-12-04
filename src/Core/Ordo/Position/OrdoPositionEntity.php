@@ -33,6 +33,8 @@ class OrdoPositionEntity extends Entity
     protected ?\DateTimeInterface $customerStageSetAt = null;
     protected ?string $stageSource = null;
     protected ?string $customerStageSource = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $reorder = null;
     protected ?OrdoStageEntity $stage = null;
     protected ?OrdoStageEntity $customerStage = null;
 
@@ -67,6 +69,10 @@ class OrdoPositionEntity extends Entity
     public function getCustomerStageSetAt(): ?\DateTimeInterface { return $this->customerStageSetAt; }
     public function getStageSource(): ?string { return $this->stageSource; }
     public function getCustomerStageSource(): ?string { return $this->customerStageSource; }
+    /** @return array<string, mixed>|null Kennzeichen „Nachbestellung“ */
+    public function getReorder(): ?array { return $this->reorder; }
+    /** @param array<string, mixed>|null $reorder */
+    public function setReorder(?array $reorder): void { $this->reorder = $reorder; }
     public function getStage(): ?OrdoStageEntity { return $this->stage; }
     public function getCustomerStage(): ?OrdoStageEntity { return $this->customerStage; }
 }

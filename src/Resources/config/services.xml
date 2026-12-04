@@ -255,6 +255,18 @@
             <argument type="service" id="logger"/>
         </service>
 
+        <!-- Kennzeichen „Nachbestellung“ (Proba Q49): nur nach Ereignisnamen, Proba und Partnerportal optional -->
+        <service id="Lohndruckerei\Ordo\Service\ReorderService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\ReorderSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ReorderService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Subscriber\StageSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
             <argument type="service" id="logger"/>
