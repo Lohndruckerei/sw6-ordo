@@ -74,9 +74,13 @@ final class StageEvents
     {
     }
 
+    /**
+     * Wirkt ein Auslöser im Katalog auf dieses Ereignis? `opus.step.rerouted` hört Ordo zwar (NAMES), setzt aber nie einen
+     * Stand – deshalb nicht „bekannt“ für die Pflegeseite.
+     */
     public static function isKnown(string $eventName): bool
     {
-        return \in_array($eventName, self::NAMES, true);
+        return $eventName !== self::OPUS_REROUTED && \in_array($eventName, self::NAMES, true);
     }
 
     /**
@@ -95,8 +99,8 @@ final class StageEvents
             }
             $eventName = $key;
         }
-        if (!self::isKnown($eventName) || $eventName === self::OPUS_REROUTED) {
-            // Umleiten setzt keinen Stand (readRerouted)
+        if (!self::isKnown($eventName)) {
+            // auch `opus.step.rerouted`: Umleiten setzt keinen Stand (readRerouted)
             return null;
         }
 
@@ -199,6 +203,7 @@ final class StageEvents
                 'jobNumber' => $text($data['jobNumber'] ?? null, 64),
                 // Ausgangsschritt: `reroute.fromStepId` (Opus main 61a321a), sonst `stepId` des Ereignisses
                 'stepId' => self::id($reroute['fromStepId'] ?? null) ?? self::id($data['stepId'] ?? null),
+                'fromStepId' => self::id($reroute['fromStepId'] ?? null),
                 'stationId' => self::id($data['stationId'] ?? null),
                 'stationName' => $from,
                 'toStepId' => self::id($reroute['toStepId'] ?? null),
