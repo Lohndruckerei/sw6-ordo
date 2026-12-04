@@ -1,4 +1,4 @@
-import{o as a,w as i,i as s}from"./ld-ordo-BOmvWEkr.js";const r={template:`
+import{o as a,w as i,i as s}from"./ld-ordo-DHl3IQ6V.js";const r={template:`
 <div class="lo-workspace-frame" :class="loDesignClass">
     <header class="lo-workspace-frame__bar">
         <slot name="brand">

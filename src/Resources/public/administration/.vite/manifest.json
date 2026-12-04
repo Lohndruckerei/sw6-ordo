@@ -4,7 +4,7 @@
     "name": "constants"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-B45xoDKD.js",
+    "file": "assets/index-DFAhvnmZ.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -24,8 +24,14 @@
     "src": "ld-admin-design/component/info-card/index.js",
     "isDynamicEntry": true
   },
+  "ld-admin-design/component/picker/index.js": {
+    "file": "assets/index-Cf3kixbg.js",
+    "name": "index",
+    "src": "ld-admin-design/component/picker/index.js",
+    "isDynamicEntry": true
+  },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-CIoUVu82.js",
+    "file": "assets/index-BPscXcz5.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -39,8 +45,14 @@
     "src": "ld-admin-design/component/tabs/index.js",
     "isDynamicEntry": true
   },
+  "ld-admin-design/component/tile-board/index.js": {
+    "file": "assets/index-B_Q8wsdu.js",
+    "name": "index",
+    "src": "ld-admin-design/component/tile-board/index.js",
+    "isDynamicEntry": true
+  },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DsLyMVqm.js",
+    "file": "assets/index-v08NpBe4.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -49,7 +61,7 @@
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-BTTqQ-KL.js",
+    "file": "assets/index-8Vwm5sDX.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -58,7 +70,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-ordo-BOmvWEkr.js",
+    "file": "assets/ld-ordo-DHl3IQ6V.js",
     "name": "ld-ordo",
     "src": "main.js",
     "isEntry": true,
@@ -69,6 +81,8 @@
       "ld-admin-design/component/transport-chip/index.js",
       "ld-admin-design/component/tabs/index.js",
       "ld-admin-design/component/info-card/index.js",
+      "ld-admin-design/component/tile-board/index.js",
+      "ld-admin-design/component/picker/index.js",
       "ld-admin-design/component/workspace-frame/index.js",
       "module/ld-ordo/component/lo-position-state/index.js",
       "module/ld-ordo/page/lo-order-list/index.js",
@@ -81,7 +95,7 @@
       "module/ld-ordo/page/lo-workspace/index.js"
     ],
     "css": [
-      "assets/ld-ordo-C2g3ZB3c.css"
+      "assets/ld-ordo-CTxHe9iN.css"
     ]
   },
   "module/ld-ordo/component/lo-archive-files/index.js": {
@@ -136,7 +150,7 @@
     "isDynamicEntry": true
   },
   "module/ld-ordo/page/lo-order-list/index.js": {
-    "file": "assets/index-ElYRnLiW.js",
+    "file": "assets/index-FKSU3MHR.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-order-list/index.js",
     "isDynamicEntry": true,
