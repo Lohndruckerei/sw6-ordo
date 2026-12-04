@@ -334,6 +334,18 @@
                 "job_sheet": "Job sheet",
                 "proof": "Proof"
             }
+        },
+        "stages": {
+            "opusStepStarted": {
+                "rip_started": "RIP / pre-press",
+                "print_started": "Printing",
+                "lamination_started": "Laminating",
+                "cutting_started": "Cutting",
+                "weeding_started": "Weeding",
+                "application_tape_started": "Application tape",
+                "sorting_started": "Sorting",
+                "packing_started": "Packing"
+            }
         }
     },
     "global": {

@@ -76,6 +76,12 @@ final class StageCatalog
             'Ihr Druck wird laminiert.', 'Your print is being laminated.', 'regular-layer-group', 'progress'],
         'production_cutting' => [self::AREA_PRODUCTION, self::CUSTOMER, 'Zuschnitt', 'Cutting',
             'Ihr Druck wird zugeschnitten.', 'Your print is being cut.', 'regular-crop', 'progress'],
+        'production_weeding' => [self::AREA_PRODUCTION, self::INTERNAL, 'Wird entgittert', 'Weeding',
+            null, null, 'regular-minus-square', 'neutral'],
+        'production_application_tape' => [self::AREA_PRODUCTION, self::INTERNAL, 'Übertragungspapier wird aufgebracht', 'Application tape',
+            null, null, 'regular-copy', 'neutral'],
+        'production_sorting' => [self::AREA_PRODUCTION, self::INTERNAL, 'Wird sortiert', 'Sorting',
+            null, null, 'regular-sort', 'neutral'],
 
         'shipping_packing' => [self::AREA_SHIPPING, self::INTERNAL, 'Verpackung', 'Packing',
             null, null, 'regular-box', 'neutral'],
@@ -89,13 +95,26 @@ final class StageCatalog
     ];
 
     /**
+     * Opus-Stände nach dem Zuschnitt (2026-12-04, nur intern), für bestehende Kataloge per Migration 1795001000:
+     * technicalName => `matchKey` bei `opus.step.started`.
+     *
+     * @var array<string, string>
+     */
+    public const OPUS_FINISHING = [
+        'production_weeding' => 'weeding_started',
+        'production_application_tape' => 'application_tape_started',
+        'production_sorting' => 'sorting_started',
+    ];
+
+    /**
      * Vorbelegte Auslöser: [eventName, matchKey|null, technicalName des Stands].
      * Bewusst ohne `opus.job.started` und `ordo.position.state_changed` [in_production]: beide kommen nach
      * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen. Ohne `opus.step.blocked` [exchange]:
      * den Stand beim Datentausch setzt Proba (`exchange_requested`), nicht Opus (Opus-Vertrag 0.6 c). Ohne `ld_vectura.shipment.in_transit`,
      * `.delivered`, `.exception` und `.packed` (nicht in Vectura schema 1): der genaue Zustellstatus fließt nicht ein
      * (Entscheidung Vectura f1, 2026-12-03); der Betrieb kann sie selbst anlegen. „Verpackung“ kommt von der Opus-Station
-     * Verpacken; `packing_started` ist ein Vorschlag und muss zu deren `statusOnStart` passen.
+     * Verpacken; `packing_started` ist ein Vorschlag und muss zu deren `statusOnStart` passen. Entgittern, Übertragungspapier
+     * und Sortieren (Opus, ab 2026-12-04) sind nur intern: der Kunde sieht weiter „Zuschnitt“ (Entscheidung des Benutzers).
      *
      * @var list<array{0: string, 1: ?string, 2: string}>
      */
@@ -120,6 +139,9 @@ final class StageCatalog
         ['opus.step.started', 'print_started', 'production_printing'],
         ['opus.step.started', 'lamination_started', 'production_laminating'],
         ['opus.step.started', 'cutting_started', 'production_cutting'],
+        ['opus.step.started', 'weeding_started', 'production_weeding'],
+        ['opus.step.started', 'application_tape_started', 'production_application_tape'],
+        ['opus.step.started', 'sorting_started', 'production_sorting'],
         ['ordo.position.state_changed', PositionState::SUPPLIER_ORDERED, 'production'],
 
         ['opus.step.started', 'packing_started', 'shipping_packing'],
@@ -158,5 +180,27 @@ final class StageCatalog
     public static function isTechnicalName(?string $name): bool
     {
         return \is_string($name) && preg_match(self::TECHNICAL_NAME, $name) === 1;
+    }
+
+    /**
+     * Positionen für nachträglich ergänzte Stände: direkt nach `$after` (z. B. Zuschnitt), wenn die Plätze frei sind, sonst
+     * nach dem letzten Stand des Bereichs (Schritt 10 wie die Vorbelegung). Andere Stände werden nie verschoben.
+     *
+     * @param list<int> $taken Positionen der Stände im Bereich
+     *
+     * @return list<int>
+     */
+    public static function insertPositions(?int $after, array $taken, int $count): array
+    {
+        if ($count <= 0) {
+            return [];
+        }
+        $wanted = $after !== null ? range($after + 1, $after + $count) : [];
+        if ($wanted !== [] && array_intersect($wanted, $taken) === []) {
+            return $wanted;
+        }
+        $last = $taken === [] ? 0 : max($taken);
+
+        return array_map(static fn (int $i): int => $last + 10 * $i, range(1, $count));
     }
 }

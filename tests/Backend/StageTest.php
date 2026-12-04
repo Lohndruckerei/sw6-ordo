@@ -559,6 +559,51 @@ class StageTest extends TestCase
             'prepress_error', 'production_cutting', 'shipping_packing', 'shipping_handover', 'shipping_shipped', 'done'], $sim->log, 'ein Protokolleintrag je Änderung');
     }
 
+    /** Opus 2026-12-04: Entgittern, Übertragungspapier, Sortieren – Produktion, nur intern, mit Auslöser, nach dem Zuschnitt. */
+    public function testOpusFinishingStages(): void
+    {
+        $production = array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === StageCatalog::AREA_PRODUCTION));
+        static::assertSame(['production', 'production_rip', 'production_printing', 'production_laminating', 'production_cutting',
+            'production_weeding', 'production_application_tape', 'production_sorting'], $production, 'nach Laminieren/Zuschnitt, vor Verpacken (Versand)');
+        foreach ([
+            'production_weeding' => ['weeding_started', 'Wird entgittert', 'Weeding'],
+            'production_application_tape' => ['application_tape_started', 'Übertragungspapier wird aufgebracht', 'Application tape'],
+            'production_sorting' => ['sorting_started', 'Wird sortiert', 'Sorting'],
+        ] as $stage => [$key, $de, $en]) {
+            static::assertSame([StageCatalog::AREA_PRODUCTION, StageCatalog::INTERNAL, $de, $en, null, null], \array_slice(StageCatalog::STAGES[$stage], 0, 6), $stage);
+            static::assertSame('neutral', StageCatalog::STAGES[$stage][7], 'interne Stände neutral');
+            static::assertContains(['opus.step.started', $key, $stage], StageCatalog::TRIGGERS, $key);
+            static::assertSame($key, StageCatalog::OPUS_FINISHING[$stage], 'Migration kennt ' . $key);
+            foreach (['de-DE' => $de, 'en-GB' => $en] as $locale => $label) {
+                $snippets = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . "/src/Resources/app/administration/src/snippet/$locale.json"), true);
+                static::assertSame($label, $snippets['ld-ordo']['stages']['opusStepStarted'][$key] ?? null, $locale . ' ' . $key);
+            }
+        }
+
+        // Ablauf: der Kunde sieht weiter „Zuschnitt“, intern wandert der Stand mit
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'cutting_started');
+        $sim->event('opus.step.started', 'weeding_started');
+        static::assertSame(['production_weeding', 'production_cutting'], $sim->now());
+        $sim->event('opus.step.started', 'application_tape_started');
+        static::assertSame(['production_application_tape', 'production_cutting'], $sim->now());
+        $sim->event('opus.step.started', 'sorting_started');
+        static::assertSame(['production_sorting', 'production_cutting'], $sim->now());
+        $sim->event('opus.step.started', 'packing_started');
+        static::assertSame(['shipping_packing', 'production_cutting'], $sim->now());
+
+        // Migration für bestehende Kataloge: Positionen
+        $positions = [StageCatalog::class, 'insertPositions'];
+        static::assertSame([51, 52, 53], $positions(50, [10, 20, 30, 40, 50], 3), 'direkt nach dem Zuschnitt');
+        static::assertSame([62, 72, 82], $positions(50, [10, 50, 52], 3), 'Platz belegt: ans Ende, nichts verschieben');
+        static::assertSame([30], $positions(null, [10, 20], 1), 'ohne Zuschnitt/Laminieren: ans Ende');
+        static::assertSame([10, 20], $positions(null, [], 2));
+        static::assertSame([], $positions(50, [50], 0));
+        $migration = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Migration/Migration1795001000StageOpusFinishing.php');
+        static::assertTrue(str_contains($migration, 'return 1795001000;'));
+        static::assertSame(0, preg_match('/->(update|delete)\(|UPDATE `ld_ordo_stage|DELETE /i', $migration), 'überschreibt und löscht nichts');
+    }
+
     // ------------------------------------------------------------------ Rechte, Tabellen, Verdrahtung
 
     public function testPermissions(): void
