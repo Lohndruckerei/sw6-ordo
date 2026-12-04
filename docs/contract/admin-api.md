@@ -259,8 +259,9 @@ Andere `eventName` lassen sich im Katalog anlegen, wirken aber erst, wenn Ordo d
 4. Ereignis älter als der aktuelle Stand (`occurredAt` < `stageSetAt`) → nichts (verspätete Meldung). `stageSetAt` ist
    die Ereigniszeit (`occurredAt`, in UTC) der Meldung, die den Stand gesetzt hat; nur ohne `occurredAt` (Proba,
    Shopware, von Hand) die Verarbeitungszeit. Verglichen wird auf die Millisekunde in UTC, nur **strikt kleiner** ist
-   veraltet: Opus erhöht innerhalb einer Aktion um je 1 ms, `opus.step.ready` trägt dieselbe Zeit wie das
-   `opus.step.finished` davor.
+   veraltet: Ereignisse derselben Opus-Aktion tragen dieselbe Zeit (z. B. `opus.step.ready` wie das `opus.step.finished`
+   davor, `rerouted` und `ready` beim Umleiten); ab Opus 0.8 hat das nächste Ereignis eines Jobs immer ein späteres
+   `occurredAt` als das, das den letzten Stand gesetzt hat (Opus main 61a321a, „Zeitfolge“).
 5. Position im Bereich `done` → nichts; Stände des Bereichs `order` nur, solange die Position keinen Stand oder einen
    Stand des Bereichs `order` hat (z. B. Zahlungseingang nach der Datenprüfung setzt den Stand nicht zurück).
 6. Stornierte Position (technischer Status `cancelled`) → nichts.
@@ -275,14 +276,15 @@ Von Hand gilt nur: Stand aktiv, Grund Pflicht, nicht der schon gesetzte. Alles i
 Position), `payload` `{eventId, name, lineItemIds, actorType, actor, occurredAt, data}`, gleiche `eventId` nur einmal.
 Nutzlast der Portal-Ereignisse: `{eventId, name, orderId, lineItemIds, actorType: customer, actor, occurredAt, data}`.
 
-**Opus Umleiten (ab 1.0, Opus 0.8 contract/umleiten, KONZEPT E28):** `opus.step.rerouted` → je Position ein Eintrag
+**Opus Umleiten (ab 1.0, Opus 0.8 main 61a321a, KONZEPT E28):** `opus.step.rerouted` → je Position ein Eintrag
 `opus_rerouted` (mit `positionId`), `message` „Umgeleitet von <stationName> nach <toStationName>: <reason>“ (fehlende Teile
 entfallen; ohne `reason` der Hinweis `note`). `userId`/`userName` = Benutzer aus `actor` (`type user` mit `userId`), sonst
-leer (Automatik). `payload` `{eventId, name, occurredAt, actor, jobId, jobNumber, stepId, stationId, stationName, toStepId,
+leer (Automatik). `payload` `{eventId, name, occurredAt, actor, jobId, jobNumber, stepId (= `reroute.fromStepId`, sonst `stepId`), stationId, stationName, toStepId,
 toStationId, toStationName, reasonCode (reprint, data_error, other_machine, packing_error, other), reason, toDataCheck,
-fromStatusKey, toStatusKey, newStepIds, skippedStepIds}`. Kein Stand und kein Statuswechsel: der Stand kommt aus
+fromStatusKey, toStatusKey, versionId (Proba-Version, nur bei `toDataCheck`, sonst null), newStepIds, skippedStepIds}`. Opus bricht den
+Job beim Umleiten nicht ab und legt keinen neuen an (kein `opus.job.cancelled`/`created`). Kein Stand und kein Statuswechsel: der Stand kommt aus
 `opus.step.started` an der Zielstation, bei `toDataCheck` von Proba; der technische Status bleibt „In Produktion“.
-Doppelt: gleiche `eventId` an der Position, ohne `eventId` gleicher `stepId` und `toStepId` → kein zweiter Eintrag.
+Doppelt: gleiche `eventId` an der Position (bei `opus.step.rerouted` Pflicht, 32 Hex klein, dieselbe Zustellung = dieselbe `eventId`), ohne `eventId` (vor Opus 0.8) gleicher `stepId` und `toStepId` → kein zweiter Eintrag.
 **Kennzeichen „verlässt den geplanten Weg“** (`offRoute`, wie Opus `JobStatusProvider` 0.8): Ordo liest den Provider nicht
 und speichert keine Spalte; der Arbeitsplatz leitet es ab: Position hat mindestens einen Eintrag `opus_rerouted`
 (`ld_ordo_event` Filter `type` + `positionId`); Anzahl und letztes Umleiten aus denselben Einträgen. Es bleibt bis zum Ende
