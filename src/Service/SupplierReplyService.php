@@ -134,13 +134,15 @@ class SupplierReplyService
                 'carrier' => $data['carrier'] ?? null,
                 'trackingCodes' => $data['trackingCodes'] ?? [],
                 'lineItemIds' => $data['result']['lineItemIds'] ?? [],
+                // ab 0.8: Sendungsnummern je Bestellposition (bei Versandmeldungen), sonst leer
+                'lineItemTracking' => \is_array($data['result']['lineItemTracking'] ?? null) ? $data['result']['lineItemTracking'] : [],
                 'errorCode' => $data['errorCode'] ?? null,
                 'errorText' => $data['errorText'] ?? null,
                 'note' => ($data['result']['matchedBy'] ?? null) === SupplierReplyRules::MATCHED_BY_FALLBACK
                     ? trim(SupplierReplyRules::FALLBACK_NOTE . (($data['note'] ?? null) ? ' – ' . $data['note'] : ''))
                     : ($data['note'] ?? null),
                 'matchedBy' => $data['result']['matchedBy'] ?? SupplierReplyRules::MATCHED_BY_NUMBER,
-                // Übergabe an Vectura (nur Versandmeldungen mit Vectura): {status: registered|failed, shipmentId, trackingUrls, created, warnings, errorCode, error}
+                // Übergabe an Vectura (nur Versandmeldungen mit Vectura): {status: registered|failed|partial, externalId, shipmentId, shipmentIds, trackingUrls, created, warnings, errorCode, error, shipments[]}
                 'handover' => \is_array($data['result']['handover'] ?? null) ? $data['result']['handover'] : null,
             ];
         }
@@ -257,7 +259,8 @@ class SupplierReplyService
             }
         }
 
-        $handover = $this->handOver($order, $reply, $affected, $rowId);
+        $groups = SupplierReplyRules::shipmentGroups($reply, $affected);
+        $handover = $this->handOver($order, $reply, $affected, $groups, $rowId);
 
         $context = Context::createDefaultContext();
         $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $this->message($order, $reply['note']), $this->payload($order, $reply, [
@@ -268,37 +271,104 @@ class SupplierReplyService
             'partial' => \count($affected['partial']),
             'skipped' => $skipped,
             'unknownItems' => $affected['unknown'],
+            'lineItemTracking' => SupplierReplyRules::lineItemTracking($groups),
             'shipmentId' => $handover['shipmentId'] ?? null,
+            'shipmentIds' => $handover['shipmentIds'] ?? null,
             'trackingUrls' => $handover['trackingUrls'] ?? null,
         ]), $context);
         $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
             \sprintf('Lieferant hat %s versendet', $order['number']), $reply['supplierId']);
 
-        return ['lineItemIds' => $affected['lineItemIds'], 'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $affected['partial'], 'skipped' => $skipped]
+        return ['lineItemIds' => $affected['lineItemIds'], 'lineItemTracking' => SupplierReplyRules::lineItemTracking($groups),
+            'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $affected['partial'], 'skipped' => $skipped]
             + ($handover !== null ? ['handover' => $handover] : []);
     }
 
     /**
-     * Versandmeldung an Vectura übergeben (nur wenn Vectura da ist). Warnungen und Fehler ins Protokoll, Fehler zusätzlich als
-     * Aufgabe; wirft nie. Das folgende `ld_vectura.shipment.shipped` mit `externalId` `ordo:…` setzt keinen zweiten Stand
-     * (StageEvents::read).
+     * Versandmeldung an Vectura übergeben (nur wenn Vectura da ist), je Sendung aus SupplierReplyRules::shipmentGroups() ein
+     * Aufruf. Warnungen und Fehler je Sendung ins Protokoll, Fehler zusätzlich als Aufgabe (eine je Auftrag + Lieferant); die
+     * Aufgabe erledigt sich erst, wenn alle Sendungen der Meldung übergeben sind. Wirft nie. Das folgende
+     * `ld_vectura.shipment.shipped` mit `externalId` `ordo:…` setzt keinen zweiten Stand (StageEvents::read).
      *
-     * @param array<string, mixed>                                              $order
-     * @param array<string, mixed>                                              $reply
-     * @param array{lineItemIds: list<string>, quantities: array<string, ?int>} $affected
+     * @param array<string, mixed>                                                     $order
+     * @param array<string, mixed>                                                     $reply
+     * @param array{lineItemIds: list<string>, quantities: array<string, ?int>}        $affected
+     * @param list<array{n: ?int, lineItemIds: list<string>, trackingCodes: list<string>}> $groups
      *
-     * @return array<string, mixed>|null null ohne Vectura oder ohne zugeordnete Position
+     * @return array<string, mixed>|null null ohne Vectura oder ohne zugeordnete Position; sonst Zusammenfassung
+     *                                   (`status` registered|failed|partial, erste `externalId`/`shipmentId`, alle `shipmentIds`,
+     *                                   `trackingUrls`, `warnings`) und `shipments[]` je Sendung
      */
-    private function handOver(array $order, array $reply, array $affected, string $rowId): ?array
+    private function handOver(array $order, array $reply, array $affected, array $groups, string $rowId): ?array
     {
-        if ($this->vecturaShipments === null || !method_exists($this->vecturaShipments, 'registerExternal')) {
+        if ($this->vecturaShipments === null || !method_exists($this->vecturaShipments, 'registerExternal') || $groups === []) {
             return null;
         }
-        $input = SupplierReplyRules::handoverInput($reply, $affected, $rowId, new \DateTimeImmutable());
-        if ($input === null) {
+        $now = new \DateTimeImmutable();
+        $shipments = [];
+        foreach ($groups as $group) {
+            $input = SupplierReplyRules::handoverInput($reply, $affected, $rowId, $now, $group);
+            if ($input !== null) {
+                $shipments[] = ['n' => $group['n'], 'lineItemIds' => $group['lineItemIds'], 'trackingCodes' => $group['trackingCodes']]
+                    + $this->register($order, $reply, $input);
+            }
+        }
+        if ($shipments === []) {
             return null;
         }
+
+        $failed = array_values(array_filter($shipments, static fn (array $s): bool => $s['status'] === 'failed'));
+        if ($failed !== []) {
+            $message = implode('; ', array_map(static fn (array $s): string => $s['error'], $failed));
+            $this->tasks->raise(TaskRules::SHIPMENT_HANDOVER_FAILED, $order['ordoOrderId'], null, 'ordo', $rowId, [
+                'supplierId' => $reply['supplierId'],
+                'supplier' => $order['supplierName'],
+                'number' => $order['number'],
+                'message' => $message,
+                'errorCode' => $failed[0]['errorCode'],
+                'externalId' => $failed[0]['externalId'],
+                'externalIds' => array_column($failed, 'externalId'),
+                'messageId' => $reply['messageId'],
+            ], $reply['supplierId'], $message);
+        } else {
+            $this->tasks->resolve(TaskRules::SHIPMENT_HANDOVER_FAILED, $order['ordoOrderId'], null,
+                \sprintf('Sendung zu %s an Vectura übergeben', $order['number']), $reply['supplierId']);
+        }
+
+        $registered = array_values(array_filter($shipments, static fn (array $s): bool => $s['status'] === 'registered'));
+        $first = $registered[0] ?? $shipments[0];
+        $summary = [
+            'status' => $failed === [] ? 'registered' : ($registered === [] ? 'failed' : 'partial'),
+            'externalId' => $first['externalId'],
+        ];
+        if ($registered !== []) {
+            $summary += [
+                'shipmentId' => $first['shipmentId'],
+                'shipmentIds' => array_values(array_filter(array_column($registered, 'shipmentId'))),
+                'trackingUrls' => array_values(array_unique(array_merge(...array_column($registered, 'trackingUrls')))),
+                'created' => $first['created'],
+                'warnings' => array_merge(...array_column($registered, 'warnings')),
+            ];
+        } else {
+            $summary += ['errorCode' => $first['errorCode'], 'error' => $first['error']];
+        }
+
+        return $summary + ['shipments' => $shipments];
+    }
+
+    /**
+     * Eine Sendung an Vectura übergeben; Warnungen und Fehler ins Protokoll.
+     *
+     * @param array<string, mixed> $order
+     * @param array<string, mixed> $reply
+     * @param array<string, mixed> $input aus SupplierReplyRules::handoverInput()
+     *
+     * @return array<string, mixed>
+     */
+    private function register(array $order, array $reply, array $input): array
+    {
         $context = Context::createDefaultContext();
+        $lineItemIds = array_column($input['lineItems'], 'orderLineItemId');
         try {
             $answer = $this->vecturaShipments->registerExternal($input, $context);
             $answer = \is_array($answer) ? $answer : [];
@@ -306,21 +376,12 @@ class SupplierReplyService
             $code = method_exists($e, 'getErrorCode') ? $e->getErrorCode() : null;
             $code = \is_string($code) && $code !== '' ? $code : 'error';
             $message = mb_substr($e->getMessage() !== '' ? $e->getMessage() : 'Vectura hat die Sendung nicht angelegt.', 0, 500);
-            $result = ['status' => 'failed', 'externalId' => $input['externalId'], 'errorCode' => $code, 'error' => $message];
             $this->logger->warning('Ordo: Versandmeldung nicht an Vectura übergeben.', ['externalId' => $input['externalId'], 'errorCode' => $code, 'exception' => $message]);
             $this->orderFileService->log($order['ordoOrderId'], 'vectura_shipment_failed', \sprintf('Sendung zu %s nicht an Vectura übergeben: %s', $order['number'], $message),
-                $this->payload($order, $reply, ['externalId' => $input['externalId'], 'errorCode' => $code, 'error' => $message, 'lineItemIds' => $affected['lineItemIds']]), $context);
-            $this->tasks->raise(TaskRules::SHIPMENT_HANDOVER_FAILED, $order['ordoOrderId'], null, 'ordo', $rowId, [
-                'supplierId' => $reply['supplierId'],
-                'supplier' => $order['supplierName'],
-                'number' => $order['number'],
-                'message' => $message,
-                'errorCode' => $code,
-                'externalId' => $input['externalId'],
-                'messageId' => $reply['messageId'],
-            ], $reply['supplierId'], $message);
+                $this->payload($order, $reply, ['externalId' => $input['externalId'], 'errorCode' => $code, 'error' => $message, 'lineItemIds' => $lineItemIds,
+                    'trackingCodes' => $input['trackingCodes']]), $context);
 
-            return $result;
+            return ['status' => 'failed', 'externalId' => $input['externalId'], 'errorCode' => $code, 'error' => $message];
         }
 
         $warnings = array_values(array_filter(\is_array($answer['warnings'] ?? null) ? $answer['warnings'] : [], 'is_array'));
@@ -336,8 +397,6 @@ class SupplierReplyService
             $this->orderFileService->log($order['ordoOrderId'], 'vectura_shipment_warnings', \sprintf('Vectura zu %s: %s', $order['number'], SupplierReplyRules::warningText($warnings)),
                 $this->payload($order, $reply, ['externalId' => $input['externalId'], 'shipmentId' => $result['shipmentId'], 'warnings' => $warnings]), $context);
         }
-        $this->tasks->resolve(TaskRules::SHIPMENT_HANDOVER_FAILED, $order['ordoOrderId'], null,
-            \sprintf('Sendung zu %s an Vectura übergeben', $order['number']), $reply['supplierId']);
 
         return $result;
     }

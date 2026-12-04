@@ -265,22 +265,24 @@ class PositionStageProvider
     /**
      * Sendungsnummern je Position: aus den Ereignissen, die den Stand gesetzt haben (Protokoll `stage_changed`), sonst aus der
      * Lieferung (`order_delivery.tracking_codes`, über `order_delivery_position`, ohne Zuordnung für alle Positionen) und den
-     * Versandmeldungen der Lieferanten (`supplier_order_shipped`, je Bestellung).
+     * Versandmeldungen der Lieferanten (`supplier_order_shipped`: ab 0.8 je Position aus `lineItemTracking`, ältere
+     * Meldungen ohne dieses Feld je Bestellung).
      *
-     * @param array<string, string>       $lineItems      Bestellpositions-ID => Bestell-ID
-     * @param array<string, list<string>> $fromEvents     Bestellpositions-ID => Nummern
-     * @param array<string, list<string>> $fromDeliveries Bestellpositions-ID => Nummern
-     * @param array<string, list<string>> $fromSuppliers  Bestell-ID => Nummern
+     * @param array<string, string>       $lineItems         Bestellpositions-ID => Bestell-ID
+     * @param array<string, list<string>> $fromEvents        Bestellpositions-ID => Nummern
+     * @param array<string, list<string>> $fromDeliveries    Bestellpositions-ID => Nummern
+     * @param array<string, list<string>> $fromSuppliers     Bestell-ID => Nummern (Meldungen ohne `lineItemTracking`)
+     * @param array<string, list<string>> $fromSupplierLines Bestellpositions-ID => Nummern (`lineItemTracking`)
      *
      * @return array<string, list<string>>
      */
-    public static function mergeTracking(array $lineItems, array $fromEvents, array $fromDeliveries, array $fromSuppliers): array
+    public static function mergeTracking(array $lineItems, array $fromEvents, array $fromDeliveries, array $fromSuppliers, array $fromSupplierLines = []): array
     {
         $result = [];
         foreach ($lineItems as $lineItemId => $orderId) {
             $codes = $fromEvents[$lineItemId] ?? [];
             if ($codes === []) {
-                $codes = [...($fromDeliveries[$lineItemId] ?? []), ...($fromSuppliers[$orderId] ?? [])];
+                $codes = [...($fromDeliveries[$lineItemId] ?? []), ...($fromSuppliers[$orderId] ?? []), ...($fromSupplierLines[$lineItemId] ?? [])];
             }
             $result[$lineItemId] = StageEvents::trackingCodes($codes);
         }
@@ -339,18 +341,28 @@ class PositionStageProvider
         }
 
         $fromSuppliers = [];
+        $fromSupplierLines = [];
         foreach ($this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(o.order_id)) AS orderId, JSON_EXTRACT(e.payload, \'$.trackingCodes\') AS codes
+            'SELECT LOWER(HEX(o.order_id)) AS orderId, JSON_EXTRACT(e.payload, \'$.trackingCodes\') AS codes,
+                    JSON_EXTRACT(e.payload, \'$.lineItemTracking\') AS byLine
              FROM ld_ordo_event e JOIN ld_ordo_order o ON o.id = e.ordo_order_id
              WHERE o.order_id IN (:orders) AND e.type = :type
              ORDER BY e.created_at, e.id',
             ['orders' => $orderIds, 'type' => 'supplier_order_shipped'],
             ['orders' => ArrayParameterType::BINARY]
         ) as $row) {
+            $byLine = \is_string($row['byLine'] ?? null) ? json_decode($row['byLine'], true) : null;
+            if (\is_array($byLine) && $byLine !== []) {
+                foreach ($byLine as $lineItemId => $codes) {
+                    $lineItemId = strtolower((string) $lineItemId);
+                    $fromSupplierLines[$lineItemId] = [...($fromSupplierLines[$lineItemId] ?? []), ...StageEvents::trackingCodes($codes)];
+                }
+                continue;
+            }
             $fromSuppliers[$row['orderId']] = [...($fromSuppliers[$row['orderId']] ?? []), ...StageEvents::trackingCodes($row['codes'])];
         }
 
-        return self::mergeTracking($lineItems, $fromEvents, $fromDeliveries, $fromSuppliers);
+        return self::mergeTracking($lineItems, $fromEvents, $fromDeliveries, $fromSuppliers, $fromSupplierLines);
     }
 
     public static function visibility(string $visibility): string

@@ -91,13 +91,18 @@ final class SupplierReplyRules
             return null;
         }
 
-        $tracking = [];
-        foreach (\is_array($raw['trackingCodes'] ?? null) ? $raw['trackingCodes'] : [] as $code) {
-            $code = $s($code, 128);
-            if ($code !== null && !\in_array($code, $tracking, true)) {
-                $tracking[] = $code;
+        $codes = static function (mixed $list) use ($s): array {
+            $result = [];
+            foreach (\is_array($list) ? $list : [] as $code) {
+                $code = $s($code, 128);
+                if ($code !== null && !\in_array($code, $result, true)) {
+                    $result[] = $code;
+                }
             }
-        }
+
+            return $result;
+        };
+        $tracking = $codes($raw['trackingCodes'] ?? null);
         $items = [];
         foreach (\is_array($raw['items'] ?? null) ? $raw['items'] : [] as $item) {
             if (\is_array($item)) {
@@ -105,6 +110,8 @@ final class SupplierReplyRules
                     'position' => isset($item['position']) && is_numeric($item['position']) ? (int) $item['position'] : null,
                     'productNumber' => $s($item['productNumber'] ?? null, 128),
                     'quantity' => isset($item['quantity']) && is_numeric($item['quantity']) ? (int) $item['quantity'] : null,
+                    // ab LieferLotse 0.20.2 immer eine Liste, leer ohne eigene Nummer
+                    'trackingCodes' => $codes($item['trackingCodes'] ?? null),
                 ];
             }
         }
@@ -155,7 +162,7 @@ final class SupplierReplyRules
     public static function affected(array $items, array $payloadItems, array $lineItemIds): array
     {
         $result = self::matchItems($items, $payloadItems, $lineItemIds);
-        unset($result['quantities']);
+        unset($result['quantities'], $result['codes']);
 
         return $result;
     }
@@ -167,7 +174,9 @@ final class SupplierReplyRules
      * @param list<array<string, mixed>>                                          $payloadItems
      * @param list<string>                                                        $lineItemIds
      *
-     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>}
+     * `codes` = eigene Sendungsnummern je Bestellposition (`items[].trackingCodes`, leer ohne eigene Nummer).
+     *
+     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>, codes: array<string, list<string>>}
      */
     public static function matchItems(array $items, array $payloadItems, array $lineItemIds): array
     {
@@ -189,13 +198,14 @@ final class SupplierReplyRules
         if ($items === []) {
             $ids = array_column($ordered, 'id');
 
-            return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null)];
+            return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null), 'codes' => array_fill_keys($ids, [])];
         }
 
         $result = [];
         $partial = [];
         $unknown = [];
         $quantities = [];
+        $codes = [];
         foreach ($items as $item) {
             $match = null;
             $position = $item['position'] ?? null;
@@ -215,9 +225,11 @@ final class SupplierReplyRules
                 continue;
             }
             if (\in_array($match['id'], $result, true)) {
+                $codes[$match['id']] = array_values(array_unique([...$codes[$match['id']], ...($item['trackingCodes'] ?? [])]));
                 continue;
             }
             $result[] = $match['id'];
+            $codes[$match['id']] = array_values($item['trackingCodes'] ?? []);
             $quantity = $item['quantity'] ?? null;
             $quantities[$match['id']] = $quantity;
             if ($quantity !== null && $match['quantity'] !== null && $quantity < $match['quantity']) {
@@ -225,7 +237,7 @@ final class SupplierReplyRules
             }
         }
 
-        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities];
+        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities, 'codes' => $codes];
     }
 
     /** Text fürs Protokoll: Spediteur und Sendungsnummern. */
@@ -253,27 +265,104 @@ final class SupplierReplyRules
     }
 
     /**
-     * Eingabe für Vectura `ShipmentService::registerExternal` (Vertrag sw6-vectura docs/contract/sendungen.md, schema 1).
+     * Sendungen einer Versandmeldung (Admin-API 0.8, mit LieferLotse 0.20.2 und Vectura abgestimmt):
+     * 1. keine Position mit eigenen Nummern → eine Sendung (`n` null, `externalId` `ordo:<replyId>`) mit allen Nummern der Meldung;
+     * 2. sonst je gleicher Nummernliste (Reihenfolge egal) eine Sendung, `n` = 1, 2, … in der Reihenfolge der items;
+     *    mehrere Pakete einer Position sind eine Sendung;
+     * 3. Positionen ohne eigene Nummer: eine weitere Sendung (letztes `n`) mit den Nummern der Meldung ohne alle
+     *    `items[].trackingCodes` (auch die nicht zugeordneter items); bleibt nichts übrig, ohne Nummer.
+     * Dieselbe Meldung ergibt immer dieselben `n` (stabil, nur aus der Meldung und der gesendeten Bestellung).
      *
-     * @param array<string, mixed>                                    $reply   aus normalize()
-     * @param array{lineItemIds: list<string>, quantities: array<string, ?int>} $matched aus matchItems()
+     * @param array<string, mixed>                                                                $reply   aus normalize()
+     * @param array{lineItemIds: list<string>, codes?: array<string, list<string>>}              $matched aus matchItems()
+     *
+     * @return list<array{n: ?int, lineItemIds: list<string>, trackingCodes: list<string>}>
+     */
+    public static function shipmentGroups(array $reply, array $matched): array
+    {
+        if ($matched['lineItemIds'] === []) {
+            return [];
+        }
+        $all = array_values($reply['trackingCodes'] ?? []);
+        $own = $matched['codes'] ?? [];
+        if (array_filter($own) === []) {
+            return [['n' => null, 'lineItemIds' => $matched['lineItemIds'], 'trackingCodes' => $all]];
+        }
+
+        $groups = [];
+        $rest = [];
+        foreach ($matched['lineItemIds'] as $lineItemId) {
+            $codes = $own[$lineItemId] ?? [];
+            if ($codes === []) {
+                $rest[] = $lineItemId;
+                continue;
+            }
+            $key = $codes;
+            sort($key);
+            $key = json_encode($key);
+            $groups[$key] ??= ['n' => \count($groups) + 1, 'lineItemIds' => [], 'trackingCodes' => $codes];
+            $groups[$key]['lineItemIds'][] = $lineItemId;
+        }
+        $groups = array_values($groups);
+        if ($rest !== []) {
+            $used = [];
+            foreach ($reply['items'] ?? [] as $item) {
+                foreach ($item['trackingCodes'] ?? [] as $code) {
+                    $used[$code] = true;
+                }
+            }
+            $groups[] = ['n' => \count($groups) + 1, 'lineItemIds' => $rest,
+                'trackingCodes' => array_values(array_filter($all, static fn (string $code): bool => !isset($used[$code])))];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Sendungsnummern je Bestellposition aus den Sendungen (für Protokoll und Stand).
+     *
+     * @param list<array{lineItemIds: list<string>, trackingCodes: list<string>}> $groups
+     *
+     * @return array<string, list<string>>
+     */
+    public static function lineItemTracking(array $groups): array
+    {
+        $result = [];
+        foreach ($groups as $group) {
+            foreach ($group['lineItemIds'] as $lineItemId) {
+                $result[$lineItemId] = $group['trackingCodes'];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Eingabe für Vectura `ShipmentService::registerExternal` (Vertrag sw6-vectura docs/contract/sendungen.md, schema 1).
+     * Ohne `$group` die ganze Meldung (Regel 1), sonst eine Sendung aus shipmentGroups() mit `externalId` `ordo:<replyId>:<n>`.
+     *
+     * @param array<string, mixed>                                                      $reply   aus normalize()
+     * @param array{lineItemIds: list<string>, quantities: array<string, ?int>}         $matched aus matchItems()
+     * @param array{n: ?int, lineItemIds: list<string>, trackingCodes: list<string>}|null $group
      *
      * @return array<string, mixed>|null null ohne zugeordnete Position (nichts zu übergeben)
      */
-    public static function handoverInput(array $reply, array $matched, string $supplierReplyId, \DateTimeImmutable $now): ?array
+    public static function handoverInput(array $reply, array $matched, string $supplierReplyId, \DateTimeImmutable $now, ?array $group = null): ?array
     {
-        if ($matched['lineItemIds'] === []) {
+        $lineItemIds = $group['lineItemIds'] ?? $matched['lineItemIds'];
+        if ($lineItemIds === []) {
             return null;
         }
+        $n = $group['n'] ?? null;
 
         return [
             'orderId' => $reply['orderId'],
-            'lineItems' => array_map(static fn (string $id): array => ['orderLineItemId' => $id, 'quantity' => $matched['quantities'][$id] ?? null], $matched['lineItemIds']),
+            'lineItems' => array_map(static fn (string $id): array => ['orderLineItemId' => $id, 'quantity' => $matched['quantities'][$id] ?? null], $lineItemIds),
             'carrierKey' => self::carrierKey($reply['carrier'] ?? null),
-            'trackingCodes' => array_values($reply['trackingCodes'] ?? []),
+            'trackingCodes' => array_values($group['trackingCodes'] ?? $reply['trackingCodes'] ?? []),
             'source' => 'supplier',
             'sourceKey' => $reply['supplierId'],
-            'externalId' => self::EXTERNAL_PREFIX . strtolower($supplierReplyId),
+            'externalId' => self::EXTERNAL_PREFIX . strtolower($supplierReplyId) . ($n !== null ? ':' . $n : ''),
             'occurredAt' => $now->format(\DATE_ATOM),
             'actor' => ['type' => 'integration', 'name' => 'Ordo'],
         ];

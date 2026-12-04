@@ -52,7 +52,17 @@ von Ordo/Versandarbeitsplatz ausgelöst.
 main 08b0247; umgesetzt in Vectura 0.5.0, main 0c49279). **Umgesetzt in Ordo (kern/vectura-sendungen, 2026-12-03):**
 `SupplierReplyService::handOver` nach Ordos eigener Übernahme (Status, Sendungsnummern), Dienst lose per
 `on-invalid="null"`; Warnungen → Protokoll `vectura_shipment_warnings`, `ShipmentException` → `vectura_shipment_failed` und
-Aufgabe `shipment_handover_failed` (Kundenservice); Ergebnis als `replies[].handover` (Admin-API 0.6). Ordo übergibt Versandmeldungen der Lieferanten mit
+Aufgabe `shipment_handover_failed` (Kundenservice); Ergebnis als `replies[].handover` (Admin-API 0.6).
+**Sendungen je Position (kern/sendungen-je-position, 2026-12-04, Admin-API 0.8, mit LieferLotse 0.20.2 und Vectura
+abgestimmt):** LieferLotse liefert `items[].trackingCodes[]` (immer eine Liste, leer ohne eigene Nummer; `trackingCodes[]`
+der Meldung = alle Nummern). `SupplierReplyRules::shipmentGroups`: (1) keine Position mit eigenen Nummern → ein Aufruf
+`ordo:<replyId>` mit allen Nummern wie bisher; (2) sonst Positionen mit gleicher Nummernliste (Reihenfolge egal) = eine
+Sendung `ordo:<replyId>:<n>`, n = 1, 2, … in der Reihenfolge der items (mehrere Pakete einer Position = eine Sendung);
+(3) Positionen ohne eigene Nummer = weitere Sendung (letztes n) mit den Nummern der Meldung ohne alle
+`items[].trackingCodes`, bleibt nichts, ohne Nummer; (4) n stabil je Meldung. Warnungen und Fehler je Sendung; die Aufgabe
+`shipment_handover_failed` erledigt sich erst, wenn alle Sendungen der Meldung übergeben sind. Protokoll
+`supplier_order_shipped` mit `shipmentIds`, allen `trackingUrls` und `lineItemTracking` (Nummern je Position, daraus die
+Sendungsnummern am Stand). Doppelte Versandbestätigungen erkennt Vectura selbst (Vectura-Frage 6). Ordo übergibt Versandmeldungen der Lieferanten mit
 `ShipmentService::registerExternal` (externalId `ordo:<supplierReplyId>[:<n>]`, quantity optional, trackingCodes
 auch leer; Mehrmenge nur als `warnings[]`). Ordo hört auf `ShipmentStatusEvent` (`ld_vectura.shipment.*`,
 mit eventId, actor, externalId). Vectura schema 1 hat nur noch `shipped` und `cancelled` (Vectura main 3be7516;
