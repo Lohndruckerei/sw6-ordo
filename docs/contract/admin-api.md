@@ -48,7 +48,7 @@ Stand: 2026-12-04 · **0.9**: Opus-Stände „Wird entgittert“, „Übertragun
   (`fallback`: `message` beginnt mit „Zugeordnet über letzte Bestellung des Lieferanten“, `requestedNumber` = Nummer der Meldung).
   Ab 0.6, nur mit Vectura (Übergabe per `ShipmentService::registerExternal`, `externalId` `ordo:<supplierReplyId>`, Vertrag
   sw6-vectura `docs/contract/sendungen.md` schema 1): `vectura_shipment_warnings` (`externalId`, `shipmentId`, `warnings[]` wie
-  von Vectura: `quantity_exceeded`, `tracking_code_invalid`, `carrier_unknown`; `message` = lesbarer Text) und
+  von Vectura: `quantity_exceeded`, `tracking_code_invalid`, `carrier_unknown`, `duplicate_tracking` (Vectura sendungen.md 5.3: Sendung mit diesen Nummern schon vorhanden, `created` = false, keine neue Sendung und keine Mail; Felder `shipmentId`, `externalId`, `trackingCodes`, `addedLineItems[{orderLineItemId, quantity}]`; Übergabe gilt als `registered`, keine Aufgabe); `message` = lesbarer Text) und
   `vectura_shipment_failed` (`externalId`, `errorCode` aus `ShipmentException`, z. B. `delivery_not_found`, sonst `error`;
   `error`, `lineItemIds`, ab 0.8 `trackingCodes`). Ordos eigene Übernahme (Status, Sendungsnummern) läuft in beiden Fällen unverändert.
   **Sendungen je Position (ab 0.8, LieferLotse 0.20.2 `items[].trackingCodes[]`, mit Vectura abgestimmt):** (1) Hat keine
