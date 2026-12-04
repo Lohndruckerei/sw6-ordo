@@ -92,7 +92,6 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="logger"/>
-            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService" on-invalid="null"/>
         </service>
