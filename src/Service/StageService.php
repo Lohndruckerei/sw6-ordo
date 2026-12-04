@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -209,6 +210,59 @@ class StageService
 
             return false;
         }
+    }
+
+    /**
+     * Opus `opus.step.rerouted` (StageEvents::readRerouted): je Position ein Protokolleintrag `opus_rerouted`, kein Stand und
+     * kein Statuswechsel. Akteur aus `actor` (Benutzer) bzw. Automatik. Doppelte Ereignisse: gleiche `eventId` an der Position,
+     * ohne `eventId` gleicher Ausgangs- und Zielschritt. Wirft nie; gibt die Zahl der Einträge zurück.
+     *
+     * @param array{lineItemIds: list<string>, message: string, payload: array<string, mixed>} $rerouted
+     */
+    public function rerouted(array $rerouted, Context $context): int
+    {
+        try {
+            $payload = $rerouted['payload'];
+            $actor = \is_array($payload['actor'] ?? null) ? $payload['actor'] : [];
+            $logContext = ($actor['type'] ?? null) === 'user' && \is_string($actor['userId'] ?? null) && Uuid::isValid($actor['userId'])
+                ? new Context(new AdminApiSource($actor['userId']))
+                : Context::createDefaultContext();
+            $count = 0;
+            foreach ($this->positionIds(['lineItemIds' => $rerouted['lineItemIds']]) as $positionId) {
+                $ordoOrderId = $this->connection->fetchOne('SELECT LOWER(HEX(ordo_order_id)) FROM ld_ordo_position WHERE id = :id', ['id' => Uuid::fromHexToBytes($positionId)]);
+                if (!\is_string($ordoOrderId) || $this->rerouteSeen($positionId, $payload)) {
+                    continue;
+                }
+                $this->orderFileService->log($ordoOrderId, StageEvents::REROUTED_TYPE, $rerouted['message'], $payload, $logContext, $positionId);
+                ++$count;
+            }
+
+            return $count;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Umleiten aus Opus nicht protokolliert', ['exception' => $e->getMessage()]);
+
+            return 0;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function rerouteSeen(string $positionId, array $payload): bool
+    {
+        $sql = 'SELECT 1 FROM ld_ordo_event WHERE position_id = :position AND type = :type AND ';
+        $params = ['position' => Uuid::fromHexToBytes($positionId), 'type' => StageEvents::REROUTED_TYPE];
+        if (\is_string($payload['eventId'] ?? null)) {
+            $sql .= 'JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.eventId\')) = :eventId';
+            $params['eventId'] = $payload['eventId'];
+        } elseif (\is_string($payload['stepId'] ?? null) && \is_string($payload['toStepId'] ?? null)) {
+            $sql .= 'JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.stepId\')) = :stepId AND JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.toStepId\')) = :toStepId';
+            $params += ['stepId' => $payload['stepId'], 'toStepId' => $payload['toStepId']];
+        } else {
+            return false;
+        }
+
+        return (bool) $this->connection->fetchOne($sql . ' LIMIT 1', $params);
     }
 
     /**

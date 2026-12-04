@@ -102,7 +102,8 @@
             "partnerportal_reference_changed": "Partnerportal: Bestellreferenz geändert",
             "vectura_shipment_failed": "Sendung zu {number} nicht an Vectura übergeben",
             "vectura_shipment_warnings": "Hinweise von Vectura zu {number}",
-            "reorder_marked": "Nachbestellung vermerkt"
+            "reorder_marked": "Nachbestellung vermerkt",
+            "opus_rerouted": "Umgeleitet von {stationName} nach {toStationName}"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -346,6 +347,19 @@
                 "sorting_started": "Wird sortiert",
                 "packing_started": "Verpackung"
             }
+        },
+        "reroute": {
+            "title": "Verlässt den geplanten Weg",
+            "help": "Die Produktion (Opus) hat die Position mindestens einmal umgeleitet, z. B. zurück zum Druck, weil das Laminat wellt. Das Kennzeichen bleibt bis zum Ende stehen.",
+            "count": "{count}× umgeleitet",
+            "reasonCodes": {
+                "reprint": "Neu drucken",
+                "data_error": "Daten fehlerhaft",
+                "other_machine": "Andere Maschine",
+                "packing_error": "Fehler beim Verpacken",
+                "other": "Sonstiges"
+            },
+            "toDataCheck": "Zurück zur Datenprüfung"
         }
     },
     "global": {
