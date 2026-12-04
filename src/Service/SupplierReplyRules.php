@@ -34,6 +34,20 @@ final class SupplierReplyRules
 
     private const TEXT = 1000;
 
+    /** Präfix der eigenen Übergabe an Vectura (`externalId`). */
+    public const EXTERNAL_PREFIX = 'ordo:';
+
+    /** Vectura-Carrier-Schlüssel => Muster im Spediteur-Text. */
+    public const CARRIERS = [
+        'dhl' => '/\\bdhl\\b|deutsche post/',
+        'dpd' => '/\\bdpd\\b/',
+        'gls' => '/\\bgls\\b/',
+        'ups' => '/\\bups\\b/',
+        'hermes' => '/\\bhermes\\b/',
+        'fedex' => '/\\bfed ?ex\\b/',
+        'tnt' => '/\\btnt\\b/',
+    ];
+
     /**
      * Ereignis (öffentliche Eigenschaften, `message` = IncomingMessage) in eine feste Form bringen; null, wenn Pflicht-
      * angaben fehlen oder der Typ unbekannt ist.
@@ -140,6 +154,23 @@ final class SupplierReplyRules
      */
     public static function affected(array $items, array $payloadItems, array $lineItemIds): array
     {
+        $result = self::matchItems($items, $payloadItems, $lineItemIds);
+        unset($result['quantities']);
+
+        return $result;
+    }
+
+    /**
+     * Wie affected(), dazu die gemeldete Menge je Bestellposition (`null` = keine Angabe, für Vectura „ganze offene Menge“).
+     *
+     * @param list<array{position: ?int, productNumber: ?string, quantity: ?int}> $items
+     * @param list<array<string, mixed>>                                          $payloadItems
+     * @param list<string>                                                        $lineItemIds
+     *
+     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>}
+     */
+    public static function matchItems(array $items, array $payloadItems, array $lineItemIds): array
+    {
         $ordered = [];
         foreach (array_values($payloadItems) as $i => $item) {
             $id = \is_string($item['orderLineItemId'] ?? null) ? strtolower($item['orderLineItemId']) : (isset($lineItemIds[$i]) ? strtolower($lineItemIds[$i]) : null);
@@ -156,12 +187,15 @@ final class SupplierReplyRules
         }
 
         if ($items === []) {
-            return ['lineItemIds' => array_column($ordered, 'id'), 'partial' => [], 'unknown' => []];
+            $ids = array_column($ordered, 'id');
+
+            return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null)];
         }
 
         $result = [];
         $partial = [];
         $unknown = [];
+        $quantities = [];
         foreach ($items as $item) {
             $match = null;
             $position = $item['position'] ?? null;
@@ -185,12 +219,13 @@ final class SupplierReplyRules
             }
             $result[] = $match['id'];
             $quantity = $item['quantity'] ?? null;
+            $quantities[$match['id']] = $quantity;
             if ($quantity !== null && $match['quantity'] !== null && $quantity < $match['quantity']) {
                 $partial[] = $match['id'];
             }
         }
 
-        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown];
+        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities];
     }
 
     /** Text fürs Protokoll: Spediteur und Sendungsnummern. */
@@ -199,5 +234,77 @@ final class SupplierReplyRules
         $codes = implode(', ', $trackingCodes);
 
         return trim(($carrier ?? '') . ($carrier !== null && $codes !== '' ? ': ' : '') . $codes);
+    }
+
+    /** Vectura-Carrier-Schlüssel aus dem Spediteur der Meldung (frei geschrieben); unbekannt → null, Vectura erkennt ihn dann an der Nummer. */
+    public static function carrierKey(?string $carrier): ?string
+    {
+        if ($carrier === null) {
+            return null;
+        }
+        $text = mb_strtolower($carrier);
+        foreach (self::CARRIERS as $key => $pattern) {
+            if (preg_match($pattern, $text) === 1) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Eingabe für Vectura `ShipmentService::registerExternal` (Vertrag sw6-vectura docs/contract/sendungen.md, schema 1).
+     *
+     * @param array<string, mixed>                                    $reply   aus normalize()
+     * @param array{lineItemIds: list<string>, quantities: array<string, ?int>} $matched aus matchItems()
+     *
+     * @return array<string, mixed>|null null ohne zugeordnete Position (nichts zu übergeben)
+     */
+    public static function handoverInput(array $reply, array $matched, string $supplierReplyId, \DateTimeImmutable $now): ?array
+    {
+        if ($matched['lineItemIds'] === []) {
+            return null;
+        }
+
+        return [
+            'orderId' => $reply['orderId'],
+            'lineItems' => array_map(static fn (string $id): array => ['orderLineItemId' => $id, 'quantity' => $matched['quantities'][$id] ?? null], $matched['lineItemIds']),
+            'carrierKey' => self::carrierKey($reply['carrier'] ?? null),
+            'trackingCodes' => array_values($reply['trackingCodes'] ?? []),
+            'source' => 'supplier',
+            'sourceKey' => $reply['supplierId'],
+            'externalId' => self::EXTERNAL_PREFIX . strtolower($supplierReplyId),
+            'occurredAt' => $now->format(\DATE_ATOM),
+            'actor' => ['type' => 'integration', 'name' => 'Ordo'],
+        ];
+    }
+
+    /** Ist ein Vectura-Ereignis die eigene Übergabe (`externalId` `ordo:…`)? */
+    public static function isOwnHandover(mixed $externalId): bool
+    {
+        return \is_string($externalId) && str_starts_with($externalId, self::EXTERNAL_PREFIX);
+    }
+
+    /**
+     * Text der Vectura-Warnungen fürs Protokoll.
+     *
+     * @param list<mixed> $warnings
+     */
+    public static function warningText(array $warnings): string
+    {
+        $texts = [];
+        foreach ($warnings as $warning) {
+            if (!\is_array($warning)) {
+                continue;
+            }
+            $texts[] = match ($warning['code'] ?? null) {
+                'quantity_exceeded' => \sprintf('Mehrmenge: %s statt %s', $warning['reported'] ?? '?', $warning['ordered'] ?? '?'),
+                'tracking_code_invalid' => \sprintf('Sendungsnummer %s ungültig, übersprungen', $warning['trackingCode'] ?? '?'),
+                'carrier_unknown' => \sprintf('Versanddienst zu %s nicht erkannt', $warning['trackingCode'] ?? '?'),
+                default => (string) ($warning['code'] ?? 'Hinweis'),
+            };
+        }
+
+        return implode('; ', $texts);
     }
 }

@@ -6,7 +6,9 @@ namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Service\PositionState;
 use Lohndruckerei\Ordo\Service\SupplierOrderManager;
+use Lohndruckerei\Ordo\Service\StageEvents;
 use Lohndruckerei\Ordo\Service\SupplierReplyRules;
+use Lohndruckerei\Ordo\Service\TaskRules;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -169,6 +171,218 @@ class SupplierReplyTest extends TestCase
                 static::assertArrayHasKey($key, $snippets['ld-ordo']['events'], $locale);
             }
             static::assertArrayHasKey('confirmed', $snippets['ld-ordo']['supplierOrders']['status'], $locale);
+        }
+    }
+
+    // ------------------------------------------------------------------ Übergabe an Vectura (KONZEPT E27, sendungen.md schema 1)
+
+    private const REPLY_ID = '0190eeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
+    private static function shipmentReply(array $message = []): array
+    {
+        return SupplierReplyRules::fromEvent(self::event($message + [
+            'type' => 'shipment', 'supplierOrderNumber' => '10006-D-100', 'carrier' => 'DHL Paket', 'trackingCodes' => ['00340434'],
+            'items' => [['position' => 1, 'quantity' => 200], ['position' => 2]],
+        ]));
+    }
+
+    public function testHandoverInputFromContract(): void
+    {
+        $reply = self::shipmentReply();
+        $matched = SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, []);
+        static::assertSame([self::A => 200, self::B => null], $matched['quantities']);
+        static::assertSame([self::A], $matched['partial']);
+        static::assertSame(['lineItemIds' => [self::A, self::B], 'partial' => [self::A], 'unknown' => []], SupplierReplyRules::affected($reply['items'], self::PAYLOAD, []), 'affected() unverändert');
+
+        $input = SupplierReplyRules::handoverInput($reply, $matched, strtoupper(self::REPLY_ID), new \DateTimeImmutable('2026-12-03T15:00:00+00:00'));
+        static::assertSame([
+            'orderId' => self::ORDER,
+            'lineItems' => [['orderLineItemId' => self::A, 'quantity' => 200], ['orderLineItemId' => self::B, 'quantity' => null]],
+            'carrierKey' => 'dhl',
+            'trackingCodes' => ['00340434'],
+            'source' => 'supplier',
+            'sourceKey' => self::SUPPLIER,
+            'externalId' => 'ordo:' . self::REPLY_ID,
+            'occurredAt' => '2026-12-03T15:00:00+00:00',
+            'actor' => ['type' => 'integration', 'name' => 'Ordo'],
+        ], $input, 'Felder laut Vertrag 1.');
+
+        $whole = SupplierReplyRules::matchItems([], self::PAYLOAD, []);
+        static::assertSame([self::A => null, self::B => null, self::C => null], $whole['quantities'], 'ohne items: ganze offene Menge');
+        $spedition = SupplierReplyRules::handoverInput(self::shipmentReply(['carrier' => 'Spedition Müller', 'trackingCodes' => []]), $whole, self::REPLY_ID, new \DateTimeImmutable());
+        static::assertSame([], $spedition['trackingCodes'], 'trackingCodes darf leer sein');
+        static::assertSame(null, $spedition['carrierKey'], 'unbekannt → null, Vectura erkennt an der Nummer');
+        static::assertSame(null, SupplierReplyRules::handoverInput($reply, ['lineItemIds' => [], 'quantities' => []], self::REPLY_ID, new \DateTimeImmutable()), 'nichts zugeordnet: keine Übergabe');
+
+        foreach (['DHL' => 'dhl', 'Deutsche Post' => 'dhl', 'dpd' => 'dpd', 'GLS Germany' => 'gls', 'UPS Standard' => 'ups', 'Hermes' => 'hermes', 'FedEx' => 'fedex', 'TNT' => 'tnt', 'Groups' => null, null => null] as $text => $key) {
+            static::assertSame($key, SupplierReplyRules::carrierKey($text === '' ? null : (string) $text), 'Spediteur ' . $text);
+        }
+        static::assertSame('Mehrmenge: 550 statt 500; Sendungsnummer X1 ungültig, übersprungen; Versanddienst zu 123 nicht erkannt; neu', SupplierReplyRules::warningText([
+            ['code' => 'quantity_exceeded', 'orderLineItemId' => self::A, 'ordered' => 500, 'reported' => 550],
+            ['code' => 'tracking_code_invalid', 'trackingCode' => 'X1'],
+            ['code' => 'carrier_unknown', 'trackingCode' => '123'],
+            ['code' => 'neu'], 'kaputt',
+        ]));
+        static::assertSame(TaskRules::SHIPMENT_HANDOVER_FAILED, 'shipment_handover_failed');
+        static::assertSame('service', TaskRules::area(TaskRules::SHIPMENT_HANDOVER_FAILED));
+    }
+
+    /** `ld_vectura.shipment.shipped` mit `externalId` `ordo:…`: kein zweiter Stand (Status setzt Ordo bei Vectura-Ereignissen nie). */
+    public function testOwnHandoverSetsNoSecondStage(): void
+    {
+        $payload = ['schema' => 1, 'eventId' => '0196000000007000800000000000aa09', 'key' => 'ld_vectura.shipment.shipped', 'orderId' => self::ORDER,
+            'lineItems' => [['orderLineItemId' => self::A, 'quantity' => 200]], 'trackingCodes' => ['00340434'], 'trackingUrls' => ['https://dhl.test/00340434'],
+            'occurredAt' => '2026-12-03T15:00:00+00:00', 'origin' => 'supplier_message', 'externalId' => 'ordo:' . self::REPLY_ID,
+            'actorType' => 'integration', 'actorUserId' => null, 'actorName' => 'Ordo', 'reasonCode' => null, 'reason' => null, 'customerActionRequired' => null];
+        $event = static fn (array $p): object => new class($p) {
+            public function __construct(private readonly array $p)
+            {
+            }
+
+            public function getKey(): string
+            {
+                return $this->p['key'];
+            }
+
+            public function getPayload(): array
+            {
+                return $this->p;
+            }
+        };
+        static::assertSame(null, StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, $event($payload)), 'eigene Übergabe');
+        static::assertSame(null, StageEvents::read('ld_vectura.shipment.shipped', $event($payload)), 'auch das Flow-Ereignis');
+        static::assertTrue(SupplierReplyRules::isOwnHandover('ordo:x'));
+        static::assertSame(false, SupplierReplyRules::isOwnHandover('opus:label'));
+        static::assertSame(false, SupplierReplyRules::isOwnHandover(null));
+        $label = StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, $event(['externalId' => null, 'origin' => 'label'] + $payload));
+        static::assertSame('ld_vectura.shipment.shipped', $label['eventName'], 'Paketschein über Opus: Stand wie bisher');
+        static::assertSame(['00340434'], $label['meta']['trackingCodes']);
+    }
+
+    /** Dienst mit nachgebautem Vectura: Antwort, Warnungen, ShipmentException; ohne Vectura nichts. */
+    public function testHandoverWithFakeVectura(): void
+    {
+        if (!class_exists(\Shopware\Core\Framework\Context::class)) {
+            static::markTestSkipped('braucht Shopware (Context)');
+        }
+        $files = new class extends \Lohndruckerei\Ordo\Service\OrderFileService {
+            public array $entries = [];
+
+            public function __construct()
+            {
+            }
+
+            public function log(string $ordoOrderId, string $type, ?string $message, ?array $payload, \Shopware\Core\Framework\Context $context, ?string $positionId = null): void
+            {
+                $this->entries[] = ['type' => $type, 'message' => $message, 'payload' => $payload];
+            }
+        };
+        $taskService = new class extends \Lohndruckerei\Ordo\Service\TaskService {
+            public array $entries = [];
+
+            public function __construct()
+            {
+            }
+
+            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null): ?string
+            {
+                $this->entries[] = ['raise', $type, $sourceRef, $supplierId, $data];
+
+                return 'task';
+            }
+
+            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null): int
+            {
+                $this->entries[] = ['resolve', $type, $supplierId];
+
+                return 0;
+            }
+        };
+        $vectura = new class {
+            public array $calls = [];
+            public ?\Throwable $fail = null;
+            public array $answer = [];
+
+            public function registerExternal(array $input, \Shopware\Core\Framework\Context $context): array
+            {
+                $this->calls[] = $input;
+                if ($this->fail !== null) {
+                    throw $this->fail;
+                }
+
+                return $this->answer;
+            }
+        };
+        $make = static function (?object $vectura) use ($files, $taskService): object {
+            $service = (new \ReflectionClass(\Lohndruckerei\Ordo\Service\SupplierReplyService::class))->newInstanceWithoutConstructor();
+            (function () use ($files, $taskService, $vectura): void {
+                $this->orderFileService = $files;
+                $this->tasks = $taskService;
+                $this->logger = new \Psr\Log\NullLogger();
+                $this->vecturaShipments = $vectura;
+            })->call($service);
+
+            return $service;
+        };
+        $handOver = static fn (object $service, array $reply, array $matched) => (new \ReflectionMethod($service, 'handOver'))->invoke($service,
+            ['ordoOrderId' => self::ORDER, 'id' => self::C, 'number' => '10006-D-100', 'supplierName' => 'Druckerei D', 'matchedBy' => 'number'], $reply, $matched, self::REPLY_ID);
+        $reply = self::shipmentReply();
+        $matched = SupplierReplyRules::matchItems($reply['items'], self::PAYLOAD, []);
+
+        static::assertSame(null, $handOver($make(null), $reply, $matched), 'ohne Vectura: nichts');
+        static::assertSame([], $files->entries);
+
+        $vectura->answer = ['shipmentId' => 'ABCDEF00000000000000000000000001', 'orderDeliveryId' => 'x', 'groupKey' => 'supplier', 'carrierKey' => 'dhl',
+            'trackingCodes' => ['00340434'], 'trackingUrls' => ['https://dhl.test/00340434'], 'created' => true,
+            'warnings' => [['code' => 'quantity_exceeded', 'orderLineItemId' => self::A, 'ordered' => 500, 'reported' => 550]]];
+        $result = $handOver($make($vectura), $reply, $matched);
+        static::assertSame('ordo:' . self::REPLY_ID, $vectura->calls[0]['externalId']);
+        static::assertSame(['status' => 'registered', 'externalId' => 'ordo:' . self::REPLY_ID, 'shipmentId' => 'abcdef00000000000000000000000001',
+            'trackingUrls' => ['https://dhl.test/00340434'], 'created' => true, 'warnings' => $vectura->answer['warnings']], $result);
+        static::assertSame('vectura_shipment_warnings', $files->entries[0]['type'], 'Warnungen ins Protokoll');
+        static::assertSame('Vectura zu 10006-D-100: Mehrmenge: 550 statt 500', $files->entries[0]['message']);
+        static::assertSame(['resolve', TaskRules::SHIPMENT_HANDOVER_FAILED, self::SUPPLIER], $taskService->entries[0]);
+
+        $files->entries = [];
+        $taskService->entries = [];
+        $vectura->answer = ['shipmentId' => 'abcdef00000000000000000000000001', 'trackingUrls' => [], 'created' => false, 'warnings' => []];
+        $again = $handOver($make($vectura), $reply, $matched);
+        static::assertSame(false, $again['created'], 'gleiche externalId: dieselbe Sendung');
+        static::assertSame([], $files->entries, 'ohne Warnungen kein Eintrag');
+
+        $files->entries = [];
+        $taskService->entries = [];
+        $vectura->fail = new class('Die Bestellung hat keine Lieferung.') extends \RuntimeException {
+            public function getErrorCode(): string
+            {
+                return 'delivery_not_found';
+            }
+        };
+        $failed = $handOver($make($vectura), $reply, $matched);
+        static::assertSame(['status' => 'failed', 'externalId' => 'ordo:' . self::REPLY_ID, 'errorCode' => 'delivery_not_found', 'error' => 'Die Bestellung hat keine Lieferung.'], $failed);
+        static::assertSame('vectura_shipment_failed', $files->entries[0]['type']);
+        static::assertSame('delivery_not_found', $files->entries[0]['payload']['errorCode']);
+        static::assertSame(['raise', TaskRules::SHIPMENT_HANDOVER_FAILED, self::REPLY_ID, self::SUPPLIER], \array_slice($taskService->entries[0], 0, 4), 'Aufgabe für den Kundenservice');
+        static::assertSame('delivery_not_found', $taskService->entries[0][4]['errorCode']);
+
+        $files->entries = [];
+        $vectura->fail = new \LogicException('kaputt');
+        static::assertSame('error', $handOver($make($vectura), $reply, $matched)['errorCode'], 'fremde Ausnahme: Code error');
+    }
+
+    public function testHandoverWiring(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
+        static::assertTrue(str_contains($services, '<argument type="service" id="Lohndruckerei\\Vectura\\Service\\ShipmentService" on-invalid="null"/>'), 'Vectura lose');
+        $service = (string) file_get_contents($root . '/src/Service/SupplierReplyService.php');
+        static::assertSame(0, preg_match('/^use Lohndruckerei\\\\Vectura/m', $service), 'keine Vectura-Klasse importieren');
+        static::assertTrue(strpos($service, '$handover = $this->handOver(') > strpos($service, "->transition(\$position['id'], 'ship'"), 'erst Ordos Übernahme, dann Vectura');
+        foreach (['de-DE', 'en-GB'] as $locale) {
+            $snippets = json_decode((string) file_get_contents($root . "/src/Resources/app/administration/src/snippet/$locale.json"), true);
+            static::assertArrayHasKey('shipment_handover_failed', $snippets['ld-ordo']['tasks']['types'], $locale);
+            static::assertArrayHasKey('vectura_shipment_failed', $snippets['ld-ordo']['events'], $locale);
+            static::assertArrayHasKey('vectura_shipment_warnings', $snippets['ld-ordo']['events'], $locale);
         }
     }
 }

@@ -99,7 +99,9 @@
             "stage_changed_manual": "{position}: Stand „{stage}“ gesetzt{reason}",
             "stage_changed_automatic": "{position}: Stand „{stage}“ (Automatik){reason}",
             "partnerportal_commission_changed": "Partnerportal: Kommission geändert",
-            "partnerportal_reference_changed": "Partnerportal: Bestellreferenz geändert"
+            "partnerportal_reference_changed": "Partnerportal: Bestellreferenz geändert",
+            "vectura_shipment_failed": "Sendung zu {number} nicht an Vectura übergeben",
+            "vectura_shipment_warnings": "Hinweise von Vectura zu {number}"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -285,7 +287,8 @@
                 "artwork_missing": "Kunden wegen fehlender Druckdaten kontaktieren",
                 "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
-                "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten"
+                "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
+                "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen"
             }
         },
         "eventDetails": {

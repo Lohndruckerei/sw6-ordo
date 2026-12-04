@@ -17,6 +17,8 @@ final class TaskRules
     public const APPROVAL_MISSING = 'approval_missing';
     public const TARGET_OPEN = 'target_open';
     public const SUPPLIER_ORDER_FAILED = 'supplier_order_failed';
+    /** Versandmeldung eines Lieferanten nicht an Vectura übergeben (ShipmentException); je Auftrag + Lieferant. */
+    public const SHIPMENT_HANDOVER_FAILED = 'shipment_handover_failed';
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -24,6 +26,7 @@ final class TaskRules
         self::APPROVAL_MISSING => 'service',
         self::TARGET_OPEN => 'service',
         self::SUPPLIER_ORDER_FAILED => 'service',
+        self::SHIPMENT_HANDOVER_FAILED => 'service',
     ];
 
     /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */

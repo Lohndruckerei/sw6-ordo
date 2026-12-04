@@ -99,6 +99,11 @@ final class StageEvents
         }
 
         $data = self::data($event);
+        if (str_starts_with($eventName, 'ld_vectura.shipment.') && SupplierReplyRules::isOwnHandover($data['externalId'] ?? null)) {
+            // eigene Übergabe einer Lieferanten-Versandmeldung (`externalId` `ordo:…`): Ordo hat Status und Stand schon gesetzt
+            // (Teilmengen bewusst nicht), kein zweiter Stand (Vertrag sendungen.md, admin-api.md 5.2)
+            return null;
+        }
         $lineItemIds = self::lineItemIds($data);
         $orderIds = [];
         if (\in_array($eventName, self::SHOPWARE, true) || $lineItemIds === []) {

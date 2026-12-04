@@ -31,7 +31,7 @@ class TaskTest extends TestCase
 
     public function testFirstStageTypesBelongToService(): void
     {
-        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed'], array_keys(TaskRules::AREAS));
+        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $area) {
             static::assertSame('service', $area);
         }
