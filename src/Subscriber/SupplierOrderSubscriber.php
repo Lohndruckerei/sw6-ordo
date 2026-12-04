@@ -10,6 +10,8 @@ use Lohndruckerei\LieferLotse\Event\SupplierOrderRequestedEvent;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Lohndruckerei\Ordo\Service\SupplierOrderManager;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -25,6 +27,7 @@ class SupplierOrderSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly Connection $connection,
         private readonly SupplierOrderManager $manager,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -61,9 +64,19 @@ class SupplierOrderSubscriber implements EventSubscriberInterface
 
     public function onStateChanged(PositionStateChangedEvent $event): void
     {
-        if ($event->to === PositionState::RELEASED) {
+        if ($event->to !== PositionState::RELEASED) {
+            return;
+        }
+        try {
             // als Automatik, unabhängig vom Arbeitsbereich dessen, der freigegeben hat
             $this->manager->autoSend($event->positionId, Context::createDefaultContext());
+        } catch (\Throwable $e) {
+            // LieferLotse und dessen Flows/Mails sind fremder Code: die Freigabe steht, Ordos übrige Folgen laufen weiter (F16)
+            $this->logger->error('Ordo: automatisches Senden an den Lieferanten abgebrochen', [
+                'positionId' => $event->positionId,
+                'event' => PositionStateChangedEvent::class,
+                'exception' => $e->getMessage(),
+            ]);
         }
     }
 }

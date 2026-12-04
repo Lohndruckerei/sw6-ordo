@@ -49,6 +49,7 @@
             <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\AssignmentService"/>
             <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Service\SupplierOrderManager">

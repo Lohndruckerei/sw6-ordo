@@ -388,6 +388,10 @@ Opus `opus.step.rerouted` (je Position `opus_rerouted`, Abschnitt Opus).
   `customerText`) nach jeder Änderung des Stands.
 - Ereignis `ordo.position.state_changed` (Flow Builder, `getValues()['position']` = `{positionId, lineItemId, orderId,
   from, to, reason, actor}`) nach jedem Wechsel des technischen Status. Opus bricht bei `to = cancelled` den Job ab.
+  Es kommt als Letztes, nach Protokoll und Ordos eigenen Folgen (`PositionStateChangedEvent`: Stand, Aufgaben, Senden an
+  den Lieferanten, Abschluss). Fehler in Listenern, Flows oder Mails anderer Plugins brechen den gespeicherten Wechsel
+  nicht ab, auch nicht in den Ereignissen der Shopware-Zustandsmaschine (`state_enter.*`); Ordo schreibt nur
+  `logger->error` mit positionId, Ereignis und Meldung (Testbericht F16, Branch `kern/fremdfehler-abfangen`, 2026-12-04).
 - Partnerportal und Kundenkonto: Store-API `GET /store-api/ld-ordo/account/order/{orderId}/progress`, Feld
   `positions[].customerStage` (nur kundensichtbare Stände).
 - **Abstimmung mit Opus:** Die vorbelegten Stationsschlüssel `rip_started`, `print_started`, `lamination_started`,
