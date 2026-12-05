@@ -14,7 +14,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Freigabe-Tor (KONZEPT E29): belegt die Einstellung „Zahlarten ohne Zahlungseingang am Tor“
  * (`LdOrdo.config.gateDeferredPaymentMethods`) mit den IDs der vorhandenen Zahlarten aus ArtworkGate::DEFERRED_DEFAULT
- * (Rechnung, Lastschrift) vor, damit die Administration die Vorgabe zeigt. Überschreibt nichts: Ist die Einstellung
+ * (Rechnung, Lastschrift, seit 1795001300 auch Nachnahme) vor, damit die Administration die Vorgabe zeigt. Überschreibt nichts: Ist die Einstellung
  * schon gespeichert (auch leer), bleibt sie. Gibt es keine dieser Zahlarten, schreibt sie nichts; dann gilt die Vorgabe
  * nach technischem Namen im Code.
  */

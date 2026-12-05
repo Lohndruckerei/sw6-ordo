@@ -114,8 +114,10 @@ protokolliert mit Proba-Status als Grund):
   Einstellung `LdOrdo.config.gateDeferredPaymentMethods` (Karte „Freigabe-Tor“, Mehrfachauswahl von Zahlart-IDs). Für diese
   Zahlarten ist die Zahlungs-Hälfte erfüllt, sobald es eine Zahlung gibt, die nicht `failed`, `cancelled`, `refunded`,
   `refunded_partially` oder `chargeback` (Rücklastschrift) ist; alle anderen warten weiter auf `paid`/`authorized`.
-  Vorgabe Rechnung (`payment_invoicepayment`) und Lastschrift (`payment_debitpayment`): die Migration trägt deren IDs ein,
-  wenn die Einstellung noch nie gespeichert wurde; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
+  Vorgabe Rechnung (`payment_invoicepayment`), Lastschrift (`payment_debitpayment`) und seit E30 Nachnahme
+  (`payment_cashpayment`, Migration 1795001300): die Migration trägt deren IDs ein, wenn die Einstellung noch nie
+  gespeichert wurde; 1795001300 ergänzt Nachnahme nur, wenn die Einstellung noch genau die alte Vorgabe (Rechnung +
+  Lastschrift) ist; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
   Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
@@ -140,9 +142,10 @@ protokolliert mit Proba-Status als Grund):
   Neuprüfung bei Zahlungseingang aus 6b).
   **Verhaltensänderungen gegenüber E29:** (1) Eine Bestellung ohne Zahlung gilt als geklärt (bisher „Warten auf Zahlung“;
   im Zweifel nicht blockieren). (2) Bei nicht geklärter Zahlung gehen Positionen mit Proba-Eintrag auch dann auf „Warten
-  auf Zahlung“, wenn die Druckdaten noch nicht fertig sind (bisher nur bei `approved`). (3) Nachnahme
-  (`payment_cashpayment`) und alle anderen Zahlarten außerhalb der E29-Einstellung warten jetzt vor der Prüfung auf die
-  Zahlung; wer das nicht will, nimmt die Zahlart in die Einstellung auf.
+  auf Zahlung“, wenn die Druckdaten noch nicht fertig sind (bisher nur bei `approved`). (3) Alle Zahlarten
+  außerhalb der E29-Einstellung warten jetzt vor der Prüfung auf die Zahlung; wer das nicht will, nimmt die Zahlart in die
+  Einstellung auf. Nachnahme (`payment_cashpayment`, Zahlung erst bei Lieferung) gehört deshalb seit Migration 1795001300
+  zur Vorgabe (Entscheidung 2026-12-05); eine schon geänderte Einstellung bleibt, wie sie ist.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
