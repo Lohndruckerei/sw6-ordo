@@ -40,7 +40,7 @@ Stand: 2026-12-05 · **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZE
 | `POST /order/{ordoOrderId}/payment/release` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, wenn schon geklärt oder schon freigegeben; Protokoll `payment_released` (5.3) | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/withdraw` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, ohne aktive Freigabe von Hand oder wenn eine Position hinter dem Tor ist (Text nennt die Positionen); Protokoll `payment_release_withdrawn` | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/mark-paid` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; setzt die letzte Shopware-Zahlung über die Zustandsmaschine auf `paid` (Aktion `paid`, bei `in_progress`/`reminded`/`unconfirmed` usw. wie Shopware erlaubt); 400 ohne Grund, ohne Zahlung, wenn schon `paid` oder der Übergang nicht erlaubt ist; Protokoll `payment_marked_paid` | Arbeitsplatz |
-| `POST /order/{ordoOrderId}/payment/remind` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; sendet die nächste Zahlungserinnerung (Stufe 1, sonst 2 = letzte; nach Stufe 2 noch einmal Stufe 2) über `ordo.payment.reminder_due`; 400, wenn die Zahlung geklärt, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_reminder_sent` (5.4) | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/remind` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; sendet die nächste Zahlungserinnerung (Stufe 1, sonst 2 = letzte; zählt als diese Stufe; nach Stufe 2 noch einmal die letzte ohne neue Stufe und ohne zweite Aufgabe) über `ordo.payment.reminder_due`; 400, wenn die Zahlung geklärt, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_reminder_sent` (5.4) | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/resend-info` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; „Zahlungsinformation erneut senden“ über `ordo.payment.info_requested`; 400, wenn die Zahlung schon `paid`/`authorized`, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_info_sent` (5.4) | Arbeitsplatz |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
 
@@ -504,27 +504,35 @@ ab `paymentReminderFrom`, Zahlung nicht geklärt, `paymentReminderLevel` < 2:
   gleichzeitige Läufe). Nach Zahlung, Freigabe von Hand oder Stornierung kommt keine weitere; wird die Klärung später
   zurückgenommen, geht es mit der nächsten Stufe weiter.
 
-**Von Hand** (Recht `ld_ordo.payment_release`): „Erinnerung senden“ (`payment/remind`, nächste Stufe, auch vor Ablauf der
-Tage und bei ausgeschalteter Automatik) und „Zahlungsinformation erneut senden“ (`payment/resend-info`, z. B. für
-Bankverbindung, auch bei Zahlarten aus E29). Grund optional, steht im Protokoll.
+**Von Hand** (Recht `ld_ordo.payment_release`): „Erinnerung senden“ (`payment/remind`, auch vor Ablauf der Tage und bei
+ausgeschalteter Automatik) und „Zahlungsinformation erneut senden“ (`payment/resend-info`, z. B. für Bankverbindung, auch
+bei Zahlarten aus E29). Grund optional, steht im Protokoll.
+- „Erinnerung senden“ **zählt als nächste Stufe**: setzt `paymentReminderLevel` hoch und `paymentReminderAt`, damit die
+  Automatik dieselbe Stufe nicht kurz danach noch einmal schickt (die nächste automatische richtet sich nach diesem
+  Zeitpunkt, Regel oben).
+- Ist die Stufe schon 2, geht die letzte Erinnerung **erneut** raus (`repeat` true): keine neue Stufe, keine weitere
+  Aufgabe; nur `paymentReminderAt` wird nachgeführt.
 
 **Ereignisse** (Flow Builder mit `order`, Empfänger Standard = Kunde der Bestellung; Werte unter dem Schlüssel `reminder`):
 
 | Name | wann | `reminder` |
 |---|---|---|
-| `ordo.payment.reminder_due` | Erinnerung fällig (Automatik oder „Erinnerung senden“) | `{orderId, ordoOrderId, eventId, occurredAt, level (1\|2), final (bool, Stufe 2: Mail fragt „Möchten Sie Ihre Bestellung stornieren?“), manual (bool), daysSinceOrder, actor {type, userId, name}}` |
-| `ordo.payment.info_requested` | „Zahlungsinformation erneut senden“ | wie oben mit `level` 0, `final` false, `manual` true |
+| `ordo.payment.reminder_due` | Erinnerung fällig (Automatik oder „Erinnerung senden“) | `{orderId, ordoOrderId, eventId, occurredAt, level (1\|2), final (bool, Stufe 2: Mail fragt „Möchten Sie Ihre Bestellung stornieren?“), manual (bool), repeat (bool, erneute letzte Erinnerung von Hand), daysSinceOrder, actor {type, userId, name}}` |
+| `ordo.payment.info_requested` | „Zahlungsinformation erneut senden“ | wie oben mit `level` 0, `final` false, `manual` true, `repeat` false |
 
 Mitgeliefert (Migration, aktiv, Vorhandenes bleibt unverändert): Mail-Typen `ld_ordo_payment_reminder` (eine Vorlage für
 beide Stufen, Twig `{% if reminder.final %}`) und `ld_ordo_payment_info`, je de-DE/en-GB, und die Flows
 „Ordo: Zahlungserinnerung an den Kunden“ und „Ordo: Zahlungsinformation an den Kunden“ (Aktion „E-Mail senden“).
 
-**Aufgabe:** Nach Stufe 2 (Automatik oder von Hand) legt Ordo die Aufgabe `payment_open` „Zahlung klären“ (Bereich
-`service`) an; sie erledigt sich, wenn die Zahlung geklärt oder die Bestellung storniert wird.
+**Aufgabe:** Wenn eine Erinnerung die Stufe 2 erreicht (Automatik oder von Hand), legt Ordo **einmal** die Aufgabe
+`payment_open` „Zahlung klären“ (Bereich `service`) an; sie erledigt sich, wenn die Zahlung geklärt oder die Bestellung
+storniert wird. Eine erneute letzte Erinnerung legt keine an. Ohne Erinnerungen entsteht keine Aufgabe; ist die Automatik
+aus, legt sie nur die zweite Erinnerung von Hand an.
 
 **Protokoll** (Automatik bzw. Benutzer): `payment_reminder_sent` (`message` z. B. „Zahlungserinnerung 1 gesendet“ bzw.
-„Letzte Zahlungserinnerung (Stufe 2) gesendet – mit Frage nach Stornierung“, bei Hand mit Grund; `payload` {`level`,
-`final`, `manual`, `eventId`, `reason`}) und `payment_info_sent` (`payload` {`eventId`, `reason`}).
+„Letzte Zahlungserinnerung (Stufe 2) gesendet – mit Frage nach Stornierung“, jeweils mit „(Automatik)“ bzw. „(von Hand)“,
+erneut „Letzte Zahlungserinnerung (Stufe 2) erneut gesendet – …“, bei Hand mit Grund; `payload` {`level`, `final`,
+`manual`, `repeat`, `eventId`, `reason`}) und `payment_info_sent` (`payload` {`eventId`, `reason`}).
 
 **`GET …/payment`** ab 1.2 zusätzlich `reminder` {`level`, `lastAt`, `automatic` (Einstellung an), `next` {`level`,
 `dueAt`} oder `null` (keine weitere fällig: geklärt, storniert, Stufe 2 erreicht oder Bestellung vor `paymentReminderFrom`)}.
