@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-05 · **1.1** (Entwurf): Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-05 · **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -36,10 +36,12 @@ Stand: 2026-12-05 · **1.1** (Entwurf): Zahlungstor bei Vorkasse (KONZEPT E30, m
 | `POST /task/{taskId}/done` | `ld_ordo_task:read` + Bereichsrecht der Aufgabe (`service` → `ld_ordo.service`, `artwork`, `production`, `shipping`, `chef`) oder `ld_ordo.editor` (sonst 403) | `{reason?}` | 204; 400, wenn schon erledigt; Protokoll `task_done` (5.1) | Arbeitsplatz (Aufgabenliste) |
 | `POST /task/{taskId}/snooze` | wie `done` | `{until, reason}` (`until` ISO 8601 in der Zukunft, Grund Pflicht) | 204; setzt `snoozedUntil`, Aufgabe bleibt `open`; Protokoll `task_snoozed` | Arbeitsplatz |
 | `POST /task/{taskId}/restart-approval-reminders` | `ld_ordo.editor` | `{reason?}` | 204; nur `approval_missing`: ruft lose Probas `ApprovalReminderService::restart(sourceRef)` und erledigt die Aufgabe; ohne Proba, ohne offenen Abzug oder andere Art 400 `LD_ORDO__INVALID` | Arbeitsplatz |
-| `GET /order/{ordoOrderId}/payment` | `ld_ordo_order:read` | – | Zahlungstor der Bestellung (ab 1.1, 5.3): `{cleared, reason, at, payment: {transactionId, state, methodId, methodName, technicalName, deferred} \| null, release, withdrawal, markedPaid, withdrawable, blockingPositions[]}` | Akte, Arbeitsplatz (Knöpfe folgen) |
+| `GET /order/{ordoOrderId}/payment` | `ld_ordo_order:read` | – | Zahlungstor der Bestellung (ab 1.1, 5.3): `{cleared, reason, at, payment: {transactionId, state, methodId, methodName, technicalName, deferred} \| null, release, withdrawal, markedPaid, withdrawable, blockingPositions[]}`, ab 1.2 `reminder` (5.4) | Akte, Arbeitsplatz (Knöpfe folgen) |
 | `POST /order/{ordoOrderId}/payment/release` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, wenn schon geklärt oder schon freigegeben; Protokoll `payment_released` (5.3) | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/withdraw` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, ohne aktive Freigabe von Hand oder wenn eine Position hinter dem Tor ist (Text nennt die Positionen); Protokoll `payment_release_withdrawn` | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/mark-paid` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; setzt die letzte Shopware-Zahlung über die Zustandsmaschine auf `paid` (Aktion `paid`, bei `in_progress`/`reminded`/`unconfirmed` usw. wie Shopware erlaubt); 400 ohne Grund, ohne Zahlung, wenn schon `paid` oder der Übergang nicht erlaubt ist; Protokoll `payment_marked_paid` | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/remind` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; sendet die nächste Zahlungserinnerung (Stufe 1, sonst 2 = letzte; nach Stufe 2 noch einmal Stufe 2) über `ordo.payment.reminder_due`; 400, wenn die Zahlung geklärt, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_reminder_sent` (5.4) | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/resend-info` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; „Zahlungsinformation erneut senden“ über `ordo.payment.info_requested`; 400, wenn die Zahlung schon `paid`/`authorized`, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_info_sent` (5.4) | Arbeitsplatz |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
 
 ## 3. Entities (nur lesen)
@@ -91,7 +93,8 @@ Stand: 2026-12-05 · **1.1** (Entwurf): Zahlungstor bei Vorkasse (KONZEPT E30, m
   (JSON oder `null`, aktive Freigabe von Hand `{at, userId, userName, reason}`), `paymentWithdrawal` (letzte Rücknahme
   `{at, userId, userName, reason, releasedAt}` oder `null`), `paymentMarkedPaid` (`{at, userId, userName, reason,
   transactionId}` oder `null`). Ob die Zahlung geklärt ist, steht **nicht** in der Akte: nur `GET …/payment` bzw. der
-  Lesedienst rechnen es aus (5.3).
+  Lesedienst rechnen es aus (5.3). Ab 1.2 `paymentReminderLevel` (int, 0 = keine, 1, 2 = letzte Erinnerung gesendet) und
+  `paymentReminderAt` (Zeitpunkt der letzten Erinnerung oder `null`), 5.4.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
@@ -147,6 +150,7 @@ sie. Der Arbeitsplatz zeigt sie an und ruft die Routen auf.
 | `approval_missing` | `proba.artwork.approval_reminders_exhausted` | `service` | Freigabe erteilt bzw. kein offener Abzug mehr |
 | `target_open` | Position ohne Lieferant nach der Zuteilung (E18/E20) | `service` | Ziel gesetzt |
 | `shipment_handover_failed` (ab 0.6) | Versandmeldung eines Lieferanten nicht an Vectura übergeben (`vectura_shipment_failed`); `sourceRef` = `supplierReplyId`, `data` {`supplierId`, `supplier`, `number`, `message`, `errorCode`, `externalId`, `messageId`, ab 0.8 `externalIds` (alle gescheiterten Sendungen)}; je Auftrag + Lieferant | `service` | eine spätere Übergabe für diesen Lieferanten gelingt, bei mehreren Sendungen alle (ab 0.8) |
+| `payment_open` (ab 1.2) | „Zahlung klären“: letzte Zahlungserinnerung (Stufe 2) gesendet, Zahlung weiter nicht geklärt (5.4); `sourceRef` = `eventId` der Erinnerung, `data` {`level`, `orderNumber`}; je Auftrag | `service` | Zahlung geklärt (`ordo.order.payment_cleared`) oder Bestellung storniert |
 | `supplier_order_failed` | `ld_ordo_supplier_order` mit Status `failed`; ab 0.3 auch Fehler/Ablehnung des Lieferanten (`data.source = supplier_reply`, `errorCode`, `errorText`) | `service` | Bestellung dieses Lieferanten später `sent`, bestätigt oder versendet |
 
 Später z. B. Zahlungserinnerungen (E7, Schritt 6b/7), Termin überschritten (Schritt 7).
@@ -477,3 +481,53 @@ weiteren Stand setzen wie bisher Zahlung (`payment_received`) und Proba.
 
 **Offen für den Arbeitsplatz:** Knöpfe „Zahlung freigeben“, „Freigabe zurücknehmen“, „Als bezahlt markieren“ in Akte
 und Arbeitsplatz (Grund Pflicht, Rücknahme ausgegraut mit `blockingPositions`), Chip „Wartet auf Zahlung“ in den Listen.
+
+### 5.4 Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Entwurf Kern 2026-12-05)
+
+Für Bestellungen, deren Zahlung am Tor nicht geklärt ist (5.3, `cleared` false bei vorhandener Zahlung), erinnert Ordo
+den Kunden zweimal. Den Versand macht Shopware: Ordo löst Flow-Ereignisse aus, die mitgelieferten Flows schicken Mails
+aus Shopware-Mail-Vorlagen; Text, Empfänger und Versand sind im Flow Builder bzw. unter „E-Mail-Vorlagen“ anpassbar.
+**Keine automatische Stornierung.**
+
+**Einstellungen** (Karte „Zahlungserinnerungen“): `LdOrdo.config.paymentReminderActive` (Automatik, Vorgabe an),
+`paymentReminderDays1` (Tage bis zur 1. Erinnerung, Vorgabe 3), `paymentReminderDays2` (bis zur 2. = letzten, Vorgabe 7),
+beide gezählt ab Bestellung; `paymentReminderFrom` (Datum: nur Bestellungen ab diesem Zeitpunkt; die Migration setzt ihn
+auf ihren Lauf, damit alte offene Bestellungen nach dem Update keine Mails bekommen). Ungültige Werte: Stufe 1 mindestens
+1 Tag, Stufe 2 mindestens 1 Tag nach Stufe 1.
+
+**Automatik** (geplanter Task `ld_ordo.payment_reminder`, stündlich): je Bestellung mit Akte, nicht storniert, Bestellung
+ab `paymentReminderFrom`, Zahlung nicht geklärt, `paymentReminderLevel` < 2:
+- Stufe 1, sobald `paymentReminderDays1` Tage seit der Bestellung vergangen sind;
+- Stufe 2, sobald `paymentReminderDays2` Tage seit der Bestellung **und** mindestens (Tage 2 − Tage 1, mindestens 1) Tage
+  seit Stufe 1 vergangen sind (nachgeholte Erinnerungen kommen so nicht am selben Tag);
+- je Lauf höchstens eine Stufe je Bestellung; jede Stufe einmal (die Stufe wird vor dem Ereignis gesetzt, gesichert gegen
+  gleichzeitige Läufe). Nach Zahlung, Freigabe von Hand oder Stornierung kommt keine weitere; wird die Klärung später
+  zurückgenommen, geht es mit der nächsten Stufe weiter.
+
+**Von Hand** (Recht `ld_ordo.payment_release`): „Erinnerung senden“ (`payment/remind`, nächste Stufe, auch vor Ablauf der
+Tage und bei ausgeschalteter Automatik) und „Zahlungsinformation erneut senden“ (`payment/resend-info`, z. B. für
+Bankverbindung, auch bei Zahlarten aus E29). Grund optional, steht im Protokoll.
+
+**Ereignisse** (Flow Builder mit `order`, Empfänger Standard = Kunde der Bestellung; Werte unter dem Schlüssel `reminder`):
+
+| Name | wann | `reminder` |
+|---|---|---|
+| `ordo.payment.reminder_due` | Erinnerung fällig (Automatik oder „Erinnerung senden“) | `{orderId, ordoOrderId, eventId, occurredAt, level (1\|2), final (bool, Stufe 2: Mail fragt „Möchten Sie Ihre Bestellung stornieren?“), manual (bool), daysSinceOrder, actor {type, userId, name}}` |
+| `ordo.payment.info_requested` | „Zahlungsinformation erneut senden“ | wie oben mit `level` 0, `final` false, `manual` true |
+
+Mitgeliefert (Migration, aktiv, Vorhandenes bleibt unverändert): Mail-Typen `ld_ordo_payment_reminder` (eine Vorlage für
+beide Stufen, Twig `{% if reminder.final %}`) und `ld_ordo_payment_info`, je de-DE/en-GB, und die Flows
+„Ordo: Zahlungserinnerung an den Kunden“ und „Ordo: Zahlungsinformation an den Kunden“ (Aktion „E-Mail senden“).
+
+**Aufgabe:** Nach Stufe 2 (Automatik oder von Hand) legt Ordo die Aufgabe `payment_open` „Zahlung klären“ (Bereich
+`service`) an; sie erledigt sich, wenn die Zahlung geklärt oder die Bestellung storniert wird.
+
+**Protokoll** (Automatik bzw. Benutzer): `payment_reminder_sent` (`message` z. B. „Zahlungserinnerung 1 gesendet“ bzw.
+„Letzte Zahlungserinnerung (Stufe 2) gesendet – mit Frage nach Stornierung“, bei Hand mit Grund; `payload` {`level`,
+`final`, `manual`, `eventId`, `reason`}) und `payment_info_sent` (`payload` {`eventId`, `reason`}).
+
+**`GET …/payment`** ab 1.2 zusätzlich `reminder` {`level`, `lastAt`, `automatic` (Einstellung an), `next` {`level`,
+`dueAt`} oder `null` (keine weitere fällig: geklärt, storniert, Stufe 2 erreicht oder Bestellung vor `paymentReminderFrom`)}.
+
+**Offen für den Arbeitsplatz:** Knöpfe „Erinnerung senden“ und „Zahlungsinformation erneut senden“ (Akte), Anzeige der
+Erinnerungsstufe und der nächsten Fälligkeit.
