@@ -4,7 +4,8 @@ const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
 /**
- * Inhalt der Auftragsakte: Positionen mit Status und Statuswechsel, Notizen und Protokoll (KONZEPT 4, 5, 7).
+ * Inhalt der Auftragsakte: Zahlung (Zahlungstor E30, Erinnerungen E32), Positionen mit Status und Statuswechsel,
+ * Notizen und Protokoll (KONZEPT 4, 5, 7).
  * Genutzt von der Admin-Seite (lo-order-detail) und vom Vollbild-Arbeitsplatz (lo-workspace).
  * Statuswechsel laufen über /_action/ld-ordo/…, damit jeder Wechsel mit Benutzer und Grund protokolliert wird.
  */
@@ -22,6 +23,14 @@ export default {
                 <dt>{{ $tc('ld-ordo.list.columnAmount') }}</dt><dd>{{ currency(order?.amountNet) }}</dd>
             </dl>
         </mt-card>
+
+        <lo-payment-gate
+            :key="'payment-' + reloadKey"
+            :ordo-order-id="ordoOrderId"
+            :order-date="order?.orderDateTime || null"
+            :state-names="states"
+            @changed="load"
+        />
 
         <mt-card :title="$tc('ld-ordo.detail.positions')" position-identifier="lo-order-positions">
             <table class="lo-order-detail__positions">
