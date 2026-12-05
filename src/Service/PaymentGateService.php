@@ -40,6 +40,7 @@ class PaymentGateService
         private readonly StateMachineRegistry $stateMachineRegistry,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly ?PaymentReminderService $reminders = null,
     ) {
     }
 
@@ -64,6 +65,8 @@ class PaymentGateService
             'markedPaid' => $state['markedPaid'],
             'withdrawable' => $state['release'] !== null && $blocking === [],
             'blockingPositions' => $blocking,
+            // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4)
+            'reminder' => $this->reminders?->view($ordoOrderId, $state),
         ];
     }
 
@@ -212,6 +215,11 @@ class PaymentGateService
             $this->artworkSync->syncOrder($orderId, $name);
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Abgleich nach Wechsel des Zahlungstors fehlgeschlagen', ['orderId' => $orderId, 'event' => $name, 'exception' => $e->getMessage()]);
+        }
+
+        if ($cleared && $ordoOrderId !== null) {
+            // E32: Aufgabe „Zahlung klären“ erledigt sich (wirft nie)
+            $this->reminders?->onCleared($ordoOrderId);
         }
 
         $actor = $this->orderFileService->actor($context);

@@ -56,6 +56,11 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
 - Backend-Tests: `php tests/Backend/run.php` im Container aus dem Plugin-Verzeichnis (nur lesend). Er lädt den
   Shopware-Autoloader, wenn das Plugin unter `custom/plugins/LdOrdo` liegt; Tests, die Symfony/Shopware brauchen, melden
   sich ohne ihn als „übersprungen“.
+- Zahlungserinnerungen (E32) im Shop prüfen: Lauf von Hand mit
+  `$SW bin/console scheduled-task:run-single ld_ordo.payment_reminder` (fällig nach den Tagen ab Bestellung und nur für
+  Bestellungen ab der Einstellung „Automatische Erinnerungen nur für Bestellungen ab“; für ältere Testbestellungen das
+  Datum dort zurückstellen), Mails im MailCatcher (http://ld-dev.lan:1080), Protokoll der Akte und Aufgabe
+  „Zahlung klären“ nach Stufe 2.
 
 ## Installieren und bauen
 Befehle, die Cache oder Build anfassen, **nur über `docker/sw`** (gemeinsame Sperre für alle Plugin-Sitzungen, siehe

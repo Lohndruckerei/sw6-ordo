@@ -31,6 +31,48 @@
     </card>
 
     <card>
+        <title>Payment reminders</title>
+        <title lang="de-DE">Zahlungserinnerungen</title>
+
+        <input-field type="bool">
+            <name>paymentReminderActive</name>
+            <label>Send payment reminders automatically</label>
+            <label lang="de-DE">Zahlungserinnerungen automatisch senden</label>
+            <helpText>On (default): for orders whose payment is not cleared at the gate (e.g. prepayment not yet paid), Ordo reminds the customer twice by e-mail; the second, final reminder asks „Would you like to cancel your order?“ – Ordo never cancels automatically. Afterwards customer service gets the task „Clarify payment“. Example: prepayment order 10351 of 1 December, still open → reminder 1 on 4 December, final reminder on 8 December. Text and sending: flow „Ordo: Zahlungserinnerung an den Kunden“ and e-mail template „Ordo: payment reminder“. Off: no automatic reminders; „Send reminder“ in the order file still works.</helpText>
+            <helpText lang="de-DE">An (Vorgabe): Bei Bestellungen, deren Zahlung am Freigabe-Tor nicht geklärt ist (z. B. Vorkasse noch nicht bezahlt), erinnert Ordo den Kunden zweimal per E-Mail; die zweite, letzte Erinnerung fragt „Möchten Sie Ihre Bestellung stornieren?“ – Ordo storniert nie automatisch. Danach bekommt der Kundenservice die Aufgabe „Zahlung klären“. Beispiel: Vorkasse-Bestellung 10351 vom 1. Dezember, weiter offen → Erinnerung 1 am 4. Dezember, letzte Erinnerung am 8. Dezember. Text und Versand: Flow „Ordo: Zahlungserinnerung an den Kunden“ und E-Mail-Vorlage „Ordo: Zahlungserinnerung“. Aus: keine automatischen Erinnerungen; „Erinnerung senden“ in der Akte geht weiter.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>paymentReminderDays1</name>
+            <label>Days until the 1st reminder</label>
+            <label lang="de-DE">Tage bis zur 1. Erinnerung</label>
+            <helpText>Counted from the order date, at least 1. Keep it short so that the delivery date does not slip too far. Example: 3 → order on Monday morning, reminder on Thursday morning (the task runs hourly).</helpText>
+            <helpText lang="de-DE">Gezählt ab Bestellung, mindestens 1. Kurz halten, damit sich der Liefertermin nicht zu stark verschiebt. Beispiel: 3 → Bestellung Montag früh, Erinnerung Donnerstag früh (die Prüfung läuft stündlich).</helpText>
+            <min>1</min>
+            <defaultValue>3</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>paymentReminderDays2</name>
+            <label>Days until the 2nd (final) reminder</label>
+            <label lang="de-DE">Tage bis zur 2. (letzten) Erinnerung</label>
+            <helpText>Counted from the order date, at least one day after the 1st reminder. If the 1st reminder was sent late (e.g. automatic reminders were off), the 2nd follows at the earliest the difference of both values later. Example: 3 and 7 → reminders on day 3 and day 7; after the 2nd the task „Clarify payment“ is created.</helpText>
+            <helpText lang="de-DE">Gezählt ab Bestellung, mindestens einen Tag nach der 1. Erinnerung. Kam die 1. Erinnerung später (z. B. war die Automatik aus), folgt die 2. frühestens um den Abstand beider Werte später. Beispiel: 3 und 7 → Erinnerungen am 3. und 7. Tag; nach der 2. entsteht die Aufgabe „Zahlung klären“.</helpText>
+            <min>2</min>
+            <defaultValue>7</defaultValue>
+        </input-field>
+
+        <input-field type="datetime">
+            <name>paymentReminderFrom</name>
+            <label>Automatic reminders only for orders from</label>
+            <label lang="de-DE">Automatische Erinnerungen nur für Bestellungen ab</label>
+            <helpText>Older orders get no automatic reminder (manual sending still works). Set to the time of the plugin update, so that old open orders do not suddenly trigger e-mails. Example: 5 Dec 2026 10:00 → order 10351 of 1 December gets no automatic reminder. Empty: all orders.</helpText>
+            <helpText lang="de-DE">Ältere Bestellungen bekommen keine automatische Erinnerung (von Hand senden geht weiter). Steht auf dem Zeitpunkt des Plugin-Updates, damit alte offene Bestellungen nicht plötzlich Mails auslösen. Beispiel: 05.12.2026 10:00 → Bestellung 10351 vom 1. Dezember bekommt keine automatische Erinnerung. Leer: alle Bestellungen.</helpText>
+        </input-field>
+    </card>
+
+    <card>
         <title>Ordo archive (artwork)</title>
         <title lang="de-DE">Ordo Archiv (Druckdaten)</title>
 

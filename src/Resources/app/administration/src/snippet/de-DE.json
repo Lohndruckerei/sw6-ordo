@@ -108,7 +108,9 @@
             "payment_release_withdrawn": "Freigabe der Zahlung zurückgenommen",
             "payment_marked_paid": "Zahlung als bezahlt markiert",
             "payment_cleared": "Zahlung geklärt",
-            "payment_withdrawn": "Zahlung nicht mehr geklärt"
+            "payment_withdrawn": "Zahlung nicht mehr geklärt",
+            "payment_reminder_sent": "Zahlungserinnerung gesendet",
+            "payment_info_sent": "Zahlungsinformation erneut gesendet"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -295,7 +297,8 @@
                 "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
-                "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen"
+                "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen",
+                "payment_open": "Zahlung klären – letzte Zahlungserinnerung gesendet, Zahlung noch offen"
             }
         },
         "eventDetails": {
@@ -417,7 +420,12 @@
             "payment_cleared": "Zahlung der Bestellung geklärt",
             "paymentCleared": "Zahlung der Bestellung geklärt",
             "payment_withdrawn": "Zahlung der Bestellung nicht mehr geklärt",
-            "paymentWithdrawn": "Zahlung der Bestellung nicht mehr geklärt"
+            "paymentWithdrawn": "Zahlung der Bestellung nicht mehr geklärt",
+            "payment": "Zahlung",
+            "reminder_due": "Zahlungserinnerung fällig",
+            "reminderDue": "Zahlungserinnerung fällig",
+            "info_requested": "Zahlungsinformation erneut senden",
+            "infoRequested": "Zahlungsinformation erneut senden"
         }
     }
 }

@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
@@ -63,6 +64,9 @@ class OrdoOrderDefinition extends EntityDefinition
             new JsonField('payment_release', 'paymentRelease'),
             new JsonField('payment_withdrawal', 'paymentWithdrawal'),
             new JsonField('payment_marked_paid', 'paymentMarkedPaid'),
+            // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4): schreibt nur PaymentReminderService
+            new IntField('payment_reminder_level', 'paymentReminderLevel'),
+            new DateTimeField('payment_reminder_at', 'paymentReminderAt'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

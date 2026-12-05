@@ -19,6 +19,8 @@ final class TaskRules
     public const SUPPLIER_ORDER_FAILED = 'supplier_order_failed';
     /** Versandmeldung eines Lieferanten nicht an Vectura übergeben (ShipmentException); je Auftrag + Lieferant. */
     public const SHIPMENT_HANDOVER_FAILED = 'shipment_handover_failed';
+    /** „Zahlung klären“ nach der letzten Zahlungserinnerung (E32, admin-api.md 1.2, 5.4); je Auftrag. */
+    public const PAYMENT_OPEN = 'payment_open';
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -27,6 +29,7 @@ final class TaskRules
         self::TARGET_OPEN => 'service',
         self::SUPPLIER_ORDER_FAILED => 'service',
         self::SHIPMENT_HANDOVER_FAILED => 'service',
+        self::PAYMENT_OPEN => 'service',
     ];
 
     /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */

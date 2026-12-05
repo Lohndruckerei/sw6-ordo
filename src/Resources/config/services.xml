@@ -147,11 +147,34 @@
             <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\PaymentTransitionSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
+        </service>
+
+        <!-- Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Vertrag admin-api.md 1.2, 5.4) -->
+        <service id="Lohndruckerei\Ordo\Service\PaymentReminderService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\PaymentReminderTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\PaymentReminderTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\ArtworkSubscriber">
@@ -303,6 +326,7 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Api\PaymentController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
