@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-04 · **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-05 · **1.1** (Entwurf): Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -36,6 +36,10 @@ Stand: 2026-12-04 · **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur 
 | `POST /task/{taskId}/done` | `ld_ordo_task:read` + Bereichsrecht der Aufgabe (`service` → `ld_ordo.service`, `artwork`, `production`, `shipping`, `chef`) oder `ld_ordo.editor` (sonst 403) | `{reason?}` | 204; 400, wenn schon erledigt; Protokoll `task_done` (5.1) | Arbeitsplatz (Aufgabenliste) |
 | `POST /task/{taskId}/snooze` | wie `done` | `{until, reason}` (`until` ISO 8601 in der Zukunft, Grund Pflicht) | 204; setzt `snoozedUntil`, Aufgabe bleibt `open`; Protokoll `task_snoozed` | Arbeitsplatz |
 | `POST /task/{taskId}/restart-approval-reminders` | `ld_ordo.editor` | `{reason?}` | 204; nur `approval_missing`: ruft lose Probas `ApprovalReminderService::restart(sourceRef)` und erledigt die Aufgabe; ohne Proba, ohne offenen Abzug oder andere Art 400 `LD_ORDO__INVALID` | Arbeitsplatz |
+| `GET /order/{ordoOrderId}/payment` | `ld_ordo_order:read` | – | Zahlungstor der Bestellung (ab 1.1, 5.3): `{cleared, reason, at, payment: {transactionId, state, methodId, methodName, technicalName, deferred} \| null, release, withdrawal, markedPaid, withdrawable, blockingPositions[]}` | Akte, Arbeitsplatz (Knöpfe folgen) |
+| `POST /order/{ordoOrderId}/payment/release` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, wenn schon geklärt oder schon freigegeben; Protokoll `payment_released` (5.3) | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/withdraw` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; 400 ohne Grund, ohne aktive Freigabe von Hand oder wenn eine Position hinter dem Tor ist (Text nennt die Positionen); Protokoll `payment_release_withdrawn` | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/mark-paid` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; setzt die letzte Shopware-Zahlung über die Zustandsmaschine auf `paid` (Aktion `paid`, bei `in_progress`/`reminded`/`unconfirmed` usw. wie Shopware erlaubt); 400 ohne Grund, ohne Zahlung, wenn schon `paid` oder der Übergang nicht erlaubt ist; Protokoll `payment_marked_paid` | Arbeitsplatz |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
 
 ## 3. Entities (nur lesen)
@@ -83,6 +87,11 @@ Stand: 2026-12-04 · **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur 
   `not(equals reorder null)`. Protokoll `reorder_marked` an der Position (Automatik): `message` lesbar, z. B.
   „Nachbestellung aus Bestellung 10057 – Druckdaten übernommen (schild.pdf), geändert: materialId“, `payload` = Kennzeichen
   + `updated` (bool). Anzeige als Chip „Nachbestellung“: Arbeitsplatz, später.
+- **Zahlungstor** (ab 1.1, nur lesen, schreibt nur der Kern über die Routen `payment/*`): `ld_ordo_order.paymentRelease`
+  (JSON oder `null`, aktive Freigabe von Hand `{at, userId, userName, reason}`), `paymentWithdrawal` (letzte Rücknahme
+  `{at, userId, userName, reason, releasedAt}` oder `null`), `paymentMarkedPaid` (`{at, userId, userName, reason,
+  transactionId}` oder `null`). Ob die Zahlung geklärt ist, steht **nicht** in der Akte: nur `GET …/payment` bzw. der
+  Lesedienst rechnen es aus (5.3).
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
@@ -397,3 +406,74 @@ Migration; der Betrieb ändert sie im Katalog.
 **Offen für den Arbeitsplatz:** Pflege-Seite (Stände je Bereich sortieren, Auslöser, Warnung bei unbekanntem
 `eventName`), Stand-Leiste (fünf Bereiche, aktueller Stand hervorgehoben, letzter Kundenstand markiert), Verlauf aus
 dem Protokoll. Neues Muster „Stand-Leiste“ im Admin-Design.
+
+### 5.3 Zahlungstor bei Vorkasse (KONZEPT E30, Entwurf Kern 2026-12-05, mit Proba Admin-API 0.12 abgestimmt)
+
+Bei Zahlarten, die auf den Zahlungseingang warten (nicht in E29), beginnt die Druckdaten-Prüfung erst, wenn die Zahlung
+**geklärt** ist. Die Entscheidung gilt für die ganze Bestellung. Ordo rechnet sie aus; Proba hält die Positionen bis dahin
+im Eingang (`paymentHold`, Proba 0.12). Zahlungserinnerungen, „Zahlungsinformation erneut senden“ und Rechnungen (E31)
+gehören nicht dazu.
+
+**Geklärt** ist eine Bestellung, wenn eine der Regeln zutrifft (in dieser Reihenfolge, die erste bestimmt `reason`):
+
+| `reason` | Regel | `at` |
+|---|---|---|
+| `marked_paid` | letzte Zahlung `paid` und Ordo hat sie über `payment/mark-paid` gesetzt (`paymentMarkedPaid.transactionId` = diese Zahlung) | `paymentMarkedPaid.at` |
+| `paid` | letzte Zahlung `paid` oder `authorized` | Zeitpunkt des Wechsels laut `state_machine_history`, sonst `order_transaction.updatedAt` |
+| `deferred_method` | Zahlart der letzten Zahlung in der Einstellung E29 und Zahlung nicht `failed`, `cancelled`, `refunded`, `refunded_partially`, `chargeback` | Bestelldatum |
+| `manual_release` | aktive Freigabe von Hand (`paymentRelease`), unabhängig vom Zahlungsstatus | `paymentRelease.at` |
+| – | Bestellung unbekannt, ohne Zahlung oder Fehler beim Lesen → `cleared: true`, `reason: null`, `at: null` (nie blockieren, wenn Ordo es nicht weiß) | – |
+
+Sonst `cleared: false`, `reason: null`, `at: null`. „Letzte Zahlung“ = neueste `order_transaction` der Live-Version.
+
+**Lesedienst** (öffentliche Service-ID `ordo.payment_clearance`, Klasse `Lohndruckerei\Ordo\Service\PaymentClearance`;
+andere Plugins holen ihn nur mit `container->has()`/`get()` und rufen ihn ohne Ordo-Klassen auf):
+
+| Methode | Ergebnis |
+|---|---|
+| `forOrder(string $orderId): array` | `{cleared: bool, reason: ?string, at: ?string}` (`at` ISO 8601). Rechnet bei jedem Aufruf neu aus Zahlung, Einstellung E29 und Freigabe von Hand; braucht keine Ordo-Akte (Proba fragt schon in `createForOrder`, evtl. vor Ordo). Wirft nie |
+
+**Ereignisse** (nach Namen, Flow Builder mit `order`, Werte in `getValues()['payment']`):
+
+| Name | Wann | Werte |
+|---|---|---|
+| `ordo.order.payment_cleared` | Wechsel von nicht geklärt auf geklärt **nach** der Bestellung: Zahlung wird `paid`/`authorized` (Shopware-Zustandswechsel der `order_transaction`), „Zahlung freigeben“, „Als bezahlt markieren“ | `{orderId, eventId, occurredAt, cleared: true, reason, actor}` |
+| `ordo.order.payment_withdrawn` | Wechsel von geklärt auf nicht geklärt: „Freigabe zurücknehmen“ oder ein Zustandswechsel der Zahlung, der die Klärung aufhebt (z. B. Rechnung → `failed`, `paid` → `refunded` ohne Freigabe von Hand) | `{orderId, eventId, occurredAt, cleared: false, reason: null, actor}` |
+
+- Nur bei einem echten Wechsel: Ordo rechnet vor und nach der Änderung; gleich → kein Ereignis. Bei der Bestellung selbst
+  kommt keins (Proba fragt den Lesedienst). „Als bezahlt markieren“ löst genau ein `payment_cleared` mit `reason`
+  `marked_paid` aus (über den Zustandswechsel, nicht doppelt).
+- `eventId` 32 hex klein, je Wechsel neu; `occurredAt` ISO 8601; `actor` `{type: user|system, userId, name}`.
+- Protokoll an der Akte (Automatik bzw. Benutzer): `payment_cleared` (`message` z. B. „Zahlung geklärt: Freigabe von
+  Hand“) und `payment_withdrawn` („Zahlung nicht mehr geklärt (Vorkasse, Zahlung „refunded“)“), `payload` `{cleared,
+  reason, reasonBefore, eventId, trigger}`; nur mit Akte.
+- Reihenfolge wie F16: erst gespeichert und protokolliert, dann Ordos eigene Folgen (Freigabe-Tor neu abgleichen, unten),
+  dann das Ereignis, abgesichert (`logger->error`, kein Abbruch).
+- Nicht erkannt werden (Abgleich beim nächsten Ereignis bzw. `ordo:order:sync --artwork`, kein Ereignis): Änderung der
+  Einstellung E29 und eine neue Zahlung mit anderer Zahlart ohne Zustandswechsel (Zahlartwechsel im Kundenkonto).
+
+**Freigabe-Tor nach E30** (ArtworkGate/ArtworkSync, nur mit Proba): Ist die Zahlung **nicht** geklärt, geht jede Position
+vor dem Tor (`AUTOMATIC_FROM`, nie aus „Angehalten“) mit Proba-Eintrag auf `awaiting_payment`, egal welcher
+Druckdaten-Status. Ist sie geklärt, folgt der Status wieder den Druckdaten wie bisher (`approved`/`released` → `released`).
+Positionen ohne Proba-Eintrag ändert die Automatik nicht (Freigabe von Hand wie bisher). Nach `payment_cleared` und
+`payment_withdrawn` gleicht Ordo die Bestellung sofort ab (Protokollgrund z. B. „Zahlung geklärt: Freigabe von Hand“ bzw.
+„Zahlung nicht geklärt (Vorkasse, Zahlung „open“)“).
+
+**Freigabe von Hand** (Recht `ld_ordo.payment_release`, neu; in den Rollenvorschlägen Chef und Kundenservice):
+- „Zahlung freigeben“: setzt `paymentRelease`, Grund Pflicht, Protokoll `payment_released` (`message` = Grund, `payload`
+  `{reason, clearedBefore, reasonBefore}`). Nicht, wenn die Zahlung schon geklärt ist.
+- „Freigabe zurücknehmen“: nur, solange keine Position hinter dem Tor ist (Status `released` oder später, also nicht in
+  `AUTOMATIC_FROM`, nicht `on_hold`, nicht `cancelled`); `withdrawable` und `blockingPositions[]` `{positionId,
+  lineItemId, label, state}` in `GET …/payment`. Leert `paymentRelease`, setzt `paymentWithdrawal`, Protokoll
+  `payment_release_withdrawn`.
+- „Als bezahlt markieren“ (Zahlungsbeleg des Kunden): setzt `paymentMarkedPaid` und die letzte Zahlung über die
+  Shopware-Zustandsmaschine auf `paid` (Shopware-Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang);
+  Protokoll `payment_marked_paid` mit Grund. Scheitert der Übergang, bleibt nichts gespeichert.
+
+**Stand „Wartet auf Zahlung“** (Statuskatalog 5.2): neuer Stand `order_awaiting_payment` (Bereich `order`, kundensichtbar,
+`warning`, Kundentext „Wir warten auf Ihre Zahlung“) mit Auslöser `ordo.position.state_changed` [`awaiting_payment`],
+für bestehende Kataloge per Migration (nur, wenn noch nicht vorhanden; Position nach „Eingang Ihrer Bestellung“). Den
+weiteren Stand setzen wie bisher Zahlung (`payment_received`) und Proba.
+
+**Offen für den Arbeitsplatz:** Knöpfe „Zahlung freigeben“, „Freigabe zurücknehmen“, „Als bezahlt markieren“ in Akte
+und Arbeitsplatz (Grund Pflicht, Rücknahme ausgegraut mit `blockingPositions`), Chip „Wartet auf Zahlung“ in den Listen.

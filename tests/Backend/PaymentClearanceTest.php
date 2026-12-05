@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Service\ArtworkSync;
+use Lohndruckerei\Ordo\Service\PaymentClearance;
+use Lohndruckerei\Ordo\Service\PaymentGateService;
+use Lohndruckerei\Ordo\Service\PositionState;
+use Lohndruckerei\Ordo\Service\StageCatalog;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Zahlungstor bei Vorkasse (KONZEPT E30, admin-api.md 1.1, 5.3): Regel „geklärt“, Texte, Rücknahme-Sperre. Datenbank,
+ * Aktionen und Ereignisse prüft der MySQL-Test (Wegwerf-Container).
+ */
+class PaymentClearanceTest extends TestCase
+{
+    private const TX = '0196000000007000800000000000e030';
+    private const AT = '2026-12-05T10:00:00+00:00';
+    private const ORDER_DATE = '2026-12-01T09:00:00+00:00';
+
+    /**
+     * @return iterable<string, array{0: ?string, 1: bool, 2: bool, 3: bool, 4: bool, 5: ?string}>
+     */
+    public static function cases(): iterable
+    {
+        // Zahlungsstatus (null = keine Zahlung), E29-Zahlart, Freigabe von Hand, markiert (diese Zahlung) => geklärt, reason
+        yield 'keine Zahlung' => [null, false, false, false, true, null];
+        yield 'Vorkasse offen' => ['open', false, false, false, false, null];
+        yield 'Vorkasse bezahlt' => ['paid', false, false, false, true, PaymentClearance::REASON_PAID];
+        yield 'autorisiert' => ['authorized', false, false, false, true, PaymentClearance::REASON_PAID];
+        yield 'teilbezahlt wartet' => ['paid_partially', false, false, false, false, null];
+        yield 'als bezahlt markiert' => ['paid', false, false, true, true, PaymentClearance::REASON_MARKED_PAID];
+        yield 'autorisiert trotz Markierung' => ['authorized', false, false, true, true, PaymentClearance::REASON_PAID];
+        yield 'Rechnung offen (E29)' => ['open', true, false, false, true, PaymentClearance::REASON_DEFERRED];
+        yield 'Rechnung gemahnt' => ['reminded', true, false, false, true, PaymentClearance::REASON_DEFERRED];
+        yield 'Rechnung gescheitert' => ['failed', true, false, false, false, null];
+        yield 'Rechnung erstattet' => ['refunded', true, false, false, false, null];
+        yield 'Rücklastschrift' => ['chargeback', true, false, false, false, null];
+        yield 'Rechnung bezahlt' => ['paid', true, false, false, true, PaymentClearance::REASON_PAID];
+        yield 'Vorkasse von Hand freigegeben' => ['open', false, true, false, true, PaymentClearance::REASON_MANUAL];
+        yield 'Freigabe von Hand auch bei gescheitert' => ['failed', true, true, false, true, PaymentClearance::REASON_MANUAL];
+        yield 'bezahlt schlägt Freigabe von Hand' => ['paid', false, true, false, true, PaymentClearance::REASON_PAID];
+        yield 'E29 schlägt Freigabe von Hand' => ['open', true, true, false, true, PaymentClearance::REASON_DEFERRED];
+        yield 'bezahlt, dann erstattet' => ['refunded', false, false, true, false, null];
+    }
+
+    /**
+     * @dataProvider cases
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('cases')]
+    public function testDecide(?string $state, bool $deferred, bool $released, bool $marked, bool $cleared, ?string $reason): void
+    {
+        $payment = $state === null ? null : ['transactionId' => self::TX, 'state' => $state, 'deferred' => $deferred];
+        $release = $released ? ['at' => '2026-12-05T08:00:00+00:00', 'userName' => 'Anna', 'reason' => 'Beleg per Mail'] : null;
+        $markedPaid = $marked ? ['at' => '2026-12-05T09:00:00+00:00', 'transactionId' => strtoupper(self::TX), 'reason' => 'Kontoauszug'] : null;
+
+        $result = PaymentClearance::decide($payment, $release, $markedPaid, self::AT, self::ORDER_DATE);
+
+        static::assertSame($cleared, $result['cleared'], 'cleared');
+        static::assertSame($reason, $result['reason'], 'reason');
+        $expectedAt = match ($reason) {
+            PaymentClearance::REASON_PAID => self::AT,
+            PaymentClearance::REASON_MARKED_PAID => '2026-12-05T09:00:00+00:00',
+            PaymentClearance::REASON_DEFERRED => self::ORDER_DATE,
+            PaymentClearance::REASON_MANUAL => '2026-12-05T08:00:00+00:00',
+            default => null,
+        };
+        static::assertSame($expectedAt, $result['at'], 'at');
+        static::assertSame(['cleared', 'reason', 'at'], array_keys($result));
+    }
+
+    public function testMarkedPaidOnlyForThatTransaction(): void
+    {
+        $result = PaymentClearance::decide(['transactionId' => self::TX, 'state' => 'paid', 'deferred' => false], null,
+            ['at' => self::AT, 'transactionId' => '0196000000007000800000000000e031'], '2026-12-05T11:00:00+00:00', self::ORDER_DATE);
+        static::assertSame(PaymentClearance::REASON_PAID, $result['reason'], 'Markierung einer älteren Zahlung zählt nicht');
+    }
+
+    public function testTexts(): void
+    {
+        $invoice = ['state' => 'open', 'methodName' => 'Rechnung'];
+        static::assertSame('Freigabe von Hand', PaymentClearance::clearedText(PaymentClearance::REASON_MANUAL, $invoice));
+        static::assertSame('als bezahlt markiert', PaymentClearance::clearedText(PaymentClearance::REASON_MARKED_PAID, ['state' => 'paid']));
+        static::assertSame('Zahlung „paid“', PaymentClearance::clearedText(PaymentClearance::REASON_PAID, ['state' => 'paid']));
+        static::assertSame('Rechnung: Zahlung bei Fälligkeit (Zahlung „open“)', PaymentClearance::clearedText(PaymentClearance::REASON_DEFERRED, $invoice));
+        static::assertSame('ohne Zahlung', PaymentClearance::clearedText(null, null));
+        static::assertSame('Vorkasse, Zahlung „open“', PaymentClearance::openText(['state' => 'open', 'methodName' => 'Vorkasse']));
+        static::assertSame('Zahlung „keine“', PaymentClearance::openText(null));
+    }
+
+    public function testReasonTexts(): void
+    {
+        $open = ['cleared' => false, 'reason' => null, 'payment' => ['state' => 'open', 'methodName' => 'Vorkasse']];
+        static::assertSame('Proba: Druckdaten „checking“ (sync); Zahlung nicht geklärt (Vorkasse, Zahlung „open“)',
+            ArtworkSync::reason('checking', PositionState::ARTWORK_CHECK, PositionState::AWAITING_PAYMENT, 'sync', $open));
+
+        $manual = ['cleared' => true, 'reason' => PaymentClearance::REASON_MANUAL, 'payment' => ['state' => 'open', 'methodName' => 'Vorkasse']];
+        static::assertSame('Proba: Druckdaten „checking“ (ordo.order.payment_cleared); Zahlung geklärt: Freigabe von Hand',
+            ArtworkSync::reason('checking', PositionState::AWAITING_PAYMENT, PositionState::ARTWORK_CHECK, 'ordo.order.payment_cleared', $manual));
+        static::assertSame('Proba: Druckdaten „approved“ (sync); Zahlung geklärt: Freigabe von Hand – Freigabe-Tor offen',
+            ArtworkSync::reason('approved', PositionState::AWAITING_PAYMENT, PositionState::RELEASED, 'sync', $manual));
+
+        $invoice = ['cleared' => true, 'reason' => PaymentClearance::REASON_DEFERRED, 'payment' => ['state' => 'open', 'methodName' => 'Rechnung']];
+        static::assertSame('Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei Fälligkeit (Zahlung „open“) – Freigabe-Tor offen',
+            ArtworkSync::reason('approved', PositionState::ARTWORK_CHECK, PositionState::RELEASED, 'sync', $invoice));
+        $paid = ['cleared' => true, 'reason' => PaymentClearance::REASON_PAID, 'payment' => ['state' => 'paid']];
+        static::assertSame('Proba: Druckdaten „approved“ (sync); Zahlung „paid“ – Freigabe-Tor offen',
+            ArtworkSync::reason('approved', PositionState::ARTWORK_CHECK, PositionState::RELEASED, 'sync', $paid));
+        // ohne Bezug zur Zahlung: nur Druckdaten
+        static::assertSame('Proba: Druckdaten „question“ (sync)',
+            ArtworkSync::reason('question', PositionState::ARTWORK_CHECK, PositionState::AWAITING_INFO, 'sync', $paid));
+    }
+
+    public function testBehindGate(): void
+    {
+        foreach ([PositionState::RELEASED, PositionState::SUPPLIER_ORDERED, PositionState::IN_PRODUCTION, PositionState::SHIPPED] as $state) {
+            static::assertSame(true, PaymentGateService::behindGate($state), $state);
+        }
+        foreach ([PositionState::NEW, PositionState::ARTWORK_CHECK, PositionState::AWAITING_PAYMENT, PositionState::ON_HOLD, PositionState::CANCELLED] as $state) {
+            static::assertSame(false, PaymentGateService::behindGate($state), $state);
+        }
+    }
+
+    public function testReasonRequired(): void
+    {
+        static::assertSame('Beleg', PaymentGateService::requireReason('  Beleg '));
+        foreach ([null, '', '   '] as $empty) {
+            $message = null;
+            try {
+                PaymentGateService::requireReason($empty);
+            } catch (\InvalidArgumentException $e) {
+                $message = $e->getMessage();
+            }
+            static::assertSame('Bitte einen Grund angeben.', $message);
+        }
+    }
+
+    public function testAwaitingPaymentStage(): void
+    {
+        $stage = StageCatalog::STAGES[StageCatalog::AWAITING_PAYMENT_STAGE];
+        static::assertSame([StageCatalog::AREA_ORDER, StageCatalog::CUSTOMER, 'Wartet auf Zahlung', 'Awaiting payment'], \array_slice($stage, 0, 4));
+        static::assertSame('warning', $stage[7]);
+        static::assertSame('order_received', array_keys(StageCatalog::STAGES)[0], 'Eingang bleibt vorn');
+        static::assertSame(StageCatalog::AWAITING_PAYMENT_STAGE, array_keys(StageCatalog::STAGES)[1]);
+        static::assertContains(['ordo.position.state_changed', PositionState::AWAITING_PAYMENT, StageCatalog::AWAITING_PAYMENT_STAGE], StageCatalog::TRIGGERS);
+    }
+}

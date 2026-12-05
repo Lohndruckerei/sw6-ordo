@@ -99,7 +99,8 @@ class StageTest extends TestCase
             static fn (array $s): string => $s[2],
             array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === $area && $s[1] === StageCatalog::CUSTOMER)
         ));
-        static::assertSame(['Eingang Ihrer Bestellung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
+        // ab 1.1 (E30) „Wartet auf Zahlung“ direkt nach dem Eingang
+        static::assertSame(['Eingang Ihrer Bestellung', 'Wartet auf Zahlung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
         static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
         static::assertSame(['Übergabe an Versand', 'Versendet'], $names('shipping'));

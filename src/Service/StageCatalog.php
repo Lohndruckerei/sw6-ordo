@@ -38,6 +38,8 @@ final class StageCatalog
     public const STAGES = [
         'order_received' => [self::AREA_ORDER, self::CUSTOMER, 'Eingang Ihrer Bestellung', 'Order received',
             'Wir haben Ihre Bestellung erhalten.', 'We have received your order.', 'regular-shopping-bag', 'info'],
+        'order_awaiting_payment' => [self::AREA_ORDER, self::CUSTOMER, 'Wartet auf Zahlung', 'Awaiting payment',
+            'Wir warten auf Ihre Zahlung.', 'We are waiting for your payment.', 'regular-clock', 'warning'],
         'payment_received' => [self::AREA_ORDER, self::CUSTOMER, 'Zahlung eingegangen', 'Payment received',
             'Ihre Zahlung ist bei uns eingegangen.', 'We have received your payment.', 'regular-money-bill', 'success'],
         'order_review' => [self::AREA_ORDER, self::CUSTOMER, 'Prüfung Ihrer Bestellung', 'Reviewing your order',
@@ -107,6 +109,12 @@ final class StageCatalog
     ];
 
     /**
+     * Zahlungstor E30 (admin-api.md 1.1, 5.3): Stand „Wartet auf Zahlung“ für bestehende Kataloge per Migration 1795001200,
+     * Auslöser `ordo.position.state_changed` [`awaiting_payment`].
+     */
+    public const AWAITING_PAYMENT_STAGE = 'order_awaiting_payment';
+
+    /**
      * Vorbelegte Auslöser: [eventName, matchKey|null, technicalName des Stands].
      * Bewusst ohne `opus.job.started` und `ordo.position.state_changed` [in_production]: beide kommen nach
      * `opus.step.started` und würden „Laminieren“ auf „Produktion“ zurücksetzen. Ohne `opus.step.blocked` [exchange]:
@@ -120,6 +128,7 @@ final class StageCatalog
      */
     public const TRIGGERS = [
         ['checkout.order.placed', null, 'order_received'],
+        ['ordo.position.state_changed', PositionState::AWAITING_PAYMENT, 'order_awaiting_payment'],
         ['state_enter.order_transaction.state.paid', null, 'payment_received'],
         ['ld_partnerportal.reorder.placed', null, 'order_reorder'],
 

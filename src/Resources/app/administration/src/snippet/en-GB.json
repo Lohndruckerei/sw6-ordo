@@ -103,7 +103,12 @@
             "vectura_shipment_failed": "Shipment for {number} not handed over to Vectura",
             "vectura_shipment_warnings": "Notes from Vectura for {number}",
             "reorder_marked": "Reorder noted",
-            "opus_rerouted": "Rerouted from {stationName} to {toStationName}"
+            "opus_rerouted": "Rerouted from {stationName} to {toStationName}",
+            "payment_released": "Payment released manually",
+            "payment_release_withdrawn": "Manual payment release withdrawn",
+            "payment_marked_paid": "Payment marked as paid",
+            "payment_cleared": "Payment cleared",
+            "payment_withdrawn": "Payment no longer cleared"
         },
         "transition": {
             "forward": "Forward",
@@ -391,7 +396,8 @@
                 "purchase": "Purchase price and margin (requires Mensura purchase right)",
                 "admin": "Workflow settings and stage catalogue",
                 "archive": "Archive: read and download artwork",
-                "stage": "Set the stage of an item manually"
+                "stage": "Set the stage of an item manually",
+                "payment_release": "Release payment, withdraw release, mark as paid"
             }
         }
     },
@@ -407,7 +413,11 @@
             "stage_changed": "Stage of the item changed",
             "stageChanged": "Stage of the item changed",
             "state_changed": "Status of the item changed",
-            "stateChanged": "Status of the item changed"
+            "stateChanged": "Status of the item changed",
+            "payment_cleared": "Order payment cleared",
+            "paymentCleared": "Order payment cleared",
+            "payment_withdrawn": "Order payment no longer cleared",
+            "paymentWithdrawn": "Order payment no longer cleared"
         }
     }
 }

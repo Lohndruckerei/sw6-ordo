@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
+
+/**
+ * Zahlungstor (KONZEPT E30, Vertrag admin-api.md 1.1, 5.3): Ist die Zahlung einer Bestellung geklärt?
+ *
+ * Lesedienst für andere Plugins unter der öffentlichen Service-ID `ordo.payment_clearance` (Proba fragt ihn in
+ * `createForOrder`, evtl. vor Ordo): `forOrder()` rechnet bei jedem Aufruf neu aus der letzten `order_transaction` der
+ * Live-Version, der Einstellung E29 und der Freigabe von Hand an der Akte; ohne Akte zählt nur die Zahlung. Wirft nie:
+ * unbekannte Bestellung, keine Zahlung oder Fehler → geklärt (im Zweifel nicht blockieren).
+ */
+class PaymentClearance
+{
+    public const SERVICE_ID = 'ordo.payment_clearance';
+
+    public const REASON_MARKED_PAID = 'marked_paid';
+    public const REASON_PAID = 'paid';
+    public const REASON_DEFERRED = 'deferred_method';
+    public const REASON_MANUAL = 'manual_release';
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly SystemConfigService $systemConfig,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * @return array{cleared: bool, reason: ?string, at: ?string}
+     */
+    public function forOrder(string $orderId): array
+    {
+        try {
+            $result = $this->evaluate($orderId);
+
+            return ['cleared' => $result['cleared'], 'reason' => $result['reason'], 'at' => $result['at']];
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Zahlungstor nicht auswertbar, gilt als geklärt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+
+            return ['cleared' => true, 'reason' => null, 'at' => null];
+        }
+    }
+
+    /**
+     * Wie forOrder(), mit Einzelheiten für Ordo selbst (Protokollgrund, Admin-Route). Wirft bei Datenbankfehlern.
+     *
+     * `$override` rechnet mit einem anderen Status der Zahlung `transactionId` (für „vorher“ bei einem Zustandswechsel);
+     * gilt nur, wenn das die letzte Zahlung ist.
+     *
+     * @param array{transactionId: string, state: string}|null $override
+     *
+     * @return array{cleared: bool, reason: ?string, at: ?string, known: bool, payment: ?array{transactionId: string, state: string, methodId: ?string, methodName: ?string, technicalName: ?string, deferred: bool}, release: ?array<string, mixed>, markedPaid: ?array<string, mixed>, withdrawal: ?array<string, mixed>, ordoOrderId: ?string}
+     */
+    public function evaluate(string $orderId, ?array $override = null): array
+    {
+        $unknown = ['cleared' => true, 'reason' => null, 'at' => null, 'known' => false, 'payment' => null, 'release' => null,
+            'markedPaid' => null, 'withdrawal' => null, 'ordoOrderId' => null];
+        if (!Uuid::isValid($orderId)) {
+            return $unknown;
+        }
+        $orderBytes = Uuid::fromHexToBytes(strtolower($orderId));
+        $live = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+        $orderDate = $this->connection->fetchOne(
+            'SELECT `order_date_time` FROM `order` WHERE `id` = :id AND `version_id` = :version',
+            ['id' => $orderBytes, 'version' => $live]
+        );
+        if ($orderDate === false) {
+            return $unknown;
+        }
+
+        $file = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(`id`)) AS id, `payment_release`, `payment_marked_paid`, `payment_withdrawal` FROM `ld_ordo_order` WHERE `order_id` = :id LIMIT 1',
+            ['id' => $orderBytes]
+        );
+        $release = $file !== false ? self::json($file['payment_release']) : null;
+        $markedPaid = $file !== false ? self::json($file['payment_marked_paid']) : null;
+        $withdrawal = $file !== false ? self::json($file['payment_withdrawal']) : null;
+
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(t.id)) AS transactionId, s.technical_name AS state, LOWER(HEX(t.payment_method_id)) AS methodId,
+                    pm.technical_name AS technicalName, pmt.name AS methodName, t.updated_at AS updatedAt, t.created_at AS createdAt
+             FROM order_transaction t
+             JOIN state_machine_state s ON s.id = t.state_id
+             LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
+             LEFT JOIN payment_method_translation pmt ON pmt.payment_method_id = t.payment_method_id AND pmt.language_id = :language
+             WHERE t.order_id = :orderId AND t.version_id = :version
+             ORDER BY t.created_at DESC LIMIT 1',
+            ['orderId' => $orderBytes, 'version' => $live, 'language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+        );
+
+        $payment = null;
+        $paidAt = null;
+        if ($row !== false) {
+            $state = (string) $row['state'];
+            if ($override !== null && strtolower($override['transactionId']) === (string) $row['transactionId']) {
+                $state = $override['state'];
+            }
+            $payment = [
+                'transactionId' => (string) $row['transactionId'],
+                'state' => $state,
+                'methodId' => $row['methodId'] !== null ? (string) $row['methodId'] : null,
+                'methodName' => $row['methodName'] !== null ? (string) $row['methodName'] : null,
+                'technicalName' => $row['technicalName'] !== null ? (string) $row['technicalName'] : null,
+                'deferred' => false,
+            ];
+            $payment['deferred'] = ArtworkGate::deferredMethod($this->deferredConfig(), $payment['methodId'], $payment['technicalName']);
+            if (\in_array($state, ArtworkGate::PAYMENT_DONE, true)) {
+                $paidAt = $this->connection->fetchOne(
+                    'SELECT h.created_at FROM state_machine_history h JOIN state_machine_state s ON s.id = h.to_state_id
+                     WHERE h.entity_name = :entity AND h.referenced_id = :id AND s.technical_name = :state
+                     ORDER BY h.created_at DESC LIMIT 1',
+                    ['entity' => 'order_transaction', 'id' => Uuid::fromHexToBytes($payment['transactionId']), 'state' => $state]
+                );
+                $paidAt = $paidAt !== false ? (string) $paidAt : (string) ($row['updatedAt'] ?? $row['createdAt']);
+            }
+        }
+
+        $decision = self::decide($payment, $release, $markedPaid, self::iso($paidAt), self::iso((string) $orderDate));
+
+        return $decision + ['known' => true, 'payment' => $payment, 'release' => $release, 'markedPaid' => $markedPaid,
+            'withdrawal' => $withdrawal, 'ordoOrderId' => $file !== false ? (string) $file['id'] : null];
+    }
+
+    /**
+     * Die Regel ohne Datenbank (5.3): erste zutreffende Zeile bestimmt `reason`.
+     *
+     * @param array{transactionId: string, state: string, deferred: bool}|array<string, mixed>|null $payment
+     * @param array<string, mixed>|null $release    aktive Freigabe von Hand `{at, userId, userName, reason}`
+     * @param array<string, mixed>|null $markedPaid `{at, userId, userName, reason, transactionId}`
+     *
+     * @return array{cleared: bool, reason: ?string, at: ?string}
+     */
+    public static function decide(?array $payment, ?array $release, ?array $markedPaid, ?string $paidAt, ?string $orderDate): array
+    {
+        if ($payment === null) {
+            return ['cleared' => true, 'reason' => null, 'at' => null];
+        }
+        $state = (string) ($payment['state'] ?? '');
+        if ($state === 'paid' && $markedPaid !== null && strtolower((string) ($markedPaid['transactionId'] ?? '')) === strtolower((string) ($payment['transactionId'] ?? ''))) {
+            return ['cleared' => true, 'reason' => self::REASON_MARKED_PAID, 'at' => self::stringOrNull($markedPaid['at'] ?? null)];
+        }
+        if (\in_array($state, ArtworkGate::PAYMENT_DONE, true)) {
+            return ['cleared' => true, 'reason' => self::REASON_PAID, 'at' => $paidAt];
+        }
+        if (($payment['deferred'] ?? false) === true && ArtworkGate::paymentDone($state, true)) {
+            return ['cleared' => true, 'reason' => self::REASON_DEFERRED, 'at' => $orderDate];
+        }
+        if ($release !== null) {
+            return ['cleared' => true, 'reason' => self::REASON_MANUAL, 'at' => self::stringOrNull($release['at'] ?? null)];
+        }
+
+        return ['cleared' => false, 'reason' => null, 'at' => null];
+    }
+
+    /**
+     * Lesbarer Text zur Klärung fürs Protokoll, z. B. „Freigabe von Hand“ oder „Rechnung: Zahlung bei Fälligkeit“.
+     *
+     * @param array<string, mixed>|null $payment
+     */
+    public static function clearedText(?string $reason, ?array $payment): string
+    {
+        $state = (string) ($payment['state'] ?? '');
+
+        return match ($reason) {
+            self::REASON_MARKED_PAID => 'als bezahlt markiert',
+            self::REASON_PAID => \sprintf('Zahlung „%s“', $state),
+            self::REASON_DEFERRED => (string) ArtworkGate::deferredReason($state, true, isset($payment['methodName']) ? (string) $payment['methodName'] : null),
+            self::REASON_MANUAL => 'Freigabe von Hand',
+            default => 'ohne Zahlung',
+        };
+    }
+
+    /**
+     * Lesbarer Text, warum die Zahlung nicht geklärt ist, z. B. „Vorkasse, Zahlung „open““.
+     *
+     * @param array<string, mixed>|null $payment
+     */
+    public static function openText(?array $payment): string
+    {
+        $name = trim((string) ($payment['methodName'] ?? ''));
+        $state = (string) ($payment['state'] ?? 'keine');
+
+        return $name !== '' ? \sprintf('%s, Zahlung „%s“', $name, $state) : \sprintf('Zahlung „%s“', $state);
+    }
+
+    /** @return list<string>|null */
+    private function deferredConfig(): ?array
+    {
+        $value = $this->systemConfig->get(ArtworkGate::CONFIG_DEFERRED);
+
+        return \is_array($value) ? array_values(array_map('strval', $value)) : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function json(mixed $value): ?array
+    {
+        if (!\is_string($value) || $value === '') {
+            return null;
+        }
+        $decoded = json_decode($value, true);
+
+        return \is_array($decoded) ? $decoded : null;
+    }
+
+    private static function iso(?string $storage): ?string
+    {
+        if ($storage === null || $storage === '') {
+            return null;
+        }
+        try {
+            return (new \DateTimeImmutable($storage, new \DateTimeZone('UTC')))->format(\DATE_ATOM);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private static function stringOrNull(mixed $value): ?string
+    {
+        return \is_string($value) && $value !== '' ? $value : null;
+    }
+}

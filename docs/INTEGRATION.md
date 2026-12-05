@@ -114,13 +114,38 @@ protokolliert mit Proba-Status als Grund):
   Einstellung `LdOrdo.config.gateDeferredPaymentMethods` (Karte „Freigabe-Tor“, Mehrfachauswahl von Zahlart-IDs). Für diese
   Zahlarten ist die Zahlungs-Hälfte erfüllt, sobald es eine Zahlung gibt, die nicht `failed`, `cancelled`, `refunded`,
   `refunded_partially` oder `chargeback` (Rücklastschrift) ist; alle anderen warten weiter auf `paid`/`authorized`.
-  Vorgabe Rechnung (`payment_invoicepayment`) und Lastschrift (`payment_debitpayment`): die Migration trägt deren IDs ein,
-  wenn die Einstellung noch nie gespeichert wurde; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
+  Vorgabe Rechnung (`payment_invoicepayment`), Lastschrift (`payment_debitpayment`) und seit E30 Nachnahme
+  (`payment_cashpayment`, Migration 1795001300): die Migration trägt deren IDs ein, wenn die Einstellung noch nie
+  gespeichert wurde; 1795001300 ergänzt Nachnahme nur, wenn die Einstellung noch genau die alte Vorgabe (Rechnung +
+  Lastschrift) ist; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
   Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
 - Neuprüfung bei Zahlungseingang (Zahlung kommt nach „Warten auf Zahlung“) und Sperre nach einer später gescheiterten
-  Zahlung folgen in 6b.
+  Zahlung: mit dem Zahlungstor E30 (unten).
+- **Zahlungstor bei Vorkasse (KONZEPT E30, Entwurf 2026-12-05, Vertrag admin-api.md 1.1 Abschnitt 5.3, abgestimmt mit
+  sw6-proba main 637dd2e, Admin-API 0.12, INTEGRATION.md 5., Fixture `fixtures/admin/artwork-payment-hold.json`):**
+  Ordo entscheidet je Bestellung, ob die Zahlung geklärt ist (`paid`/`authorized`, Zahlart aus E29, Freigabe von Hand,
+  „als bezahlt markiert“). Proba holt den Lesedienst `ordo.payment_clearance` (öffentliche Service-ID, nur mit
+  `container->has()`) in `createForOrder` und setzt `paymentHold`, solange `cleared` false ist: keine Tiefenprüfung, Position
+  nur im Eingang, Schnellprüfung und Upload laufen weiter. Ordo meldet Wechsel per Namen: `ordo.order.payment_cleared` →
+  Proba löscht das Kennzeichen und plant die Tiefenprüfung; `ordo.order.payment_withdrawn` → Proba hält nur Positionen ohne
+  begonnene Prüfung wieder an. Werte in `getValues()['payment']` {orderId, eventId, occurredAt, cleared, reason, actor}, je
+  Wechsel einmal (`eventId`). Ohne Ordo gilt bei Proba alles als geklärt; ohne Proba ändert Ordos Tor nichts automatisch.
+  Ordo setzt nicht geklärte Positionen mit Proba-Eintrag vor dem Tor auf „Warten auf Zahlung“ und zeigt den Stand
+  „Wartet auf Zahlung“ selbst; Proba hat dafür keinen eigenen Status.
+  **Umgesetzt im Kern (Branch `kern/zahlungstor`, 2026-12-05; Migration 1795001200):** `PaymentClearance` (Lesedienst,
+  Regel `decide()`), `PaymentGateService` (Freigabe, Rücknahme, als bezahlt markieren, Ereignisse), `PaymentTransitionSubscriber`
+  (Shopware `StateMachineTransitionEvent` für `order_transaction`, vorher/nachher), Routen in `PaymentController`, Recht
+  `ld_ordo.payment_release`, Stand `order_awaiting_payment`. `ArtworkSync` fragt jetzt `PaymentClearance` statt selbst die
+  Zahlung zu lesen; nach jedem Wechsel des Zahlungstors gleicht Ordo die Bestellung sofort ab (das war die offene
+  Neuprüfung bei Zahlungseingang aus 6b).
+  **Verhaltensänderungen gegenüber E29:** (1) Eine Bestellung ohne Zahlung gilt als geklärt (bisher „Warten auf Zahlung“;
+  im Zweifel nicht blockieren). (2) Bei nicht geklärter Zahlung gehen Positionen mit Proba-Eintrag auch dann auf „Warten
+  auf Zahlung“, wenn die Druckdaten noch nicht fertig sind (bisher nur bei `approved`). (3) Alle Zahlarten
+  außerhalb der E29-Einstellung warten jetzt vor der Prüfung auf die Zahlung; wer das nicht will, nimmt die Zahlart in die
+  Einstellung auf. Nachnahme (`payment_cashpayment`, Zahlung erst bei Lieferung) gehört deshalb seit Migration 1795001300
+  zur Vorgabe (Entscheidung 2026-12-05); eine schon geänderte Einstellung bleibt, wie sie ist.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 

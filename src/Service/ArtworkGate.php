@@ -10,9 +10,10 @@ namespace Lohndruckerei\Ordo\Service;
  *
  * Druckdaten: Status aus Proba (`ArtworkStatusProvider`, Schlüssel wie Proba `ArtworkStatus`, nur als Strings, damit
  * Ordo ohne Proba lauffähig bleibt). Zahlung (Schritt 6a): letzte Shopware-Zahlung bezahlt oder autorisiert.
- * Zahlarten ohne Zahlungseingang am Tor (KONZEPT E29, Einstellung `gateDeferredPaymentMethods`, Vorgabe Rechnung und
- * Lastschrift): dort gilt die Zahlung als erfüllt, solange sie nicht gescheitert, storniert, erstattet oder
- * zurückgebucht ist. Die Neuprüfung bei Zahlungseingang folgt mit Schritt 6b.
+ * Zahlarten ohne Zahlungseingang am Tor (KONZEPT E29, Einstellung `gateDeferredPaymentMethods`, Vorgabe Rechnung,
+ * Lastschrift und Nachnahme): dort gilt die Zahlung als erfüllt, solange sie nicht gescheitert, storniert, erstattet oder
+ * zurückgebucht ist. Ob die Zahlung geklärt ist, entscheidet PaymentClearance (E30, auch Freigabe von Hand); bei jedem
+ * Wechsel gleicht PaymentGateService die Bestellung neu ab.
  */
 final class ArtworkGate
 {
@@ -41,7 +42,7 @@ final class ArtworkGate
     public const PAYMENT_BLOCKED = ['failed', 'cancelled', 'refunded', 'refunded_partially', 'chargeback'];
 
     /** Vorgabe der Einstellung `gateDeferredPaymentMethods`, solange sie nie gespeichert wurde (technische Namen). */
-    public const DEFERRED_DEFAULT = ['payment_invoicepayment', 'payment_debitpayment'];
+    public const DEFERRED_DEFAULT = ['payment_invoicepayment', 'payment_debitpayment', 'payment_cashpayment'];
 
     /** Systemkonfiguration: Shopware-Zahlarten (IDs), bei denen das Tor nicht auf den Zahlungseingang wartet. */
     public const CONFIG_DEFERRED = 'LdOrdo.config.gateDeferredPaymentMethods';
@@ -119,16 +120,22 @@ final class ArtworkGate
      * Zielstatus der Position nach Proba und Zahlung, oder null (nichts zu tun: kein Proba-Status, unbekannter
      * Status, Position schon hinter dem Tor oder angehalten, oder schon im Ziel).
      *
-     * @param bool $deferred Zahlart ohne Zahlungseingang am Tor (E29), siehe deferredMethod()
+     * Zahlungstor E30 (admin-api.md 1.1, 5.3): Ist die Zahlung der Bestellung nicht geklärt (PaymentClearance), steht jede
+     * Position vor dem Tor mit Proba-Eintrag auf „Warten auf Zahlung“, egal welcher Druckdaten-Status – Proba prüft dann
+     * noch nicht. Erst nach der Klärung folgt der Status wieder den Druckdaten.
+     *
+     * @param bool $paymentCleared Zahlung der Bestellung geklärt (bezahlt, E29, von Hand freigegeben, als bezahlt markiert)
      */
-    public static function target(?string $currentState, ?string $artworkStatus, ?string $paymentState, bool $deferred = false): ?string
+    public static function target(?string $currentState, ?string $artworkStatus, bool $paymentCleared): ?string
     {
         if ($artworkStatus === null || !\in_array($currentState, self::AUTOMATIC_FROM, true)) {
             return null;
         }
 
-        if (self::artworkReady($artworkStatus)) {
-            $target = self::paymentDone($paymentState, $deferred) ? PositionState::RELEASED : PositionState::AWAITING_PAYMENT;
+        if (!$paymentCleared) {
+            $target = PositionState::AWAITING_PAYMENT;
+        } elseif (self::artworkReady($artworkStatus)) {
+            $target = PositionState::RELEASED;
         } else {
             $target = self::ARTWORK_STATES[$artworkStatus] ?? null;
         }

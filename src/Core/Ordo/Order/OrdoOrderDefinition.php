@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
@@ -58,6 +59,10 @@ class OrdoOrderDefinition extends EntityDefinition
             new StringField('archive_keep_reason', 'archiveKeepReason', 500),
             // mindestens eine Position mit Kennzeichen „Nachbestellung“ (Filter der Auftragsliste); schreibt nur ReorderService
             new BoolField('is_reorder', 'isReorder'),
+            // Zahlungstor E30 (admin-api.md 1.1, 5.3): schreibt nur PaymentGateService
+            new JsonField('payment_release', 'paymentRelease'),
+            new JsonField('payment_withdrawal', 'paymentWithdrawal'),
+            new JsonField('payment_marked_paid', 'paymentMarkedPaid'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

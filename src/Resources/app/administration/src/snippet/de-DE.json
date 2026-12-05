@@ -103,7 +103,12 @@
             "vectura_shipment_failed": "Sendung zu {number} nicht an Vectura übergeben",
             "vectura_shipment_warnings": "Hinweise von Vectura zu {number}",
             "reorder_marked": "Nachbestellung vermerkt",
-            "opus_rerouted": "Umgeleitet von {stationName} nach {toStationName}"
+            "opus_rerouted": "Umgeleitet von {stationName} nach {toStationName}",
+            "payment_released": "Zahlung von Hand freigegeben",
+            "payment_release_withdrawn": "Freigabe der Zahlung zurückgenommen",
+            "payment_marked_paid": "Zahlung als bezahlt markiert",
+            "payment_cleared": "Zahlung geklärt",
+            "payment_withdrawn": "Zahlung nicht mehr geklärt"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -391,7 +396,8 @@
                 "purchase": "EK und Marge (setzt Mensura-Recht EK voraus)",
                 "admin": "Workflow-Einstellungen und Statuskatalog",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
-                "stage": "Stand je Position von Hand setzen"
+                "stage": "Stand je Position von Hand setzen",
+                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren"
             }
         }
     },
@@ -407,7 +413,11 @@
             "stage_changed": "Stand der Position geändert",
             "stageChanged": "Stand der Position geändert",
             "state_changed": "Status der Position geändert",
-            "stateChanged": "Status der Position geändert"
+            "stateChanged": "Status der Position geändert",
+            "payment_cleared": "Zahlung der Bestellung geklärt",
+            "paymentCleared": "Zahlung der Bestellung geklärt",
+            "payment_withdrawn": "Zahlung der Bestellung nicht mehr geklärt",
+            "paymentWithdrawn": "Zahlung der Bestellung nicht mehr geklärt"
         }
     }
 }

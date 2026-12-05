@@ -76,5 +76,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         archive: { privileges: ['ld_ordo_archive_file:read'], dependencies: ['ld_ordo.viewer'] },
         // Stand je Position von Hand setzen, mit Grund (KONZEPT E25, Route POST /position/{id}/stage)
         stage: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        // Zahlungstor E30: Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren (Grund Pflicht, admin-api.md 5.3)
+        payment_release: { privileges: [], dependencies: ['ld_ordo.viewer'] },
     },
 });
