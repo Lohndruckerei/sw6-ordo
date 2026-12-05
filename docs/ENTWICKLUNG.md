@@ -52,7 +52,8 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOrdo shopware bash .github/scripts/check-all.sh`
   (nur lesend, braucht keine Sperre)
-- Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
+- Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und die Argumente in `services.xml` gegen die
+  Konstruktoren (`check-services.php`, Anzahl und Diensttyp; ohne Shopware-Baum „übersprungen“). Tests kommen nach `tests/`.
 - Backend-Tests: `php tests/Backend/run.php` im Container aus dem Plugin-Verzeichnis (nur lesend). Er lädt den
   Shopware-Autoloader, wenn das Plugin unter `custom/plugins/LdOrdo` liegt; Tests, die Symfony/Shopware brauchen, melden
   sich ohne ihn als „übersprungen“.
