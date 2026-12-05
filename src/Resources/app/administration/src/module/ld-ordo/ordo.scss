@@ -140,6 +140,15 @@
 
     &__facts {
         margin-bottom: 16px;
+        // lange Werte (z. B. „Nächste automatische Erinnerung“) umbrechen statt aus der Karte laufen
+        grid-template-columns: max-content minmax(0, 1fr);
+
+        dt,
+        dd {
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
     }
 
     &__blocking ul {
