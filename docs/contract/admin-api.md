@@ -444,6 +444,9 @@ andere Plugins holen ihn nur mit `container->has()`/`get()` und rufen ihn ohne O
   kommt keins (Proba fragt den Lesedienst). „Als bezahlt markieren“ löst genau ein `payment_cleared` mit `reason`
   `marked_paid` aus (über den Zustandswechsel, nicht doppelt).
 - `eventId` 32 hex klein, je Wechsel neu; `occurredAt` ISO 8601; `actor` `{type: user|system, userId, name}`.
+- Protokoll an der Akte (Automatik bzw. Benutzer): `payment_cleared` (`message` z. B. „Zahlung geklärt: Freigabe von
+  Hand“) und `payment_withdrawn` („Zahlung nicht mehr geklärt (Vorkasse, Zahlung „refunded“)“), `payload` `{cleared,
+  reason, reasonBefore, eventId, trigger}`; nur mit Akte.
 - Reihenfolge wie F16: erst gespeichert und protokolliert, dann Ordos eigene Folgen (Freigabe-Tor neu abgleichen, unten),
   dann das Ereignis, abgesichert (`logger->error`, kein Abbruch).
 - Nicht erkannt werden (Abgleich beim nächsten Ereignis bzw. `ordo:order:sync --artwork`, kein Ereignis): Änderung der
