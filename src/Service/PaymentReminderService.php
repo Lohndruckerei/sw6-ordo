@@ -20,8 +20,9 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  *
  * Für Bestellungen, deren Zahlung am Tor nicht geklärt ist (PaymentClearance), löst Ordo `ordo.payment.reminder_due`
  * (Stufe 1, dann 2 = letzte) aus; die mitgelieferten Flows schicken die Shopware-Mail. Jede Stufe einmal (die Stufe an
- * `ld_ordo_order` wird vor dem Ereignis gesetzt, nur wenn sie noch die alte ist), jede Erinnerung ins Protokoll, nach
- * Stufe 2 die Aufgabe „Zahlung klären“. Keine automatische Stornierung.
+ * `ld_ordo_order` wird vor dem Ereignis gesetzt, nur wenn sie noch die alte ist), jede Erinnerung ins Protokoll; erreicht
+ * eine Erinnerung Stufe 2, einmal die Aufgabe „Zahlung klären“. „Erinnerung senden“ von Hand zählt als nächste Stufe; nach
+ * Stufe 2 geht die letzte erneut raus (`repeat`), ohne neue Stufe und ohne weitere Aufgabe. Keine automatische Stornierung.
  *
  * Reihenfolge je Erinnerung wie F16: Stufe speichern, Protokoll, dann Ereignis und Aufgabe abgesichert – ein Fehler in
  * einem Flow oder Mailversand bricht die gespeicherte Erinnerung nicht ab.
@@ -217,19 +218,20 @@ class PaymentReminderService
         }
 
         $final = $level >= PaymentReminderRules::FINAL_LEVEL;
+        $repeat = PaymentReminderRules::repeat($file['level'], $level);
         $eventId = Uuid::randomHex();
-        $this->orderFileService->log($file['ordoOrderId'], PaymentReminderRules::TYPE_REMINDER_SENT, PaymentReminderRules::reminderMessage($level, $manual, $reason), [
-            'level' => $level, 'final' => $final, 'manual' => $manual, 'eventId' => $eventId, 'reason' => $reason,
+        $this->orderFileService->log($file['ordoOrderId'], PaymentReminderRules::TYPE_REMINDER_SENT, PaymentReminderRules::reminderMessage($level, $manual, $reason, $repeat), [
+            'level' => $level, 'final' => $final, 'manual' => $manual, 'repeat' => $repeat, 'eventId' => $eventId, 'reason' => $reason,
         ], $context);
 
         $this->dispatch(new PaymentReminderDueEvent(
-            $this->payload($file, $eventId, $level, $manual, $now, $context),
+            array_replace($this->payload($file, $eventId, $level, $manual, $now, $context), ['repeat' => $repeat]),
             $file['recipients'],
             $file['salesChannelId'],
             $context
         ), $file['ordoOrderId']);
 
-        if ($final) {
+        if (PaymentReminderRules::raisesTask($file['level'], $level)) {
             $this->taskService->raise(TaskRules::PAYMENT_OPEN, $file['ordoOrderId'], null, 'ordo', $eventId, [
                 'level' => $level, 'orderNumber' => $file['orderNumber'],
             ], null, 'Zahlung klären: letzte Zahlungserinnerung gesendet, Zahlung nicht geklärt');
@@ -267,6 +269,7 @@ class PaymentReminderService
             'level' => $level,
             'final' => $level >= PaymentReminderRules::FINAL_LEVEL,
             'manual' => $manual,
+            'repeat' => false,
             'daysSinceOrder' => PaymentReminderRules::daysSince($file['orderDate'], $now),
             'actor' => ['type' => $actor['id'] !== null ? 'user' : 'system', 'userId' => $actor['id'], 'name' => $actor['name']],
         ];

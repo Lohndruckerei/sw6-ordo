@@ -77,10 +77,25 @@ final class PaymentReminderRules
         return $next !== null && $now >= $next['dueAt'] ? $next['level'] : null;
     }
 
-    /** Stufe für „Erinnerung senden“ von Hand: die nächste, nach Stufe 2 noch einmal Stufe 2. */
+    /**
+     * Stufe für „Erinnerung senden“ von Hand: die nächste (zählt als diese Stufe), nach Stufe 2 noch einmal Stufe 2 –
+     * dann ohne neue Stufe und ohne weitere Aufgabe (repeat()).
+     */
     public static function manualLevel(int $level): int
     {
         return min(self::FINAL_LEVEL, max(0, $level) + 1);
+    }
+
+    /** Erneute letzte Erinnerung von Hand (Stufe war schon 2)? */
+    public static function repeat(int $storedLevel, int $level): bool
+    {
+        return $storedLevel >= self::FINAL_LEVEL && $level >= self::FINAL_LEVEL;
+    }
+
+    /** Legt diese Erinnerung die Aufgabe „Zahlung klären“ an? Nur, wenn sie die letzte Stufe erst erreicht. */
+    public static function raisesTask(int $storedLevel, int $level): bool
+    {
+        return $level >= self::FINAL_LEVEL && $storedLevel < self::FINAL_LEVEL;
     }
 
     /** Zeitpunkt aus der Einstellung „nur Bestellungen ab“ (ISO 8601 oder Datum), sonst null (= alle). */
@@ -96,10 +111,10 @@ final class PaymentReminderRules
         }
     }
 
-    public static function reminderMessage(int $level, bool $manual, ?string $reason): string
+    public static function reminderMessage(int $level, bool $manual, ?string $reason, bool $repeat = false): string
     {
         $text = $level >= self::FINAL_LEVEL
-            ? \sprintf('Letzte Zahlungserinnerung (Stufe %d) gesendet – mit Frage nach Stornierung', $level)
+            ? \sprintf('Letzte Zahlungserinnerung (Stufe %d) %sgesendet – mit Frage nach Stornierung', $level, $repeat ? 'erneut ' : '')
             : \sprintf('Zahlungserinnerung %d gesendet', $level);
         $text .= $manual ? ' (von Hand)' : ' (Automatik)';
 

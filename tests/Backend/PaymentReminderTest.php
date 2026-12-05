@@ -75,6 +75,11 @@ class PaymentReminderTest extends TestCase
         static::assertSame(1, PaymentReminderRules::manualLevel(0));
         static::assertSame(2, PaymentReminderRules::manualLevel(1));
         static::assertSame(2, PaymentReminderRules::manualLevel(2), 'nach der letzten noch einmal die letzte');
+        // zählt als Stufe; erneute letzte ohne neue Stufe und ohne zweite Aufgabe
+        static::assertSame([false, false], [PaymentReminderRules::repeat(0, 1), PaymentReminderRules::raisesTask(0, 1)]);
+        static::assertSame([false, true], [PaymentReminderRules::repeat(1, 2), PaymentReminderRules::raisesTask(1, 2)]);
+        static::assertSame([true, false], [PaymentReminderRules::repeat(2, 2), PaymentReminderRules::raisesTask(2, 2)]);
+        static::assertSame('Letzte Zahlungserinnerung (Stufe 2) erneut gesendet – mit Frage nach Stornierung (von Hand)', PaymentReminderRules::reminderMessage(2, true, null, true));
     }
 
     public function testMessages(): void

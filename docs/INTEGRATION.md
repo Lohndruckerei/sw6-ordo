@@ -158,8 +158,10 @@ protokolliert mit Proba-Status als Grund):
   „Ordo: Zahlungsinformation an den Kunden“ mit den Mail-Vorlagen `ld_ordo_payment_reminder` bzw. `ld_ordo_payment_info`
   (de/en, Text im Flow Builder bzw. unter E-Mail-Vorlagen anpassbar; Zahlart-Beschreibung der Shopware-Zahlart, z. B.
   Bankverbindung, steht mit in der Mail). Von Hand (Recht `ld_ordo.payment_release`): `POST …/payment/remind` und
-  `…/payment/resend-info` (`ordo.payment.info_requested`). Nach Stufe 2 Aufgabe `payment_open` „Zahlung klären“ (erledigt
-  sich bei geklärter Zahlung oder Stornierung der Bestellung). Protokoll `payment_reminder_sent`, `payment_info_sent`.
+  `…/payment/resend-info` (`ordo.payment.info_requested`); „Erinnerung senden“ zählt als nächste Stufe, nach Stufe 2 geht
+  die letzte erneut raus (`repeat`, ohne neue Stufe und ohne weitere Aufgabe). Erreicht eine Erinnerung Stufe 2, einmal
+  die Aufgabe `payment_open` „Zahlung klären“ (erledigt sich bei geklärter Zahlung oder Stornierung der Bestellung); ohne
+  Erinnerungen keine Aufgabe, bei ausgeschalteter Automatik nur nach der zweiten von Hand. Protokoll `payment_reminder_sent`, `payment_info_sent`.
   Keine automatische Stornierung. Knöpfe in der Akte: Arbeitsplatz.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
