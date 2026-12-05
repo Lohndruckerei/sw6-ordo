@@ -447,9 +447,11 @@ Opus `opus.step.rerouted` (je Position `opus_rerouted`, Abschnitt Opus).
 |---|---|---|---|---|
 | LieferLotse | `ld-` | `ld_supplier*` | `ld_supplier` | 1794004200 |
 | Mensura | `lm-` | `ld_mensura_*` | `ld_mensura` | 1794120000 |
-| Vectura | `lv-` | `ld_vectura_*` | `ld_vectura` | – |
+| Vectura | `lv-` | `ld_vectura_*` | `ld_vectura` | 1796083200 |
 | **Ordo** | `lo-` | `ld_ordo_*` | `ld_ordo` | **1795000000** |
 | **Proba** | `lp-` | `ld_proba_*` | `ld_proba` | **1795500000** |
 | **Opus** | `lu-` | `ld_opus_*` | `ld_opus` | **1796000000** |
+| Partnerportal | `ld-pp-` | `ld_partnerportal_*` | – | 1797000000 |
+| **Pecunia** | `lz-` | `ld_pecunia_*` | `ld_pecunia` | **1797500000** |
 
-Flow-Ereignisse: `ordo.*`, `proba.*`, `opus.*`.
+Flow-Ereignisse: `ordo.*`, `proba.*`, `opus.*`, `pecunia.*`.
