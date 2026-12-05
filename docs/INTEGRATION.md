@@ -157,7 +157,9 @@ protokolliert mit Proba-Status als Grund):
   Stornierung. Versand über die mitgelieferten, aktiven Flows „Ordo: Zahlungserinnerung an den Kunden“ und
   „Ordo: Zahlungsinformation an den Kunden“ mit den Mail-Vorlagen `ld_ordo_payment_reminder` bzw. `ld_ordo_payment_info`
   (de/en, Text im Flow Builder bzw. unter E-Mail-Vorlagen anpassbar; Zahlart-Beschreibung der Shopware-Zahlart, z. B.
-  Bankverbindung, steht mit in der Mail). Von Hand (Recht `ld_ordo.payment_release`): `POST …/payment/remind` und
+  Bankverbindung, steht mit in der Mail). Ereignis und Mail laufen im Kontext der Bestellung (`languageIdChain`
+  [Sprache der Bestellung, Systemsprache], Währung, Regeln; Ereignis `LanguageAware`), auch aus dem Task und von Hand:
+  Vorlage und Zahlart-Beschreibung kommen in der Sprache des Kunden (Shoptest 2026-12-05: vorher englisch). Von Hand (Recht `ld_ordo.payment_release`): `POST …/payment/remind` und
   `…/payment/resend-info` (`ordo.payment.info_requested`); „Erinnerung senden“ zählt als nächste Stufe, nach Stufe 2 geht
   die letzte erneut raus (`repeat`, ohne neue Stufe und ohne weitere Aufgabe). Erreicht eine Erinnerung Stufe 2, einmal
   die Aufgabe `payment_open` „Zahlung klären“ (erledigt sich bei geklärter Zahlung oder Stornierung der Bestellung); ohne

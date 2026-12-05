@@ -11,6 +11,7 @@ use Lohndruckerei\Ordo\Event\PaymentReminderDueEvent;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -23,6 +24,8 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * `ld_ordo_order` wird vor dem Ereignis gesetzt, nur wenn sie noch die alte ist), jede Erinnerung ins Protokoll; erreicht
  * eine Erinnerung Stufe 2, einmal die Aufgabe „Zahlung klären“. „Erinnerung senden“ von Hand zählt als nächste Stufe; nach
  * Stufe 2 geht die letzte erneut raus (`repeat`), ohne neue Stufe und ohne weitere Aufgabe. Keine automatische Stornierung.
+ *
+ * Ereignis und Mail laufen im Kontext der Bestellung (orderContext(): Sprache der Bestellung, dann Systemsprache).
  *
  * Reihenfolge je Erinnerung wie F16: Stufe speichern, Protokoll, dann Ereignis und Aufgabe abgesichert – ein Fehler in
  * einem Flow oder Mailversand bricht die gespeicherte Erinnerung nicht ab.
@@ -144,7 +147,7 @@ class PaymentReminderService
             $this->payload($file, $eventId, 0, true, $now, $context),
             $file['recipients'],
             $file['salesChannelId'],
-            $context
+            self::orderContext($file, $context)
         ), $file['ordoOrderId']);
     }
 
@@ -228,7 +231,7 @@ class PaymentReminderService
             array_replace($this->payload($file, $eventId, $level, $manual, $now, $context), ['repeat' => $repeat]),
             $file['recipients'],
             $file['salesChannelId'],
-            $context
+            self::orderContext($file, $context)
         ), $file['ordoOrderId']);
 
         if (PaymentReminderRules::raisesTask($file['level'], $level)) {
@@ -312,6 +315,9 @@ class PaymentReminderService
             'SELECT LOWER(HEX(o.id)) AS ordoOrderId, LOWER(HEX(o.order_id)) AS orderId, o.payment_reminder_level AS level,
                     o.payment_reminder_at AS lastAt, ord.order_number AS orderNumber, ord.order_date_time AS orderDate,
                     LOWER(HEX(ord.sales_channel_id)) AS salesChannelId, s.technical_name AS state,
+                    LOWER(HEX(ord.language_id)) AS languageId, LOWER(HEX(ord.currency_id)) AS currencyId,
+                    ord.currency_factor AS currencyFactor, ord.rule_ids AS ruleIds, ord.item_rounding AS itemRounding,
+                    ord.tax_status AS taxStatus,
                     oc.email AS email, oc.first_name AS firstName, oc.last_name AS lastName
              FROM `ld_ordo_order` o
              JOIN `order` ord ON ord.id = o.order_id AND ord.version_id = :live
@@ -335,7 +341,53 @@ class PaymentReminderService
             'cancelled' => $row['state'] === self::CANCELLED,
             'salesChannelId' => (string) $row['salesChannelId'],
             'recipients' => $email !== '' ? [$email => trim($row['firstName'] . ' ' . $row['lastName'])] : [],
+            'languageId' => $row['languageId'] !== null ? (string) $row['languageId'] : null,
+            'currencyId' => $row['currencyId'] !== null ? (string) $row['currencyId'] : null,
+            'currencyFactor' => $row['currencyFactor'] !== null ? (float) $row['currencyFactor'] : 1.0,
+            'ruleIds' => self::jsonList($row['ruleIds']),
+            'itemRounding' => \is_string($row['itemRounding']) ? json_decode($row['itemRounding'], true) : null,
+            'taxStatus' => $row['taxStatus'] !== null ? (string) $row['taxStatus'] : null,
         ];
+    }
+
+    /**
+     * Kontext der Bestellung für Ereignis und Mail (wie Shopwares OrderStateChangeEventListener): Sprache der Bestellung
+     * vorn in der languageIdChain, dann die des Aufrufers (Systemsprache), Währung, Regeln, Steuerstatus und Rundung der
+     * Bestellung; Quelle (Benutzer bzw. System) bleibt. So kommen Mail-Vorlage und Zahlart-Beschreibung in der Sprache
+     * des Kunden, auch aus dem geplanten Task (CLI-Kontext) und von Hand (Admin-Kontext).
+     *
+     * @param array<string, mixed> $file
+     */
+    public static function orderContext(array $file, Context $context): Context
+    {
+        $chain = $context->getLanguageIdChain();
+        if (\is_string($file['languageId'] ?? null) && Uuid::isValid($file['languageId'])) {
+            $chain = array_values(array_unique(array_merge([$file['languageId']], $chain)));
+        }
+        $rounding = $file['itemRounding'] ?? null;
+        $orderContext = new Context(
+            $context->getSource(),
+            \is_array($file['ruleIds'] ?? null) ? $file['ruleIds'] : $context->getRuleIds(),
+            \is_string($file['currencyId'] ?? null) && Uuid::isValid($file['currencyId']) ? $file['currencyId'] : $context->getCurrencyId(),
+            $chain,
+            $context->getVersionId(),
+            (float) ($file['currencyFactor'] ?? $context->getCurrencyFactor()),
+            true,
+            \is_string($file['taxStatus'] ?? null) && $file['taxStatus'] !== '' ? $file['taxStatus'] : $context->getTaxState(),
+            \is_array($rounding) ? new CashRoundingConfig((int) ($rounding['decimals'] ?? 2), (float) ($rounding['interval'] ?? 0.01), (bool) ($rounding['roundForNet'] ?? true)) : $context->getRounding()
+        );
+        $orderContext->addState(...$context->getStates());
+        $orderContext->addExtensions($context->getExtensions());
+
+        return $orderContext;
+    }
+
+    /** @return list<string>|null */
+    private static function jsonList(mixed $value): ?array
+    {
+        $decoded = \is_string($value) ? json_decode($value, true) : null;
+
+        return \is_array($decoded) ? array_values(array_map('strval', $decoded)) : null;
     }
 
     private static function date(mixed $value): ?\DateTimeImmutable
