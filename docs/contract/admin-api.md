@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-05 · **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-05 · **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -57,6 +57,17 @@ Stand: 2026-12-05 · **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZE
   von Vectura: `quantity_exceeded`, `tracking_code_invalid`, `carrier_unknown`, `duplicate_tracking` (Vectura sendungen.md 5.3: Sendung mit diesen Nummern schon vorhanden, `created` = false, keine neue Sendung und keine Mail; Felder `shipmentId`, `externalId`, `trackingCodes`, `addedLineItems[{orderLineItemId, quantity}]`; Übergabe gilt als `registered`, keine Aufgabe); `message` = lesbarer Text) und
   `vectura_shipment_failed` (`externalId`, `errorCode` aus `ShipmentException`, z. B. `delivery_not_found`, sonst `error`;
   `error`, `lineItemIds`, ab 0.8 `trackingCodes`). Ordos eigene Übernahme (Status, Sendungsnummern) läuft in beiden Fällen unverändert.
+  **Versand interner Positionen (ab 1.3, KONZEPT E33):** `ld_vectura.shipment.shipped` (Vectura sendungen.md §6: intern aus
+  Opus mit `origin` `internal`, `externalId` `opus:<groupId>`; ebenso Paketschein oder manuell) schaltet Positionen mit
+  `target` `internal` **ohne** Lieferantenbestellung auf `shipped`, eigene Übergaben (`externalId` `ordo:…`) ausgenommen.
+  Je gemeldeter Position zuerst Protokolltyp `shipment_reported` (Automatik; `positionId`; `payload` `eventId`, `shipmentId`,
+  `origin`, `externalId`, `trackingCodes`, `quantity` = diese Meldung, `total` = Summe aller Meldungen, `positionQuantity`,
+  `decision` `ship`/`partial`/`finished`/`not_switchable`, `state` = Status vorher). **Teilmengen:** umgeschaltet wird erst,
+  wenn `total` die Positionsmenge erreicht; fehlt `quantity`, gilt die noch offene Menge; dieselbe `eventId` zählt nur
+  einmal. Umgeschaltet wird nur aus `released`, `in_production` und `ready_to_ship` (Aktion `ship` bzw. `move_shipped`, Grund
+  z. B. „Vectura: versendet (opus:4711), 2 von 2 Stück“, eigenes Protokoll `state_changed`); andere Status (z. B. `on_hold`)
+  und schon fertige Positionen werden nur protokolliert. Danach wie jeder Statuswechsel: Stand „Versendet“, „Abgeschlossen“
+  und Rechnung (E31) folgen.
   **Sendungen je Position (ab 0.8, LieferLotse 0.20.2 `items[].trackingCodes[]`, mit Vectura abgestimmt):** (1) Hat keine
   Position eigene Nummern, ein Aufruf `ordo:<supplierReplyId>` mit allen Nummern der Meldung. (2) Sonst bilden Positionen mit
   gleicher Nummernliste (Reihenfolge egal) eine Sendung `ordo:<supplierReplyId>:<n>`, n = 1, 2, … in der Reihenfolge der
@@ -375,12 +386,17 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | | `production_application_tape` Übertragungspapier wird aufgebracht (**intern**, ab 0.9) | `opus.step.started` [`application_tape_started`] |
 | | `production_sorting` Wird sortiert (**intern**, ab 0.9) | `opus.step.started` [`sorting_started`] |
 | shipping | `shipping_packing` Verpackung (**intern**) | `opus.step.started` [`packing_started`] (Station Verpacken) |
+| | `shipping_collect_waiting` Wartet auf andere Positionen (**intern**, ab 1.3) | `opus.step.collect_waiting` (Opus 0.12, Sammelversand) |
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
+| | `shipping_pickup_ready` Abholbereit (ab 1.3) | `opus.shipment.pickup_ready` (Opus 0.12; eine Meldung je Versandgruppe, gilt für alle Positionen aus `shipmentGroup.lineItemIds`) |
 | | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
 | done | `done` Abgeschlossen | `ordo.order.completed` (ab 0.5, für bestehende Kataloge per Migration 1795000800), `ordo.position.state_changed` [`delivered`] |
 
 Die drei Opus-Stände ab 0.9 kommen in bestehende Kataloge per Migration 1795001000: nur fehlende Stände und Auslöser,
 nichts vom Betrieb Angelegtes wird geändert oder verschoben; Position direkt nach „Zuschnitt“, sonst am Ende der Produktion.
+Ebenso die zwei Versand-Stände ab 1.3 per Migration 1795001500: „Wartet auf andere Positionen“ nach „Verpackung“,
+„Abholbereit“ nach „Übergabe an Versand“ (sonst nach „Verpackung“, sonst am Ende des Versands); ein Auslöser bleibt, wenn
+für dasselbe Ereignis ohne Schlüssel schon einer angelegt ist.
 
 Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
 Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
