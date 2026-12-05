@@ -120,7 +120,18 @@ protokolliert mit Proba-Status als Grund):
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
 - Neuprüfung bei Zahlungseingang (Zahlung kommt nach „Warten auf Zahlung“) und Sperre nach einer später gescheiterten
-  Zahlung folgen in 6b.
+  Zahlung: mit dem Zahlungstor E30 (unten).
+- **Zahlungstor bei Vorkasse (KONZEPT E30, Entwurf 2026-12-05, Vertrag admin-api.md 1.1 Abschnitt 5.3, abgestimmt mit
+  sw6-proba main 637dd2e, Admin-API 0.12, INTEGRATION.md 5., Fixture `fixtures/admin/artwork-payment-hold.json`):**
+  Ordo entscheidet je Bestellung, ob die Zahlung geklärt ist (`paid`/`authorized`, Zahlart aus E29, Freigabe von Hand,
+  „als bezahlt markiert“). Proba holt den Lesedienst `ordo.payment_clearance` (öffentliche Service-ID, nur mit
+  `container->has()`) in `createForOrder` und setzt `paymentHold`, solange `cleared` false ist: keine Tiefenprüfung, Position
+  nur im Eingang, Schnellprüfung und Upload laufen weiter. Ordo meldet Wechsel per Namen: `ordo.order.payment_cleared` →
+  Proba löscht das Kennzeichen und plant die Tiefenprüfung; `ordo.order.payment_withdrawn` → Proba hält nur Positionen ohne
+  begonnene Prüfung wieder an. Werte in `getValues()['payment']` {orderId, eventId, occurredAt, cleared, reason, actor}, je
+  Wechsel einmal (`eventId`). Ohne Ordo gilt bei Proba alles als geklärt; ohne Proba ändert Ordos Tor nichts automatisch.
+  Ordo setzt nicht geklärte Positionen mit Proba-Eintrag vor dem Tor auf „Warten auf Zahlung“ und zeigt den Stand
+  „Wartet auf Zahlung“ selbst; Proba hat dafür keinen eigenen Status.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 
