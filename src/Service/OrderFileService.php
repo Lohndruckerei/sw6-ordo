@@ -434,6 +434,19 @@ class OrderFileService
         return $this->user($context)['name'];
     }
 
+    /**
+     * Benutzer aus dem Admin-Kontext (ID und Name), ohne Benutzer beides null.
+     *
+     * @return array{id: ?string, name: ?string}
+     */
+    public function actor(Context $context): array
+    {
+        return $this->user($context);
+    }
+
+    /**
+     * @return array{id: ?string, name: ?string}
+     */
     private function user(Context $context): array
     {
         $source = $context->getSource();

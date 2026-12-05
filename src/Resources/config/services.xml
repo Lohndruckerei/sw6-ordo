@@ -127,8 +127,31 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="logger"/>
-            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" on-invalid="null"/>
+        </service>
+
+        <!-- Zahlungstor bei Vorkasse (KONZEPT E30, Vertrag admin-api.md 1.1, 5.3); Lesedienst für Proba unter ordo.payment_clearance -->
+        <service id="Lohndruckerei\Ordo\Service\PaymentClearance">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="ordo.payment_clearance" alias="Lohndruckerei\Ordo\Service\PaymentClearance" public="true"/>
+
+        <service id="Lohndruckerei\Ordo\Service\PaymentGateService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
+            <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\PaymentTransitionSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
+            <argument type="service" id="logger"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\ArtworkSubscriber">
@@ -276,6 +299,13 @@
 
         <service id="Lohndruckerei\Ordo\Subscriber\StageCatalogValidator">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\PaymentController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
         </service>
 
         <service id="Lohndruckerei\Ordo\Controller\Api\StageController" public="true">

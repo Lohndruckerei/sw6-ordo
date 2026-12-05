@@ -7,6 +7,8 @@ namespace Lohndruckerei\Ordo\Subscriber;
 use Lohndruckerei\Ordo\Event\ArchiveDeletedEvent;
 use Lohndruckerei\Ordo\Event\ArchiveStoredEvent;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
+use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
+use Lohndruckerei\Ordo\Event\PaymentWithdrawnEvent;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
@@ -24,6 +26,8 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArchiveDeletedEvent::class,
         PositionStageChangedEvent::class,
         PositionStateFlowEvent::class,
+        PaymentClearedEvent::class,
+        PaymentWithdrawnEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

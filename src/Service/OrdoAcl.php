@@ -28,6 +28,8 @@ final class OrdoAcl
     public const ARCHIVE = 'ld_ordo.archive';
     /** Stand je Position von Hand setzen (KONZEPT E25, admin-api.md 5.2). */
     public const STAGE = 'ld_ordo.stage';
+    /** Zahlungstor E30 (admin-api.md 1.1, 5.3): Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren. */
+    public const PAYMENT_RELEASE = 'ld_ordo.payment_release';
     public const MENSURA_PURCHASE = 'ld_mensura.purchase';
 
     /** Arbeitsbereich => Recht. Chef und Kundenservice dürfen in jedem Status handeln. */
@@ -62,14 +64,15 @@ final class OrdoAcl
         ],
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
         self::STAGE => [],
+        self::PAYMENT_RELEASE => [],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
-            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE]],
+            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Notizen.',
-            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE]],
+            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
             [self::VIEWER, self::ARTWORK, self::ARCHIVE, self::STAGE]],
         'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',

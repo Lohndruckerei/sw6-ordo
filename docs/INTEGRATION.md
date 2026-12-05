@@ -132,6 +132,17 @@ protokolliert mit Proba-Status als Grund):
   Wechsel einmal (`eventId`). Ohne Ordo gilt bei Proba alles als geklärt; ohne Proba ändert Ordos Tor nichts automatisch.
   Ordo setzt nicht geklärte Positionen mit Proba-Eintrag vor dem Tor auf „Warten auf Zahlung“ und zeigt den Stand
   „Wartet auf Zahlung“ selbst; Proba hat dafür keinen eigenen Status.
+  **Umgesetzt im Kern (Branch `kern/zahlungstor`, 2026-12-05; Migration 1795001200):** `PaymentClearance` (Lesedienst,
+  Regel `decide()`), `PaymentGateService` (Freigabe, Rücknahme, als bezahlt markieren, Ereignisse), `PaymentTransitionSubscriber`
+  (Shopware `StateMachineTransitionEvent` für `order_transaction`, vorher/nachher), Routen in `PaymentController`, Recht
+  `ld_ordo.payment_release`, Stand `order_awaiting_payment`. `ArtworkSync` fragt jetzt `PaymentClearance` statt selbst die
+  Zahlung zu lesen; nach jedem Wechsel des Zahlungstors gleicht Ordo die Bestellung sofort ab (das war die offene
+  Neuprüfung bei Zahlungseingang aus 6b).
+  **Verhaltensänderungen gegenüber E29:** (1) Eine Bestellung ohne Zahlung gilt als geklärt (bisher „Warten auf Zahlung“;
+  im Zweifel nicht blockieren). (2) Bei nicht geklärter Zahlung gehen Positionen mit Proba-Eintrag auch dann auf „Warten
+  auf Zahlung“, wenn die Druckdaten noch nicht fertig sind (bisher nur bei `approved`). (3) Nachnahme
+  (`payment_cashpayment`) und alle anderen Zahlarten außerhalb der E29-Einstellung warten jetzt vor der Prüfung auf die
+  Zahlung; wer das nicht will, nimmt die Zahlart in die Einstellung auf.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 

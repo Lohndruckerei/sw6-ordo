@@ -22,6 +22,12 @@ class OrdoOrderEntity extends Entity
     protected ?string $archiveKeepReason = null;
     protected bool $isReorder = false;
     protected ?OrderEntity $order = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $paymentRelease = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $paymentWithdrawal = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $paymentMarkedPaid = null;
     protected ?OrdoPositionCollection $positions = null;
     protected ?OrdoEventCollection $events = null;
     protected ?\Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection $supplierOrders = null;
@@ -40,6 +46,18 @@ class OrdoOrderEntity extends Entity
     public function setArchiveKeepReason(?string $archiveKeepReason): void { $this->archiveKeepReason = $archiveKeepReason; }
     public function isReorder(): bool { return $this->isReorder; }
     public function setIsReorder(bool $isReorder): void { $this->isReorder = $isReorder; }
+    /** @return array<string, mixed>|null */
+    public function getPaymentRelease(): ?array { return $this->paymentRelease; }
+    /** @param array<string, mixed>|null $paymentRelease */
+    public function setPaymentRelease(?array $paymentRelease): void { $this->paymentRelease = $paymentRelease; }
+    /** @return array<string, mixed>|null */
+    public function getPaymentWithdrawal(): ?array { return $this->paymentWithdrawal; }
+    /** @param array<string, mixed>|null $paymentWithdrawal */
+    public function setPaymentWithdrawal(?array $paymentWithdrawal): void { $this->paymentWithdrawal = $paymentWithdrawal; }
+    /** @return array<string, mixed>|null */
+    public function getPaymentMarkedPaid(): ?array { return $this->paymentMarkedPaid; }
+    /** @param array<string, mixed>|null $paymentMarkedPaid */
+    public function setPaymentMarkedPaid(?array $paymentMarkedPaid): void { $this->paymentMarkedPaid = $paymentMarkedPaid; }
     public function getOrder(): ?OrderEntity { return $this->order; }
     public function setOrder(?OrderEntity $order): void { $this->order = $order; }
     public function getPositions(): ?OrdoPositionCollection { return $this->positions; }

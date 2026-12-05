@@ -1,0 +1,330 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Service;
+
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Event\PaymentClearanceEvent;
+use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
+use Lohndruckerei\Ordo\Event\PaymentWithdrawnEvent;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\System\StateMachine\Transition;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+
+/**
+ * Zahlungstor bei Vorkasse (KONZEPT E30, Vertrag admin-api.md 1.1, 5.3): Freigabe von Hand, Rücknahme, „als bezahlt
+ * markieren“ und die Ereignisse `ordo.order.payment_cleared`/`_withdrawn`.
+ *
+ * Jeder Wechsel von „geklärt“ ↔ „nicht geklärt“ (vorher/nachher über PaymentClearance) läuft durch changed(): erst
+ * Protokoll, dann Ordos eigene Folge (Freigabe-Tor neu abgleichen), zuletzt das Ereignis für andere Plugins – beides
+ * abgesichert wie F16. Gleich vorher und nachher → nichts.
+ */
+class PaymentGateService
+{
+    public const TYPE_RELEASED = 'payment_released';
+    public const TYPE_WITHDRAWN_RELEASE = 'payment_release_withdrawn';
+    public const TYPE_MARKED_PAID = 'payment_marked_paid';
+    public const TYPE_CLEARED = 'payment_cleared';
+    public const TYPE_WITHDRAWN = 'payment_withdrawn';
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly PaymentClearance $clearance,
+        private readonly OrderFileService $orderFileService,
+        private readonly ArtworkSync $artworkSync,
+        private readonly StateMachineRegistry $stateMachineRegistry,
+        private readonly EventDispatcherInterface $dispatcher,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * Antwort von `GET /order/{ordoOrderId}/payment`.
+     *
+     * @return array<string, mixed>
+     */
+    public function view(string $ordoOrderId): array
+    {
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $state = $this->clearance->evaluate($orderId);
+        $blocking = $this->blockingPositions($ordoOrderId);
+
+        return [
+            'cleared' => $state['cleared'],
+            'reason' => $state['reason'],
+            'at' => $state['at'],
+            'payment' => $state['payment'],
+            'release' => $state['release'],
+            'withdrawal' => $state['withdrawal'],
+            'markedPaid' => $state['markedPaid'],
+            'withdrawable' => $state['release'] !== null && $blocking === [],
+            'blockingPositions' => $blocking,
+        ];
+    }
+
+    /** „Zahlung freigeben“: Freigabe der ganzen Bestellung von Hand, Grund Pflicht. */
+    public function release(string $ordoOrderId, ?string $reason, Context $context): array
+    {
+        $reason = self::requireReason($reason);
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $before = $this->clearance->evaluate($orderId);
+        if ($before['cleared']) {
+            throw new \InvalidArgumentException(\sprintf('Die Zahlung ist schon geklärt (%s).', PaymentClearance::clearedText($before['reason'], $before['payment'])));
+        }
+        $actor = $this->orderFileService->actor($context);
+        $this->write($ordoOrderId, ['payment_release' => [
+            'at' => self::now(), 'userId' => $actor['id'], 'userName' => $actor['name'], 'reason' => $reason,
+        ]]);
+        $this->orderFileService->log($ordoOrderId, self::TYPE_RELEASED, $reason, [
+            'reason' => $reason, 'clearedBefore' => $before['cleared'], 'reasonBefore' => $before['reason'],
+        ], $context);
+        $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_release');
+
+        return $this->view($ordoOrderId);
+    }
+
+    /** „Freigabe zurücknehmen“: nur, solange keine Position hinter dem Tor ist. */
+    public function withdraw(string $ordoOrderId, ?string $reason, Context $context): array
+    {
+        $reason = self::requireReason($reason);
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $before = $this->clearance->evaluate($orderId);
+        if ($before['release'] === null) {
+            throw new \InvalidArgumentException('Es gibt keine Freigabe von Hand, die zurückgenommen werden kann.');
+        }
+        $blocking = $this->blockingPositions($ordoOrderId);
+        if ($blocking !== []) {
+            throw new \InvalidArgumentException('Freigabe kann nicht zurückgenommen werden, Positionen sind schon hinter dem Tor: '
+                . implode(', ', array_map(static fn (array $p): string => \sprintf('%s (%s)', $p['label'] ?? $p['positionId'], $p['state']), $blocking)));
+        }
+        $actor = $this->orderFileService->actor($context);
+        $this->write($ordoOrderId, [
+            'payment_release' => null,
+            'payment_withdrawal' => [
+                'at' => self::now(), 'userId' => $actor['id'], 'userName' => $actor['name'], 'reason' => $reason,
+                'releasedAt' => $before['release']['at'] ?? null,
+            ],
+        ]);
+        $this->orderFileService->log($ordoOrderId, self::TYPE_WITHDRAWN_RELEASE, $reason, [
+            'reason' => $reason, 'releasedAt' => $before['release']['at'] ?? null, 'releasedBy' => $before['release']['userName'] ?? null,
+        ], $context);
+        $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_withdraw');
+
+        return $this->view($ordoOrderId);
+    }
+
+    /**
+     * „Als bezahlt markieren“: letzte Shopware-Zahlung über die Zustandsmaschine auf `paid`. Das Ereignis kommt über den
+     * Zustandswechsel (onTransactionTransition), genau einmal, mit `reason` `marked_paid`.
+     */
+    public function markPaid(string $ordoOrderId, ?string $reason, Context $context): array
+    {
+        $reason = self::requireReason($reason);
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $before = $this->clearance->evaluate($orderId);
+        $payment = $before['payment'];
+        if ($payment === null) {
+            throw new \InvalidArgumentException('Die Bestellung hat keine Zahlung, die markiert werden kann.');
+        }
+        if ($payment['state'] === 'paid') {
+            throw new \InvalidArgumentException('Die Zahlung ist schon bezahlt.');
+        }
+
+        $actor = $this->orderFileService->actor($context);
+        $previous = $before['markedPaid'];
+        $this->write($ordoOrderId, ['payment_marked_paid' => [
+            'at' => self::now(), 'userId' => $actor['id'], 'userName' => $actor['name'], 'reason' => $reason,
+            'transactionId' => $payment['transactionId'],
+        ]]);
+        try {
+            $this->stateMachineRegistry->transition(
+                new Transition('order_transaction', $payment['transactionId'], 'paid', 'stateId'),
+                $context
+            );
+        } catch (\Throwable $e) {
+            // wie F16: steht die Zahlung trotzdem auf bezahlt, warf nur ein Listener danach
+            if ($this->transactionState($payment['transactionId']) !== 'paid') {
+                $this->write($ordoOrderId, ['payment_marked_paid' => $previous]);
+
+                throw new \InvalidArgumentException(\sprintf('Shopware erlaubt den Wechsel auf „bezahlt“ aus „%s“ nicht.', $payment['state']), 0, $e);
+            }
+            $this->logger->error('Ordo: Fehler nach „als bezahlt markieren“ (Zahlung ist gespeichert)', [
+                'orderId' => $orderId, 'event' => 'state_machine.order_transaction', 'exception' => $e->getMessage(),
+            ]);
+        }
+        $this->orderFileService->log($ordoOrderId, self::TYPE_MARKED_PAID, $reason, [
+            'reason' => $reason, 'transactionId' => $payment['transactionId'], 'stateBefore' => $payment['state'],
+        ], $context);
+
+        return $this->view($ordoOrderId);
+    }
+
+    /**
+     * Shopware-Zustandswechsel einer Zahlung (StateMachineTransitionEvent `order_transaction`): vorher mit dem alten
+     * Status rechnen, nachher mit dem gespeicherten.
+     */
+    public function onTransactionTransition(string $transactionId, string $fromState, string $toState, Context $context): void
+    {
+        if (!Uuid::isValid($transactionId) || $fromState === $toState) {
+            return;
+        }
+        $orderId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(`order_id`)) FROM `order_transaction` WHERE `id` = :id AND `version_id` = :version',
+            ['id' => Uuid::fromHexToBytes(strtolower($transactionId)), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+        if ($orderId === false) {
+            return; // Entwurfsversion o. Ä.
+        }
+        $before = $this->clearance->evaluate((string) $orderId, ['transactionId' => $transactionId, 'state' => $fromState]);
+        $after = $this->clearance->evaluate((string) $orderId);
+        $this->changed((string) $orderId, $before, $after, $context, 'order_transaction.' . $toState);
+    }
+
+    /**
+     * @param array{cleared: bool, reason: ?string, payment: ?array<string, mixed>, ordoOrderId: ?string} $before
+     * @param array{cleared: bool, reason: ?string, payment: ?array<string, mixed>, ordoOrderId: ?string} $after
+     */
+    private function changed(string $orderId, array $before, array $after, Context $context, string $trigger): void
+    {
+        if ($before['cleared'] === $after['cleared']) {
+            return;
+        }
+        $eventId = Uuid::randomHex();
+        $cleared = $after['cleared'];
+        $ordoOrderId = $after['ordoOrderId'];
+        if ($ordoOrderId !== null) {
+            $message = $cleared
+                ? 'Zahlung geklärt: ' . PaymentClearance::clearedText($after['reason'], $after['payment'])
+                : \sprintf('Zahlung nicht mehr geklärt (%s)', PaymentClearance::openText($after['payment']));
+            $this->orderFileService->log($ordoOrderId, $cleared ? self::TYPE_CLEARED : self::TYPE_WITHDRAWN, $message, [
+                'cleared' => $cleared, 'reason' => $after['reason'], 'reasonBefore' => $before['reason'], 'eventId' => $eventId, 'trigger' => $trigger,
+            ], $context);
+        }
+
+        $name = $cleared ? PaymentClearedEvent::EVENT_NAME : PaymentWithdrawnEvent::EVENT_NAME;
+        try {
+            // Ordos eigene Folge: Positionen vor dem Tor neu abgleichen (E30)
+            $this->artworkSync->syncOrder($orderId, $name);
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Abgleich nach Wechsel des Zahlungstors fehlgeschlagen', ['orderId' => $orderId, 'event' => $name, 'exception' => $e->getMessage()]);
+        }
+
+        $actor = $this->orderFileService->actor($context);
+        $payment = [
+            'orderId' => $orderId,
+            'eventId' => $eventId,
+            'occurredAt' => self::now(),
+            'cleared' => $cleared,
+            'reason' => $cleared ? $after['reason'] : null,
+            'actor' => ['type' => $actor['id'] !== null ? 'user' : 'system', 'userId' => $actor['id'], 'name' => $actor['name']],
+        ];
+        try {
+            $event = $cleared ? new PaymentClearedEvent($payment, $context) : new PaymentWithdrawnEvent($payment, $context);
+            $this->dispatch($event);
+        } catch (\Throwable $e) {
+            // Flows und Mails anderer Plugins dürfen den gespeicherten Wechsel nicht abbrechen (F16)
+            $this->logger->error('Ordo: Ereignis des Zahlungstors fehlgeschlagen (Wechsel ist gespeichert)', [
+                'orderId' => $orderId, 'event' => $name, 'exception' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function dispatch(PaymentClearanceEvent $event): void
+    {
+        $this->dispatcher->dispatch($event, $event->getName());
+    }
+
+    /**
+     * Positionen hinter dem Tor (nicht vor dem Tor, nicht angehalten, nicht storniert).
+     *
+     * @return list<array{positionId: string, lineItemId: string, label: ?string, state: string}>
+     */
+    public function blockingPositions(string $ordoOrderId): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(p.id)) AS positionId, LOWER(HEX(p.order_line_item_id)) AS lineItemId, li.label AS label, s.technical_name AS state
+             FROM ld_ordo_position p
+             JOIN state_machine_state s ON s.id = p.state_id
+             LEFT JOIN order_line_item li ON li.id = p.order_line_item_id AND li.version_id = :version
+             WHERE p.ordo_order_id = :id
+             ORDER BY li.position, p.id',
+            ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId)), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+        $result = [];
+        foreach ($rows as $row) {
+            if (!self::behindGate((string) $row['state'])) {
+                continue;
+            }
+            $result[] = [
+                'positionId' => (string) $row['positionId'],
+                'lineItemId' => (string) $row['lineItemId'],
+                'label' => $row['label'] !== null ? (string) $row['label'] : null,
+                'state' => (string) $row['state'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /** Hinter dem Tor = `released` oder später: nicht in AUTOMATIC_FROM, nicht angehalten, nicht storniert. */
+    public static function behindGate(string $state): bool
+    {
+        return !\in_array($state, ArtworkGate::AUTOMATIC_FROM, true)
+            && !\in_array($state, [PositionState::ON_HOLD, PositionState::CANCELLED], true);
+    }
+
+    public static function requireReason(?string $reason): string
+    {
+        $reason = trim((string) $reason);
+        if ($reason === '') {
+            throw new \InvalidArgumentException('Bitte einen Grund angeben.');
+        }
+
+        return mb_substr($reason, 0, 1000);
+    }
+
+    /** Bestellung zur Akte; unbekannte Akte → \OutOfBoundsException (404). */
+    private function orderIdOf(string $ordoOrderId): string
+    {
+        $orderId = Uuid::isValid($ordoOrderId) ? $this->connection->fetchOne(
+            'SELECT LOWER(HEX(`order_id`)) FROM `ld_ordo_order` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]
+        ) : false;
+        if ($orderId === false) {
+            throw new \OutOfBoundsException(\sprintf('Akte %s nicht gefunden.', $ordoOrderId));
+        }
+
+        return (string) $orderId;
+    }
+
+    private function transactionState(string $transactionId): ?string
+    {
+        $state = $this->connection->fetchOne(
+            'SELECT s.technical_name FROM order_transaction t JOIN state_machine_state s ON s.id = t.state_id
+             WHERE t.id = :id AND t.version_id = :version',
+            ['id' => Uuid::fromHexToBytes($transactionId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+
+        return $state === false ? null : (string) $state;
+    }
+
+    /** @param array<string, array<string, mixed>|null> $values Spalte => JSON-Wert */
+    private function write(string $ordoOrderId, array $values): void
+    {
+        $data = ['updated_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT)];
+        foreach ($values as $column => $value) {
+            $data[$column] = $value === null ? null : json_encode($value, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
+        }
+        $this->connection->update('ld_ordo_order', $data, ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
+    }
+
+    private static function now(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DATE_ATOM);
+    }
+}
