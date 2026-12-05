@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Migration\Migration1795001400PaymentReminder;
+use Lohndruckerei\Ordo\Service\PaymentReminderRules;
+use Lohndruckerei\Ordo\Service\TaskRules;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Zahlungserinnerungen bei Vorkasse (KONZEPT E32, admin-api.md 1.2, 5.4): Einstellungen, Fälligkeit der Stufen, Texte.
+ * Datenbank, Ereignisse, Aufgabe und Mail-Vorlagen prüft der MySQL-Test (Wegwerf-Container).
+ */
+class PaymentReminderTest extends TestCase
+{
+    private const ORDER = '2026-12-01T09:00:00+00:00';
+
+    public function testSettings(): void
+    {
+        static::assertSame(true, PaymentReminderRules::active(null), 'nie gespeichert = an');
+        static::assertSame(true, PaymentReminderRules::active(true));
+        static::assertSame(false, PaymentReminderRules::active(false));
+        static::assertSame([3, 7], PaymentReminderRules::days(null, null), 'Vorgabe');
+        static::assertSame([2, 5], PaymentReminderRules::days(2, '5'));
+        static::assertSame([1, 2], PaymentReminderRules::days(0, 0), 'mindestens 1 Tag, Stufe 2 mindestens einen Tag später');
+        static::assertSame([5, 6], PaymentReminderRules::days(5, 3));
+        static::assertSame([10, 11], PaymentReminderRules::days(10, null));
+        static::assertSame(null, PaymentReminderRules::from(null));
+        static::assertSame(null, PaymentReminderRules::from(''));
+        static::assertSame(null, PaymentReminderRules::from('kein Datum'));
+        static::assertSame('2026-12-05T10:00:00+00:00', PaymentReminderRules::from('2026-12-05T10:00:00.000Z')?->format(\DATE_ATOM));
+    }
+
+    /**
+     * @return iterable<string, array{0: int, 1: ?string, 2: string, 3: ?int}>
+     */
+    public static function due(): iterable
+    {
+        // Stufe an der Akte, letzte Erinnerung, jetzt => fällige Stufe (Bestellung 01.12. 09:00, Tage 3 und 7)
+        yield 'zu früh' => [0, null, '2026-12-04T08:59:59+00:00', null];
+        yield 'Stufe 1 nach 3 Tagen' => [0, null, '2026-12-04T09:00:00+00:00', 1];
+        yield 'nachgeholt: erst Stufe 1' => [0, null, '2026-12-20T09:00:00+00:00', 1];
+        yield 'Stufe 2 zu früh' => [1, '2026-12-04T09:00:00+00:00', '2026-12-08T08:00:00+00:00', null];
+        yield 'Stufe 2 nach 7 Tagen' => [1, '2026-12-04T09:00:00+00:00', '2026-12-08T09:00:00+00:00', 2];
+        yield 'Stufe 2 erst Abstand nach spätem Stufe 1' => [1, '2026-12-20T09:00:00+00:00', '2026-12-21T09:00:00+00:00', null];
+        yield 'Stufe 2 nach Abstand' => [1, '2026-12-20T09:00:00+00:00', '2026-12-24T09:00:00+00:00', 2];
+        yield 'nach Stufe 2 nichts' => [2, '2026-12-08T09:00:00+00:00', '2027-01-30T09:00:00+00:00', null];
+    }
+
+    /**
+     * @dataProvider due
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('due')]
+    public function testDueLevel(int $level, ?string $lastAt, string $now, ?int $expected): void
+    {
+        $result = PaymentReminderRules::dueLevel($level, new \DateTimeImmutable(self::ORDER), $lastAt !== null ? new \DateTimeImmutable($lastAt) : null,
+            new \DateTimeImmutable($now), 3, 7);
+        static::assertSame($expected, $result);
+    }
+
+    public function testNext(): void
+    {
+        $order = new \DateTimeImmutable(self::ORDER);
+        $next = PaymentReminderRules::next(0, $order, null, 3, 7);
+        static::assertSame([1, '2026-12-04T09:00:00+00:00'], [$next['level'] ?? null, $next['dueAt']->format(\DATE_ATOM)]);
+        $next = PaymentReminderRules::next(1, $order, new \DateTimeImmutable('2026-12-04T09:30:00+00:00'), 3, 7);
+        static::assertSame([2, '2026-12-08T09:30:00+00:00'], [$next['level'] ?? null, $next['dueAt']->format(\DATE_ATOM)], 'Abstand 4 Tage ab Stufe 1');
+        static::assertSame(null, PaymentReminderRules::next(2, $order, null, 3, 7));
+    }
+
+    public function testManualLevel(): void
+    {
+        static::assertSame(1, PaymentReminderRules::manualLevel(0));
+        static::assertSame(2, PaymentReminderRules::manualLevel(1));
+        static::assertSame(2, PaymentReminderRules::manualLevel(2), 'nach der letzten noch einmal die letzte');
+    }
+
+    public function testMessages(): void
+    {
+        static::assertSame('Zahlungserinnerung 1 gesendet (Automatik)', PaymentReminderRules::reminderMessage(1, false, null));
+        static::assertSame('Letzte Zahlungserinnerung (Stufe 2) gesendet – mit Frage nach Stornierung (von Hand): Kunde angerufen',
+            PaymentReminderRules::reminderMessage(2, true, 'Kunde angerufen'));
+        static::assertSame('Zahlungsinformation erneut gesendet', PaymentReminderRules::infoMessage(null));
+        static::assertSame('Zahlungsinformation erneut gesendet: Kunde fand Bankverbindung nicht', PaymentReminderRules::infoMessage('Kunde fand Bankverbindung nicht'));
+        static::assertSame(0, PaymentReminderRules::daysSince(new \DateTimeImmutable(self::ORDER), new \DateTimeImmutable('2026-11-30')));
+        static::assertSame(7, PaymentReminderRules::daysSince(new \DateTimeImmutable(self::ORDER), new \DateTimeImmutable('2026-12-08T10:00:00+00:00')));
+    }
+
+    public function testTaskType(): void
+    {
+        static::assertSame('service', TaskRules::area(TaskRules::PAYMENT_OPEN));
+    }
+
+    public function testMailTexts(): void
+    {
+        if (!class_exists(\Shopware\Core\Framework\Migration\MigrationStep::class)) {
+            static::markTestSkipped('braucht Shopware (MigrationStep)');
+        }
+        $reminder = Migration1795001400PaymentReminder::reminderTexts();
+        $info = Migration1795001400PaymentReminder::infoTexts();
+        foreach (['de', 'en'] as $lang) {
+            static::assertTrue(str_contains($reminder[$lang]['html'], '{% if reminder.final %}'), '{% if reminder.final %}');
+            static::assertTrue(str_contains($reminder[$lang]['plain'], '{% if reminder.final %}'), '{% if reminder.final %}');
+            static::assertTrue(str_contains($info[$lang]['subject'], 'order.orderNumber'), 'order.orderNumber');
+        }
+        static::assertTrue(str_contains($reminder['de']['html'], 'Möchten Sie Ihre Bestellung stornieren?'), 'Möchten Sie Ihre Bestellung stornieren?');
+        static::assertTrue(str_contains($reminder['en']['plain'], 'Would you like to cancel your order?'), 'Would you like to cancel your order?');
+        static::assertSame(PaymentReminderRules::CONFIG_FROM, Migration1795001400PaymentReminder::CONFIG_FROM);
+        static::assertSame(\Lohndruckerei\Ordo\Event\PaymentReminderDueEvent::EVENT_NAME, Migration1795001400PaymentReminder::EVENT_REMINDER);
+        static::assertSame(\Lohndruckerei\Ordo\Event\PaymentInfoRequestedEvent::EVENT_NAME, Migration1795001400PaymentReminder::EVENT_INFO);
+    }
+}

@@ -146,6 +146,21 @@ protokolliert mit Proba-Status als Grund):
   außerhalb der E29-Einstellung warten jetzt vor der Prüfung auf die Zahlung; wer das nicht will, nimmt die Zahlart in die
   Einstellung auf. Nachnahme (`payment_cashpayment`, Zahlung erst bei Lieferung) gehört deshalb seit Migration 1795001300
   zur Vorgabe (Entscheidung 2026-12-05); eine schon geänderte Einstellung bleibt, wie sie ist.
+- **Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Vertrag admin-api.md 1.2 Abschnitt 5.4, Branch
+  `kern/zahlungserinnerung`, 2026-12-05; Migration 1795001400):** nur Ordo und Shopware, Proba ist nicht beteiligt. Für
+  Bestellungen, deren Zahlung am Tor nicht geklärt ist, löst der geplante Task `ld_ordo.payment_reminder` (stündlich)
+  `ordo.payment.reminder_due` aus: Stufe 1 nach `paymentReminderDays1` Tagen (Vorgabe 3), Stufe 2 (letzte, fragt
+  „Möchten Sie Ihre Bestellung stornieren?“) nach `paymentReminderDays2` (Vorgabe 7) und frühestens deren Abstand nach
+  Stufe 1; Automatik an/aus mit `paymentReminderActive` (Vorgabe an). Nur Bestellungen ab `paymentReminderFrom` (die
+  Migration setzt den Zeitpunkt ihres Laufs, damit alte offene Bestellungen nach dem Update keine Mails auslösen). Stufe
+  an `ld_ordo_order.payment_reminder_level`/`_at`, jede einmal; keine Erinnerung nach Zahlung, Freigabe von Hand,
+  Stornierung. Versand über die mitgelieferten, aktiven Flows „Ordo: Zahlungserinnerung an den Kunden“ und
+  „Ordo: Zahlungsinformation an den Kunden“ mit den Mail-Vorlagen `ld_ordo_payment_reminder` bzw. `ld_ordo_payment_info`
+  (de/en, Text im Flow Builder bzw. unter E-Mail-Vorlagen anpassbar; Zahlart-Beschreibung der Shopware-Zahlart, z. B.
+  Bankverbindung, steht mit in der Mail). Von Hand (Recht `ld_ordo.payment_release`): `POST …/payment/remind` und
+  `…/payment/resend-info` (`ordo.payment.info_requested`). Nach Stufe 2 Aufgabe `payment_open` „Zahlung klären“ (erledigt
+  sich bei geklärter Zahlung oder Stornierung der Bestellung). Protokoll `payment_reminder_sent`, `payment_info_sent`.
+  Keine automatische Stornierung. Knöpfe in der Akte: Arbeitsplatz.
 - Position ohne Proba-Eintrag: keine Automatik, Freigabe von Hand wie bisher.
 - Fehler in Ordo brechen Proba nie ab (nur Log).
 

@@ -28,6 +28,8 @@ class OrdoOrderEntity extends Entity
     protected ?array $paymentWithdrawal = null;
     /** @var array<string, mixed>|null */
     protected ?array $paymentMarkedPaid = null;
+    protected int $paymentReminderLevel = 0;
+    protected ?\DateTimeInterface $paymentReminderAt = null;
     protected ?OrdoPositionCollection $positions = null;
     protected ?OrdoEventCollection $events = null;
     protected ?\Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection $supplierOrders = null;
@@ -65,4 +67,8 @@ class OrdoOrderEntity extends Entity
     public function getEvents(): ?OrdoEventCollection { return $this->events; }
     public function setEvents(OrdoEventCollection $events): void { $this->events = $events; }
     public function getSupplierOrders(): ?\Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection { return $this->supplierOrders; }
+    public function getPaymentReminderLevel(): int { return $this->paymentReminderLevel; }
+    public function setPaymentReminderLevel(int $paymentReminderLevel): void { $this->paymentReminderLevel = $paymentReminderLevel; }
+    public function getPaymentReminderAt(): ?\DateTimeInterface { return $this->paymentReminderAt; }
+    public function setPaymentReminderAt(?\DateTimeInterface $paymentReminderAt): void { $this->paymentReminderAt = $paymentReminderAt; }
 }

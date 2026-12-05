@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Controller\Api;
 
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PaymentGateService;
+use Lohndruckerei\Ordo\Service\PaymentReminderService;
 use Shopware\Core\Framework\Context;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -15,13 +16,16 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Zahlungstor bei Vorkasse (KONZEPT E30, Vertrag admin-api.md 1.1, 5.3): lesen mit `ld_ordo_order:read`, handeln mit
- * `ld_ordo.payment_release`, Grund jeweils Pflicht. Knöpfe dafür baut der Arbeitsplatz.
+ * `ld_ordo.payment_release`, Grund jeweils Pflicht. Ab Vertrag 1.2 (E32, 5.4) auch „Erinnerung senden“ und
+ * „Zahlungsinformation erneut senden“ (Grund optional). Knöpfe dafür baut der Arbeitsplatz.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class PaymentController extends AbstractController
 {
-    public function __construct(private readonly PaymentGateService $paymentGate)
-    {
+    public function __construct(
+        private readonly PaymentGateService $paymentGate,
+        private readonly PaymentReminderService $reminders,
+    ) {
     }
 
     #[Route(
@@ -66,6 +70,36 @@ class PaymentController extends AbstractController
     public function markPaid(string $ordoOrderId, Request $request, Context $context): Response
     {
         return $this->run(fn (): array => $this->paymentGate->markPaid($ordoOrderId, self::reason($request), $context));
+    }
+
+    #[Route(
+        path: '/api/_action/ld-ordo/order/{ordoOrderId}/payment/remind',
+        name: 'api.action.ld-ordo.order.payment.remind',
+        defaults: ['_acl' => [OrdoAcl::PAYMENT_RELEASE]],
+        methods: ['POST'],
+    )]
+    public function remind(string $ordoOrderId, Request $request, Context $context): Response
+    {
+        return $this->run(function () use ($ordoOrderId, $request, $context): array {
+            $this->reminders->remind($ordoOrderId, self::reason($request), $context);
+
+            return $this->paymentGate->view($ordoOrderId);
+        });
+    }
+
+    #[Route(
+        path: '/api/_action/ld-ordo/order/{ordoOrderId}/payment/resend-info',
+        name: 'api.action.ld-ordo.order.payment.resend-info',
+        defaults: ['_acl' => [OrdoAcl::PAYMENT_RELEASE]],
+        methods: ['POST'],
+    )]
+    public function resendInfo(string $ordoOrderId, Request $request, Context $context): Response
+    {
+        return $this->run(function () use ($ordoOrderId, $request, $context): array {
+            $this->reminders->resendInfo($ordoOrderId, self::reason($request), $context);
+
+            return $this->paymentGate->view($ordoOrderId);
+        });
     }
 
     /** @param \Closure(): array<string, mixed> $action */

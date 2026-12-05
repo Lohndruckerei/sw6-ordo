@@ -8,6 +8,8 @@ use Lohndruckerei\Ordo\Event\ArchiveDeletedEvent;
 use Lohndruckerei\Ordo\Event\ArchiveStoredEvent;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
 use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
+use Lohndruckerei\Ordo\Event\PaymentInfoRequestedEvent;
+use Lohndruckerei\Ordo\Event\PaymentReminderDueEvent;
 use Lohndruckerei\Ordo\Event\PaymentWithdrawnEvent;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
@@ -28,6 +30,8 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         PositionStateFlowEvent::class,
         PaymentClearedEvent::class,
         PaymentWithdrawnEvent::class,
+        PaymentReminderDueEvent::class,
+        PaymentInfoRequestedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

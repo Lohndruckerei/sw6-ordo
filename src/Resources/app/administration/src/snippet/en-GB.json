@@ -108,7 +108,9 @@
             "payment_release_withdrawn": "Manual payment release withdrawn",
             "payment_marked_paid": "Payment marked as paid",
             "payment_cleared": "Payment cleared",
-            "payment_withdrawn": "Payment no longer cleared"
+            "payment_withdrawn": "Payment no longer cleared",
+            "payment_reminder_sent": "Payment reminder sent",
+            "payment_info_sent": "Payment information resent"
         },
         "transition": {
             "forward": "Forward",
@@ -295,7 +297,8 @@
                 "approval_missing": "Contact customer about print approval",
                 "target_open": "Set target (no supplier found)",
                 "supplier_order_failed": "Supplier order failed – resend or redirect",
-                "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually"
+                "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually",
+                "payment_open": "Clarify payment – final payment reminder sent, payment still open"
             }
         },
         "eventDetails": {
@@ -417,7 +420,12 @@
             "payment_cleared": "Order payment cleared",
             "paymentCleared": "Order payment cleared",
             "payment_withdrawn": "Order payment no longer cleared",
-            "paymentWithdrawn": "Order payment no longer cleared"
+            "paymentWithdrawn": "Order payment no longer cleared",
+            "payment": "Payment",
+            "reminder_due": "Payment reminder due",
+            "reminderDue": "Payment reminder due",
+            "info_requested": "Resend payment information",
+            "infoRequested": "Resend payment information"
         }
     }
 }

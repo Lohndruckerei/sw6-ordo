@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Migration\Migration1795001400PaymentReminder;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 
@@ -23,7 +24,8 @@ class LdOrdo extends Plugin
     public const STATE_MACHINE = 'ld_ordo_position.state';
 
     /**
-     * Ohne „Daten behalten“ werden alle Tabellen und die Status-Maschine der Positionen entfernt.
+     * Ohne „Daten behalten“ werden alle Tabellen und die Status-Maschine der Positionen entfernt, dazu die mitgelieferten
+     * Flows und Mail-Template-Typen der Zahlungserinnerungen (Migration1795001400PaymentReminder).
      * Die Shopware-Bestellungen bleiben unverändert. Die Dateien des Ordo Archivs (Ablage `ld_ordo.archive.filesystem`)
      * bleiben bewusst liegen – Druckdaten werden nie mit dem Plugin gelöscht.
      */
@@ -50,6 +52,18 @@ class LdOrdo extends Plugin
             $connection->executeStatement('UPDATE state_machine SET initial_state_id = NULL WHERE id = ?', [$machineId]);
             $connection->executeStatement('DELETE FROM state_machine_state WHERE state_machine_id = ?', [$machineId]);
             $connection->executeStatement('DELETE FROM state_machine WHERE id = ?', [$machineId]);
+        }
+
+        // Zahlungserinnerungen (E32): flow_sequence und die Übersetzungen löschen per Fremdschlüssel mit
+        foreach ([Migration1795001400PaymentReminder::reminderFlowId(), Migration1795001400PaymentReminder::infoFlowId()] as $flowId) {
+            $connection->executeStatement('DELETE FROM `flow` WHERE id = UNHEX(:id)', ['id' => $flowId]);
+        }
+        foreach ([Migration1795001400PaymentReminder::TYPE_REMINDER, Migration1795001400PaymentReminder::TYPE_INFO] as $type) {
+            $connection->executeStatement(
+                'DELETE t FROM `mail_template` t JOIN `mail_template_type` y ON y.id = t.mail_template_type_id WHERE y.technical_name = :type',
+                ['type' => $type]
+            );
+            $connection->executeStatement('DELETE FROM `mail_template_type` WHERE technical_name = :type', ['type' => $type]);
         }
     }
 }
