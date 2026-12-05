@@ -26,3 +26,5 @@ jobs:
           exit $status
       - name: Snippets de-DE/en-GB vollständig
         run: node .github/scripts/check-snippets.mjs
+      - name: Dienste (services.xml gegen Konstruktoren, ohne Shopware übersprungen)
+        run: php .github/scripts/check-services.php

@@ -7,4 +7,6 @@ LINT=$(find src -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | grep -v '^No 
 if grep -q 'Parse error' <<< "$LINT"; then echo "PHP-Syntaxfehler"; exit 1; fi
 echo "== Snippets"
 node .github/scripts/check-snippets.mjs
+echo "== Dienste (services.xml gegen Konstruktoren)"
+php .github/scripts/check-services.php
 echo "✓ Alle Prüfungen bestanden."
