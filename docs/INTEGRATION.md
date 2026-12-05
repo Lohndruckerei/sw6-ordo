@@ -412,6 +412,22 @@ Aktion tragen denselben Zeitpunkt, das nächste stand-setzende Ereignis eines Jo
 bleibt stehen (wie bei Opus); keine neue Spalte. Beispielfälle in `tests/fixtures/opus-0.8`, Snippets
 `ld-ordo.events.opus_rerouted` und `ld-ordo.reroute.*` (Kennzeichen, Grund-Codes).
 
+**Sammelversand und Versand interner Positionen (Opus 0.12, sw6-opus main 287ad52; Vectura contract/sendung-intern 08a352d,
+sendungen.md §6; KONZEPT E33, Admin-API 1.3, Branch kern/versendet-intern):**
+- `opus.step.collect_waiting` (Position wartet an der Versandstation auf die anderen Positionen ihrer Versandgruppe) setzt
+  den internen Stand „Wartet auf andere Positionen“ für die gemeldete Position (`lineItemId`).
+- `opus.shipment.pickup_ready` (Abholung statt Versand, einmal je Versandgruppe) setzt „Abholbereit“ (kundensichtbar) an
+  allen Positionen aus `shipmentGroup.lineItemIds` (dazu `lineItemId`). Beide in `StageEvents::OPUS`, Auslöser ohne
+  Schlüssel; für bestehende Kataloge per Migration 1795001500 (nur Fehlendes).
+- „Versand fertig“ in Opus meldet Vectura als Sendung mit `origin` `internal`, `externalId` `opus:<groupId>`.
+  `InternalShipmentService` (Hörer `InternalShipmentSubscriber` auf `ShipmentStatusEvent`, Priorität -150, also vor dem
+  Stand mit -200) schaltet bei `ld_vectura.shipment.shipped` interne Positionen (Ziel `internal`, ohne
+  `supplier_order_id`) über `OrderFileService::transition` auf „Versendet“, sobald die Summe der gemeldeten Mengen
+  (`lineItems[].quantity`, fehlt sie: die offene Menge; gleiche `eventId` nur einmal) die Positionsmenge erreicht; nur aus
+  `released`, `in_production`, `ready_to_ship` (`ship` bzw. `move_shipped`). Jede Meldung protokolliert
+  (`shipment_reported`, Automatik), Teilmengen und nicht umschaltbare Status nur dort. Gilt für jede Sendung außer der
+  eigenen Übergabe (`ordo:…`), also auch Paketschein oder manuell. Fehler nur ins Log, Vectura läuft weiter.
+
 ## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
 
 Vertrag: docs/contract/admin-api.md 5.2 (Entitäten, Route, Regeln, Vorbelegung) und Store-API 0.2 (`customerStage`).

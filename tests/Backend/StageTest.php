@@ -103,11 +103,13 @@ class StageTest extends TestCase
         static::assertSame(['Eingang Ihrer Bestellung', 'Wartet auf Zahlung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
         static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
-        static::assertSame(['Übergabe an Versand', 'Versendet'], $names('shipping'));
+        // ab Opus 0.12 „Abholbereit“ nach der Übergabe (kundensichtbar), „Wartet auf andere Positionen“ nur intern
+        static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Versendet'], $names('shipping'));
         static::assertSame(['Abgeschlossen'], $names('done'));
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_packing'][1]);
-        static::assertSame(['shipping_packing', 'shipping_handover', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
-            'Versand: Verpackung (intern), Übergabe, Versendet – kein Zustellstatus (Vectura f1)');
+        static::assertSame(['shipping_packing', 'shipping_collect_waiting', 'shipping_handover', 'shipping_pickup_ready', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
+            'Versand: Verpackung (intern), Sammeln (intern), Übergabe, Abholbereit, Versendet – kein Zustellstatus (Vectura f1)');
+        static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_collect_waiting'][1]);
         foreach (StageCatalog::TRIGGERS as [$event]) {
             static::assertSame(false, \in_array($event, ['ld_vectura.shipment.packed', 'ld_vectura.shipment.in_transit', 'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled'], true), 'nicht vorbelegt: ' . $event);
         }
@@ -621,6 +623,42 @@ class StageTest extends TestCase
         static::assertSame(['done', 'done'], $sim->now(), 'nach Abschluss keine Automatik mehr');
         static::assertSame(['order_received', 'prepress_check', 'prepress_manual_review', 'production', 'production_laminating', 'production',
             'prepress_error', 'production_cutting', 'shipping_packing', 'shipping_handover', 'shipping_shipped', 'done'], $sim->log, 'ein Protokolleintrag je Änderung');
+    }
+
+    /** Opus 0.12 Sammelversand: „Wartet auf andere Positionen“ (intern) und „Abholbereit“ (Kunde) mit Auslösern. */
+    public function testOpusShippingStages(): void
+    {
+        static::assertSame([StageCatalog::AREA_SHIPPING, StageCatalog::INTERNAL, 'Wartet auf andere Positionen', 'Waiting for other items', null, null, 'regular-hourglass', 'neutral'],
+            StageCatalog::STAGES['shipping_collect_waiting']);
+        static::assertSame([StageCatalog::AREA_SHIPPING, StageCatalog::CUSTOMER, 'Abholbereit', 'Ready for pickup'], \array_slice(StageCatalog::STAGES['shipping_pickup_ready'], 0, 4));
+        foreach (StageCatalog::OPUS_SHIPPING as $stage => [$event, $key]) {
+            static::assertContains([$event, $key, $stage], StageCatalog::TRIGGERS, $stage);
+            static::assertTrue(StageEvents::isKnown($event), $event);
+            static::assertContains($event, StageEvents::OPUS);
+        }
+
+        // collect_waiting: nur die ankommende Position
+        $waiting = new class {
+            public function getValues(): array
+            {
+                return ['opus' => ['lineItemId' => '0196000000007000800000000000b001', 'statusKey' => 'collect_waiting',
+                    'shipmentGroup' => ['lineItemIds' => ['0196000000007000800000000000b001', '0196000000007000800000000000b002']]]];
+            }
+        };
+        $read = StageEvents::read('opus.step.collect_waiting', $waiting);
+        static::assertSame(['0196000000007000800000000000b001'], $read['lineItemIds'] ?? null);
+        static::assertSame('collect_waiting', $read['matchKey'] ?? null);
+
+        // pickup_ready: einmal je Gruppe, der Stand gilt für alle Positionen der Gruppe
+        $pickup = new class {
+            public function getValues(): array
+            {
+                return ['opus' => ['lineItemId' => '0196000000007000800000000000b001', 'statusKey' => 'pickup_ready',
+                    'shipmentGroup' => ['lineItemIds' => ['0196000000007000800000000000b001', '0196000000007000800000000000B003']]]];
+            }
+        };
+        $read = StageEvents::read('opus.shipment.pickup_ready', $pickup);
+        static::assertSame(['0196000000007000800000000000b001', '0196000000007000800000000000b003'], $read['lineItemIds'] ?? null);
     }
 
     /** Opus 2026-12-04: Entgittern, Übertragungspapier, Sortieren – Produktion, nur intern, mit Auslöser, nach dem Zuschnitt. */

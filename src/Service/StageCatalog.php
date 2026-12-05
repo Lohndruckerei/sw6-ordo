@@ -87,8 +87,12 @@ final class StageCatalog
 
         'shipping_packing' => [self::AREA_SHIPPING, self::INTERNAL, 'Verpackung', 'Packing',
             null, null, 'regular-box', 'neutral'],
+        'shipping_collect_waiting' => [self::AREA_SHIPPING, self::INTERNAL, 'Wartet auf andere Positionen', 'Waiting for other items',
+            null, null, 'regular-hourglass', 'neutral'],
         'shipping_handover' => [self::AREA_SHIPPING, self::CUSTOMER, 'Übergabe an Versand', 'Handed over for shipping',
             'Ihr Auftrag ist fertig und geht in den Versand.', 'Your order is finished and is being handed over for shipping.', 'regular-dolly', 'progress'],
+        'shipping_pickup_ready' => [self::AREA_SHIPPING, self::CUSTOMER, 'Abholbereit', 'Ready for pickup',
+            'Ihre Ware liegt zur Abholung bereit.', 'Your goods are ready for pickup.', 'regular-storefront', 'success'],
         'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Versendet', 'Shipped',
             'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck', 'success'],
 
@@ -106,6 +110,18 @@ final class StageCatalog
         'production_weeding' => 'weeding_started',
         'production_application_tape' => 'application_tape_started',
         'production_sorting' => 'sorting_started',
+    ];
+
+    /**
+     * Opus-Vertrag 0.12 Sammelversand (2026-12-05), für bestehende Kataloge per Migration 1795001500:
+     * technicalName => [Auslöser, matchKey (null = jeder), nach welchem Stand einsortieren (erster vorhandener)].
+     * „Wartet auf andere Positionen“ ist nur intern (der Kunde sieht weiter den Stand davor), „Abholbereit“ sieht der Kunde.
+     *
+     * @var array<string, array{0: string, 1: ?string, 2: list<string>}>
+     */
+    public const OPUS_SHIPPING = [
+        'shipping_collect_waiting' => ['opus.step.collect_waiting', null, ['shipping_packing']],
+        'shipping_pickup_ready' => ['opus.shipment.pickup_ready', null, ['shipping_handover', 'shipping_packing']],
     ];
 
     /**
@@ -154,9 +170,11 @@ final class StageCatalog
         ['ordo.position.state_changed', PositionState::SUPPLIER_ORDERED, 'production'],
 
         ['opus.step.started', 'packing_started', 'shipping_packing'],
+        ['opus.step.collect_waiting', null, 'shipping_collect_waiting'],
         ['opus.job.finished', null, 'shipping_handover'],
         ['opus.step.finished', 'shipping_ready', 'shipping_handover'],
         ['ordo.position.state_changed', PositionState::READY_TO_SHIP, 'shipping_handover'],
+        ['opus.shipment.pickup_ready', null, 'shipping_pickup_ready'],
         ['ld_vectura.shipment.shipped', null, 'shipping_shipped'],
         ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],
 
