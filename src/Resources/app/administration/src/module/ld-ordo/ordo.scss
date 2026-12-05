@@ -122,3 +122,42 @@
         margin-top: 24px;
     }
 }
+
+// Bereich „Zahlung“ der Akte (lo-payment-gate, KONZEPT E30/E32)
+.lo-payment-gate {
+    .lo-info-card,
+    .mt-banner {
+        margin-bottom: 16px;
+    }
+
+    &__state {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    &__facts {
+        margin-bottom: 16px;
+    }
+
+    &__blocking ul {
+        margin: 8px 0 0;
+        padding-left: 20px;
+    }
+
+    &__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 16px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-border-secondary-default);
+    }
+
+    &__button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+}

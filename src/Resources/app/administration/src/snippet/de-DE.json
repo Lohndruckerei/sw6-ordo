@@ -376,6 +376,111 @@
                 "other": "Sonstiges"
             },
             "toDataCheck": "Zurück zur Datenprüfung"
+        },
+        "payment": {
+            "title": "Zahlung",
+            "info": {
+                "title": "Zahlungstor und Zahlungserinnerungen",
+                "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Ordo erinnert den Kunden automatisch (Vorgabe nach 3 und 7 Tagen) und legt nach der letzten Erinnerung die Aufgabe „Zahlung klären“ an. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – „Als bezahlt markieren“ setzt die Zahlung in Shopware auf „Bezahlt“ und gibt den Auftrag frei."
+            },
+            "loadError": "Der Zahlungsstand konnte nicht geladen werden. Seite neu laden; hilft das nicht, den Administrator bitten, die Logs zu prüfen.",
+            "error": "Die Aktion ist fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
+            "noPayment": "Zu dieser Bestellung gibt es keine Zahlung. Das Zahlungstor hält deshalb nichts an.",
+            "stateUnknown": "Keine Zahlung",
+            "waiting": "Wartet auf Zahlung seit {since}",
+            "cleared": "Zahlung geklärt: {reason} ({at})",
+            "reasons": {
+                "marked_paid": "von Hand als bezahlt markiert",
+                "paid": "Zahlung eingegangen",
+                "deferred_method": "Zahlart zahlt später",
+                "manual_release": "von Hand freigegeben"
+            },
+            "deferredChip": "Zahlt später",
+            "deferredChipHelp": "Diese Zahlart ist in den Einstellungen als „zahlt später“ eingetragen (z. B. Rechnung); der Auftrag wartet nicht auf die Zahlung.",
+            "method": "Zahlart",
+            "paymentState": "Zahlungsstatus (Shopware)",
+            "release": "Freigegeben von Hand",
+            "markedPaid": "Als bezahlt markiert",
+            "withdrawal": "Freigabe zurückgenommen",
+            "byLine": "{at} von {user}",
+            "reminderLevel": "Zahlungserinnerungen",
+            "levelNone": "Noch keine Erinnerung gesendet",
+            "level1": "1. Erinnerung gesendet am {at}",
+            "level2": "Letzte Erinnerung (Stufe 2) gesendet am {at}",
+            "automaticOn": "Automatik an (Einstellungen → Ordo → Zahlungserinnerungen)",
+            "automaticOff": "Automatik aus – Erinnerungen nur von Hand",
+            "reminderNext": "Nächste automatische Erinnerung",
+            "nextFirst": "1. Erinnerung ab {at}",
+            "nextFinal": "Letzte Erinnerung (Stufe 2) ab {at}",
+            "nextNone": "keine – die Bestellung ist storniert, liegt vor dem Start der Erinnerungen oder die Automatik ist aus",
+            "nextNoneCleared": "keine – die Zahlung ist geklärt",
+            "nextNoneFinal": "keine – die letzte Erinnerung ist gesendet, die Aufgabe „Zahlung klären“ liegt beim Kundenservice",
+            "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (freigegeben oder weiter):",
+            "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
+            "noRight": "Für die Knöpfe fehlt Ihnen das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es Ihrer Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
+            "reasonRequired": "Grund (Pflicht)",
+            "reasonOptional": "Grund (optional)",
+            "states": {
+                "open": "Offen",
+                "paid": "Bezahlt",
+                "paid_partially": "Teilweise bezahlt",
+                "authorized": "Autorisiert",
+                "in_progress": "In Bearbeitung",
+                "reminded": "Erinnert",
+                "unconfirmed": "Unbestätigt",
+                "failed": "Fehlgeschlagen",
+                "cancelled": "Abgebrochen",
+                "refunded": "Erstattet",
+                "refunded_partially": "Teilweise erstattet",
+                "chargeback": "Rückbuchung"
+            },
+            "actions": {
+                "release": {
+                    "button": "Zahlung freigeben",
+                    "help": "Gibt den Auftrag ohne Zahlungseingang frei; die Druckdaten-Prüfung beginnt sofort. Die Zahlung bleibt in Shopware offen. Beispiel: Großkunde mit Rahmenvertrag, Zahlung kommt mit der Sammelüberweisung.",
+                    "confirm": "Die Druckdaten-Prüfung beginnt sofort, obwohl die Zahlung noch offen ist. Erinnerungen an den Kunden hören auf. Wirklich freigeben?",
+                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Rahmenvertrag, zahlt monatlich per Sammelüberweisung“.",
+                    "reasonPlaceholder": "z. B. Rahmenvertrag, zahlt per Sammelüberweisung",
+                    "submit": "Jetzt freigeben",
+                    "done": "Zahlung freigegeben. Die Druckdaten-Prüfung beginnt."
+                },
+                "withdraw": {
+                    "button": "Freigabe zurücknehmen",
+                    "help": "Nimmt die Freigabe von Hand zurück; die Positionen warten wieder auf die Zahlung. Geht nur, solange noch keine Position freigegeben oder weiter ist. Beispiel: versehentlich die falsche Bestellung freigegeben.",
+                    "confirm": "Die Positionen warten danach wieder auf die Zahlung, Erinnerungen laufen weiter. Wirklich zurücknehmen?",
+                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Falsche Bestellung freigegeben“.",
+                    "reasonPlaceholder": "z. B. Falsche Bestellung freigegeben",
+                    "submit": "Freigabe zurücknehmen",
+                    "done": "Freigabe zurückgenommen. Der Auftrag wartet wieder auf die Zahlung."
+                },
+                "markPaid": {
+                    "button": "Als bezahlt markieren",
+                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt den Auftrag frei. Beispiel: Der Kunde schickt den Überweisungsbeleg, das Geld ist aber noch nicht gebucht.",
+                    "confirm": "Die Zahlung wird in Shopware auf „Bezahlt“ gesetzt. Das löst die Flows für Zahlungseingang aus und lässt sich nur in Shopware wieder ändern. Wirklich als bezahlt markieren?",
+                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Überweisungsbeleg per Mail vom 05.12. liegt vor“.",
+                    "reasonPlaceholder": "z. B. Überweisungsbeleg per Mail liegt vor",
+                    "submit": "Als bezahlt markieren",
+                    "done": "Zahlung als bezahlt markiert."
+                },
+                "remind": {
+                    "button": "Erinnerung senden",
+                    "help": "Schickt dem Kunden jetzt die nächste Zahlungserinnerung (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Beispiel: Kunde fragt am Telefon nach der Bankverbindung.",
+                    "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
+                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
+                    "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
+                    "submit": "Erinnerung senden",
+                    "done": "Zahlungserinnerung gesendet."
+                },
+                "resendInfo": {
+                    "button": "Zahlungsinformation erneut senden",
+                    "help": "Schickt dem Kunden die Zahlungsinformation (z. B. Bankverbindung und Verwendungszweck) noch einmal, ohne als Erinnerung zu zählen. Beispiel: Kunde hat die Bestellbestätigung nicht mehr.",
+                    "confirm": "Der Kunde bekommt die Zahlungsinformation noch einmal per Mail. Die Erinnerungsstufe ändert sich nicht. Senden?",
+                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde findet Bankverbindung nicht“.",
+                    "reasonPlaceholder": "z. B. Kunde findet Bankverbindung nicht",
+                    "submit": "Jetzt senden",
+                    "done": "Zahlungsinformation erneut gesendet."
+                }
+            }
         }
     },
     "global": {
@@ -401,7 +506,7 @@
                 "admin": "Workflow-Einstellungen und Statuskatalog",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
                 "stage": "Stand je Position von Hand setzen",
-                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren"
+                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden"
             }
         }
     },

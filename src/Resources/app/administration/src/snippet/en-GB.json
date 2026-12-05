@@ -376,6 +376,111 @@
                 "other": "Other"
             },
             "toDataCheck": "Back to artwork check"
+        },
+        "payment": {
+            "title": "Payment",
+            "info": {
+                "title": "Payment gate and payment reminders",
+                "text": "With prepayment, the artwork check only starts once the payment is cleared: payment received, payment method \"pays later\" (e.g. invoice) or released by hand. Until then, positions are \"Awaiting payment\". Ordo reminds the customer automatically (default after 3 and 7 days) and creates the task \"Clarify payment\" after the last reminder. Example: a regular customer sends the transfer receipt – \"Mark as paid\" sets the payment to \"Paid\" in Shopware and releases the order."
+            },
+            "loadError": "The payment status could not be loaded. Reload the page; if that does not help, ask the administrator to check the logs.",
+            "error": "The action failed. Please reload the page and try again.",
+            "noPayment": "This order has no payment. The payment gate therefore holds nothing back.",
+            "stateUnknown": "No payment",
+            "waiting": "Awaiting payment since {since}",
+            "cleared": "Payment cleared: {reason} ({at})",
+            "reasons": {
+                "marked_paid": "marked as paid by hand",
+                "paid": "payment received",
+                "deferred_method": "payment method pays later",
+                "manual_release": "released by hand"
+            },
+            "deferredChip": "Pays later",
+            "deferredChipHelp": "This payment method is set to \"pays later\" in the settings (e.g. invoice); the order does not wait for the payment.",
+            "method": "Payment method",
+            "paymentState": "Payment status (Shopware)",
+            "release": "Released by hand",
+            "markedPaid": "Marked as paid",
+            "withdrawal": "Release withdrawn",
+            "byLine": "{at} by {user}",
+            "reminderLevel": "Payment reminders",
+            "levelNone": "No reminder sent yet",
+            "level1": "1st reminder sent on {at}",
+            "level2": "Final reminder (level 2) sent on {at}",
+            "automaticOn": "Automatic on (Settings → Ordo → Payment reminders)",
+            "automaticOff": "Automatic off – reminders by hand only",
+            "reminderNext": "Next automatic reminder",
+            "nextFirst": "1st reminder from {at}",
+            "nextFinal": "Final reminder (level 2) from {at}",
+            "nextNone": "none – the order is cancelled, predates the start of reminders or the automatic is off",
+            "nextNoneCleared": "none – the payment is cleared",
+            "nextNoneFinal": "none – the final reminder has been sent, the task \"Clarify payment\" is with customer service",
+            "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released or further):",
+            "withdrawBlocked": "No longer possible: {positions} is already past the gate.",
+            "noRight": "You lack the permission \"Release payment, withdraw release, mark as paid, send payment reminder\" (Ordo, additional permissions) for these buttons. Ask the administrator to assign it to your role (e.g. boss or customer service).",
+            "reasonRequired": "Reason (required)",
+            "reasonOptional": "Reason (optional)",
+            "states": {
+                "open": "Open",
+                "paid": "Paid",
+                "paid_partially": "Partially paid",
+                "authorized": "Authorized",
+                "in_progress": "In progress",
+                "reminded": "Reminded",
+                "unconfirmed": "Unconfirmed",
+                "failed": "Failed",
+                "cancelled": "Cancelled",
+                "refunded": "Refunded",
+                "refunded_partially": "Partially refunded",
+                "chargeback": "Chargeback"
+            },
+            "actions": {
+                "release": {
+                    "button": "Release payment",
+                    "help": "Releases the order without payment; the artwork check starts at once. The payment stays open in Shopware. Example: key account with a framework contract, payment comes with the collective transfer.",
+                    "confirm": "The artwork check starts at once although the payment is still open. Reminders to the customer stop. Release now?",
+                    "reasonHelp": "Written to the order log. Example: \"Framework contract, pays monthly by collective transfer\".",
+                    "reasonPlaceholder": "e.g. framework contract, pays by collective transfer",
+                    "submit": "Release now",
+                    "done": "Payment released. The artwork check starts."
+                },
+                "withdraw": {
+                    "button": "Withdraw release",
+                    "help": "Withdraws the manual release; positions wait for the payment again. Only possible while no position is released or further. Example: the wrong order was released by mistake.",
+                    "confirm": "Positions will wait for the payment again, reminders continue. Withdraw now?",
+                    "reasonHelp": "Written to the order log. Example: \"Wrong order released\".",
+                    "reasonPlaceholder": "e.g. wrong order released",
+                    "submit": "Withdraw release",
+                    "done": "Release withdrawn. The order waits for the payment again."
+                },
+                "markPaid": {
+                    "button": "Mark as paid",
+                    "help": "Sets the payment to \"Paid\" in Shopware (with history, order status and flows like any payment) and releases the order. Example: the customer sends the transfer receipt but the money is not booked yet.",
+                    "confirm": "The payment will be set to \"Paid\" in Shopware. This triggers the payment flows and can only be changed back in Shopware. Mark as paid?",
+                    "reasonHelp": "Written to the order log. Example: \"Transfer receipt by mail from 5 Dec\".",
+                    "reasonPlaceholder": "e.g. transfer receipt received by mail",
+                    "submit": "Mark as paid",
+                    "done": "Payment marked as paid."
+                },
+                "remind": {
+                    "button": "Send reminder",
+                    "help": "Sends the customer the next payment reminder now (1st, otherwise the final one asking about cancellation) – even before the days have passed. Counts as that level; after the final one it is sent again. Example: customer asks for the bank details on the phone.",
+                    "confirm": "The customer receives the next payment reminder by mail now. The automatic will not send the same level again afterwards. Send reminder?",
+                    "reasonHelp": "Optional, written to the order log. Example: \"Customer on the phone, pays today\".",
+                    "reasonPlaceholder": "e.g. customer on the phone, pays today",
+                    "submit": "Send reminder",
+                    "done": "Payment reminder sent."
+                },
+                "resendInfo": {
+                    "button": "Resend payment information",
+                    "help": "Sends the customer the payment information (e.g. bank details and reference) again without counting as a reminder. Example: the customer no longer has the order confirmation.",
+                    "confirm": "The customer receives the payment information again by mail. The reminder level does not change. Send?",
+                    "reasonHelp": "Optional, written to the order log. Example: \"Customer cannot find bank details\".",
+                    "reasonPlaceholder": "e.g. customer cannot find bank details",
+                    "submit": "Send now",
+                    "done": "Payment information sent again."
+                }
+            }
         }
     },
     "global": {
@@ -401,7 +506,7 @@
                 "admin": "Workflow settings and stage catalogue",
                 "archive": "Archive: read and download artwork",
                 "stage": "Set the stage of an item manually",
-                "payment_release": "Release payment, withdraw release, mark as paid"
+                "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder"
             }
         }
     },

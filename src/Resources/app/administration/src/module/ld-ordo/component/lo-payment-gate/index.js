@@ -1,0 +1,332 @@
+const { Mixin } = Shopware;
+
+/** Aktionen am Zahlungstor (admin-api.md 2, 5.3, 5.4): Route, Grund Pflicht, Knopfvariante. */
+const ACTIONS = {
+    release: { path: 'release', reasonRequired: true },
+    withdraw: { path: 'withdraw', reasonRequired: true, critical: true },
+    markPaid: { path: 'mark-paid', reasonRequired: true },
+    remind: { path: 'remind', reasonRequired: false },
+    resendInfo: { path: 'resend-info', reasonRequired: false },
+};
+
+/** Zahlungsstatus, bei denen das Geld da ist (gleich ArtworkGate::PAYMENT_DONE). */
+const PAYMENT_DONE = ['paid', 'authorized'];
+
+/**
+ * Bereich „Zahlung“ der Auftragsakte (KONZEPT E30 Zahlungstor, E32 Zahlungserinnerungen; admin-api.md 5.3, 5.4).
+ * Zeigt, ob die Zahlung geklärt ist, seit wann sie aussteht, Freigaben von Hand und die Erinnerungsstufe.
+ * Knöpfe nur mit Recht ld_ordo.payment_release (sonst deaktiviert mit Hinweis); jede Aktion fragt vorher nach,
+ * Freigeben, Zurücknehmen und „Als bezahlt markieren“ nur mit Grund. Der Server prüft alles noch einmal.
+ */
+export default {
+    template: `
+<mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
+    <lo-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</lo-info-card>
+
+    <sw-skeleton v-if="!gate && !loadError" />
+    <mt-banner v-else-if="loadError" variant="critical">{{ $tc('ld-ordo.payment.loadError') }}</mt-banner>
+    <template v-else>
+        <div class="lo-payment-gate__state">
+            <lo-status :state="statusState" :label="statusLabel" />
+            <lo-chip
+                v-if="gate.payment?.deferred"
+                color="c1"
+                icon="regular-clock"
+                :label="$tc('ld-ordo.payment.deferredChip')"
+                :title="$tc('ld-ordo.payment.deferredChipHelp')"
+            />
+        </div>
+        <p v-if="!gate.payment" class="lo-muted">{{ $tc('ld-ordo.payment.noPayment') }}</p>
+
+        <dl class="lo-order-detail__facts lo-payment-gate__facts">
+            <template v-if="gate.payment">
+                <dt>{{ $tc('ld-ordo.payment.method') }}</dt>
+                <dd>{{ gate.payment.methodName || gate.payment.technicalName || '–' }}</dd>
+                <dt>{{ $tc('ld-ordo.payment.paymentState') }}</dt>
+                <dd>{{ paymentStateName(gate.payment.state) }}</dd>
+            </template>
+            <template v-if="gate.release">
+                <dt>{{ $tc('ld-ordo.payment.release') }}</dt>
+                <dd>{{ byLine(gate.release) }}<div v-if="gate.release.reason" class="lo-muted">{{ gate.release.reason }}</div></dd>
+            </template>
+            <template v-if="gate.markedPaid">
+                <dt>{{ $tc('ld-ordo.payment.markedPaid') }}</dt>
+                <dd>{{ byLine(gate.markedPaid) }}<div v-if="gate.markedPaid.reason" class="lo-muted">{{ gate.markedPaid.reason }}</div></dd>
+            </template>
+            <template v-if="gate.withdrawal && !gate.release">
+                <dt>{{ $tc('ld-ordo.payment.withdrawal') }}</dt>
+                <dd>{{ byLine(gate.withdrawal) }}<div v-if="gate.withdrawal.reason" class="lo-muted">{{ gate.withdrawal.reason }}</div></dd>
+            </template>
+            <template v-if="reminder && gate.payment">
+                <dt>{{ $tc('ld-ordo.payment.reminderLevel') }}</dt>
+                <dd>
+                    {{ reminderLevelText }}
+                    <div class="lo-muted">{{ $tc(reminder.automatic ? 'ld-ordo.payment.automaticOn' : 'ld-ordo.payment.automaticOff') }}</div>
+                </dd>
+                <dt>{{ $tc('ld-ordo.payment.reminderNext') }}</dt>
+                <dd>{{ reminderNextText }}</dd>
+            </template>
+        </dl>
+
+        <div v-if="gate.release && !gate.withdrawable && gate.blockingPositions?.length" class="lo-payment-gate__blocking">
+            <mt-banner variant="info">
+                {{ $tc('ld-ordo.payment.blocking') }}
+                <ul>
+                    <li v-for="position in gate.blockingPositions" :key="position.positionId">
+                        „{{ position.label }}“ – {{ stateNames[position.state] || position.state }}
+                    </li>
+                </ul>
+            </mt-banner>
+        </div>
+
+        <mt-banner v-if="!canRelease && visibleActions.length" variant="info" class="lo-payment-gate__noright">
+            {{ $tc('ld-ordo.payment.noRight') }}
+        </mt-banner>
+
+        <div v-if="visibleActions.length" class="lo-payment-gate__buttons">
+            <span v-for="action in visibleActions" :key="action.key" class="lo-payment-gate__button">
+                <span v-tooltip="{ message: action.tooltip || '', disabled: !action.tooltip }">
+                    <mt-button
+                        :variant="action.primary ? 'primary' : 'secondary'"
+                        size="small"
+                        :disabled="!canRelease || isBusy || action.disabled"
+                        @click="open(action.key)"
+                    >
+                        {{ $tc('ld-ordo.payment.actions.' + action.key + '.button') }}
+                    </mt-button>
+                </span>
+                <sw-help-text :text="$tc('ld-ordo.payment.actions.' + action.key + '.help')" />
+            </span>
+        </div>
+    </template>
+
+    <sw-modal v-if="pending" :title="$tc('ld-ordo.payment.actions.' + pending + '.button')" variant="small" @modal-close="close">
+        <p>{{ $tc('ld-ordo.payment.actions.' + pending + '.confirm') }}</p>
+        <mt-textarea
+            v-model="reason"
+            :label="$tc(pendingAction.reasonRequired ? 'ld-ordo.payment.reasonRequired' : 'ld-ordo.payment.reasonOptional')"
+            :help-text="$tc('ld-ordo.payment.actions.' + pending + '.reasonHelp')"
+            :placeholder="$tc('ld-ordo.payment.actions.' + pending + '.reasonPlaceholder')"
+            :required="pendingAction.reasonRequired"
+        />
+        <template #modal-footer>
+            <mt-button variant="secondary" size="small" @click="close">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button
+                :variant="pendingAction.critical ? 'critical' : 'primary'"
+                size="small"
+                :disabled="!canSubmit"
+                :is-loading="isBusy"
+                @click="submit"
+            >
+                {{ $tc('ld-ordo.payment.actions.' + pending + '.submit') }}
+            </mt-button>
+        </template>
+    </sw-modal>
+</mt-card>`,
+
+    inject: ['acl'],
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['changed'],
+
+    props: {
+        ordoOrderId: { type: String, required: true },
+        orderDate: { type: String, default: null },
+        stateNames: { type: Object, default: () => ({}) },
+    },
+
+    data() {
+        return { gate: null, loadError: false, pending: null, reason: '', isBusy: false };
+    },
+
+    computed: {
+        canRelease() {
+            return this.acl.can('ld_ordo.payment_release');
+        },
+        reminder() {
+            return this.gate?.reminder || null;
+        },
+        paymentDone() {
+            return PAYMENT_DONE.includes(this.gate?.payment?.state);
+        },
+        /** Seit wann die Zahlung aussteht: Rücknahme der Freigabe, sonst Bestelldatum. */
+        waitingSince() {
+            const withdrawn = this.gate?.withdrawal?.at;
+            if (withdrawn && (!this.orderDate || withdrawn > this.orderDate)) {
+                return withdrawn;
+            }
+            return this.orderDate;
+        },
+        statusState() {
+            if (!this.gate.payment) {
+                return 'off';
+            }
+            return this.gate.cleared ? 'ok' : 'warn';
+        },
+        statusLabel() {
+            if (!this.gate.payment) {
+                return this.$tc('ld-ordo.payment.stateUnknown');
+            }
+            if (!this.gate.cleared) {
+                return this.$tc('ld-ordo.payment.waiting', 0, { since: this.formatDate(this.waitingSince) });
+            }
+            const reasonKey = `ld-ordo.payment.reasons.${this.gate.reason}`;
+            return this.$tc('ld-ordo.payment.cleared', 0, {
+                reason: this.$te(reasonKey) ? this.$tc(reasonKey) : (this.gate.reason || ''),
+                at: this.formatDate(this.gate.at),
+            });
+        },
+        reminderLevelText() {
+            const level = this.reminder?.level || 0;
+            if (!level) {
+                return this.$tc('ld-ordo.payment.levelNone');
+            }
+            return this.$tc(`ld-ordo.payment.level${level >= 2 ? 2 : 1}`, 0, { at: this.formatDateTime(this.reminder.lastAt) });
+        },
+        reminderNextText() {
+            const next = this.reminder?.next;
+            if (next) {
+                return this.$tc(next.level >= 2 ? 'ld-ordo.payment.nextFinal' : 'ld-ordo.payment.nextFirst', 0, {
+                    at: this.formatDateTime(next.dueAt),
+                });
+            }
+            if (this.gate.cleared) {
+                return this.$tc('ld-ordo.payment.nextNoneCleared');
+            }
+            if ((this.reminder?.level || 0) >= 2) {
+                return this.$tc('ld-ordo.payment.nextNoneFinal');
+            }
+            return this.$tc('ld-ordo.payment.nextNone');
+        },
+        /**
+         * Knöpfe je Lage (wie der Server sie zulässt). Ohne Recht bleiben sie sichtbar, aber deaktiviert.
+         * „Freigabe zurücknehmen“ ist mit blockierenden Positionen deaktiviert und erklärt sie im Tooltip.
+         */
+        visibleActions() {
+            const gate = this.gate;
+            if (!gate?.payment) {
+                return [];
+            }
+            const noRight = this.canRelease ? null : this.$tc('sw-privileges.tooltip.warning');
+            const actions = [];
+            if (!gate.cleared) {
+                actions.push({ key: 'release', primary: true, tooltip: noRight });
+            }
+            if (gate.release) {
+                const blocked = !gate.withdrawable;
+                actions.push({
+                    key: 'withdraw',
+                    disabled: blocked,
+                    tooltip: noRight || (blocked ? this.$tc('ld-ordo.payment.withdrawBlocked', 0, { positions: this.blockingText }) : null),
+                });
+            }
+            if (!this.paymentDone) {
+                actions.push({ key: 'markPaid', tooltip: noRight });
+            }
+            if (!gate.cleared) {
+                actions.push({ key: 'remind', tooltip: noRight });
+            }
+            if (!this.paymentDone) {
+                actions.push({ key: 'resendInfo', tooltip: noRight });
+            }
+            return actions;
+        },
+        blockingText() {
+            return (this.gate?.blockingPositions || []).map((position) => `„${position.label}“`).join(', ');
+        },
+        pendingAction() {
+            return ACTIONS[this.pending] || {};
+        },
+        canSubmit() {
+            return !this.isBusy && !!this.pending && (!this.pendingAction.reasonRequired || this.reason.trim() !== '');
+        },
+        httpClient() {
+            return Shopware.Application.getContainer('init').httpClient;
+        },
+        headers() {
+            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+        },
+        baseUrl() {
+            return `/_action/ld-ordo/order/${this.ordoOrderId}/payment`;
+        },
+    },
+
+    watch: {
+        ordoOrderId() {
+            this.load();
+        },
+    },
+
+    created() {
+        this.load();
+    },
+
+    methods: {
+        async load() {
+            this.loadError = false;
+            try {
+                const { data } = await this.httpClient.get(this.baseUrl, { headers: this.headers });
+                this.gate = data;
+            } catch {
+                this.loadError = true;
+            }
+        },
+
+        open(key) {
+            if (!this.canRelease) {
+                return;
+            }
+            this.reason = '';
+            this.pending = key;
+        },
+
+        close() {
+            if (!this.isBusy) {
+                this.pending = null;
+            }
+        },
+
+        async submit() {
+            const key = this.pending;
+            this.isBusy = true;
+            try {
+                const { data } = await this.httpClient.post(
+                    `${this.baseUrl}/${ACTIONS[key].path}`,
+                    { reason: this.reason.trim() || null },
+                    { headers: this.headers },
+                );
+                this.gate = data;
+                this.pending = null;
+                this.createNotificationSuccess({ message: this.$tc(`ld-ordo.payment.actions.${key}.done`) });
+                this.$emit('changed');
+            } catch (error) {
+                this.createNotificationError({
+                    message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.payment.error'),
+                });
+            } finally {
+                this.isBusy = false;
+            }
+        },
+
+        paymentStateName(state) {
+            const key = `ld-ordo.payment.states.${state}`;
+            return this.$te(key) ? this.$tc(key) : (state || '–');
+        },
+
+        byLine(entry) {
+            return this.$tc('ld-ordo.payment.byLine', 0, {
+                at: this.formatDateTime(entry.at),
+                user: entry.userName || this.$tc('ld-ordo.detail.automatic'),
+            });
+        },
+
+        formatDate(value) {
+            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+        },
+
+        formatDateTime(value) {
+            return value ? Shopware.Utils.format.date(value) : '–';
+        },
+    },
+};
