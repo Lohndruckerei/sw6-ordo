@@ -26,6 +26,11 @@ final class StageEvents
      * `opus.step.started` am Ziel bzw. bei `toDataCheck` von Proba); der technische Positionsstatus bleibt (KONZEPT E28).
      */
     public const OPUS_REROUTED = 'opus.step.rerouted';
+
+    /** Opus 0.12: Job wartet an „Versand“ auf die übrigen Positionen seiner Sendungsgruppe (statusKey `collect_waiting`). */
+    public const OPUS_COLLECT_WAITING = 'opus.step.collect_waiting';
+    /** Opus 0.12: Gruppe abholbereit, einmal je Gruppe; gilt für alle Positionen in `shipmentGroup.lineItemIds`. */
+    public const OPUS_PICKUP_READY = 'opus.shipment.pickup_ready';
     public const REROUTED_TYPE = 'opus_rerouted';
 
     /** Shopware-Ereignisse mit Bestellung (`OrderAware`), wirken auf alle Positionen der Bestellung. */
@@ -49,6 +54,8 @@ final class StageEvents
         'opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled',
         'opus.step.ready', 'opus.step.started', 'opus.step.finished', 'opus.step.skipped',
         'opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported', self::OPUS_REROUTED,
+        // Opus 0.12 Sammelversand: Job an „Versand“, Gruppe noch unvollständig; Abholung statt Meldung an Vectura
+        self::OPUS_COLLECT_WAITING, self::OPUS_PICKUP_READY,
     ];
 
     public const VECTURA = [
@@ -117,6 +124,10 @@ final class StageEvents
             return null;
         }
         $lineItemIds = self::lineItemIds($data);
+        if ($eventName === self::OPUS_PICKUP_READY && \is_array($data['shipmentGroup'] ?? null)) {
+            // einmal je Gruppe (jobId = erster Job): der Stand gilt für alle Positionen der Gruppe
+            $lineItemIds = array_values(array_unique([...$lineItemIds, ...self::lineItemIds(['lineItemIds' => $data['shipmentGroup']['lineItemIds'] ?? null])]));
+        }
         $orderIds = [];
         if (\in_array($eventName, self::SHOPWARE, true) || $lineItemIds === []) {
             $orderId = self::id(self::call($event, 'getOrderId') ?? ($data['orderId'] ?? null));

@@ -156,6 +156,18 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
+        <!-- Interne Positionen automatisch auf „Versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped) -->
+        <service id="Lohndruckerei\Ordo\Service\InternalShipmentService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\InternalShipmentSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\InternalShipmentService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
         <!-- Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Vertrag admin-api.md 1.2, 5.4) -->
         <service id="Lohndruckerei\Ordo\Service\PaymentReminderService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>

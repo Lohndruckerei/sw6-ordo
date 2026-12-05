@@ -110,7 +110,8 @@
             "payment_cleared": "Payment cleared",
             "payment_withdrawn": "Payment no longer cleared",
             "payment_reminder_sent": "Payment reminder sent",
-            "payment_info_sent": "Payment information resent"
+            "payment_info_sent": "Payment information resent",
+            "shipment_reported": "Shipment reported (Vectura)"
         },
         "transition": {
             "forward": "Forward",

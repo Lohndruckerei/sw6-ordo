@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Service\InternalShipmentRules;
+use Lohndruckerei\Ordo\Service\PositionState;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Interne Positionen automatisch auf „Versendet“ (KONZEPT E33). Datenbank, Protokoll und Statuswechsel prüft der
+ * MySQL-Test (Wegwerf-Container).
+ */
+class InternalShipmentTest extends TestCase
+{
+    public function testInternalOnly(): void
+    {
+        static::assertSame(true, InternalShipmentRules::isInternal('internal', false));
+        static::assertSame(false, InternalShipmentRules::isInternal('internal', true), 'mit Lieferantenbestellung');
+        static::assertSame(false, InternalShipmentRules::isInternal('supplier', false));
+        static::assertSame(false, InternalShipmentRules::isInternal(null, false), 'ohne Ziel: von Hand');
+    }
+
+    public function testQuantity(): void
+    {
+        static::assertSame(2, InternalShipmentRules::quantity(2, 5, 0));
+        static::assertSame(0, InternalShipmentRules::quantity(-1, 5, 0));
+        static::assertSame(3, InternalShipmentRules::quantity(null, 5, 2), 'ohne Menge: die ganze offene Menge');
+        static::assertSame(0, InternalShipmentRules::quantity(null, 5, 7));
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: int, 2: int, 3: string}>
+     */
+    public static function decisions(): iterable
+    {
+        yield 'ganze Menge aus Produktion' => [PositionState::IN_PRODUCTION, 2, 2, InternalShipmentRules::SHIP];
+        yield 'ganze Menge aus Versandbereit' => [PositionState::READY_TO_SHIP, 2, 2, InternalShipmentRules::SHIP];
+        yield 'ganze Menge aus Freigegeben' => [PositionState::RELEASED, 1, 1, InternalShipmentRules::SHIP];
+        yield 'mehr als bestellt' => [PositionState::IN_PRODUCTION, 3, 2, InternalShipmentRules::SHIP];
+        yield 'Teilmenge' => [PositionState::IN_PRODUCTION, 1, 2, InternalShipmentRules::PARTIAL];
+        yield 'nichts' => [PositionState::IN_PRODUCTION, 0, 1, InternalShipmentRules::PARTIAL];
+        yield 'schon versendet' => [PositionState::SHIPPED, 2, 2, InternalShipmentRules::FINISHED];
+        yield 'zugestellt' => [PositionState::DELIVERED, 2, 2, InternalShipmentRules::FINISHED];
+        yield 'storniert' => [PositionState::CANCELLED, 2, 2, InternalShipmentRules::FINISHED];
+        yield 'angehalten' => [PositionState::ON_HOLD, 2, 2, InternalShipmentRules::NOT_SWITCHABLE];
+        yield 'vor der Freigabe' => [PositionState::ARTWORK_CHECK, 2, 2, InternalShipmentRules::NOT_SWITCHABLE];
+        yield 'beim Lieferanten' => [PositionState::SUPPLIER_ORDERED, 2, 2, InternalShipmentRules::NOT_SWITCHABLE];
+    }
+
+    /**
+     * @dataProvider decisions
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('decisions')]
+    public function testDecide(string $state, int $total, int $quantity, string $expected): void
+    {
+        static::assertSame($expected, InternalShipmentRules::decide($state, $total, $quantity));
+    }
+
+    public function testActionIsAllowedTransition(): void
+    {
+        $allowed = array_map(static fn (array $t): string => $t[0] . ':' . $t[1], PositionState::transitions());
+        foreach (InternalShipmentRules::SWITCHABLE as $state) {
+            $action = InternalShipmentRules::action($state);
+            static::assertContains($action . ':' . $state, $allowed, $state);
+            static::assertSame(PositionState::SHIPPED, $action === 'ship' ? PositionState::ACTIONS['ship'] : substr($action, \strlen(PositionState::MOVE_PREFIX)));
+        }
+        static::assertSame('ship', InternalShipmentRules::action(PositionState::READY_TO_SHIP));
+        static::assertSame('move_shipped', InternalShipmentRules::action(PositionState::IN_PRODUCTION));
+    }
+
+    public function testTexts(): void
+    {
+        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 2 von 2 – Position auf „Versendet“',
+            InternalShipmentRules::message(InternalShipmentRules::SHIP, 2, 2, 2, PositionState::IN_PRODUCTION, 'opus:4711'));
+        static::assertSame('Teilmenge versendet (opus:4711): 1 Stück, insgesamt 1 von 3 – Position bleibt, bis die ganze Menge versendet ist',
+            InternalShipmentRules::message(InternalShipmentRules::PARTIAL, 1, 1, 3, PositionState::IN_PRODUCTION, 'opus:4711'));
+        static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – Position steht auf „Angehalten“, nicht automatisch umgeschaltet',
+            InternalShipmentRules::message(InternalShipmentRules::NOT_SWITCHABLE, 1, 1, 1, PositionState::ON_HOLD, 'manual'));
+        static::assertSame('Versand gemeldet: 1 Stück, insgesamt 1 von 1 – Position ist schon „Versendet“',
+            InternalShipmentRules::message(InternalShipmentRules::FINISHED, 1, 1, 1, PositionState::SHIPPED, null));
+        static::assertSame('Vectura: versendet (opus:4711), 2 von 2 Stück', InternalShipmentRules::reason('opus:4711', 2, 2));
+    }
+}
