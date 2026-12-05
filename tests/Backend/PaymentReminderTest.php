@@ -93,6 +93,36 @@ class PaymentReminderTest extends TestCase
         static::assertSame(7, PaymentReminderRules::daysSince(new \DateTimeImmutable(self::ORDER), new \DateTimeImmutable('2026-12-08T10:00:00+00:00')));
     }
 
+    public function testOrderContextUsesOrderLanguage(): void
+    {
+        if (!class_exists(\Shopware\Core\Framework\Context::class)) {
+            static::markTestSkipped('braucht Shopware (Context)');
+        }
+        $german = '01994d239970718a8f44e92089b804dd';
+        $system = \Shopware\Core\Defaults::LANGUAGE_SYSTEM;
+        $file = ['languageId' => $german, 'currencyId' => '0196000000007000800000000000c0f0', 'currencyFactor' => 0.95,
+            'ruleIds' => ['0196000000007000800000000000aaaa'], 'itemRounding' => ['decimals' => 2, 'interval' => 0.05, 'roundForNet' => false], 'taxStatus' => 'net'];
+
+        // geplanter Task (CLI, Systemsprache Englisch) → Mail in der Sprache der Bestellung
+        $cli = \Shopware\Core\Framework\Context::createCLIContext();
+        $context = \Lohndruckerei\Ordo\Service\PaymentReminderService::orderContext($file, $cli);
+        static::assertSame([$german, $system], $context->getLanguageIdChain());
+        static::assertSame($german, $context->getLanguageId());
+        static::assertSame(['0196000000007000800000000000c0f0', 0.95, ['0196000000007000800000000000aaaa'], 'net', 0.05, true],
+            [$context->getCurrencyId(), $context->getCurrencyFactor(), $context->getRuleIds(), $context->getTaxState(), $context->getRounding()->getInterval(), $context->considerInheritance()]);
+        static::assertSame($cli->getSource(), $context->getSource(), 'Quelle bleibt (Automatik bzw. Benutzer)');
+
+        // von Hand (Admin, Systemsprache) ebenso; englische Bestellung bleibt bei der Systemsprache
+        $admin = new \Shopware\Core\Framework\Context(new \Shopware\Core\Framework\Api\Context\AdminApiSource('0196000000007000800000000000adad'));
+        static::assertSame([$german, $system], \Lohndruckerei\Ordo\Service\PaymentReminderService::orderContext($file, $admin)->getLanguageIdChain());
+        static::assertSame([$system], \Lohndruckerei\Ordo\Service\PaymentReminderService::orderContext(['languageId' => $system] + $file, $admin)->getLanguageIdChain());
+        static::assertSame([$system], \Lohndruckerei\Ordo\Service\PaymentReminderService::orderContext(['languageId' => null], $admin)->getLanguageIdChain());
+
+        // Ereignis meldet die Sprache an den Flow (LanguageAware)
+        $event = new \Lohndruckerei\Ordo\Event\PaymentReminderDueEvent(['orderId' => '0196000000007000800000000000o0o0'], [], '0196000000007000800000000000sc00', $context);
+        static::assertSame($german, $event->getLanguageId());
+    }
+
     public function testTaskType(): void
     {
         static::assertSame('service', TaskRules::area(TaskRules::PAYMENT_OPEN));
