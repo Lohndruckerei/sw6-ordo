@@ -34,9 +34,9 @@ class PaymentController extends AbstractController
         defaults: ['_acl' => ['ld_ordo_order:read']],
         methods: ['GET'],
     )]
-    public function view(string $ordoOrderId): Response
+    public function view(string $ordoOrderId, Context $context): Response
     {
-        return $this->run(fn (): array => $this->paymentGate->view($ordoOrderId));
+        return $this->run(fn (): array => $this->paymentGate->view($ordoOrderId, $context));
     }
 
     #[Route(
@@ -83,7 +83,7 @@ class PaymentController extends AbstractController
         return $this->run(function () use ($ordoOrderId, $request, $context): array {
             $this->reminders->remind($ordoOrderId, self::reason($request), $context);
 
-            return $this->paymentGate->view($ordoOrderId);
+            return $this->paymentGate->view($ordoOrderId, $context);
         });
     }
 
@@ -98,7 +98,7 @@ class PaymentController extends AbstractController
         return $this->run(function () use ($ordoOrderId, $request, $context): array {
             $this->reminders->resendInfo($ordoOrderId, self::reason($request), $context);
 
-            return $this->paymentGate->view($ordoOrderId);
+            return $this->paymentGate->view($ordoOrderId, $context);
         });
     }
 

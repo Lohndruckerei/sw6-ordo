@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
@@ -56,11 +57,15 @@ class PaymentClearance
      * `$override` rechnet mit einem anderen Status der Zahlung `transactionId` (für „vorher“ bei einem Zustandswechsel);
      * gilt nur, wenn das die letzte Zahlung ist.
      *
+     * `methodName` kommt in der ersten Sprache aus `$languageIdChain`, die einen Namen hat (Admin-API: Sprachkette des
+     * Requests); ohne Kette in der Sprache der Bestellung, dann der Systemsprache (Protokoll, Automatik; wie E32).
+     *
      * @param array{transactionId: string, state: string}|null $override
+     * @param list<string>|null                                 $languageIdChain
      *
      * @return array{cleared: bool, reason: ?string, at: ?string, known: bool, payment: ?array{transactionId: string, state: string, methodId: ?string, methodName: ?string, technicalName: ?string, deferred: bool}, release: ?array<string, mixed>, markedPaid: ?array<string, mixed>, withdrawal: ?array<string, mixed>, ordoOrderId: ?string}
      */
-    public function evaluate(string $orderId, ?array $override = null): array
+    public function evaluate(string $orderId, ?array $override = null, ?array $languageIdChain = null): array
     {
         $unknown = ['cleared' => true, 'reason' => null, 'at' => null, 'known' => false, 'payment' => null, 'release' => null,
             'markedPaid' => null, 'withdrawal' => null, 'ordoOrderId' => null];
@@ -69,13 +74,14 @@ class PaymentClearance
         }
         $orderBytes = Uuid::fromHexToBytes(strtolower($orderId));
         $live = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
-        $orderDate = $this->connection->fetchOne(
-            'SELECT `order_date_time` FROM `order` WHERE `id` = :id AND `version_id` = :version',
+        $order = $this->connection->fetchAssociative(
+            'SELECT `order_date_time`, LOWER(HEX(`language_id`)) AS languageId FROM `order` WHERE `id` = :id AND `version_id` = :version',
             ['id' => $orderBytes, 'version' => $live]
         );
-        if ($orderDate === false) {
+        if ($order === false) {
             return $unknown;
         }
+        $orderDate = $order['order_date_time'];
 
         $file = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(`id`)) AS id, `payment_release`, `payment_marked_paid`, `payment_withdrawal` FROM `ld_ordo_order` WHERE `order_id` = :id LIMIT 1',
@@ -87,14 +93,13 @@ class PaymentClearance
 
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(t.id)) AS transactionId, s.technical_name AS state, LOWER(HEX(t.payment_method_id)) AS methodId,
-                    pm.technical_name AS technicalName, pmt.name AS methodName, t.updated_at AS updatedAt, t.created_at AS createdAt
+                    pm.technical_name AS technicalName, t.updated_at AS updatedAt, t.created_at AS createdAt
              FROM order_transaction t
              JOIN state_machine_state s ON s.id = t.state_id
              LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
-             LEFT JOIN payment_method_translation pmt ON pmt.payment_method_id = t.payment_method_id AND pmt.language_id = :language
              WHERE t.order_id = :orderId AND t.version_id = :version
              ORDER BY t.created_at DESC LIMIT 1',
-            ['orderId' => $orderBytes, 'version' => $live, 'language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+            ['orderId' => $orderBytes, 'version' => $live]
         );
 
         $payment = null;
@@ -108,7 +113,8 @@ class PaymentClearance
                 'transactionId' => (string) $row['transactionId'],
                 'state' => $state,
                 'methodId' => $row['methodId'] !== null ? (string) $row['methodId'] : null,
-                'methodName' => $row['methodName'] !== null ? (string) $row['methodName'] : null,
+                'methodName' => $this->methodName($row['methodId'] !== null ? (string) $row['methodId'] : null,
+                    self::languageChain($languageIdChain, $order['languageId'] !== null ? (string) $order['languageId'] : null)),
                 'technicalName' => $row['technicalName'] !== null ? (string) $row['technicalName'] : null,
                 'deferred' => false,
             ];
@@ -190,6 +196,61 @@ class PaymentClearance
         $state = (string) ($payment['state'] ?? 'keine');
 
         return $name !== '' ? \sprintf('%s, Zahlung „%s“', $name, $state) : \sprintf('Zahlung „%s“', $state);
+    }
+
+    /**
+     * Sprachkette für den Namen der Zahlart: die übergebene (Admin-Kontext), sonst [Sprache der Bestellung,
+     * Systemsprache]; ungültige IDs fallen weg, die Systemsprache steht immer am Ende.
+     *
+     * @param list<string>|null $requested
+     *
+     * @return list<string>
+     */
+    public static function languageChain(?array $requested, ?string $orderLanguageId): array
+    {
+        $chain = [];
+        foreach ([...($requested ?? [$orderLanguageId]), Defaults::LANGUAGE_SYSTEM] as $id) {
+            $id = \is_string($id) ? strtolower($id) : null;
+            if ($id !== null && Uuid::isValid($id) && !\in_array($id, $chain, true)) {
+                $chain[] = $id;
+            }
+        }
+
+        return $chain;
+    }
+
+    /**
+     * Erster nicht leerer Name in der Reihenfolge der Kette.
+     *
+     * @param array<string, mixed> $names   languageId (hex) => Name
+     * @param list<string>         $chain
+     */
+    public static function pickName(array $names, array $chain): ?string
+    {
+        $names = array_change_key_case($names, \CASE_LOWER);
+        foreach ($chain as $languageId) {
+            $name = trim((string) ($names[$languageId] ?? ''));
+            if ($name !== '') {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $chain */
+    private function methodName(?string $methodId, array $chain): ?string
+    {
+        if ($methodId === null || $chain === []) {
+            return null;
+        }
+        $names = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(`language_id`)), `name` FROM `payment_method_translation` WHERE `payment_method_id` = :id AND `language_id` IN (:languages)',
+            ['id' => Uuid::fromHexToBytes($methodId), 'languages' => Uuid::fromHexToBytesList($chain)],
+            ['languages' => ArrayParameterType::BINARY]
+        );
+
+        return self::pickName($names, $chain);
     }
 
     /** @return list<string>|null */
