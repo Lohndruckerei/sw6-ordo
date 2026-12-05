@@ -16,6 +16,16 @@ final class StageRules
     public const SKIP_DONE = 'done';
     public const SKIP_BACK_TO_ORDER = 'back_to_order';
     public const SKIP_CANCELLED = 'cancelled';
+    public const SKIP_AFTER_SHIPPED = 'after_shipped';
+
+    /** Stand „Versendet“: bleibt nach dem Versand für die Automatik erlaubt (Regel 7). */
+    public const SHIPPED_STAGE = 'shipping_shipped';
+
+    /** End-Stände des Versands: danach kein Rücksprung durch die Automatik (Regel 7). */
+    public const SHIPPING_END_STAGES = [self::SHIPPED_STAGE, 'shipping_pickup_ready'];
+
+    /** Technische Positionsstatus nach dem Versand (Regel 7). */
+    public const SHIPPED_STATES = [PositionState::SHIPPED, PositionState::DELIVERED];
 
     private function __construct()
     {
@@ -51,8 +61,11 @@ final class StageRules
     /**
      * Darf die Automatik den Stand setzen? null = ja, sonst der Grund, warum nicht (SKIP_*).
      *
-     * @param array{stageId: ?string, area: ?string, setAt: ?\DateTimeImmutable, state: ?string, seenEventIds: list<string>} $position
-     * @param array{stageId: string, area: string} $target
+     * Regel 7 (Vertrag 1.4): nach dem Versand – technisch `shipped`/`delivered` oder Stand „Versendet“/„Abholbereit“ – nur
+     * noch „Versendet“ oder Bereich `done`. Technische Namen fehlen in alten Aufrufen: dann zählt nur der Status.
+     *
+     * @param array{stageId: ?string, area: ?string, setAt: ?\DateTimeImmutable, state: ?string, seenEventIds: list<string>, technicalName?: ?string} $position
+     * @param array{stageId: string, area: string, technicalName?: ?string} $target
      */
     public static function automaticSkip(array $position, array $target, ?string $eventId, ?\DateTimeImmutable $occurredAt): ?string
     {
@@ -74,11 +87,30 @@ final class StageRules
         if ($position['area'] === StageCatalog::AREA_DONE) {
             return self::SKIP_DONE;
         }
+        if (self::backAfterShipping($position, $target)) {
+            return self::SKIP_AFTER_SHIPPED;
+        }
         if ($target['area'] === StageCatalog::AREA_ORDER && $position['stageId'] !== null && $position['area'] !== StageCatalog::AREA_ORDER) {
             return self::SKIP_BACK_TO_ORDER;
         }
 
         return null;
+    }
+
+    /**
+     * Regel 7: Würde die Automatik den Stand nach dem Versand zurücksetzen?
+     *
+     * @param array<string, mixed> $position
+     * @param array<string, mixed> $target
+     */
+    public static function backAfterShipping(array $position, array $target): bool
+    {
+        if (($target['area'] ?? null) === StageCatalog::AREA_DONE || ($target['technicalName'] ?? null) === self::SHIPPED_STAGE) {
+            return false;
+        }
+
+        return \in_array($position['state'] ?? null, self::SHIPPED_STATES, true)
+            || \in_array($position['technicalName'] ?? null, self::SHIPPING_END_STAGES, true);
     }
 
     /**

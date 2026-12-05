@@ -197,6 +197,55 @@ class StageTest extends TestCase
         static::assertSame(null, StageRules::automaticSkip(['stageId' => 'prod', 'area' => 'production'] + $position, ['stageId' => 'error', 'area' => 'prepress'], null, null), 'Datenfehler in der Produktion darf zurück in die Druckvorstufe');
     }
 
+    /** Regel 7 (Vertrag 1.4): kein Rücksprung nach dem Versand (Opus-Test 10011/10350). */
+    public function testNoStepBackAfterShipping(): void
+    {
+        $later = new \DateTimeImmutable('2026-12-05T10:00:10+00:00');
+        $shipped = ['stageId' => 's-shipping_shipped', 'technicalName' => 'shipping_shipped', 'area' => 'shipping', 'setAt' => new \DateTimeImmutable('2026-12-05T10:00:00+00:00'),
+            'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
+        $t = static fn (string $name): array => ['stageId' => 's-' . $name, 'technicalName' => $name, 'area' => StageCatalog::STAGES[$name][0] ?? 'shipping'];
+
+        // Stand „Versendet“ (interne Position, technisch noch in Produktion): neueres opus.job.finished setzt nicht zurück
+        foreach (['shipping_handover', 'shipping_packing', 'shipping_collect_waiting', 'shipping_pickup_ready', 'production_cutting', 'prepress_error'] as $back) {
+            static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($shipped, $t($back), null, $later), $back);
+        }
+        static::assertSame(null, StageRules::automaticSkip($shipped, $t('done'), null, $later), 'Abschluss bleibt erlaubt');
+        // „Abholbereit“ ist auch ein End-Stand: nur noch Versendet oder Abschluss
+        $pickup = ['stageId' => 's-shipping_pickup_ready', 'technicalName' => 'shipping_pickup_ready'] + $shipped;
+        static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($pickup, $t('shipping_handover'), null, $later));
+        static::assertSame(null, StageRules::automaticSkip($pickup, $t('shipping_shipped'), null, $later));
+        // technisch versendet/zugestellt, Stand noch früher: nur Versendet oder Abschluss
+        foreach ([PositionState::SHIPPED, PositionState::DELIVERED] as $state) {
+            $handover = ['stageId' => 's-shipping_handover', 'technicalName' => 'shipping_handover', 'state' => $state] + $shipped;
+            static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($handover, $t('shipping_packing'), null, $later), $state);
+            static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($handover, $t('shipping_pickup_ready'), null, $later), $state);
+            static::assertSame(null, StageRules::automaticSkip($handover, $t('shipping_shipped'), null, $later), $state);
+            static::assertSame(null, StageRules::automaticSkip($handover, $t('done'), null, $later), $state);
+            // alte Aufrufe ohne technische Namen: der Status reicht
+            static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip(['state' => $state, 'stageId' => 'x', 'area' => 'production', 'setAt' => null, 'seenEventIds' => []], ['stageId' => 'y', 'area' => 'shipping'], null, null));
+        }
+        // vor dem Versand im Versand hin und her: erlaubt (Wartet ↔ Verpackung, Übergabe)
+        $packing = ['stageId' => 's-shipping_collect_waiting', 'technicalName' => 'shipping_collect_waiting'] + $shipped;
+        static::assertSame(null, StageRules::automaticSkip($packing, $t('shipping_packing'), null, $later));
+        static::assertSame(null, StageRules::automaticSkip(['technicalName' => 'shipping_handover', 'stageId' => 'h'] + $shipped, $t('shipping_packing'), null, $later));
+        // Reihenfolge: Storno und Doppel zuerst
+        static::assertSame(StageRules::SKIP_SAME, StageRules::automaticSkip($shipped, $t('shipping_shipped'), null, $later));
+        static::assertSame(StageRules::SKIP_CANCELLED, StageRules::automaticSkip(['state' => PositionState::CANCELLED] + $shipped, $t('shipping_handover'), null, $later));
+
+        // Ablauf 10011/10350: Vectura „Versendet“, 10 s später opus.job.finished
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'packing_started');
+        $sim->event('ld_vectura.shipment.shipped', null);
+        $sim->event('opus.job.finished', null);
+        $sim->event('opus.step.finished', 'shipping_ready');
+        $sim->event('opus.shipment.pickup_ready', null);
+        static::assertSame(['shipping_shipped', 'shipping_shipped'], $sim->now(), 'bleibt Versendet');
+        $sim->state = PositionState::SHIPPED;
+        $sim->event('ordo.position.state_changed', PositionState::READY_TO_SHIP);
+        $sim->event('ordo.order.completed', null);
+        static::assertSame(['shipping_packing', 'shipping_shipped', 'done'], $sim->log);
+    }
+
     /**
      * Opus (Auskunft Opus Kern): step.finished und step.ready mit gleicher Zeit, dann step.started +1 ms – alle drei greifen.
      * Ordo speichert als Zeit des Stands die Ereigniszeit (StageService::apply), nicht die Verarbeitungszeit.
@@ -859,6 +908,8 @@ final class StageSimulation
 {
     public ?string $stage = null;
     public ?string $customer = null;
+    /** technischer Positionsstatus (Regel 7) */
+    public string $state = PositionState::IN_PRODUCTION;
     /** @var list<string> */
     public array $log = [];
 
@@ -875,8 +926,8 @@ final class StageSimulation
             return;
         }
         $position = ['stageId' => $this->stage, 'area' => $this->stage !== null ? StageCatalog::STAGES[$this->stage][0] : null, 'setAt' => null,
-            'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
-        if (StageRules::automaticSkip($position, ['stageId' => $target, 'area' => StageCatalog::STAGES[$target][0]], null, null) !== null) {
+            'state' => $this->state, 'seenEventIds' => [], 'technicalName' => $this->stage];
+        if (StageRules::automaticSkip($position, ['stageId' => $target, 'area' => StageCatalog::STAGES[$target][0], 'technicalName' => $target], null, null) !== null) {
             return;
         }
         $this->stage = $target;
