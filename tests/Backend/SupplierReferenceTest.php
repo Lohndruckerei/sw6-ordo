@@ -72,6 +72,21 @@ class SupplierReferenceTest extends TestCase
         static::assertSame(['l2' => 'P-2'], $m['references']);
         static::assertSame([], SupplierReplyRules::matchItems([], $payloadItems, ['l1', 'l2'])['references'], 'ohne items keine Nummern je Position');
         static::assertTrue(!\array_key_exists('references', SupplierReplyRules::affected($reply['items'], $payloadItems, [])));
+
+        // LieferLotse 0.21.0: orderLineItemId (aus positionReference aufgelöst) zählt vor `position` des Lieferanten
+        $l1 = str_repeat('1', 32); $l2 = str_repeat('2', 32);
+        $payload = [['orderLineItemId' => $l1, 'quantity' => 10], ['orderLineItemId' => $l2, 'quantity' => 5]];
+        $r = SupplierReplyRules::normalize(['messageId' => 'm2', 'type' => SupplierReplyRules::TYPE_SHIPMENT, 'supplierId' => str_repeat('a', 32), 'orderId' => str_repeat('b', 32),
+            'items' => [['position' => 1, 'positionReference' => '10006 - 2', 'orderLineItemId' => strtoupper($l2), 'supplierReference' => 'com-409914-2', 'quantity' => 5],
+                ['position' => 2, 'positionReference' => '10006-9', 'orderLineItemId' => null, 'supplierReference' => 'X']]]);
+        static::assertSame(['10006 - 2', $l2], [$r['items'][0]['positionReference'], $r['items'][0]['orderLineItemId']]);
+        static::assertSame(null, $r['items'][1]['orderLineItemId']);
+        $m = SupplierReplyRules::matchItems($r['items'], $payload, [$l1, $l2]);
+        static::assertSame([$l2, $l2], [$m['lineItemIds'][0], array_key_first($m['references'])], 'erstes item über orderLineItemId → Pos. 2, nicht position 1');
+        static::assertSame('com-409914-2', $m['references'][$l2]);
+        static::assertSame(5, $m['quantities'][$l2]);
+        $m2 = SupplierReplyRules::matchItems([['position' => 1, 'orderLineItemId' => str_repeat('9', 32), 'productNumber' => null, 'quantity' => null, 'trackingCodes' => [], 'supplierReference' => 'Y']], $payload, [$l1, $l2]);
+        static::assertSame([$l1], $m2['lineItemIds'], 'unbekannte orderLineItemId: Rückfall auf position');
     }
 
     public function testSnippetsAndAcl(): void

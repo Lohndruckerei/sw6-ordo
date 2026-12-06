@@ -120,6 +120,9 @@ final class SupplierReplyRules
                     'trackingCodes' => $codes($item['trackingCodes'] ?? null),
                     // ab LieferLotse 0.21.0: Auftragsnummer des Lieferanten je Position (F28 a), sonst null
                     'supplierReference' => $s($item['supplierReference'] ?? null, 128),
+                    // ab LieferLotse 0.21.0: „Best.-Nr. - Pos.“ wie zurückgeschickt und die daraus aufgelöste Bestellposition
+                    'positionReference' => $s($item['positionReference'] ?? null, 128),
+                    'orderLineItemId' => $hex($item['orderLineItemId'] ?? null),
                 ];
             }
         }
@@ -223,7 +226,11 @@ final class SupplierReplyRules
         foreach ($items as $item) {
             $match = null;
             $position = $item['position'] ?? null;
-            if (\is_int($position) && isset($ordered[$position - 1])) {
+            $lineItemId = $item['orderLineItemId'] ?? null;
+            if (\is_string($lineItemId) && \in_array(strtolower($lineItemId), array_column($ordered, 'id'), true)) {
+                // ab LieferLotse 0.21.0: aus `positionReference` aufgelöst, eindeutig vor `position`
+                $match = $ordered[array_search(strtolower($lineItemId), array_column($ordered, 'id'), true)];
+            } elseif (\is_int($position) && isset($ordered[$position - 1])) {
                 $match = $ordered[$position - 1];
             } elseif (($item['productNumber'] ?? null) !== null) {
                 $number = strtolower((string) $item['productNumber']);

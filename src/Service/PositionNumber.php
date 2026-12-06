@@ -61,7 +61,7 @@ class PositionNumber
     }
 
     /**
-     * Suchbegriff zerlegen: „269453 - 1“, „269453-1“, „269453 -1“ → ['269453', 1]. Die ganze Eingabe kommt immer zuerst als
+     * Suchbegriff zerlegen: „269453 - 1“, „269453-1“, „269453 -1“, „269453 – 1“ (Gedankenstrich wie LieferLotse) → ['269453', 1]. Die ganze Eingabe kommt immer zuerst als
      * Bestellnummer ohne Pos. (Bestellnummern mit Bindestrich).
      *
      * @return list<array{0: string, 1: ?int}>
@@ -73,7 +73,7 @@ class PositionNumber
             return [];
         }
         $candidates = [[$term, null]];
-        if (preg_match('/^(.*\S)\s*-\s*(\d{1,4})$/u', $term, $m) === 1 && trim($m[1]) !== '') {
+        if (preg_match('/^(.*\S)\s*[-–]\s*(\d{1,4})$/u', $term, $m) === 1 && trim($m[1]) !== '') {
             $candidates[] = [trim($m[1]), (int) $m[2]];
         }
 

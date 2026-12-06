@@ -37,7 +37,7 @@ class PositionNumberTest extends TestCase
 
     public function testParse(): void
     {
-        foreach (['269453 - 1', '269453-1', '269453 -1', '269453- 1', ' 269453 - 1 '] as $term) {
+        foreach (['269453 - 1', '269453-1', '269453 -1', '269453- 1', ' 269453 - 1 ', '269453 – 1', '269453–1'] as $term) {
             static::assertSame([[trim($term), null], ['269453', 1]], PositionNumber::parse($term), $term);
         }
         static::assertSame([['269453', null]], PositionNumber::parse('269453'));
