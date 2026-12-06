@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-06 · **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-06 · **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -42,6 +42,7 @@ Stand: 2026-12-06 · **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status
 | `POST /order/{ordoOrderId}/payment/mark-paid` | `ld_ordo.payment_release` | `{reason}` (Pflicht) | wie `GET …/payment`; setzt die letzte Shopware-Zahlung über die Zustandsmaschine auf `paid` (Aktion `paid`, bei `in_progress`/`reminded`/`unconfirmed` usw. wie Shopware erlaubt); 400 ohne Grund, ohne Zahlung, wenn schon `paid` oder der Übergang nicht erlaubt ist; Protokoll `payment_marked_paid` | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/remind` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; sendet die nächste Zahlungserinnerung (Stufe 1, sonst 2 = letzte; zählt als diese Stufe; nach Stufe 2 noch einmal die letzte ohne neue Stufe und ohne zweite Aufgabe) über `ordo.payment.reminder_due`; 400, wenn die Zahlung geklärt, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_reminder_sent` (5.4) | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/resend-info` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; „Zahlungsinformation erneut senden“ über `ordo.payment.info_requested`; 400, wenn die Zahlung schon `paid`/`authorized`, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_info_sent` (5.4) | Arbeitsplatz |
+| `POST /order/{ordoOrderId}/payment/request` | `ld_ordo.payment_release` | `{reason?}` | wie `GET …/payment`; 400 `LD_ORDO__INVALID`, wenn der Belegtyp fehlt (Pecunia nicht installiert), die Zahlung schon eingegangen ist oder die Bestellung keine Zahlung hat | Akte (ab 1.8, F26): „Zahlungsaufforderung erzeugen“, siehe 5.5 |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
 | `POST /position/{positionId}/reset-partially-shipped` | `ld_ordo.editor` | `{reason}` (Pflicht) | `{stateId, stageId}`; 400 `LD_ORDO__INVALID`, wenn die Position weder `shipped` ist noch auf `shipping_shipped` steht, der Stand `shipping_partially_shipped` fehlt bzw. inaktiv ist oder der Grund fehlt | Akte (ab 1.7, F25 a): „Auf Teilweise versendet zurücksetzen“, siehe 5.2 |
 
@@ -130,7 +131,8 @@ Stand: 2026-12-06 · **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status
   `{at, userId, userName, reason, releasedAt}` oder `null`), `paymentMarkedPaid` (`{at, userId, userName, reason,
   transactionId}` oder `null`). Ob die Zahlung geklärt ist, steht **nicht** in der Akte: nur `GET …/payment` bzw. der
   Lesedienst rechnen es aus (5.3). Ab 1.2 `paymentReminderLevel` (int, 0 = keine, 1, 2 = letzte Erinnerung gesendet) und
-  `paymentReminderAt` (Zeitpunkt der letzten Erinnerung oder `null`), 5.4.
+  `paymentReminderAt` (Zeitpunkt der letzten Erinnerung oder `null`), 5.4. Ab 1.8 `paymentRequest` (JSON oder `null`,
+  letzte Zahlungsaufforderung `{documentId, documentNumber, amount, currencyIsoCode, createdAt, source, count}`), 5.5.
 - Zähler je Status: Aggregation `terms` auf `stateMachineState.technicalName` (wie heute in `lo-workspace`).
 
 ## 4. Kern-Komponenten und Konstanten (nutzen, nicht ändern)
@@ -608,3 +610,39 @@ erneut „Letzte Zahlungserinnerung (Stufe 2) erneut gesendet – …“, bei Ha
 
 **Offen für den Arbeitsplatz:** Knöpfe „Erinnerung senden“ und „Zahlungsinformation erneut senden“ (Akte), Anzeige der
 Erinnerungsstufe und der nächsten Fälligkeit.
+
+### 5.5 Zahlungsaufforderung bei Vorkasse (ab 1.8, F26, KONZEPT E31, mit Pecunia abgestimmt)
+
+Bei Vorkasse bekommt der Kunde nach der Bestellung eine **Zahlungsaufforderung** (ohne Rechnungsnummer, mit Bankdaten,
+„Zahlbar bis“ = Bestelldatum + 7 Tage und GiroCode). Den Beleg baut **Pecunia** als Shopware-Belegtyp
+`ld_pecunia_payment_request`; Ordo **erzeugt** ihn nur – über Shopwares `DocumentGenerator` mit dem technischen Namen als
+String, im Kontext der Bestellung (Sprache der Bestellung, dann Systemsprache). Ordo nutzt keine Pecunia-Klassen. Pecunia
+verschickt keine Mail; sein Flow-Ereignis `pecunia.payment_request.created` ist nur für Dritte.
+
+**Wann (Automatik):**
+- Direkt nach Bestelleingang (`checkout.order.placed`, nach dem Anlegen der Akte), wenn die Zahlung am Tor auf den
+  Zahlungseingang wartet: Zahlung vorhanden, Zahlart **nicht** aus E29 (`deferred` false), Status weder bezahlt
+  (`paid`/`authorized`) noch gescheitert/storniert/erstattet, nicht „als bezahlt markiert“. Eine Freigabe von Hand ändert
+  daran nichts (die Zahlung ist trotzdem offen).
+- **Neu**, wenn sich der Bestellbetrag ändert (`order.written` der Live-Version, z. B. Bestellung im Admin bearbeitet) und
+  schon eine Aufforderung erzeugt wurde: verglichen wird `amountTotal` (auf Cent) und Währung mit `paymentRequest`. Ist die
+  Zahlung inzwischen eingegangen, entsteht keine neue.
+- Fehlt der Belegtyp (Pecunia nicht installiert) oder Shopwares `DocumentGenerator`, lässt Ordo still aus – Log (info),
+  kein Protokoll, kein Fehler für den Kunden. Fehler beim Erzeugen: Log (error), die Bestellung läuft weiter.
+
+**Von Hand** (`POST …/payment/request`, Recht `ld_ordo.payment_release`, Grund optional): erzeugt immer einen neuen Beleg,
+auch bei gleichem Betrag und auch bei Zahlarten aus E29; nicht, wenn die Zahlung schon eingegangen ist.
+
+**Akte und Protokoll:** Der Beleg hängt in Shopware an der Bestellung (Belege der Bestellung). Ordo merkt sich den letzten
+in `ld_ordo_order.paymentRequest` und schreibt `payment_request_created` (Automatik bzw. Benutzer; `message` z. B.
+„Zahlungsaufforderung erzeugt (Automatik): 123,45 EUR“, „Zahlungsaufforderung neu erzeugt – Betrag geändert (100,00 →
+123,45 EUR)“, „… (von Hand): <Grund>“; `payload` {`documentId`, `documentNumber`, `amount`, `currencyIsoCode`,
+`previousAmount`, `reason`, `manual`}).
+
+**Mails:** Shopware hängt bei „Dokumente anhängen“ je Belegtyp nur den jüngsten Beleg an. Ordo trägt den Belegtyp in die
+Aktion „E-Mail senden“ der mitgelieferten Flows „Ordo: Zahlungserinnerung an den Kunden“ und „Ordo: Zahlungsinformation an
+den Kunden“ ein (`documentTypeIds`) – per Migration 1795001900, und falls Pecunia erst später kommt, beim ersten Erzeugen –
+**nur bei unverändertem Flow** (genau die mitgelieferte Aktion, `documentTypeIds` leer, Empfänger Standard). Geänderte
+Flows bleiben; dort trägt der Betrieb den Beleg im Flow Builder selbst ein.
+
+**Offen für den Arbeitsplatz:** Knopf „Zahlungsaufforderung erzeugen“ und Anzeige/Download des letzten Belegs in der Akte.
