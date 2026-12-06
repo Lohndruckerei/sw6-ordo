@@ -86,7 +86,8 @@ class StageSubscriber implements EventSubscriberInterface
     {
         try {
             $read = StageEvents::read($eventName, $event);
-            if ($read === null) {
+            if ($read === null || $read['eventName'] === StageEvents::VECTURA_SHIPPED) {
+                // `shipped`: Stand je Position (Teil- oder ganze Menge) setzt InternalShipmentService (KONZEPT E34)
                 return;
             }
             $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();

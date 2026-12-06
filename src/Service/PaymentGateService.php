@@ -45,8 +45,8 @@ class PaymentGateService
     }
 
     /**
-     * Antwort von `GET /order/{ordoOrderId}/payment`. Mit `$context` kommt der Name der Zahlart in dessen Sprachkette
-     * (Admin-Request), sonst in der Sprache der Bestellung.
+     * Antwort von `GET /order/{ordoOrderId}/payment`. Name der Zahlart in der Sprache der Bestellung, Rückfall auf die
+     * Sprachkette von `$context` (Admin-Request), dann Systemsprache.
      *
      * @return array<string, mixed>
      */

@@ -21,8 +21,8 @@ final class StageRules
     /** Stand „Versendet“: bleibt nach dem Versand für die Automatik erlaubt (Regel 7). */
     public const SHIPPED_STAGE = 'shipping_shipped';
 
-    /** End-Stände des Versands: danach kein Rücksprung durch die Automatik (Regel 7). */
-    public const SHIPPING_END_STAGES = [self::SHIPPED_STAGE, 'shipping_pickup_ready'];
+    /** End-Stände des Versands: danach kein Rücksprung durch die Automatik (Regel 7; „Teilweise versendet“ ab 1.5). */
+    public const SHIPPING_END_STAGES = [self::SHIPPED_STAGE, 'shipping_pickup_ready', 'shipping_partially_shipped'];
 
     /** Technische Positionsstatus nach dem Versand (Regel 7). */
     public const SHIPPED_STATES = [PositionState::SHIPPED, PositionState::DELIVERED];

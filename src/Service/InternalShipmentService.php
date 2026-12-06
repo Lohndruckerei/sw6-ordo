@@ -20,6 +20,11 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Je Position: erst Protokoll `shipment_reported` (Automatik, auch bei Teilmenge oder ohne Umschalten), dann der
  * Statuswechsel über OrderFileService::transition (mit Grund, eigenes Protokoll, Stand und „Abgeschlossen“ folgen dort).
  * Wirft nie: ein Fehler hier bricht Vectura nicht ab (nur Log).
+ *
+ * Teilversand (KONZEPT E34, Vertrag 1.5): Protokoll und Mengen gelten für jede gemeldete Position mit Akte (umgeschaltet
+ * werden nur interne). Den Stand zu `ld_vectura.shipment.shipped` setzt dieser Dienst je Position über StageService::apply –
+ * unter der Menge mit Schlüssel `partial` („Teilweise versendet“), sonst ohne („Versendet“); StageSubscriber lässt das
+ * Ereignis dafür aus.
  */
 class InternalShipmentService
 {
@@ -27,17 +32,20 @@ class InternalShipmentService
         private readonly Connection $connection,
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
+        /** Stand je Position (E34); ohne (Tests) nur Protokoll und Status */
+        private readonly ?StageService $stages = null,
     ) {
     }
 
     /**
-     * @param array<string, mixed> $payload Vectura-Nutzlast (`getPayload()`)
+     * @param array<string, mixed> $payload   Vectura-Nutzlast (`getPayload()`)
+     * @param array<string, mixed> $stageMeta `meta` aus StageEvents::read (eventId, occurredAt, reason, actor, trackingCodes)
      *
-     * @return array{switched: int, logged: int}
+     * @return array{switched: int, logged: int, staged: int}
      */
-    public function onShipped(string $key, array $payload): array
+    public function onShipped(string $key, array $payload, array $stageMeta = []): array
     {
-        $result = ['switched' => 0, 'logged' => 0];
+        $result = ['switched' => 0, 'logged' => 0, 'staged' => 0];
         if ($key !== 'ld_vectura.shipment.shipped' || SupplierReplyRules::isOwnHandover($payload['externalId'] ?? null)) {
             return $result;
         }
@@ -53,16 +61,14 @@ class InternalShipmentService
             }
             try {
                 foreach ($this->positions($lineItemId) as $position) {
-                    if (!InternalShipmentRules::isInternal($position['target'], $position['hasSupplierOrder'])) {
-                        continue;
-                    }
+                    $internal = InternalShipmentRules::isInternal($position['target'], $position['hasSupplierOrder']);
                     $reported = $this->reported($position['id']);
                     if ($eventId !== null && isset($reported['events'][$eventId])) {
                         continue; // dieselbe Meldung noch einmal (Wiederholung)
                     }
                     $quantity = InternalShipmentRules::quantity($item['quantity'] ?? null, $position['quantity'], $reported['total']);
                     $total = $reported['total'] + $quantity;
-                    $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity']);
+                    $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity'], $internal);
 
                     $this->orderFileService->log($position['ordoOrderId'], InternalShipmentRules::TYPE,
                         InternalShipmentRules::message($decision, $quantity, $total, $position['quantity'], $position['state'], $source), [
@@ -72,8 +78,11 @@ class InternalShipmentService
                             'externalId' => $payload['externalId'] ?? null,
                             'trackingCodes' => \is_array($payload['trackingCodes'] ?? null) ? array_values($payload['trackingCodes']) : [],
                             'quantity' => $quantity,
-                            'total' => $total,
+                            'total' => InternalShipmentRules::capped($total, $position['quantity']),
+                            'reported' => $total,
+                            'excess' => InternalShipmentRules::excess($total, $position['quantity']),
                             'positionQuantity' => $position['quantity'],
+                            'internal' => $internal,
                             'decision' => $decision,
                             'state' => $position['state'],
                         ], $context, $position['id']);
@@ -83,6 +92,16 @@ class InternalShipmentService
                         $this->orderFileService->transition($position['id'], InternalShipmentRules::action($position['state']),
                             InternalShipmentRules::reason($source, $total, $position['quantity']), $context);
                         ++$result['switched'];
+                    }
+
+                    // Stand je Position: Teilmenge „Teilweise versendet“, sonst „Versendet“ (Regel 7 gilt wie immer)
+                    if ($this->stages !== null) {
+                        $stageKey = InternalShipmentRules::stageKey($total, $position['quantity']);
+                        $meta = $stageMeta;
+                        if ($stageKey !== null) {
+                            $meta['reason'] = InternalShipmentRules::partialReason($source, $total, $position['quantity']);
+                        }
+                        $result['staged'] += $this->stages->apply($key, $stageKey, ['positionIds' => [$position['id']]], $meta, $context);
                     }
                 }
             } catch (\Throwable $e) {

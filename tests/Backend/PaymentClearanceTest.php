@@ -102,9 +102,10 @@ class PaymentClearanceTest extends TestCase
         static::assertSame([$german, $system], PaymentClearance::languageChain(null, $german), 'ohne Kette: Bestellung, dann System');
         static::assertSame([$system], PaymentClearance::languageChain(null, null));
         static::assertSame([$system], PaymentClearance::languageChain(null, $system));
-        static::assertSame([$german, $system], PaymentClearance::languageChain([strtoupper($german)], $system), 'Admin-Kette gewinnt, System ans Ende');
-        static::assertSame([$system, $german], PaymentClearance::languageChain([$system, $german], null));
-        static::assertSame([$system], PaymentClearance::languageChain(['kaputt', null], $german), 'ungültige IDs fallen weg');
+        static::assertSame([$system, $german], PaymentClearance::languageChain([strtoupper($german)], $system), 'Bestellsprache zuerst, dann Aufrufer');
+        static::assertSame([$german, $system], PaymentClearance::languageChain([$system], $german), 'deutsche Bestellung im englischen Admin: Deutsch');
+        static::assertSame([$system, $german], PaymentClearance::languageChain([$system, $german], null), 'ohne Bestellsprache: Kette des Aufrufers');
+        static::assertSame([$german, $system], PaymentClearance::languageChain(['kaputt', null], $german), 'ungültige IDs fallen weg');
 
         $names = [$system => 'Paid in advance', strtoupper($german) => 'Vorkasse'];
         static::assertSame('Vorkasse', PaymentClearance::pickName($names, [$german, $system]));
