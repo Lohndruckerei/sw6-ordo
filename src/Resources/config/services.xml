@@ -243,7 +243,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
-        <!-- Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6): täglich, nur mit Einstellung -->
+        <!-- Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6): stündlich, nur mit Einstellung -->
         <service id="Lohndruckerei\Ordo\Service\NumberRangeYearService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>

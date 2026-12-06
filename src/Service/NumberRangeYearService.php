@@ -11,7 +11,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 /**
  * Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, Vertrag admin-api.md 1.9, 5.6). Der geplante Task
- * `ld_ordo.order_number_year` ruft run() täglich: Ist die Einstellung an, hebt Ordo `start` jedes Nummernkreises „order“ mit
+ * `ld_ordo.order_number_year` ruft run() stündlich: Ist die Einstellung an, hebt Ordo `start` jedes Nummernkreises „order“ mit
  * Muster `{n}` auf JJ0001 des laufenden Jahres, wenn das höher ist (nie senken), und legt ab JJ9900 einmal je Jahr die
  * Aufgabe „Nummernkreis fast voll“ an. Den Startwert im Testshop setzt die Umgebung, nicht Ordo. Wirft nie.
  */

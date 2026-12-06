@@ -7,7 +7,7 @@ namespace Lohndruckerei\Ordo\Service;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 
 /**
- * Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6), täglich. Arbeitet nur, wenn
+ * Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6), stündlich (am 1.1. bekommt höchstens die erste Stunde noch alte Nummern). Arbeitet nur, wenn
  * „Bestellnummer mit Jahr“ in den Einstellungen an ist.
  */
 class OrderNumberYearTask extends ScheduledTask
@@ -19,6 +19,6 @@ class OrderNumberYearTask extends ScheduledTask
 
     public static function getDefaultInterval(): int
     {
-        return 86400;
+        return 3600;
     }
 }
