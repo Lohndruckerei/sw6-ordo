@@ -12,7 +12,7 @@ export default {
     template: `
 <sw-page class="lo-order-list" :class="loDesignClass">
     <template #search-bar>
-        <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.list.placeholderSearch')" :initial-search="term" @search="onSearch" />
+        <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearch" />
     </template>
     <template #smart-bar-header>
         <h2>{{ $tc('ld-ordo.list.title') }} <span v-if="total !== null" class="lo-muted">({{ total }})</span></h2>
@@ -141,7 +141,7 @@ export default {
         async getList() {
             this.isLoading = true;
             const criteria = this.baseCriteria(this.filter);
-            criteria.setTerm(this.term);
+            await this.applySearch(criteria);
             criteria.addAssociation('order.orderCustomer');
             criteria.getAssociation('positions').addAssociation('stateMachineState');
             criteria.addSorting(Criteria.sort('order.orderDateTime', 'DESC'));
@@ -153,6 +153,30 @@ export default {
                 this.isLoading = false;
             }
             this.loadCounts();
+        },
+
+        /**
+         * Suche (Vertrag 1.9, 5.6): erst GET /search („269453 - 1“, „269453-1“, „269453“, „com-409914“), Treffer als
+         * ID-Filter; findet sie nichts, die normale Volltextsuche der Akte.
+         */
+        async applySearch(criteria) {
+            const term = (this.term || '').trim();
+            if (term.length < 2) {
+                criteria.setTerm(this.term);
+                return;
+            }
+            try {
+                const httpClient = Shopware.Application.getContainer('init').httpClient;
+                const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+                const { data } = await httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
+                if (data?.ordoOrderIds?.length) {
+                    criteria.addFilter(Criteria.equalsAny('id', data.ordoOrderIds));
+                    return;
+                }
+            } catch {
+                // Suche nicht erreichbar: Volltext wie bisher
+            }
+            criteria.setTerm(this.term);
         },
 
         async loadCounts() {

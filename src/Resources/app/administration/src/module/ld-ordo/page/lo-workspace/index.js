@@ -1,4 +1,4 @@
-import { AREAS, COMPLETE, designState, stateLabel } from '../../constants';
+import { AREAS, COMPLETE, designState, positionNumber, stateLabel } from '../../constants';
 import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
@@ -26,10 +26,34 @@ export default {
     @select="selectArea"
     @close-file="closeOrder"
 >
-        <lo-order-file v-if="ordoOrderId" :ordo-order-id="ordoOrderId" @loaded="openOrder = $event?.order || null" />
+        <lo-order-file
+            v-if="ordoOrderId"
+            :ordo-order-id="ordoOrderId"
+            :focus-position-id="focusPositionId"
+            @loaded="openOrder = $event?.order || null"
+        />
 
         <template v-else-if="activeArea">
-            <div class="lo-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
+            <form class="lo-workspace__search" role="search" @submit.prevent="search">
+                <mt-text-field
+                    v-model="term"
+                    :label="$tc('ld-ordo.search.label')"
+                    :help-text="$tc('ld-ordo.search.help')"
+                    :placeholder="$tc('ld-ordo.search.placeholder')"
+                />
+                <mt-button variant="secondary" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
+                    <mt-icon name="regular-search" size="16px" />
+                    {{ $tc('ld-ordo.search.button') }}
+                </mt-button>
+            </form>
+            <mt-banner v-if="searchIds" variant="info" class="lo-workspace__search-result">
+                {{ $tc('ld-ordo.search.result', searchIds.length, { count: searchIds.length, term: searchTerm }) }}
+                <a href="#" @click.prevent="clearSearch">{{ $tc('ld-ordo.search.clear') }}</a>
+            </mt-banner>
+
+            <lo-task-list v-if="!searchIds" :key="'tasks-' + activeArea + '-' + taskKey" :area="activeArea" @open="openTask" />
+
+            <div v-if="!searchIds" class="lo-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
@@ -57,12 +81,15 @@ export default {
                 <tbody>
                     <tr v-for="position in positions" :key="position.id">
                         <td>
-                            <a href="#" class="lo-workspace__order" @click.prevent="openFile(position)">{{ order(position)?.orderNumber }}</a>
+                            <a href="#" class="lo-workspace__order" @click.prevent="openFile(position)">{{ number(position) }}</a>
                             <div class="lo-muted">{{ customerName(position) }} · {{ formatDate(order(position)?.orderDateTime) }}</div>
                         </td>
                         <td>
                             <strong>{{ position.orderLineItem?.label }}</strong>
                             <div v-if="position.orderLineItem?.payload?.productNumber" class="lo-muted">{{ position.orderLineItem.payload.productNumber }}</div>
+                            <div v-if="position.supplierReference" class="lo-muted" :title="$tc('ld-ordo.supplierReference.label')">
+                                {{ $tc('ld-ordo.supplierReference.short', 0, { reference: position.supplierReference }) }}
+                            </div>
                         </td>
                         <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
                         <td>
@@ -139,6 +166,11 @@ export default {
             isLoading: false,
             pending: null,
             openOrder: null,
+            term: '',
+            searchTerm: '',
+            searchIds: null,
+            isSearching: false,
+            taskKey: 0,
         };
     },
 
@@ -173,6 +205,10 @@ export default {
                     .map((state) => ({ name: state, label: this.stateNames[state] || state, count: this.counts[state] || 0 })),
             ];
         },
+        /** Position, zu der die Suche springt (Query `position` der Akte-Route). */
+        focusPositionId() {
+            return this.$route?.query?.position || null;
+        },
         canWork() {
             return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
         },
@@ -183,6 +219,7 @@ export default {
 
     watch: {
         activeArea() {
+            this.searchIds = null;
             this.stateFilter = 'all';
             this.page = 1;
             this.load();
@@ -214,7 +251,11 @@ export default {
             }
             this.isLoading = true;
             const states = this.stateFilter === 'all' ? this.areaStates : [this.stateFilter];
-            const criteria = this.criteria(states);
+            // Suchtreffer (Vertrag 1.9, 5.6): genau diese Positionen, über alle Bereiche und Status
+            const criteria = this.searchIds ? new Criteria(this.page, this.limit) : this.criteria(states);
+            if (this.searchIds) {
+                criteria.addFilter(Criteria.equalsAny('id', this.searchIds));
+            }
             criteria.addAssociation('stateMachineState').addAssociation('orderLineItem');
             criteria.addAssociation('ordoOrder.order.orderCustomer');
             criteria.addSorting(Criteria.sort('ordoOrder.order.orderDateTime', 'ASC'));
@@ -227,7 +268,67 @@ export default {
             } finally {
                 this.isLoading = false;
             }
-            this.loadCounts();
+            if (!this.searchIds) {
+                this.loadCounts();
+            }
+        },
+
+        /**
+         * Suche über GET /search (Vertrag 1.9, 5.6): „269453 - 1“, „269453-1“, „269453“ oder „com-409914“.
+         * Ein Auftrag → direkt in die Akte (bei genau einer Position dorthin); mehrere → Treffer in der Warteschlange.
+         */
+        async search() {
+            const term = this.term.trim();
+            if (term.length < 2) {
+                return;
+            }
+            this.isSearching = true;
+            try {
+                const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+                const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
+                const orders = data?.ordoOrderIds || [];
+                const positions = data?.positionIds || [];
+                if (!orders.length && !positions.length) {
+                    this.createNotificationInfo({ message: this.$tc('ld-ordo.search.none', 0, { term }) });
+                    return;
+                }
+                if (orders.length === 1) {
+                    this.openTask({ ordoOrderId: orders[0], positionId: positions.length === 1 ? positions[0] : null });
+                    return;
+                }
+                this.searchTerm = term;
+                this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
+                this.page = 1;
+                this.load();
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.search.error') });
+            } finally {
+                this.isSearching = false;
+            }
+        },
+
+        clearSearch() {
+            this.searchIds = null;
+            this.searchTerm = '';
+            this.term = '';
+            this.page = 1;
+            this.load();
+        },
+
+        /** Akte eines Auftrags öffnen, optional mit Sprung zur Position (Aufgabe, Suche). */
+        openTask({ ordoOrderId, positionId }) {
+            if (!ordoOrderId) {
+                return;
+            }
+            this.$router.push({
+                name: 'ld.ordo.workspaceOrder',
+                params: { area: this.activeArea, id: ordoOrderId },
+                query: positionId ? { position: positionId } : {},
+            });
+        },
+
+        number(position) {
+            return positionNumber(position);
         },
 
         async loadCounts() {
@@ -266,7 +367,10 @@ export default {
         },
 
         closeOrder() {
-            this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } }).then(() => this.load());
+            this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } }).then(() => {
+                this.taskKey += 1;
+                this.load();
+            });
         },
 
         completeAction(position) {

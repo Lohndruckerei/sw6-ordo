@@ -117,7 +117,7 @@ export default {
                 {{ $tc('ld-ordo.payment.blocking') }}
                 <ul>
                     <li v-for="position in gate.blockingPositions" :key="position.positionId">
-                        „{{ position.label }}“ – {{ stateNames[position.state] || position.state }}
+                        <template v-if="positionNumbers[position.lineItemId]">{{ positionNumbers[position.lineItemId] }} · </template>„{{ position.label }}“ – {{ stateNames[position.state] || position.state }}
                     </li>
                 </ul>
             </mt-banner>
@@ -183,6 +183,8 @@ export default {
         /** ld_ordo_order.paymentRequest (Vertrag 1.8, 5.5): letzte Zahlungsaufforderung oder null. */
         paymentRequest: { type: Object, default: null },
         stateNames: { type: Object, default: () => ({}) },
+        /** „Best.-Nr. - Pos.“ je orderLineItemId (Vertrag 1.9, 5.6), aus der Akte. */
+        positionNumbers: { type: Object, default: () => ({}) },
     },
 
     data() {
@@ -306,7 +308,9 @@ export default {
             return actions;
         },
         blockingText() {
-            return (this.gate?.blockingPositions || []).map((position) => `„${position.label}“`).join(', ');
+            return (this.gate?.blockingPositions || [])
+                .map((position) => [this.positionNumbers[position.lineItemId], `„${position.label}“`].filter(Boolean).join(' '))
+                .join(', ');
         },
         pendingAction() {
             return ACTIONS[this.pending] || {};

@@ -1,4 +1,4 @@
-import { MOVE_PREFIX, stateLabel } from '../../constants';
+import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -29,6 +29,7 @@ export default {
             :ordo-order-id="ordoOrderId"
             :order-date="order?.orderDateTime || null"
             :payment-request="file.paymentRequest || null"
+            :position-numbers="lineItemNumbers"
             :state-names="states"
             @changed="load"
         />
@@ -45,8 +46,14 @@ export default {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="position in positions" :key="position.id">
+                    <tr
+                        v-for="position in positions"
+                        :key="position.id"
+                        :ref="'position-' + position.id"
+                        :class="{ 'is--focus': position.id === focusPositionId }"
+                    >
                         <td>
+                            <div class="lo-posnr">{{ number(position) }}</div>
                             <strong>{{ position.orderLineItem?.label }}</strong>
                             <div v-if="position.orderLineItem?.payload?.productNumber" class="lo-muted">{{ position.orderLineItem.payload.productNumber }}</div>
                         </td>
@@ -98,6 +105,26 @@ export default {
                                     {{ $tc('ld-ordo.assignment.locked') }}
                                 </div>
                             </template>
+                            <div v-if="position.supplierReference || (canAssign && position.target !== 'internal')" class="lo-order-detail__reference">
+                                <span class="lo-muted">{{ $tc('ld-ordo.supplierReference.label') }}:</span>
+                                <strong v-if="position.supplierReference">{{ position.supplierReference }}</strong>
+                                <span v-else class="lo-muted">–</span>
+                                <lo-chip
+                                    v-if="position.supplierReference && position.supplierReferenceSource"
+                                    :color="position.supplierReferenceSource === 'manual' ? 'c3' : 'c1'"
+                                    :label="$tc('ld-ordo.supplierReference.source.' + (position.supplierReferenceSource === 'manual' ? 'manual' : 'automatic'))"
+                                    :title="$tc('ld-ordo.supplierReference.sourceHelp.' + (position.supplierReferenceSource === 'manual' ? 'manual' : 'automatic'))"
+                                />
+                                <mt-button
+                                    v-if="canAssign"
+                                    size="x-small"
+                                    variant="secondary"
+                                    :title="$tc('ld-ordo.supplierReference.editHelp')"
+                                    @click="editingReference = position"
+                                >
+                                    {{ $tc(position.supplierReference ? 'ld-ordo.supplierReference.edit' : 'ld-ordo.supplierReference.add') }}
+                                </mt-button>
+                            </div>
                         </td>
                         <td class="lo-order-detail__action">
                             <sw-context-button
@@ -130,7 +157,12 @@ export default {
 
         <lo-supplier-orders :key="reloadKey" :ordo-order-id="ordoOrderId" :state-names="states" @changed="load" />
 
-        <lo-archive-files v-if="acl.can('ld_ordo.archive')" :key="'archive-' + reloadKey" :ordo-order-id="ordoOrderId" />
+        <lo-archive-files
+            v-if="acl.can('ld_ordo.archive')"
+            :key="'archive-' + reloadKey"
+            :ordo-order-id="ordoOrderId"
+            :position-numbers="lineItemNumbers"
+        />
 
         <mt-card :title="$tc('ld-ordo.detail.protocol')" position-identifier="lo-order-protocol">
             <div v-if="canNote" class="lo-order-detail__note">
@@ -161,6 +193,12 @@ export default {
             @close="assigning = null; assigningCancel = false"
             @done="onAssigned"
         />
+        <lo-supplier-reference-modal
+            v-if="editingReference"
+            :position="editingReference"
+            @close="editingReference = null"
+            @done="onReferenceDone"
+        />
         <lo-shipping-reset-modal
             v-if="resetting"
             :position="resetting"
@@ -186,10 +224,12 @@ export default {
 
     props: {
         ordoOrderId: { type: String, required: true },
+        /** Position, zu der die Suche gesprungen ist (Vertrag 1.9, 5.6): wird hervorgehoben und angescrollt. */
+        focusPositionId: { type: String, default: null },
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null };
     },
 
     computed: {
@@ -211,6 +251,10 @@ export default {
         },
         canAssign() {
             return this.acl.can('ld_ordo.editor');
+        },
+        /** „Best.-Nr. - Pos.“ je Bestellposition, für das Archiv (Dateien kennen nur die orderLineItemId). */
+        lineItemNumbers() {
+            return Object.fromEntries((this.file?.positions || []).map((position) => [position.orderLineItemId, this.number(position)]));
         },
         canReset() {
             return this.acl.can('ld_ordo.editor');
@@ -254,6 +298,7 @@ export default {
                 this.$emit('loaded', this.file);
                 this.reloadKey += 1;
                 await Promise.all([this.loadTransitions(), this.loadAssignments()]);
+                this.$nextTick(() => this.scrollToFocus());
             } finally {
                 this.isLoading = false;
             }
@@ -326,6 +371,21 @@ export default {
         canResetShipping(position) {
             return this.canReset && (position.stateMachineState?.technicalName === 'shipped'
                 || position.stage?.technicalName === 'shipping_shipped');
+        },
+
+        number(position) {
+            return positionNumber(position, this.order?.orderNumber);
+        },
+
+        async onReferenceDone() {
+            this.editingReference = null;
+            await this.load();
+        },
+
+        scrollToFocus() {
+            const row = this.focusPositionId ? this.$refs[`position-${this.focusPositionId}`] : null;
+            const element = Array.isArray(row) ? row[0] : row;
+            element?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
         },
 
         async onResetDone() {

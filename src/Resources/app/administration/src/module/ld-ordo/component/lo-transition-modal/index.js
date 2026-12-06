@@ -1,4 +1,4 @@
-import { MOVE_PREFIX } from '../../constants';
+import { MOVE_PREFIX, positionTitle } from '../../constants';
 
 const { Mixin } = Shopware;
 
@@ -61,7 +61,8 @@ export default {
             return !this.action;
         },
         label() {
-            return this.position.orderLineItem?.label || '';
+            // „269453 - 1 · Flyer A5“ (Vertrag 1.9, 5.6)
+            return positionTitle(this.position);
         },
         targetOptions() {
             return this.transitions

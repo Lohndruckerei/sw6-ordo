@@ -161,4 +161,17 @@
             </options>
         </input-field>
     </card>
+
+    <card>
+        <title>Order numbers with year – status</title>
+        <title lang="de-DE">Bestellnummern mit Jahr – Stand</title>
+
+        <component name="lo-order-number-year">
+            <name>orderNumberYearStatus</name>
+            <label>Current state of the order number ranges</label>
+            <label lang="de-DE">Aktueller Stand der Nummernkreise</label>
+            <helpText>Display only: start, last and next number of each order number range and the history of raises by „Order number with year“. Example: start 270001, last number 269953 → next order gets 270001.</helpText>
+            <helpText lang="de-DE">Nur Anzeige: Startwert, letzte und nächste Nummer je Nummernkreis „Bestellung“ und der Verlauf der Anhebungen durch „Bestellnummer mit Jahr“. Beispiel: Startwert 270001, letzte Nummer 269953 → die nächste Bestellung bekommt 270001.</helpText>
+        </component>
+    </card>
 </config>

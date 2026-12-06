@@ -1,3 +1,5 @@
+import { positionTitle } from '../../constants';
+
 const { Mixin } = Shopware;
 
 /**
@@ -14,7 +16,7 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <sw-modal :title="$tc(cancel ? 'ld-ordo.cancel.title' : 'ld-ordo.assignment.title')" variant="small" @modal-close="$emit('close')">
-    <p>{{ $tc(cancel ? 'ld-ordo.cancel.text' : 'ld-ordo.assignment.text', { position: position.orderLineItem?.label || '' }) }}</p>
+    <p>{{ $tc(cancel ? 'ld-ordo.cancel.text' : 'ld-ordo.assignment.text', { position: positionTitle(position) }) }}</p>
     <template v-if="cancel">
         <sw-skeleton v-if="!cancelInfo" />
         <template v-else>
@@ -223,6 +225,8 @@ export default {
     },
 
     methods: {
+        positionTitle,
+
         /**
          * Aktuelle Zuteilung als Option. Mit gespeichertem Lieferanten immer `supplier:<id>` – auch bei Ziel intern
          * (INTERN steht dann als Kandidat in der Liste bzw. wird in `options` vorn ergänzt; eine eigene Option

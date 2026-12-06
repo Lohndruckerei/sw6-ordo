@@ -47,3 +47,23 @@ export function stateLabel(vm, state) {
     }
     return (typeof state === 'object' && (state?.translated?.name || state?.name)) || technicalName || '';
 }
+
+/**
+ * „Best.-Nr. - Pos.“ einer Position (Vertrag 1.9, 5.6), z. B. „269453 - 1“. Kommt als Laufzeitfeld `positionNumber` vom Kern;
+ * fehlt es (ältere Antwort), wird es aus Bestellnummer und Position der obersten Bestellposition gebildet.
+ */
+export function positionNumber(position, orderNumber = null) {
+    if (position?.positionNumber) {
+        return position.positionNumber;
+    }
+    const number = orderNumber || position?.ordoOrder?.order?.orderNumber || '';
+    const index = position?.positionIndex ?? (position?.orderLineItem?.parentId ? null : position?.orderLineItem?.position);
+    return number && index >= 1 ? `${number} - ${index}` : number;
+}
+
+/** Nummer und Bezeichnung für Dialoge und Hinweise: „269453 - 1 · Flyer A5“. */
+export function positionTitle(position, orderNumber = null) {
+    const number = positionNumber(position, orderNumber);
+    const label = position?.orderLineItem?.label || position?.label || '';
+    return [number, label].filter(Boolean).join(' · ');
+}
