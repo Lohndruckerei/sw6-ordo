@@ -57,8 +57,8 @@ class PaymentClearance
      * `$override` rechnet mit einem anderen Status der Zahlung `transactionId` (für „vorher“ bei einem Zustandswechsel);
      * gilt nur, wenn das die letzte Zahlung ist.
      *
-     * `methodName` kommt in der ersten Sprache aus `$languageIdChain`, die einen Namen hat (Admin-API: Sprachkette des
-     * Requests); ohne Kette in der Sprache der Bestellung, dann der Systemsprache (Protokoll, Automatik; wie E32).
+     * `methodName` kommt in der Sprache der Bestellung (Kundensichtbares in der Bestellsprache, Runde 20, 23 a), sonst in
+     * der ersten Sprache aus `$languageIdChain` (Admin-API: Sprachkette des Aufrufers), dann der Systemsprache.
      *
      * @param array{transactionId: string, state: string}|null $override
      * @param list<string>|null                                 $languageIdChain
@@ -199,8 +199,8 @@ class PaymentClearance
     }
 
     /**
-     * Sprachkette für den Namen der Zahlart: die übergebene (Admin-Kontext), sonst [Sprache der Bestellung,
-     * Systemsprache]; ungültige IDs fallen weg, die Systemsprache steht immer am Ende.
+     * Sprachkette für den Namen der Zahlart: [Sprache der Bestellung, Kette des Aufrufers …, Systemsprache]; ungültige
+     * IDs und doppelte fallen weg, die Systemsprache steht immer am Ende.
      *
      * @param list<string>|null $requested
      *
@@ -209,7 +209,7 @@ class PaymentClearance
     public static function languageChain(?array $requested, ?string $orderLanguageId): array
     {
         $chain = [];
-        foreach ([...($requested ?? [$orderLanguageId]), Defaults::LANGUAGE_SYSTEM] as $id) {
+        foreach ([$orderLanguageId, ...($requested ?? []), Defaults::LANGUAGE_SYSTEM] as $id) {
             $id = \is_string($id) ? strtolower($id) : null;
             if ($id !== null && Uuid::isValid($id) && !\in_array($id, $chain, true)) {
                 $chain[] = $id;
