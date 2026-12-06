@@ -768,8 +768,8 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
 ```
 - `decided` → `executing` automatisch, sobald eine Ausführung angestoßen ist (siehe 5.7.6/5.7.7); `executing` → `resolved`
   automatisch, wenn alle Ausführungen fertig sind: Neuproduktion = Ersatz versendet (`ld_vectura.shipment.shipped` mit
-  `complaintId` bzw. Versandmeldung der Ersatzbestellung), Regulierung = `pecunia.complaint.settled` mit `refundState`
-  `done` bzw. danach `pecunia.refund.completed`. Ohne Plugin: von Hand `resolve`.
+  `complaintId` bzw. Versandmeldung der Ersatzbestellung), Regulierung = `settle()` bzw. `pecunia.complaint.settled` mit
+  `refundState` `done` bzw. danach `pecunia.refund.completed`. Ohne Plugin: von Hand `resolve`.
 - **Jeder Wechsel** schreibt eine Zeile in `ld_ordo_complaint_history` (`fromState`, `toState`, `at`, `userId`, `userName`,
   `actorType` `staff|customer|automatic`, `reason`, `source` = Route bzw. Ereignisname) und ins Akte-Protokoll
   (`complaint_state_changed`, Text „REKLA_270001 - 1: in Prüfung → entschieden (Neuproduktion) – <Grund>“), und Ordo
@@ -837,17 +837,27 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   `REKLA_`-Job, express), Lieferanten-Positionen bestellt Ordo selbst nach 5.7.6. Ohne Opus bei interner Position:
   Aufgabe `complaint_execute` (von Hand).
 - **Regulierung** (`price_reduction`, `credit_full`): Ordo ruft bei `decide` (bzw. Knopf „Regulierung anstoßen“, wenn der
-  Aufruf scheiterte) **Pecunia** lose auf. **Vorschlag an Pecunia** (Name legt Pecunia fest):
-  `Lohndruckerei\Pecunia\Service\ComplaintSettlementService::settle(array $request, Context): array` mit `$request` =
-  `{complaintId, complaintNumber, orderId, positions[{orderLineItemId, quantity, positionReference}], type
-  (price_reduction|credit_full), amount (brutto, Währung der Bestellung) | percent, reason}`; Rückgabe = Inhalt von
-  `pecunia.complaint.settled` (`documentId`, `documentNumber`, `amount`, `refund` `none|offset|mollie|transfer_pending`,
-  `refundState` `done|pending|failed`). Ordo speichert das Ergebnis als `settlement` an der Reklamation. Mollie-Erstattung
-  bleibt nach pec-rekla2 b **offen bis zur Freigabe** (Pecunia: `refundState: pending`). Bei `pending` bzw.
-  `transfer_pending` legt Ordo die Aufgabe `complaint_refund_open` (Bereich `chef`) an; `pecunia.refund.completed`
-  erledigt sie und setzt `resolved`. Ohne Pecunia: Aufgabe `complaint_execute` „von Hand regulieren“.
+  Aufruf scheiterte) **Pecunia** lose auf. **Mit Pecunia abgestimmt** (sw6-pecunia `contract/reklamation`, docs/INTEGRATION.md,
+  bestätigt von Ordo-Entwicklung 2026-12-06): Dienst-ID `Lohndruckerei\Pecunia\Service\Complaint\ComplaintSettlementService`
+  (`on-invalid="null"`, Ordo ruft ihn als `object` auf, ohne Pecunia-Klassen)
+  `settle(string $complaintId, string $orderId, array $positions [{orderLineItemId, quantity}], string $type
+  (price_reduction|credit_full), ?float $amount (brutto), ?float $percent, string $reason, Context $context): array`.
+  - Rückgabe: `{documentId, documentNumber, documentType (credit_note|storno|null), amountGross, amountNet, currencyIsoCode,
+    refund (none|offset|mollie|transfer_pending), refundState (done|pending|failed)}`; Ordo speichert sie als `settlement`
+    an der Reklamation (Protokoll `complaint_settled`) und setzt `executing`.
+  - **Idempotent je `complaintId`:** ein zweiter Aufruf (z. B. „Regulierung anstoßen“ nach Fehler) liefert dasselbe Ergebnis.
+  - **Exception** = nicht reguliert: die Reklamation bleibt `decided`, Ordo protokolliert den Fehler und legt die Aufgabe
+    `complaint_execute` „von Hand regulieren“ an. Ohne Pecunia genauso.
+  - `refundState: done` → Ordo setzt `resolved`. `pending` (Mollie-Erstattung offen bis zur Freigabe, pec-rekla2 b, bzw.
+    `transfer_pending`): Aufgabe `complaint_refund_open` (Bereich `chef`), Reklamation bleibt `executing`.
+  - Ereignisse von Pecunia (Ordo hört nur auf die Namen): `pecunia.complaint.settled` (Inhalt wie die Rückgabe, für den
+    Fall, dass Pecunia später nachträgt; gleiches Ergebnis ändert nichts), `pecunia.refund.released` (nur Protokoll
+    `complaint_refund_released`), `pecunia.refund.completed` {complaintId, orderId, amountGross, method} → Protokoll,
+    Aufgabe `complaint_refund_open` erledigt, Reklamation `resolved`.
+  - `failed`: Protokoll, Aufgabe `complaint_execute`, bleibt `executing`.
   Gibt es eine Zahlungsaufforderung und ist noch nicht bezahlt, erzeugt Ordo nach der Gutschrift eine neue (5.5).
-- Die Kundenmail zur Entscheidung schickt Ordo (5.7.10); eine Gutschrift hängt Ordo als jüngsten Beleg `credit_note` an.
+- Die Kundenmail zur Entscheidung schickt Ordo (5.7.10) nach dem Aufruf von `settle()`; die Gutschrift hängt als jüngster
+  Beleg des Typs `credit_note` an (`documentTypeIds` im mitgelieferten Flow, wie 5.5).
 
 #### 5.7.8 Vectura
 - **Transportschaden:** Beim Anlegen mit `problemType: transport_damage` (und bei Änderung darauf) sendet Ordo
@@ -870,7 +880,7 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
 | `ordo.complaint.transport_damage` | siehe 5.7.8 | Vectura |
 Ordo hört (nur Namen als String, ohne Plugin nie aufgerufen): `opus.job.created|started|finished|cancelled` und
 `opus.step.blocked|problem_reported` mit `complaintId` (Protokoll; `created` verknüpft `jobNumber`), `ld_vectura.shipment.shipped`
-(5.7.8), `ld_vectura.damage.reported`, `pecunia.complaint.settled`, `pecunia.refund.completed`.
+(5.7.8), `ld_vectura.damage.reported`, `pecunia.complaint.settled`, `pecunia.refund.released`, `pecunia.refund.completed`.
 
 #### 5.7.10 Mails (Flow Builder, Mail-Vorlagen wie 5.4)
 Mitgeliefert (Migration, Vorlagen de/en, Flows aktiv): „Ordo: Reklamation eingegangen“ (Kunde, mit Nachfrist-Hinweis
@@ -959,4 +969,4 @@ Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufruf
 #### 5.7.15 Offen für den Arbeitsplatz und Abstimmung
 Arbeitsplatz: Liste „Reklamationen“ (Filter, Chip „nach Frist“), Reklamation in der Akte (Anlegen von Hand mit Fotos,
 Kommentare intern/an Kunden, Aktionen nach `allowedActions`), Einstellungen, Snippets. Gegenlesen: Partnerportal
-(5.7.13), Opus (5.7.7, 5.7.9), Pecunia (5.7.7), Vectura (5.7.8), LieferLotse (5.7.6).
+(5.7.13), Opus (5.7.7, 5.7.9), Pecunia (5.7.7, **abgestimmt**), Vectura (5.7.8), LieferLotse (5.7.6).
