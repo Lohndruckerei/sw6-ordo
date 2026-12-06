@@ -41,7 +41,24 @@ class PositionNumberTest extends TestCase
             static::assertSame([[trim($term), null], ['269453', 1]], PositionNumber::parse($term), $term);
         }
         static::assertSame([['269453', null]], PositionNumber::parse('269453'));
-        static::assertSame([['AB-2026-17', null], ['AB-2026', 17]], PositionNumber::parse('AB-2026-17'), 'erst ganze Nummer');
+        static::assertSame([['AB-2026-17', null], ['AB-2026', 17], ['AB', 2026]], PositionNumber::parse('AB-2026-17'), 'erst ganze Nummer, dann beide Lesarten');
+    }
+
+    /** Nummernschema Stand 2 (o25-1 b): `[ART[n]_]270001 - 1[-Version][_Datei]`. */
+    public function testParseSchema(): void
+    {
+        $first = static fn (string $term): array => PositionNumber::parse($term)[1] ?? [];
+        static::assertSame(['270001', 1], $first('REKLA2_270001 - 1-3_a'));
+        static::assertSame(['270001', 1], $first('ND_270001 - 1'));
+        static::assertSame(['270001', 1], $first('REKLA_270001 - 1'));
+        static::assertSame(['270001', 1], $first('270001 - 1-2'), 'Version zählt nicht');
+        static::assertSame(['270001', 1], $first('270001 – 1-2'));
+        static::assertSame(['270001', 1], $first('270001-1'));
+        static::assertSame(['270001', 1], $first('270001 -1'));
+        static::assertSame([['270001', null]], PositionNumber::parse('270001'));
+        static::assertSame([['REKLA_270001', null], ['270001', null]], PositionNumber::parse('REKLA_270001'), 'Präfix ohne Pos.');
+        static::assertSame([['270001-1-2', null], ['270001-1', 2], ['270001', 1]], PositionNumber::parse('270001-1-2'), 'uneindeutig: beide Lesarten');
+        static::assertSame([['rekla_270001 - 1', null], ['270001', 1]], PositionNumber::parse('rekla_270001 - 1'), 'Präfix: Groß/klein egal wie die Suche');
         static::assertSame([], PositionNumber::parse('  '));
     }
 

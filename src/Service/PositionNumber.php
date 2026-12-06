@@ -61,8 +61,14 @@ class PositionNumber
     }
 
     /**
-     * Suchbegriff zerlegen: „269453 - 1“, „269453-1“, „269453 -1“, „269453 – 1“ (Gedankenstrich wie LieferLotse) → ['269453', 1]. Die ganze Eingabe kommt immer zuerst als
-     * Bestellnummer ohne Pos. (Bestellnummern mit Bindestrich).
+     * Suchbegriff zerlegen, Nummernschema Stand 2 (o25-1 b): `[ART[n]_]270001 - 1[-Version][_Datei]`.
+     * - Die ganze Eingabe kommt immer zuerst als Bestellnummer ohne Pos. (Bestellnummern mit Bindestrich).
+     * - Präfix `ART[n]_` (2–6 Buchstaben, Groß/klein egal wie die Suche, optional Zähler ab 2, z. B. `REKLA_`, `REKLA2_`, `ND_`) und Datei-Endung `_a`
+     *   werden abgeschnitten; ohne Pos. ist der Rest ein weiterer Kandidat als Bestellnummer.
+     * - Trenner mit Leerzeichen („270001 - 1“, „270001 -1“, „270001- 1“, auch Gedankenstrich „–“): eindeutig; direkt dahinter
+     *   ohne Leerzeichen eine Version `-2`, die nicht zählt („270001 - 1-2“ → 270001, Pos. 1).
+     * - Ohne Leerzeichen („270001-1“): letzter Bindestrich trennt die Pos.; „270001-1-2“ ist uneindeutig → beide Lesarten
+     *   (270001-1, Pos. 2) und (270001, Pos. 1, Version 2).
      *
      * @return list<array{0: string, 1: ?int}>
      */
@@ -73,8 +79,33 @@ class PositionNumber
             return [];
         }
         $candidates = [[$term, null]];
-        if (preg_match('/^(.*\S)\s*[-–]\s*(\d{1,4})$/u', $term, $m) === 1 && trim($m[1]) !== '') {
-            $candidates[] = [trim($m[1]), (int) $m[2]];
+        $add = static function (string $orderNumber, ?int $index) use (&$candidates): void {
+            $orderNumber = trim($orderNumber);
+            if ($orderNumber !== '' && !\in_array([$orderNumber, $index], $candidates, true)) {
+                $candidates[] = [$orderNumber, $index];
+            }
+        };
+
+        $rest = $term;
+        $stripped = false;
+        if (preg_match('/^[A-Z]{2,6}(?:[2-9]|[1-9][0-9]+)?_(.+)$/iu', $rest, $m) === 1) {
+            $rest = trim($m[1]);
+            $stripped = true;
+        }
+        if (preg_match('/^(.*\d)_[a-z]{1,3}$/u', $rest, $m) === 1) {
+            $rest = $m[1];
+            $stripped = true;
+        }
+
+        if (preg_match('/^(.*?\S)(?:\s+[-–]\s*|[-–]\s+)(\d{1,4})(?:-\d{1,3})?$/u', $rest, $m) === 1) {
+            $add($m[1], (int) $m[2]);
+        } elseif (preg_match('/^(.*\S)[-–](\d{1,4})$/u', $rest, $m) === 1) {
+            $add($m[1], (int) $m[2]);
+            if (preg_match('/^(.*\S)[-–](\d{1,4})$/u', $m[1], $v) === 1) {
+                $add($v[1], (int) $v[2]); // „270001-1-2“: zweite Lesung mit Version
+            }
+        } elseif ($stripped) {
+            $add($rest, null);
         }
 
         return $candidates;
