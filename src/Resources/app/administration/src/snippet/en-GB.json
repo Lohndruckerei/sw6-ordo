@@ -412,9 +412,9 @@
             "reminderNext": "Next automatic reminder",
             "nextFirst": "1st reminder from {at}",
             "nextFinal": "Final reminder (level 2) from {at}",
-            "nextNone": "none – the order is cancelled, predates the start of reminders or the automatic is off",
-            "nextNoneCleared": "none – the payment is cleared",
-            "nextNoneFinal": "none – the final reminder has been sent, the task \"Clarify payment\" is with customer service",
+            "nextNone": "none (order predates the start of reminders or is cancelled)",
+            "nextNoneCleared": "none (payment cleared)",
+            "nextNoneFinal": "none (final reminder sent, task \"Clarify payment\" with customer service)",
             "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released or further):",
             "withdrawBlocked": "No longer possible: {positions} is already past the gate.",
             "noRight": "You lack the permission \"Release payment, withdraw release, mark as paid, send payment reminder\" (Ordo, additional permissions) for these buttons. Ask the administrator to assign it to your role (e.g. boss or customer service).",
@@ -480,7 +480,8 @@
                     "submit": "Send now",
                     "done": "Payment information sent again."
                 }
-            }
+            },
+            "nextNoneOff": "none (automatic off)"
         }
     },
     "global": {

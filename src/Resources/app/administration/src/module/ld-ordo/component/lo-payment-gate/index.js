@@ -150,12 +150,12 @@ export default {
         paymentDone() {
             return PAYMENT_DONE.includes(this.gate?.payment?.state);
         },
-        /** Seit wann die Zahlung aussteht: Rücknahme der Freigabe, sonst Bestelldatum. */
+        /**
+         * Seit wann die Zahlung aussteht: Bestelldatum, auch nach „Freigabe zurücknehmen“ (die Rücknahme beendet nur
+         * die Freigabe von Hand, die Zahlung stand schon vorher aus). Einen Wechsel in den Zahlungsweg (z. B. neue
+         * Zahlart im Kundenkonto) liefert die API nicht; dafür bräuchte GET …/payment ein eigenes Datum vom Kern.
+         */
         waitingSince() {
-            const withdrawn = this.gate?.withdrawal?.at;
-            if (withdrawn && (!this.orderDate || withdrawn > this.orderDate)) {
-                return withdrawn;
-            }
             return this.orderDate;
         },
         statusState() {
@@ -186,6 +186,10 @@ export default {
         },
         reminderNextText() {
             const next = this.reminder?.next;
+            if (!this.gate.cleared && this.reminder && !this.reminder.automatic) {
+                // Automatik aus: GET …/payment rechnet `next` trotzdem aus, es geht aber nichts automatisch raus
+                return this.$tc('ld-ordo.payment.nextNoneOff');
+            }
             if (next) {
                 return this.$tc(next.level >= 2 ? 'ld-ordo.payment.nextFinal' : 'ld-ordo.payment.nextFirst', 0, {
                     at: this.formatDateTime(next.dueAt),

@@ -412,9 +412,9 @@
             "reminderNext": "Nächste automatische Erinnerung",
             "nextFirst": "1. Erinnerung ab {at}",
             "nextFinal": "Letzte Erinnerung (Stufe 2) ab {at}",
-            "nextNone": "keine – die Bestellung ist storniert, liegt vor dem Start der Erinnerungen oder die Automatik ist aus",
-            "nextNoneCleared": "keine – die Zahlung ist geklärt",
-            "nextNoneFinal": "keine – die letzte Erinnerung ist gesendet, die Aufgabe „Zahlung klären“ liegt beim Kundenservice",
+            "nextNone": "keine (Bestellung vor dem Start der Erinnerungen oder storniert)",
+            "nextNoneCleared": "keine (Zahlung geklärt)",
+            "nextNoneFinal": "keine (letzte Erinnerung gesendet, Aufgabe „Zahlung klären“ beim Kundenservice)",
             "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (freigegeben oder weiter):",
             "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
             "noRight": "Für die Knöpfe fehlt Ihnen das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es Ihrer Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
@@ -480,7 +480,8 @@
                     "submit": "Jetzt senden",
                     "done": "Zahlungsinformation erneut gesendet."
                 }
-            }
+            },
+            "nextNoneOff": "keine (Automatik aus)"
         }
     },
     "global": {
