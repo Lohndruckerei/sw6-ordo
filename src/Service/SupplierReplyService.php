@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Übernimmt Antworten der Lieferanten aus LieferLotse (ab 0.19.0, „Eingang auswerten“):
  * - `confirmation`: Lieferantenbestellung → `confirmed`, Liefertermin (nur gespeichert) und Referenz des Lieferanten;
- * - `shipment`: betroffene Positionen → „Versendet“ (Übergang `ship`), Spediteur und Sendungsnummern nur in Ordo
+ * - `shipment`: betroffene Positionen → „Komplett versendet“ (Übergang `ship`), Spediteur und Sendungsnummern nur in Ordo
  *   (Protokoll, ld_ordo_supplier_reply) – Shopware-Lieferungen (`order_delivery.trackingCodes`) bleiben Vectura-Sache;
  *   schon versendete Positionen nur im Protokoll; mit Vectura zusätzlich Übergabe per `ShipmentService::registerExternal`
  *   (KONZEPT E27, Vertrag sw6-vectura sendungen.md schema 1): Warnungen ins Protokoll, Fehler ins Protokoll und als Aufgabe

@@ -70,7 +70,7 @@
             "order_supplier": "Beim Lieferanten bestellt",
             "start_production": "In Produktion geben",
             "ready": "Versandbereit",
-            "ship": "Versendet",
+            "ship": "Komplett versendet",
             "deliver": "Zugestellt",
             "hold": "Anhalten",
             "cancel": "Stornieren"
@@ -111,7 +111,8 @@
             "payment_withdrawn": "Zahlung nicht mehr geklärt",
             "payment_reminder_sent": "Zahlungserinnerung gesendet",
             "payment_info_sent": "Zahlungsinformation erneut gesendet",
-            "shipment_reported": "Versand gemeldet (Vectura)"
+            "shipment_reported": "Versand gemeldet (Vectura)",
+            "shipping_reset": "Auf Teilweise versendet zurückgesetzt"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -162,7 +163,7 @@
                 "shipping": {
                     "title": "Versand",
                     "tab": "Versand",
-                    "info": "Versandbereite Positionen. „Versendet“ schließt ab; Label und Lieferschein folgen mit dem Versandarbeitsplatz (Fahrplan Schritt 9)."
+                    "info": "Versandbereite Positionen. „Komplett versendet“ schließt ab; Label und Lieferschein folgen mit dem Versandarbeitsplatz (Fahrplan Schritt 9)."
                 }
             }
         },
@@ -257,7 +258,7 @@
             "supplier_ordered": "Beim Lieferanten bestellt",
             "in_production": "In Produktion",
             "ready_to_ship": "Versandbereit",
-            "shipped": "Versendet",
+            "shipped": "Komplett versendet",
             "delivered": "Zugestellt",
             "on_hold": "Angehalten",
             "cancelled": "Storniert"

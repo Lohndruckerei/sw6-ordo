@@ -29,7 +29,7 @@ final class SupplierReplyRules
     public const MATCHED_BY_FALLBACK = 'fallback';
     public const FALLBACK_NOTE = 'Zugeordnet über letzte Bestellung des Lieferanten';
 
-    /** Positionsstatus, aus denen eine Versandmeldung „Versendet“ schaltet (Übergang `ship`). */
+    /** Positionsstatus, aus denen eine Versandmeldung „Komplett versendet“ schaltet (Übergang `ship`). */
     public const SHIPPABLE = [PositionState::SUPPLIER_ORDERED, PositionState::READY_TO_SHIP];
 
     /** Entscheidung je Position einer Versandmeldung (24 a, KONZEPT E34): Summe über alle Meldungen. */
@@ -256,22 +256,24 @@ final class SupplierReplyRules
      * Unter der Menge: Teilmenge (Stand „Teilweise versendet“); sonst `ship`, wenn der Status es erlaubt.
      * `total` ist auf die Positionsmenge begrenzt, `reported` ungekürzt, `excess` die Mehrmenge.
      *
-     * @return array{quantity: int, total: int, reported: int, excess: int, positionQuantity: int, decision: string}
+     * @return array{quantity: int, total: int, reported: int, excess: int, positionQuantity: int, decision: string, parcel: bool, resumed: bool}
      */
     public static function shipQuantity(?string $state, ?int $reported, int $positionQuantity, int $before): array
     {
         $positionQuantity = max(1, $positionQuantity);
-        $quantity = InternalShipmentRules::quantity($reported, $positionQuantity, $before);
-        $sum = $before + $quantity;
+        $already = $state === PositionState::SHIPPED || $state === PositionState::DELIVERED;
+        // F25 a (1.7): ohne Stückzahl zu einer versendeten Position nur ein weiteres Paket; nach dem Zurücksetzen schließt
+        // die nächste Meldung ab (InternalShipmentRules::count)
+        $count = InternalShipmentRules::count($reported, $positionQuantity, $before, $already ? $state : null);
         $decision = match (true) {
-            $state === PositionState::SHIPPED || $state === PositionState::DELIVERED => self::SHIP_ALREADY,
-            $sum < $positionQuantity => self::SHIP_PARTIAL,
+            $already => self::SHIP_ALREADY,
+            $count['sum'] < $positionQuantity => self::SHIP_PARTIAL,
             \in_array($state, self::SHIPPABLE, true) => self::SHIP,
             default => self::SHIP_SKIPPED,
         };
 
-        return ['quantity' => $quantity, 'total' => InternalShipmentRules::capped($sum, $positionQuantity), 'reported' => $sum,
-            'excess' => InternalShipmentRules::excess($sum, $positionQuantity), 'positionQuantity' => $positionQuantity, 'decision' => $decision];
+        return ['quantity' => $count['quantity'], 'total' => $count['total'], 'reported' => $count['sum'], 'excess' => $count['excess'],
+            'positionQuantity' => $positionQuantity, 'decision' => $decision, 'parcel' => $count['parcel'], 'resumed' => $count['resumed']];
     }
 
     /**

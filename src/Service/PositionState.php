@@ -43,7 +43,7 @@ final class PositionState
         self::SUPPLIER_ORDERED => ['Beim Lieferanten bestellt', 'Ordered from supplier'],
         self::IN_PRODUCTION => ['In Produktion', 'In production'],
         self::READY_TO_SHIP => ['Versandbereit', 'Ready to ship'],
-        self::SHIPPED => ['Versendet', 'Shipped'],
+        self::SHIPPED => ['Komplett versendet', 'Fully shipped'],
         self::DELIVERED => ['Zugestellt', 'Delivered'],
         self::ON_HOLD => ['Angehalten', 'On hold'],
         self::CANCELLED => ['Storniert', 'Cancelled'],
@@ -142,7 +142,7 @@ final class PositionState
         $add('hold', [self::NEW, self::AWAITING_INFO, self::AWAITING_ARTWORK, self::ARTWORK_CHECK, self::ARTWORK_REJECTED,
             self::AWAITING_APPROVAL, self::AWAITING_PAYMENT, self::RELEASED, self::SUPPLIER_ORDERED, self::IN_PRODUCTION, self::READY_TO_SHIP]);
         $add('cancel', array_values(array_diff(array_keys(self::STATES), self::FINISHED)));
-        // Weiterleiten: aus jedem nicht abgeschlossenen Status (auch Versendet, falls zurück) an jede Station
+        // Weiterleiten: aus jedem nicht abgeschlossenen Status (auch Komplett versendet, falls zurück) an jede Station
         foreach (self::MOVE_TARGETS as $to) {
             foreach (array_diff(array_keys(self::STATES), [self::DELIVERED, self::CANCELLED, $to]) as $from) {
                 $result[] = [self::MOVE_PREFIX . $to, $from, $to];

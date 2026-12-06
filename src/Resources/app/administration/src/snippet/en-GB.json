@@ -70,7 +70,7 @@
             "order_supplier": "Ordered from supplier",
             "start_production": "Send to production",
             "ready": "Ready to ship",
-            "ship": "Shipped",
+            "ship": "Fully shipped",
             "deliver": "Delivered",
             "hold": "Put on hold",
             "cancel": "Cancel"
@@ -111,7 +111,8 @@
             "payment_withdrawn": "Payment no longer cleared",
             "payment_reminder_sent": "Payment reminder sent",
             "payment_info_sent": "Payment information resent",
-            "shipment_reported": "Shipment reported (Vectura)"
+            "shipment_reported": "Shipment reported (Vectura)",
+            "shipping_reset": "Reset to partially shipped"
         },
         "transition": {
             "forward": "Forward",
@@ -162,7 +163,7 @@
                 "shipping": {
                     "title": "Shipping",
                     "tab": "Shipping",
-                    "info": "Positions ready to ship. “Shipped” finishes; label and delivery note follow with the shipping workspace (roadmap step 9)."
+                    "info": "Positions ready to ship. “Fully shipped” finishes; label and delivery note follow with the shipping workspace (roadmap step 9)."
                 }
             }
         },
@@ -257,7 +258,7 @@
             "supplier_ordered": "Ordered from supplier",
             "in_production": "In production",
             "ready_to_ship": "Ready to ship",
-            "shipped": "Shipped",
+            "shipped": "Fully shipped",
             "delivered": "Delivered",
             "on_hold": "On hold",
             "cancelled": "Cancelled"

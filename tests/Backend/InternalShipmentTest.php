@@ -74,7 +74,7 @@ class InternalShipmentTest extends TestCase
         static::assertSame(null, InternalShipmentRules::stageKey(3, 3));
         static::assertSame(null, InternalShipmentRules::stageKey(5, 3), 'Mehrmenge = ganz versendet');
 
-        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 1 von 1 – Position auf „Versendet“; Mehrmenge gemeldet (2 statt 1)',
+        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 1 von 1 – Position auf „Komplett versendet“; Mehrmenge gemeldet (2 statt 1)',
             InternalShipmentRules::message(InternalShipmentRules::SHIP, 2, 2, 1, PositionState::IN_PRODUCTION, 'opus:4711'));
         static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – keine interne Position, Status bleibt „Beim Lieferanten bestellt“',
             InternalShipmentRules::message(InternalShipmentRules::NOT_INTERNAL, 1, 1, 1, PositionState::SUPPLIER_ORDERED, 'manual'));
@@ -96,14 +96,43 @@ class InternalShipmentTest extends TestCase
 
     public function testTexts(): void
     {
-        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 2 von 2 – Position auf „Versendet“',
+        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 2 von 2 – Position auf „Komplett versendet“',
             InternalShipmentRules::message(InternalShipmentRules::SHIP, 2, 2, 2, PositionState::IN_PRODUCTION, 'opus:4711'));
         static::assertSame('Teilmenge versendet (opus:4711): 1 Stück, insgesamt 1 von 3 – Position bleibt, bis die ganze Menge versendet ist',
             InternalShipmentRules::message(InternalShipmentRules::PARTIAL, 1, 1, 3, PositionState::IN_PRODUCTION, 'opus:4711'));
         static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – Position steht auf „Angehalten“, nicht automatisch umgeschaltet',
             InternalShipmentRules::message(InternalShipmentRules::NOT_SWITCHABLE, 1, 1, 1, PositionState::ON_HOLD, 'manual'));
-        static::assertSame('Versand gemeldet: 1 Stück, insgesamt 1 von 1 – Position ist schon „Versendet“',
+        static::assertSame('Versand gemeldet: 1 Stück, insgesamt 1 von 1 – Position ist schon „Komplett versendet“',
             InternalShipmentRules::message(InternalShipmentRules::FINISHED, 1, 1, 1, PositionState::SHIPPED, null));
         static::assertSame('Vectura: versendet (opus:4711), 2 von 2 Stück', InternalShipmentRules::reason('opus:4711', 2, 2));
+    }
+
+    /** F25 a (Vertrag 1.7): Meldung ohne Stückzahl, weitere Pakete, nach dem Zurücksetzen. */
+    public function testCount(): void
+    {
+        $keys = static fn (array $c): array => [$c['quantity'], $c['sum'], $c['total'], $c['excess'], $c['parcel'], $c['resumed']];
+        // ohne Stückzahl = ganze offene Menge (komplett versendet)
+        static::assertSame([3, 3, 3, 0, false, false], $keys(InternalShipmentRules::count(null, 3, 0, PositionState::IN_PRODUCTION)));
+        static::assertSame([2, 3, 3, 0, false, false], $keys(InternalShipmentRules::count(null, 3, 1, PositionState::READY_TO_SHIP)));
+        static::assertSame([3, 3, 3, 0, false, false], $keys(InternalShipmentRules::count(null, 3, 0, null)), 'Status unbekannt');
+        // fertig: weiteres Paket ohne Stückzahl zählt 0, keine Mehrmenge – auch nach früherer Mehrmenge
+        static::assertSame([0, 3, 3, 0, true, false], $keys(InternalShipmentRules::count(null, 3, 3, PositionState::SHIPPED)));
+        static::assertSame([0, 5, 3, 0, true, false], $keys(InternalShipmentRules::count(null, 3, 5, PositionState::SHIPPED)));
+        static::assertSame([0, 0, 0, 0, true, false], $keys(InternalShipmentRules::count(null, 3, 0, PositionState::DELIVERED)), 'von Hand versendet');
+        static::assertSame([0, 0, 0, 0, true, false], $keys(InternalShipmentRules::count('', 3, 0, PositionState::CANCELLED)));
+        // fertig mit Stückzahl: wie bisher
+        static::assertSame([2, 5, 3, 2, false, false], $keys(InternalShipmentRules::count(2, 3, 3, PositionState::SHIPPED)));
+        // zurückgesetzt (Summe schon voll, Status vor dem Versand): nächste Meldung schließt ab, ohne Mehrmenge
+        static::assertSame([0, 3, 3, 0, false, true], $keys(InternalShipmentRules::count(null, 3, 3, PositionState::READY_TO_SHIP)));
+        static::assertSame([1, 4, 3, 0, false, true], $keys(InternalShipmentRules::count(1, 3, 3, PositionState::READY_TO_SHIP)));
+        static::assertSame(InternalShipmentRules::SHIP, InternalShipmentRules::decide(PositionState::READY_TO_SHIP, 3, 3));
+        static::assertSame(null, InternalShipmentRules::stageKey(3, 3));
+
+        static::assertSame('Weiteres Paket gemeldet (opus:4711): 00340434, 00340435 – Position ist schon „Komplett versendet“, Menge unverändert',
+            InternalShipmentRules::parcelMessage('opus:4711', ['00340434', ' 00340435 ', ['x']], PositionState::SHIPPED));
+        static::assertSame('Weiteres Paket gemeldet: ohne Sendungsnummer – Position ist schon „Zugestellt“, Menge unverändert',
+            InternalShipmentRules::parcelMessage(null, [], PositionState::DELIVERED));
+        static::assertSame('Versand gemeldet: 1 Stück, insgesamt 3 von 3 – Position auf „Komplett versendet“',
+            InternalShipmentRules::message(InternalShipmentRules::SHIP, 1, 3, 3, PositionState::READY_TO_SHIP, null, 0), 'Mehrmenge unterdrückt');
     }
 }
