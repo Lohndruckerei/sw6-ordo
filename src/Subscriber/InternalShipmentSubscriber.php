@@ -11,7 +11,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * KONZEPT E33: Vectura `ShipmentStatusEvent` (nach Klassennamen, ohne Vectura-Klassen) → interne Positionen auf
- * „Versendet“. Läuft vor dem Statuskatalog (StageSubscriber -200), damit der Status schon steht. Wirft nie.
+ * „Versendet“. Läuft vor dem Statuskatalog (StageSubscriber -200), damit der Status schon steht. Ab E34 (Vertrag 1.5)
+ * setzt er auch den Stand zu `ld_vectura.shipment.shipped` je Position (Teil- oder ganze Menge). Wirft nie.
  */
 class InternalShipmentSubscriber implements EventSubscriberInterface
 {
@@ -33,7 +34,8 @@ class InternalShipmentSubscriber implements EventSubscriberInterface
             if (!\is_string($key)) {
                 return;
             }
-            $this->service->onShipped($key, StageEvents::data($event));
+            $read = StageEvents::read(StageEvents::VECTURA_EVENT_CLASS, $event);
+            $this->service->onShipped($key, StageEvents::data($event), \is_array($read['meta'] ?? null) ? $read['meta'] : []);
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Vectura-Sendung für interne Positionen nicht auswertbar', ['exception' => $e->getMessage()]);
         }

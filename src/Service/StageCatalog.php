@@ -93,6 +93,8 @@ final class StageCatalog
             'Ihr Auftrag ist fertig und geht in den Versand.', 'Your order is finished and is being handed over for shipping.', 'regular-dolly', 'progress'],
         'shipping_pickup_ready' => [self::AREA_SHIPPING, self::CUSTOMER, 'Abholbereit', 'Ready for pickup',
             'Ihre Ware liegt zur Abholung bereit.', 'Your goods are ready for pickup.', 'regular-storefront', 'success'],
+        'shipping_partially_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Teilweise versendet', 'Partially shipped',
+            'Ein Teil Ihrer Ware ist schon unterwegs, der Rest folgt.', 'Part of your goods is already on its way, the rest will follow.', 'regular-truck', 'progress'],
         'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Versendet', 'Shipped',
             'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck', 'success'],
 
@@ -122,6 +124,21 @@ final class StageCatalog
     public const OPUS_SHIPPING = [
         'shipping_collect_waiting' => ['opus.step.collect_waiting', null, ['shipping_packing']],
         'shipping_pickup_ready' => ['opus.shipment.pickup_ready', null, ['shipping_handover', 'shipping_packing']],
+    ];
+
+    /**
+     * Schlüssel zu `ld_vectura.shipment.shipped`, den Ordo je Position setzt, solange die gemeldete Summe unter der Menge
+     * liegt (KONZEPT E34, InternalShipmentService) – Vectura kennt ihn nicht.
+     */
+    public const KEY_PARTIAL = 'partial';
+
+    /**
+     * Teilversand (Vertrag 1.5, KONZEPT E34) für bestehende Kataloge (Migration 1795001600), Aufbau wie OPUS_SHIPPING.
+     *
+     * @var array<string, array{0: string, 1: ?string, 2: list<string>}>
+     */
+    public const PARTIAL_SHIPPING = [
+        'shipping_partially_shipped' => ['ld_vectura.shipment.shipped', self::KEY_PARTIAL, ['shipping_pickup_ready', 'shipping_handover', 'shipping_packing']],
     ];
 
     /**
@@ -175,6 +192,7 @@ final class StageCatalog
         ['opus.step.finished', 'shipping_ready', 'shipping_handover'],
         ['ordo.position.state_changed', PositionState::READY_TO_SHIP, 'shipping_handover'],
         ['opus.shipment.pickup_ready', null, 'shipping_pickup_ready'],
+        ['ld_vectura.shipment.shipped', self::KEY_PARTIAL, 'shipping_partially_shipped'],
         ['ld_vectura.shipment.shipped', null, 'shipping_shipped'],
         ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],
 

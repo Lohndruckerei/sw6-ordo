@@ -427,6 +427,14 @@ sendungen.md §6; KONZEPT E33, Admin-API 1.3, Branch kern/versendet-intern):**
   `released`, `in_production`, `ready_to_ship` (`ship` bzw. `move_shipped`). Jede Meldung protokolliert
   (`shipment_reported`, Automatik), Teilmengen und nicht umschaltbare Status nur dort. Gilt für jede Sendung außer der
   eigenen Übergabe (`ordo:…`), also auch Paketschein oder manuell. Fehler nur ins Log, Vectura läuft weiter.
+- **Teilversand (KONZEPT E34, Admin-API 1.5, Branch kern/teilversand):** Protokoll und Mengen gelten für jede gemeldete
+  Position mit Akte (`decision` `not_internal` für Lieferanten-Positionen und solche ohne Ziel, Status bleibt); `total` höchstens
+  die Positionsmenge, `reported`/`excess` mit Hinweis „Mehrmenge gemeldet“. Den Stand zu `ld_vectura.shipment.shipped` setzt
+  `InternalShipmentService` je Position über `StageService::apply` (StageSubscriber lässt dieses Ereignis aus): Summe unter
+  der Menge → Schlüssel `partial` („Teilweise versendet“, Grund „Teilmenge versendet (opus:…): 1 von 3 Stück“), sonst ohne
+  Schlüssel („Versendet“), mit `eventId`, `occurredAt` und Sendungsnummern aus dem Ereignis. Vectura kennt den Schlüssel
+  nicht, er braucht dort nichts. Lieferanten-Versandmeldungen (`SupplierReplyService`): Positionen mit Teilmenge bekommen
+  „Teilweise versendet“ (Status bleibt). Regel 7 behandelt „Teilweise versendet“ als End-Stand. Migration 1795001600.
 
 ## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
 

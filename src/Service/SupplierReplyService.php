@@ -38,6 +38,8 @@ class SupplierReplyService
         private readonly LoggerInterface $logger,
         /** Vectura `ShipmentService` (on-invalid="null"); ohne Vectura null */
         private readonly ?object $vecturaShipments = null,
+        /** Stand „Teilweise versendet“ für Teilmengen (KONZEPT E34); ohne (Tests) kein Stand */
+        private readonly ?StageService $stages = null,
     ) {
     }
 
@@ -239,9 +241,11 @@ class SupplierReplyService
         $shipped = [];
         $already = [];
         $skipped = [];
+        $partialIds = [];
         foreach ($positions as $lineItemId => $position) {
             if (\in_array($lineItemId, $affected['partial'], true)) {
-                continue; // Teilmenge: Position bleibt, steht nur im Protokoll
+                $partialIds[] = $position['id'];
+                continue; // Teilmenge: Status bleibt, Stand „Teilweise versendet“ (E34), Protokoll
             }
             if (!\in_array($position['state'], SupplierReplyRules::SHIPPABLE, true)) {
                 if ($position['state'] === PositionState::SHIPPED || $position['state'] === PositionState::DELIVERED) {
@@ -257,6 +261,13 @@ class SupplierReplyService
             } catch (\Throwable $e) {
                 $skipped[] = ['positionId' => $position['id'], 'state' => $position['state'], 'error' => mb_substr($e->getMessage(), 0, 200)];
             }
+        }
+
+        if ($partialIds !== [] && $this->stages !== null) {
+            $this->stages->apply(StageEvents::VECTURA_SHIPPED, StageCatalog::KEY_PARTIAL, ['positionIds' => $partialIds], [
+                'reason' => \sprintf('Teilmenge versendet (Versandmeldung %s)', $order['number']),
+                'trackingCodes' => array_values(array_filter(array_map('strval', \is_array($reply['trackingCodes'] ?? null) ? $reply['trackingCodes'] : []))),
+            ], Context::createDefaultContext());
         }
 
         $groups = SupplierReplyRules::shipmentGroups($reply, $affected);

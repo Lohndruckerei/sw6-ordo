@@ -11,6 +11,10 @@ namespace Lohndruckerei\Ordo\Service;
  * Regel für Mengen: Ordo zählt die gemeldeten Mengen je Position über alle Sendungen zusammen (jede Meldung einmal,
  * erkannt am `eventId`). Erst wenn die Summe die Menge der Position erreicht, schaltet Ordo um; vorher steht die Teilmenge
  * nur im Protokoll. Fehlt `quantity`, gilt wie bei Vectura „die ganze offene Menge“.
+ *
+ * Teilversand (KONZEPT E34, Vertrag 1.5): Die Summe gilt für jede gemeldete Position (auch Lieferant), umgeschaltet werden
+ * nur interne. Angezeigt wird sie höchstens bis zur Positionsmenge, eine Mehrmenge steht als Hinweis im Text. Den Stand
+ * setzt Ordo je Position: unter der Menge „Teilweise versendet“ (Schlüssel `partial`), sonst „Versendet“.
  */
 final class InternalShipmentRules
 {
@@ -20,6 +24,7 @@ final class InternalShipmentRules
     public const PARTIAL = 'partial';
     public const FINISHED = 'finished';
     public const NOT_SWITCHABLE = 'not_switchable';
+    public const NOT_INTERNAL = 'not_internal';
 
     /** Aus diesen Status schaltet Ordo automatisch auf „Versendet“ (nach der Freigabe, intern unterwegs). */
     public const SWITCHABLE = [PositionState::RELEASED, PositionState::IN_PRODUCTION, PositionState::READY_TO_SHIP];
@@ -42,10 +47,10 @@ final class InternalShipmentRules
 
     /**
      * Entscheidung je Position: SHIP (umschalten), PARTIAL (Teilmenge, nur Protokoll), FINISHED (schon versendet,
-     * zugestellt oder storniert, nur Protokoll) oder NOT_SWITCHABLE (z. B. angehalten oder noch vor der Freigabe, nur
-     * Protokoll – ein Mitarbeiter entscheidet).
+     * zugestellt oder storniert, nur Protokoll), NOT_INTERNAL (ganze Menge, aber keine interne Position: Status bleibt,
+     * ab 1.5) oder NOT_SWITCHABLE (z. B. angehalten oder noch vor der Freigabe, nur Protokoll – ein Mitarbeiter entscheidet).
      */
-    public static function decide(string $state, int $total, int $positionQuantity): string
+    public static function decide(string $state, int $total, int $positionQuantity, bool $internal = true): string
     {
         if (\in_array($state, PositionState::FINISHED, true)) {
             return self::FINISHED;
@@ -53,8 +58,29 @@ final class InternalShipmentRules
         if ($total < max(1, $positionQuantity)) {
             return self::PARTIAL;
         }
+        if (!$internal) {
+            return self::NOT_INTERNAL;
+        }
 
         return \in_array($state, self::SWITCHABLE, true) ? self::SHIP : self::NOT_SWITCHABLE;
+    }
+
+    /** Angezeigte Summe: höchstens die Positionsmenge (keine „2 von 1“). */
+    public static function capped(int $total, int $positionQuantity): int
+    {
+        return min($total, max(1, $positionQuantity));
+    }
+
+    /** Mehrmenge über der Positionsmenge, sonst 0. */
+    public static function excess(int $total, int $positionQuantity): int
+    {
+        return max(0, $total - max(1, $positionQuantity));
+    }
+
+    /** Schlüssel für den Stand zu `ld_vectura.shipment.shipped`: `partial` unter der Menge, sonst null („Versendet“). */
+    public static function stageKey(int $total, int $positionQuantity): ?string
+    {
+        return $total < max(1, $positionQuantity) ? StageCatalog::KEY_PARTIAL : null;
     }
 
     /** Aktion der Status-Maschine für SHIP: aus „Versandbereit“ der normale Schritt, sonst Weiterleiten. */
@@ -66,19 +92,28 @@ final class InternalShipmentRules
     public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source): string
     {
         $from = $source !== null && $source !== '' ? ' (' . $source . ')' : '';
-        $amount = \sprintf('%d Stück, insgesamt %d von %d', $quantity, $total, $positionQuantity);
+        $amount = \sprintf('%d Stück, insgesamt %d von %d', $quantity, self::capped($total, $positionQuantity), $positionQuantity);
+        $excess = self::excess($total, $positionQuantity);
+        $note = $excess > 0 ? \sprintf('; Mehrmenge gemeldet (%d statt %d)', $total, max(1, $positionQuantity)) : '';
 
         return match ($decision) {
             self::SHIP => \sprintf('Versand gemeldet%s: %s – Position auf „Versendet“', $from, $amount),
             self::PARTIAL => \sprintf('Teilmenge versendet%s: %s – Position bleibt, bis die ganze Menge versendet ist', $from, $amount),
             self::FINISHED => \sprintf('Versand gemeldet%s: %s – Position ist schon „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
+            self::NOT_INTERNAL => \sprintf('Versand gemeldet%s: %s – keine interne Position, Status bleibt „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
             default => \sprintf('Versand gemeldet%s: %s – Position steht auf „%s“, nicht automatisch umgeschaltet', $from, $amount, PositionState::STATES[$state][0] ?? $state),
-        };
+        } . $note;
     }
 
     /** Grund des Statuswechsels im Protokoll, z. B. „Vectura: versendet (opus:4711), 2 von 2 Stück“. */
     public static function reason(?string $source, int $total, int $positionQuantity): string
     {
-        return \sprintf('Vectura: versendet%s, %d von %d Stück', $source !== null && $source !== '' ? ' (' . $source . ')' : '', $total, $positionQuantity);
+        return \sprintf('Vectura: versendet%s, %d von %d Stück', $source !== null && $source !== '' ? ' (' . $source . ')' : '', self::capped($total, $positionQuantity), $positionQuantity);
+    }
+
+    /** Grund am Stand „Teilweise versendet“, z. B. „Teilmenge versendet (opus:4711): 1 von 3 Stück“. */
+    public static function partialReason(?string $source, int $total, int $positionQuantity): string
+    {
+        return \sprintf('Teilmenge versendet%s: %d von %d Stück', $source !== null && $source !== '' ? ' (' . $source . ')' : '', self::capped($total, $positionQuantity), $positionQuantity);
     }
 }

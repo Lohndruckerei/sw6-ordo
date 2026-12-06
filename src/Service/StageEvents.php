@@ -19,6 +19,9 @@ final class StageEvents
     /** Vectura: PHP-Ereignis mit `getKey()` und `getPayload()` (sendungen.md, schema 1). */
     public const VECTURA_EVENT_CLASS = 'Lohndruckerei\Vectura\Event\ShipmentStatusEvent';
 
+    /** Stand dazu je Position aus InternalShipmentService (Teilversand, KONZEPT E34), nicht aus StageSubscriber. */
+    public const VECTURA_SHIPPED = 'ld_vectura.shipment.shipped';
+
     public const SHOPWARE_ORDER_PLACED = 'checkout.order.placed';
 
     /**

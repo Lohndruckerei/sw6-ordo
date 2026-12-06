@@ -104,10 +104,10 @@ class StageTest extends TestCase
         static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
         // ab Opus 0.12 „Abholbereit“ nach der Übergabe (kundensichtbar), „Wartet auf andere Positionen“ nur intern
-        static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Versendet'], $names('shipping'));
+        static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Teilweise versendet', 'Versendet'], $names('shipping'));
         static::assertSame(['Abgeschlossen'], $names('done'));
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_packing'][1]);
-        static::assertSame(['shipping_packing', 'shipping_collect_waiting', 'shipping_handover', 'shipping_pickup_ready', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
+        static::assertSame(['shipping_packing', 'shipping_collect_waiting', 'shipping_handover', 'shipping_pickup_ready', 'shipping_partially_shipped', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),
             'Versand: Verpackung (intern), Sammeln (intern), Übergabe, Abholbereit, Versendet – kein Zustellstatus (Vectura f1)');
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_collect_waiting'][1]);
         foreach (StageCatalog::TRIGGERS as [$event]) {
@@ -244,6 +244,42 @@ class StageTest extends TestCase
         $sim->event('ordo.position.state_changed', PositionState::READY_TO_SHIP);
         $sim->event('ordo.order.completed', null);
         static::assertSame(['shipping_packing', 'shipping_shipped', 'done'], $sim->log);
+    }
+
+    /** Teilversand (KONZEPT E34, Vertrag 1.5): „Teilweise versendet“ ist ein End-Stand für Regel 7, Auslöser mit `partial`. */
+    public function testPartiallyShipped(): void
+    {
+        static::assertSame([StageCatalog::AREA_SHIPPING, StageCatalog::CUSTOMER, 'Teilweise versendet', 'Partially shipped'], \array_slice(StageCatalog::STAGES['shipping_partially_shipped'], 0, 4));
+        static::assertContains(['ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL, 'shipping_partially_shipped'], StageCatalog::TRIGGERS);
+        static::assertSame([['ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL, 'shipping_partially_shipped']],
+            array_map(static fn (array $e, string $stage): array => [$e[0], $e[1], $stage], StageCatalog::PARTIAL_SHIPPING, array_keys(StageCatalog::PARTIAL_SHIPPING)));
+        static::assertSame(StageEvents::VECTURA_SHIPPED, StageCatalog::PARTIAL_SHIPPING['shipping_partially_shipped'][0]);
+        static::assertContains('shipping_partially_shipped', StageRules::SHIPPING_END_STAGES);
+
+        $t = static fn (string $name): array => ['stageId' => 's-' . $name, 'technicalName' => $name, 'area' => StageCatalog::STAGES[$name][0]];
+        $partial = ['stageId' => 's-shipping_partially_shipped', 'technicalName' => 'shipping_partially_shipped', 'area' => 'shipping', 'setAt' => null,
+            'state' => PositionState::IN_PRODUCTION, 'seenEventIds' => []];
+        foreach (['shipping_handover', 'shipping_packing', 'shipping_collect_waiting', 'shipping_pickup_ready', 'production_cutting'] as $back) {
+            static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($partial, $t($back), null, null), $back);
+        }
+        static::assertSame(null, StageRules::automaticSkip($partial, $t('shipping_shipped'), null, null), 'Rest versendet → Versendet');
+        static::assertSame(null, StageRules::automaticSkip($partial, $t('done'), null, null));
+        static::assertSame(StageRules::SKIP_SAME, StageRules::automaticSkip($partial, $t('shipping_partially_shipped'), null, null), 'zweite Teilmenge: kein neuer Eintrag');
+        // vom Versendet-Stand nicht zurück auf Teilweise (z. B. verspätete Teilmeldung)
+        $shipped = ['stageId' => 's-shipping_shipped', 'technicalName' => 'shipping_shipped'] + $partial;
+        static::assertSame(StageRules::SKIP_AFTER_SHIPPED, StageRules::automaticSkip($shipped, $t('shipping_partially_shipped'), null, null));
+
+        // Ablauf: Verpackung, erste Teilmenge, Opus meldet fertig, Rest
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'packing_started');
+        $sim->event('ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL);
+        static::assertSame(['shipping_partially_shipped', 'shipping_partially_shipped'], $sim->now(), 'kundensichtbar');
+        $sim->event('opus.step.collect_waiting', null);
+        $sim->event('opus.job.finished', null);
+        $sim->event('ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL);
+        static::assertSame('shipping_partially_shipped', $sim->now()[0], 'bleibt Teilweise versendet');
+        $sim->event('ld_vectura.shipment.shipped', null);
+        static::assertSame(['shipping_packing', 'shipping_partially_shipped', 'shipping_shipped'], $sim->log);
     }
 
     /**

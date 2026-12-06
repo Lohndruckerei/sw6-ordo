@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Service\InternalShipmentRules;
 use Lohndruckerei\Ordo\Service\PositionState;
+use Lohndruckerei\Ordo\Service\StageCatalog;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,6 +57,29 @@ class InternalShipmentTest extends TestCase
     public function testDecide(string $state, int $total, int $quantity, string $expected): void
     {
         static::assertSame($expected, InternalShipmentRules::decide($state, $total, $quantity));
+    }
+
+    /** Teilversand (E34): alle Positionen, Mehrmenge begrenzt, Stand-Schlüssel. */
+    public function testPartialShipping(): void
+    {
+        static::assertSame(InternalShipmentRules::NOT_INTERNAL, InternalShipmentRules::decide(PositionState::SUPPLIER_ORDERED, 2, 2, false));
+        static::assertSame(InternalShipmentRules::PARTIAL, InternalShipmentRules::decide(PositionState::SUPPLIER_ORDERED, 1, 2, false));
+        static::assertSame(InternalShipmentRules::FINISHED, InternalShipmentRules::decide(PositionState::SHIPPED, 2, 2, false));
+        static::assertSame(InternalShipmentRules::SHIP, InternalShipmentRules::decide(PositionState::IN_PRODUCTION, 2, 2), 'Vorgabe intern');
+
+        static::assertSame([1, 1], [InternalShipmentRules::capped(2, 1), InternalShipmentRules::excess(2, 1)]);
+        static::assertSame([2, 0], [InternalShipmentRules::capped(2, 3), InternalShipmentRules::excess(2, 3)]);
+        static::assertSame([3, 0], [InternalShipmentRules::capped(3, 3), InternalShipmentRules::excess(3, 3)]);
+        static::assertSame(StageCatalog::KEY_PARTIAL, InternalShipmentRules::stageKey(1, 3));
+        static::assertSame(null, InternalShipmentRules::stageKey(3, 3));
+        static::assertSame(null, InternalShipmentRules::stageKey(5, 3), 'Mehrmenge = ganz versendet');
+
+        static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 1 von 1 – Position auf „Versendet“; Mehrmenge gemeldet (2 statt 1)',
+            InternalShipmentRules::message(InternalShipmentRules::SHIP, 2, 2, 1, PositionState::IN_PRODUCTION, 'opus:4711'));
+        static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – keine interne Position, Status bleibt „Beim Lieferanten bestellt“',
+            InternalShipmentRules::message(InternalShipmentRules::NOT_INTERNAL, 1, 1, 1, PositionState::SUPPLIER_ORDERED, 'manual'));
+        static::assertSame('Vectura: versendet (opus:4711), 1 von 1 Stück', InternalShipmentRules::reason('opus:4711', 3, 1));
+        static::assertSame('Teilmenge versendet (opus:4711): 1 von 3 Stück', InternalShipmentRules::partialReason('opus:4711', 1, 3));
     }
 
     public function testActionIsAllowedTransition(): void
