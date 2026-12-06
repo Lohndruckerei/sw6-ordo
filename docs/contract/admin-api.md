@@ -746,7 +746,8 @@ Die Schnittstellen der anderen Plugins sind mit deren Sitzungen abgestimmt (5.7.
   - `problemType` (gemeinsame Liste mit LieferLotse und Vectura): `transport_damage` (Transportschaden), `print_error`
     (Druckfehler), `wrong_item` (falsche Ware), `wrong_quantity` (falsche Menge), `other` (Sonstiges) – das ist LieferLotses
     Satz –, dazu Ordos Ergänzung `wrong_config` (falsche Konfiguration, z. B. falsches Material oder Format). Ordo gibt den
-    Schlüssel unverändert weiter; LieferLotse zeigt unbekannte Schlüssel als Text. **Erweiterbar:** neue Schlüssel nur
+    Schlüssel unverändert weiter; LieferLotse kennt ab 0.22.1 (d165f8a) alle sechs Werte (mit 0.22.0 erscheint
+    `wrong_config` nur als Schlüssel). **Erweiterbar:** neue Schlüssel nur
     hinzufügen; Leser behandeln unbekannte Schlüssel wie `other` (Anzeige des Schlüssels).
   - `proposalType` (Vorschlag des Kunden): `reproduction`, `price_reduction` (mit Betrag **oder** `proposalPercent`),
     `credit_full`; `null` erlaubt (von Hand erfasst ohne Vorschlag).
@@ -1045,7 +1046,7 @@ Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufruf
   result, text, decidedAt, supplierReference}`), `damageReports` (JSON), `customFields`, `createdAt`, `updatedAt`.
 - `ld_ordo_complaint_position`: `id`, `complaintId`, `positionId`, `orderLineItemId`, `reference`, `counter` (int ≥ 1,
   Zähler im Präfix der Referenz: 1 → `REKLA_`, 2 → `REKLA2_`, …),
-  `positionNumber` (Schnappschuss), `quantity`, `target`, `supplierId`, `shipmentIds` (JSON), `replacement` (JSON
+  `positionNumber`, `positionIndex`, `label` (Schnappschuss), `quantity`, `target`, `supplierId`, `shipmentIds` (JSON), `replacement` (JSON
   `{kind opus|supplier, jobId?, jobNumber?, supplierOrderId?, requestedAt, dueDate?, cancelledAt?, shippedAt?, shipmentIds[],
   trackingCodes[]}`), `lineTotalNet`, `lineTotalGross` (Schnappschuss für Auswertungen).
 - `ld_ordo_complaint_comment`, `ld_ordo_complaint_media`, `ld_ordo_complaint_history` wie oben;
