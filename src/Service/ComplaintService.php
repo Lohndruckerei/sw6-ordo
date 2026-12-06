@@ -200,7 +200,7 @@ class ComplaintService
      */
     public function file(string $complaintId, string $mediaId, Context $context): array
     {
-        if (!Uuid::isValid($mediaId)) {
+        if (!Uuid::isValid(strtolower($mediaId))) {
             throw new \OutOfBoundsException('Datei nicht gefunden');
         }
         $row = $this->connection->fetchAssociative(
@@ -663,6 +663,7 @@ class ComplaintService
     /** @return array<string, mixed> */
     public function row(string $complaintId): array
     {
+        $complaintId = strtolower($complaintId);
         if (!Uuid::isValid($complaintId)) {
             throw new \OutOfBoundsException('Reklamation nicht gefunden');
         }
@@ -783,6 +784,7 @@ class ComplaintService
      */
     public function orderPositions(string $ordoOrderId): array
     {
+        $ordoOrderId = strtolower($ordoOrderId);
         if (!Uuid::isValid($ordoOrderId)) {
             throw new \OutOfBoundsException('Akte nicht gefunden');
         }
@@ -872,6 +874,7 @@ class ComplaintService
     /** @return array{orderId: string, currencyId: ?string, currencyIsoCode: ?string} */
     private function order(string $ordoOrderId): array
     {
+        $ordoOrderId = strtolower($ordoOrderId);
         if (!Uuid::isValid($ordoOrderId)) {
             throw new \OutOfBoundsException('Akte nicht gefunden');
         }

@@ -496,6 +496,23 @@ Opus `opus.step.rerouted` (je Position `opus_rerouted`, Abschnitt Opus).
   Schlüssel bleibt), in einen leeren Katalog schreibt sie nichts. Snippets `ld-ordo.stages.opusStepStarted.<Schlüssel>`
   (de/en) benennen die Opus-Schlüssel für die Pflege-Seite.
 
+## Reklamationen (F29 a, Vertrag 1.10, 5.7; Branch kern/reklamation)
+
+Ordo führt die Reklamation (`ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>`, Status, Historie, Fotos als
+private Shopware-Medien im Ordner „Ordo Reklamationen“). Stand der Umsetzung:
+
+| Teil | Stand |
+|---|---|
+| Datenmodell, Status, Historie, Admin-Routen, Fotos (Migration 1795002100) | Commit 1 |
+| Kundendienst `ordo.complaint_customer` (Partnerportal) und Store-API `/store-api/ld-ordo/account/complaint…` (Kundenkonto) | Commit 2 |
+| Mails, Flows (`ordo.complaint.*`), Aufgaben | folgt (Commit 3) |
+| lose Aufrufe: LieferLotse `notify`/Ersatzbestellung (ab 0.22.0, `wrong_config`-Text ab 0.22.1), Opus `REKLA_`-Job (0.14), Pecunia `settle` (1.2), Vectura Ersatzsendung/Schaden | folgt (Commit 4) |
+
+- **Partnerportal:** ruft `ordo.complaint_customer` lose auf (`on-invalid="null"`), übergibt die Kunden des Firmenkontos als
+  `$customerIds`. Uploads gehören dem Konto (alle `$customerIds` zusammen), nicht dem einzelnen Benutzer.
+- **Kundenkonto (Storefront):** dieselbe Logik über die Store-API mit dem angemeldeten Kunden; Formular, Liste und Detail
+  baut Ordo-Frontend.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

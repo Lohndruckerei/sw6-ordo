@@ -46,10 +46,17 @@ class ComplaintUploadService
         return 'staff:' . ($source instanceof AdminApiSource ? (string) $source->getUserId() : 'system');
     }
 
-    /** Besitzer eines Kunden-Uploads (Partnerportal, Storefront). */
-    public static function customerOwner(string $customerId): string
+    /**
+     * Besitzer eines Kunden-Uploads (Partnerportal: alle Kunden des Firmenkontos, Storefront: der angemeldete Kunde).
+     *
+     * @param list<string> $customerIds
+     */
+    public static function customerOwner(array $customerIds): string
     {
-        return 'customer:' . strtolower($customerId);
+        $ids = array_values(array_unique(array_map('strtolower', $customerIds)));
+        sort($ids);
+
+        return 'customer:' . md5(implode(',', $ids));
     }
 
     /**
@@ -234,6 +241,7 @@ class ComplaintUploadService
     /** @return array<string, mixed> */
     private function load(string $uploadId, string $owner): array
     {
+        $uploadId = strtolower($uploadId);
         if (!Uuid::isValid($uploadId)) {
             throw new \OutOfBoundsException('Upload nicht gefunden');
         }

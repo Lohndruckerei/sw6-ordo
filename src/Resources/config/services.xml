@@ -471,6 +471,21 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
         </service>
 
+        <!-- Kundendienst für Partnerportal und Storefront (5.7.13), öffentlich als ordo.complaint_customer -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintCustomerService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
+        </service>
+        <service id="ordo.complaint_customer" alias="Lohndruckerei\Ordo\Service\ComplaintCustomerService" public="true"/>
+
+        <service id="Lohndruckerei\Ordo\Controller\Store\ComplaintStoreController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintCustomerService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Controller\Api\ComplaintController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
