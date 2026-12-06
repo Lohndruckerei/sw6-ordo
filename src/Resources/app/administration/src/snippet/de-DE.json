@@ -113,7 +113,8 @@
             "payment_info_sent": "Zahlungsinformation erneut gesendet",
             "payment_request_created": "Zahlungsaufforderung erzeugt",
             "shipment_reported": "Versand gemeldet (Vectura)",
-            "shipping_reset": "Auf Teilweise versendet zurückgesetzt"
+            "shipping_reset": "Auf Teilweise versendet zurückgesetzt",
+            "supplier_reference_set": "Auftragsnummer des Lieferanten geändert"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -301,7 +302,8 @@
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
                 "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen",
-                "payment_open": "Zahlung klären – letzte Zahlungserinnerung gesendet, Zahlung noch offen"
+                "payment_open": "Zahlung klären – letzte Zahlungserinnerung gesendet, Zahlung noch offen",
+                "number_range_full": "Nummernkreis fast voll – Bestellnummern des Jahres gehen zu Ende, Nummernkreis prüfen"
             }
         },
         "eventDetails": {

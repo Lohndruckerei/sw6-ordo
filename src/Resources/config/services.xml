@@ -92,6 +92,13 @@
             <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentService" on-invalid="null"/>
             <!-- Stand „Teilweise versendet“ bei Teilmengen (KONZEPT E34) -->
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
+            <!-- Auftragsnummer des Lieferanten je Position (F28 a) -->
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReferenceService"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\SupplierReferenceService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierReplySubscriber">
@@ -346,6 +353,7 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Api\NumbersController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\SearchService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReferenceService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

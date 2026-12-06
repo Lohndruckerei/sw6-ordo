@@ -118,6 +118,8 @@ final class SupplierReplyRules
                     'quantity' => isset($item['quantity']) && is_numeric($item['quantity']) ? (int) $item['quantity'] : null,
                     // ab LieferLotse 0.20.2 immer eine Liste, leer ohne eigene Nummer
                     'trackingCodes' => $codes($item['trackingCodes'] ?? null),
+                    // ab LieferLotse 0.21.0: Auftragsnummer des Lieferanten je Position (F28 a), sonst null
+                    'supplierReference' => $s($item['supplierReference'] ?? null, 128),
                 ];
             }
         }
@@ -168,7 +170,7 @@ final class SupplierReplyRules
     public static function affected(array $items, array $payloadItems, array $lineItemIds): array
     {
         $result = self::matchItems($items, $payloadItems, $lineItemIds);
-        unset($result['quantities'], $result['codes'], $result['ordered']);
+        unset($result['quantities'], $result['codes'], $result['ordered'], $result['references']);
 
         return $result;
     }
@@ -182,9 +184,11 @@ final class SupplierReplyRules
      *
      * `codes` = eigene Sendungsnummern je Bestellposition (`items[].trackingCodes`, leer ohne eigene Nummer).
      * `ordered` = bestellte Menge je Bestellposition aus `payload.items` (null = unbekannt), für die Summe (24 a).
+     * `references` = Auftragsnummer des Lieferanten je Bestellposition (`items[].supplierReference`, F28 a; nur mit Nummer,
+     * bei mehreren items derselben Position gilt die erste).
      * `partial` vergleicht nur diese eine Meldung mit der bestellten Menge; über alle Meldungen entscheidet shipQuantity().
      *
-     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>, codes: array<string, list<string>>, ordered: array<string, ?int>}
+     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>, codes: array<string, list<string>>, ordered: array<string, ?int>, references: array<string, string>}
      */
     public static function matchItems(array $items, array $payloadItems, array $lineItemIds): array
     {
@@ -207,7 +211,7 @@ final class SupplierReplyRules
             $ids = array_column($ordered, 'id');
 
             return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null), 'codes' => array_fill_keys($ids, []),
-                'ordered' => array_column($ordered, 'quantity', 'id')];
+                'ordered' => array_column($ordered, 'quantity', 'id'), 'references' => []];
         }
 
         $result = [];
@@ -215,6 +219,7 @@ final class SupplierReplyRules
         $unknown = [];
         $quantities = [];
         $codes = [];
+        $references = [];
         foreach ($items as $item) {
             $match = null;
             $position = $item['position'] ?? null;
@@ -233,6 +238,9 @@ final class SupplierReplyRules
                 $unknown[] = $position !== null ? 'Position ' . $position : (string) ($item['productNumber'] ?? '?');
                 continue;
             }
+            if (($item['supplierReference'] ?? null) !== null && !isset($references[$match['id']])) {
+                $references[$match['id']] = (string) $item['supplierReference'];
+            }
             if (\in_array($match['id'], $result, true)) {
                 $codes[$match['id']] = array_values(array_unique([...$codes[$match['id']], ...($item['trackingCodes'] ?? [])]));
                 continue;
@@ -247,7 +255,7 @@ final class SupplierReplyRules
         }
 
         return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities, 'codes' => $codes,
-            'ordered' => array_column($ordered, 'quantity', 'id')];
+            'ordered' => array_column($ordered, 'quantity', 'id'), 'references' => $references];
     }
 
     /**
