@@ -123,6 +123,18 @@
     }
 }
 
+// „Auf Teilweise versendet zurücksetzen“ unter dem Status einer Position (F25 a)
+.lo-order-detail__reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.lo-shipping-reset-modal .mt-banner {
+    margin-bottom: 16px;
+}
+
 // Bereich „Zahlung“ der Akte (lo-payment-gate, KONZEPT E30/E32)
 .lo-payment-gate {
     .lo-info-card,
@@ -149,6 +161,40 @@
             overflow-wrap: anywhere;
             white-space: normal;
         }
+    }
+
+    &__request {
+        margin-bottom: 16px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-border-secondary-default);
+    }
+
+    &__subtitle {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    // Beträge ohne Tabelle: Ziffern gleich breit, aber linksbündig in der Faktenliste
+    &__amount {
+        text-align: left;
+    }
+
+    &__documents {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .mt-icon {
+            margin-right: 4px;
+        }
+    }
+
+    &__request-missing {
+        margin-bottom: 16px;
     }
 
     &__blocking ul {

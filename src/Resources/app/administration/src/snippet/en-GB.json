@@ -24,9 +24,9 @@
                 "action": "Needs action",
                 "actionHelp": "At least one item is waiting for the customer (artwork, approval, payment, question) or is on hold.",
                 "open": "Open",
-                "openHelp": "At least one item has not been shipped or cancelled yet.",
+                "openHelp": "At least one item has not been fully shipped or cancelled yet.",
                 "finished": "Finished",
-                "finishedHelp": "All items are shipped, delivered or cancelled.",
+                "finishedHelp": "All items are fully shipped, delivered or cancelled.",
                 "all": "All",
                 "allHelp": "All orders without filter."
             }
@@ -307,10 +307,10 @@
         "eventDetails": {
             "deliveryDate": "delivery date {date}",
             "reference": "reference {reference}",
-            "shipped": "{count} position shipped | {count} positions shipped",
+            "shipped": "{count} position fully shipped | {count} positions fully shipped",
             "partial": "{count} partial quantity, position stays open | {count} partial quantities, positions stay open",
             "skipped": "{count} position not switched (status) | {count} positions not switched (status)",
-            "alreadyShipped": "{count} position already shipped | {count} positions already shipped",
+            "alreadyShipped": "{count} position was already fully shipped | {count} positions were already fully shipped",
             "fallback": "matched via the supplier’s latest order – please check"
         },
         "archive": {
@@ -481,9 +481,54 @@
                     "reasonPlaceholder": "e.g. customer cannot find bank details",
                     "submit": "Send now",
                     "done": "Payment information sent again."
+                },
+                "request": {
+                    "button": "Create payment request",
+                    "help": "Creates a new document with the current amount at once, even if one exists; it is attached to the order and to the next payment mails. Sends no mail itself – use \"Resend payment information\" afterwards. Example: the customer deleted the mail and asks for a new payment request.",
+                    "confirm": "Ordo now creates a new payment request with the current order amount. Create?",
+                    "reasonHelp": "Optional, written to the order log. Example: \"Customer deleted the mail\".",
+                    "reasonPlaceholder": "e.g. customer deleted the mail",
+                    "submit": "Create now",
+                    "done": "Payment request created."
                 }
             },
-            "nextNoneOff": "none (automatic off)"
+            "nextNoneOff": "none (automatic off)",
+            "request": {
+                "title": "Payment request",
+                "help": "Document with bank details, \"payable by\" and GiroCode (Pecunia). Ordo creates it automatically after the order and when the amount changes; payment mails always attach the latest one. Example: the customer deleted the mail and asks for a new payment request.",
+                "number": "Document number",
+                "amount": "Amount",
+                "createdAt": "Created on",
+                "count": "Count",
+                "countValue": "{count} document | {count} documents",
+                "source": {
+                    "automatic": "Automatic",
+                    "manual": "by hand"
+                },
+                "open": "Open document",
+                "download": "Download",
+                "none": "No payment request created yet.",
+                "unavailable": "Payment requests as documents require the Pecunia plugin (document type missing).",
+                "replace": "Payment request {number} already exists. A new document will be created; payment reminder and payment information attach the latest one from then on.",
+                "documentError": "The document could not be loaded. Check the order's \"Documents\" or create the payment request again."
+            }
+        },
+        "shippingReset": {
+            "button": "Reset to partially shipped",
+            "help": "For positions that count as fully shipped although something is still missing. Example: the supplier reported a parcel without quantity, but 200 pieces are still missing – reset, the next shipping notice switches back to \"Fully shipped\".",
+            "title": "Reset to partially shipped",
+            "text": "\"{position}\" will count as partially shipped again: the status goes back to \"Ordered from supplier\" or \"Ready to ship\", the stage to \"Partially shipped\". The next shipping notice (with or without quantity) switches back to \"Fully shipped\".",
+            "warningTitle": "\"Completed\" will be withdrawn",
+            "warning": "If the order was already completed, this is withdrawn: the other finished positions are set back to \"Fully shipped\", and the customer no longer sees \"Completed\" in their account.",
+            "reason": "Reason",
+            "reasonHelp": "Written to the order log. Example: \"Supplier reported a parcel without quantity, 200 pieces still missing\".",
+            "reasonPlaceholder": "e.g. customer reports: 2 of 5 boxes missing",
+            "submit": "Reset",
+            "done": "\"{position}\" is partially shipped again.",
+            "error": "Reset failed. Please reload the page and try again.",
+            "error403": "No permission: resetting requires the permission \"Ordo – edit\" in your role. Please ask the administrator.",
+            "error404": "The position no longer exists. Please reload the order.",
+            "error409": "The position was changed in the meantime. Please reload the order and try again."
         }
     },
     "global": {

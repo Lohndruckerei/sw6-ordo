@@ -12,6 +12,7 @@ Shopware.Component.register('lo-archive-files', () => import('./component/lo-arc
 Shopware.Component.register('lo-payment-gate', () => import('./component/lo-payment-gate'));
 Shopware.Component.register('lo-assignment-modal', () => import('./component/lo-assignment-modal'));
 Shopware.Component.register('lo-transition-modal', () => import('./component/lo-transition-modal'));
+Shopware.Component.register('lo-shipping-reset-modal', () => import('./component/lo-shipping-reset-modal'));
 Shopware.Component.register('lo-workspace', () => import('./page/lo-workspace'));
 
 const COLOR = '#0B6E79';

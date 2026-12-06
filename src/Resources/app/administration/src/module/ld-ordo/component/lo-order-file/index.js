@@ -28,6 +28,7 @@ export default {
             :key="'payment-' + reloadKey"
             :ordo-order-id="ordoOrderId"
             :order-date="order?.orderDateTime || null"
+            :payment-request="file.paymentRequest || null"
             :state-names="states"
             @changed="load"
         />
@@ -53,6 +54,12 @@ export default {
                         <td>
                             <lo-position-state :state="position.stateMachineState" />
                             <div v-if="position.holdReason" class="lo-muted">{{ position.holdReason }}</div>
+                            <div v-if="canResetShipping(position)" class="lo-order-detail__reset">
+                                <mt-button size="x-small" variant="secondary" @click="resetting = position">
+                                    {{ $tc('ld-ordo.shippingReset.button') }}
+                                </mt-button>
+                                <sw-help-text :text="$tc('ld-ordo.shippingReset.help')" />
+                            </div>
                         </td>
                         <td>
                             <template v-if="assignments[position.id]">
@@ -154,6 +161,12 @@ export default {
             @close="assigning = null; assigningCancel = false"
             @done="onAssigned"
         />
+        <lo-shipping-reset-modal
+            v-if="resetting"
+            :position="resetting"
+            @close="resetting = null"
+            @done="onResetDone"
+        />
         <lo-transition-modal
             v-if="pending"
             :position="pending.position"
@@ -176,7 +189,7 @@ export default {
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0 };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null };
     },
 
     computed: {
@@ -197,6 +210,9 @@ export default {
             return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
         },
         canAssign() {
+            return this.acl.can('ld_ordo.editor');
+        },
+        canReset() {
             return this.acl.can('ld_ordo.editor');
         },
         canNote() {
@@ -231,7 +247,7 @@ export default {
             const criteria = new Criteria(1, 1);
             criteria.setIds([this.ordoOrderId]);
             criteria.addAssociation('order.orderCustomer');
-            criteria.getAssociation('positions').addAssociation('stateMachineState').addAssociation('orderLineItem');
+            criteria.getAssociation('positions').addAssociation('stateMachineState').addAssociation('orderLineItem').addAssociation('stage');
             criteria.getAssociation('events').setLimit(200);
             try {
                 this.file = (await this.repository.search(criteria)).first();
@@ -306,6 +322,17 @@ export default {
             this.pending = { position, action: null };
         },
 
+        /** „Auf Teilweise versendet zurücksetzen“ (F25 a): nur bei Status `shipped` oder Stand „Komplett versendet“. */
+        canResetShipping(position) {
+            return this.canReset && (position.stateMachineState?.technicalName === 'shipped'
+                || position.stage?.technicalName === 'shipping_shipped');
+        },
+
+        async onResetDone() {
+            this.resetting = null;
+            await this.load();
+        },
+
         async onTransitionDone() {
             this.pending = null;
             await this.load();
@@ -368,6 +395,11 @@ export default {
                     position: position ? ` – „${position}“` : (payload.supplier ? ` – ${payload.supplier}` : ''),
                     until: this.formatDateTime(payload.until),
                 });
+            }
+            if (event.type === 'shipping_reset') {
+                // Vertrag 1.7: Details (Status, Abschluss, Grund) stehen in event.message darunter
+                const position = this.positionLabel(event.positionId);
+                return `${this.$tc('ld-ordo.events.shipping_reset')}${position ? ` – „${position}“` : ''}`;
             }
             if (event.type === 'stage_changed') {
                 // Stand je Position (Vertrag 5.2): message = Name des neuen Stands
