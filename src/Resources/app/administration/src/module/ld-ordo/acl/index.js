@@ -26,6 +26,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'state_machine:read',
                 'state_machine_state:read',
                 'state_machine_transition:read',
+                // Zahlungsaufforderung in der Akte (Vertrag 1.8, 5.5): Belegtyp prüfen, Beleg öffnen/herunterladen
+                'document:read',
+                'document_type:read',
             ],
             dependencies: [],
         },

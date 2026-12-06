@@ -480,9 +480,37 @@
                     "reasonPlaceholder": "e.g. customer cannot find bank details",
                     "submit": "Send now",
                     "done": "Payment information sent again."
+                },
+                "request": {
+                    "button": "Create payment request",
+                    "help": "Creates a new document with the current amount at once, even if one exists; it is attached to the order and to the next payment mails. Sends no mail itself – use \"Resend payment information\" afterwards. Example: the customer deleted the mail and asks for a new payment request.",
+                    "confirm": "Ordo now creates a new payment request with the current order amount. Create?",
+                    "reasonHelp": "Optional, written to the order log. Example: \"Customer deleted the mail\".",
+                    "reasonPlaceholder": "e.g. customer deleted the mail",
+                    "submit": "Create now",
+                    "done": "Payment request created."
                 }
             },
-            "nextNoneOff": "none (automatic off)"
+            "nextNoneOff": "none (automatic off)",
+            "request": {
+                "title": "Payment request",
+                "help": "Document with bank details, \"payable by\" and GiroCode (Pecunia). Ordo creates it automatically after the order and when the amount changes; payment mails always attach the latest one. Example: the customer deleted the mail and asks for a new payment request.",
+                "number": "Document number",
+                "amount": "Amount",
+                "createdAt": "Created on",
+                "count": "Count",
+                "countValue": "{count} document | {count} documents",
+                "source": {
+                    "automatic": "Automatic",
+                    "manual": "by hand"
+                },
+                "open": "Open document",
+                "download": "Download",
+                "none": "No payment request created yet.",
+                "unavailable": "Payment requests as documents require the Pecunia plugin (document type missing).",
+                "replace": "Payment request {number} already exists. A new document will be created; payment reminder and payment information attach the latest one from then on.",
+                "documentError": "The document could not be loaded. Check the order's \"Documents\" or create the payment request again."
+            }
         },
         "shippingReset": {
             "button": "Reset to partially shipped",

@@ -7,7 +7,11 @@ const ACTIONS = {
     markPaid: { path: 'mark-paid', reasonRequired: true },
     remind: { path: 'remind', reasonRequired: false },
     resendInfo: { path: 'resend-info', reasonRequired: false },
+    request: { path: 'request', reasonRequired: false },
 };
+
+/** Belegtyp der Zahlungsaufforderung (Pecunia, admin-api.md 5.5). */
+const REQUEST_DOCUMENT_TYPE = 'ld_pecunia_payment_request';
 
 /** Zahlungsstatus, bei denen das Geld da ist (gleich ArtworkGate::PAYMENT_DONE). */
 const PAYMENT_DONE = ['paid', 'authorized'];
@@ -68,6 +72,46 @@ export default {
             </template>
         </dl>
 
+        <div v-if="showRequest" class="lo-payment-gate__request">
+            <h4 class="lo-payment-gate__subtitle">
+                {{ $tc('ld-ordo.payment.request.title') }}
+                <sw-help-text :text="$tc('ld-ordo.payment.request.help')" />
+            </h4>
+            <template v-if="paymentRequest">
+                <dl class="lo-order-detail__facts lo-payment-gate__facts">
+                    <dt>{{ $tc('ld-ordo.payment.request.number') }}</dt>
+                    <dd>{{ paymentRequest.documentNumber || '–' }}</dd>
+                    <dt>{{ $tc('ld-ordo.payment.request.amount') }}</dt>
+                    <dd class="lo-num lo-payment-gate__amount">{{ requestAmount }}</dd>
+                    <dt>{{ $tc('ld-ordo.payment.request.createdAt') }}</dt>
+                    <dd>
+                        {{ formatDateTime(paymentRequest.createdAt) }}
+                        <div class="lo-muted">{{ $tc('ld-ordo.payment.request.source.' + (paymentRequest.source === 'manual' ? 'manual' : 'automatic')) }}</div>
+                    </dd>
+                    <dt>{{ $tc('ld-ordo.payment.request.count') }}</dt>
+                    <dd>{{ $tc('ld-ordo.payment.request.countValue', paymentRequest.count || 1, { count: paymentRequest.count || 1 }) }}</dd>
+                </dl>
+                <div v-if="paymentRequest.documentId" class="lo-payment-gate__documents">
+                    <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canReadDocument }">
+                        <mt-button size="small" variant="secondary" :disabled="!canReadDocument || isDocumentBusy" @click="openDocument(false)">
+                            <mt-icon name="regular-file-text" size="16px" />
+                            {{ $tc('ld-ordo.payment.request.open') }}
+                        </mt-button>
+                    </span>
+                    <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canReadDocument }">
+                        <mt-button size="small" variant="secondary" :disabled="!canReadDocument || isDocumentBusy" @click="openDocument(true)">
+                            <mt-icon name="regular-cloud-download" size="16px" />
+                            {{ $tc('ld-ordo.payment.request.download') }}
+                        </mt-button>
+                    </span>
+                </div>
+            </template>
+            <p v-else class="lo-muted">{{ $tc('ld-ordo.payment.request.none') }}</p>
+        </div>
+        <p v-else-if="gate.payment && requestTypeAvailable === false" class="lo-muted lo-payment-gate__request-missing">
+            {{ $tc('ld-ordo.payment.request.unavailable') }}
+        </p>
+
         <div v-if="gate.release && !gate.withdrawable && gate.blockingPositions?.length" class="lo-payment-gate__blocking">
             <mt-banner variant="info">
                 {{ $tc('ld-ordo.payment.blocking') }}
@@ -102,6 +146,9 @@ export default {
 
     <sw-modal v-if="pending" :title="$tc('ld-ordo.payment.actions.' + pending + '.button')" variant="small" @modal-close="close">
         <p>{{ $tc('ld-ordo.payment.actions.' + pending + '.confirm') }}</p>
+        <mt-banner v-if="pending === 'request' && paymentRequest" variant="attention" class="lo-payment-gate__replace">
+            {{ $tc('ld-ordo.payment.request.replace', 0, { number: paymentRequest.documentNumber || '–' }) }}
+        </mt-banner>
         <mt-textarea
             v-model="reason"
             :label="$tc(pendingAction.reasonRequired ? 'ld-ordo.payment.reasonRequired' : 'ld-ordo.payment.reasonOptional')"
@@ -124,7 +171,7 @@ export default {
     </sw-modal>
 </mt-card>`,
 
-    inject: ['acl'],
+    inject: ['acl', 'repositoryFactory'],
 
     mixins: [Mixin.getByName('notification')],
 
@@ -133,16 +180,35 @@ export default {
     props: {
         ordoOrderId: { type: String, required: true },
         orderDate: { type: String, default: null },
+        /** ld_ordo_order.paymentRequest (Vertrag 1.8, 5.5): letzte Zahlungsaufforderung oder null. */
+        paymentRequest: { type: Object, default: null },
         stateNames: { type: Object, default: () => ({}) },
     },
 
     data() {
-        return { gate: null, loadError: false, pending: null, reason: '', isBusy: false };
+        return { gate: null, loadError: false, pending: null, reason: '', isBusy: false, requestTypeAvailable: null, isDocumentBusy: false };
     },
 
     computed: {
         canRelease() {
             return this.acl.can('ld_ordo.payment_release');
+        },
+        canReadDocument() {
+            return this.acl.can('document:read');
+        },
+        /**
+         * Block „Zahlungsaufforderung“: mit vorhandenem Beleg immer; sonst nur, wenn der Belegtyp da ist (Pecunia)
+         * oder sich das nicht lesen lässt (dann entscheidet der Server beim Erzeugen).
+         */
+        showRequest() {
+            return !!this.paymentRequest || (!!this.gate?.payment && this.requestTypeAvailable !== false);
+        },
+        requestAmount() {
+            const request = this.paymentRequest;
+            if (!request || request.amount === undefined || request.amount === null) {
+                return '–';
+            }
+            return Shopware.Utils.format.currency(Number(request.amount), request.currencyIsoCode || 'EUR');
         },
         reminder() {
             return this.gate?.reminder || null;
@@ -234,6 +300,9 @@ export default {
             if (!this.paymentDone) {
                 actions.push({ key: 'resendInfo', tooltip: noRight });
             }
+            if (!this.paymentDone && this.showRequest) {
+                actions.push({ key: 'request', tooltip: noRight });
+            }
             return actions;
         },
         blockingText() {
@@ -264,6 +333,7 @@ export default {
 
     created() {
         this.load();
+        this.loadRequestType();
     },
 
     methods: {
@@ -274,6 +344,61 @@ export default {
                 this.gate = data;
             } catch {
                 this.loadError = true;
+            }
+        },
+
+        /** Gibt es den Belegtyp der Zahlungsaufforderung (Pecunia)? null = unbekannt (z. B. ohne Leserecht). */
+        async loadRequestType() {
+            if (!this.acl.can('document_type:read')) {
+                return;
+            }
+            try {
+                const criteria = new Shopware.Data.Criteria(1, 1);
+                criteria.addFilter(Shopware.Data.Criteria.equals('technicalName', REQUEST_DOCUMENT_TYPE));
+                const result = await this.repositoryFactory.create('document_type').searchIds(criteria);
+                this.requestTypeAvailable = result.total > 0;
+            } catch {
+                this.requestTypeAvailable = null;
+            }
+        },
+
+        /** Beleg über Shopwares Dokument-Route öffnen bzw. herunterladen (deepLinkCode aus dem Dokument). */
+        async openDocument(download) {
+            const documentId = this.paymentRequest?.documentId;
+            if (!documentId) {
+                return;
+            }
+            const popup = download ? null : window.open('', '_blank');
+            this.isDocumentBusy = true;
+            try {
+                const document = await this.repositoryFactory.create('document').get(documentId);
+                if (!document?.deepLinkCode) {
+                    throw new Error('missing');
+                }
+                const response = await this.httpClient.get(
+                    `/_action/document/${documentId}/${document.deepLinkCode}?fileType=pdf${download ? '&download=1' : ''}`,
+                    { headers: this.headers, responseType: 'blob' },
+                );
+                if (!response?.data?.size) {
+                    throw new Error('empty');
+                }
+                const url = window.URL.createObjectURL(response.data);
+                if (download) {
+                    const link = window.document.createElement('a');
+                    link.href = url;
+                    link.download = `${this.paymentRequest.documentNumber || 'zahlungsaufforderung'}.pdf`;
+                    link.click();
+                    window.setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+                } else if (popup) {
+                    popup.location.href = url;
+                } else {
+                    window.open(url, '_blank');
+                }
+            } catch {
+                popup?.close();
+                this.createNotificationError({ message: this.$tc('ld-ordo.payment.request.documentError') });
+            } finally {
+                this.isDocumentBusy = false;
             }
         },
 

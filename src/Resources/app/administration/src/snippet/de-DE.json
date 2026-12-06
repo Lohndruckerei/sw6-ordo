@@ -480,9 +480,37 @@
                     "reasonPlaceholder": "z. B. Kunde findet Bankverbindung nicht",
                     "submit": "Jetzt senden",
                     "done": "Zahlungsinformation erneut gesendet."
+                },
+                "request": {
+                    "button": "Zahlungsaufforderung erzeugen",
+                    "help": "Erzeugt sofort einen neuen Beleg mit dem aktuellen Betrag, auch wenn schon einer da ist; er hängt an der Bestellung und an den nächsten Zahlungsmails. Schickt selbst keine Mail – dafür danach „Zahlungsinformation erneut senden“. Beispiel: Der Kunde hat die Mail gelöscht und bittet um eine neue Zahlungsaufforderung.",
+                    "confirm": "Ordo erzeugt jetzt eine neue Zahlungsaufforderung mit dem aktuellen Betrag der Bestellung. Erzeugen?",
+                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde hat die Mail gelöscht“.",
+                    "reasonPlaceholder": "z. B. Kunde hat die Mail gelöscht",
+                    "submit": "Jetzt erzeugen",
+                    "done": "Zahlungsaufforderung erzeugt."
                 }
             },
-            "nextNoneOff": "keine (Automatik aus)"
+            "nextNoneOff": "keine (Automatik aus)",
+            "request": {
+                "title": "Zahlungsaufforderung",
+                "help": "Beleg mit Bankverbindung, „Zahlbar bis“ und GiroCode (Pecunia). Ordo erzeugt ihn nach der Bestellung und bei geändertem Betrag automatisch; die Zahlungsmails hängen immer den jüngsten an. Beispiel: Der Kunde hat die Mail gelöscht und bittet um eine neue Zahlungsaufforderung.",
+                "number": "Belegnummer",
+                "amount": "Betrag",
+                "createdAt": "Erzeugt am",
+                "count": "Anzahl",
+                "countValue": "{count} Beleg | {count} Belege",
+                "source": {
+                    "automatic": "Automatik",
+                    "manual": "von Hand"
+                },
+                "open": "Beleg öffnen",
+                "download": "Herunterladen",
+                "none": "Noch keine Zahlungsaufforderung erzeugt.",
+                "unavailable": "Zahlungsaufforderung als Beleg gibt es erst mit dem Plugin Pecunia (Belegtyp fehlt).",
+                "replace": "Es gibt schon die Zahlungsaufforderung {number}. Es entsteht ein neuer Beleg; Zahlungserinnerung und Zahlungsinformation hängen ab dann den jüngsten an.",
+                "documentError": "Der Beleg konnte nicht geladen werden. In der Bestellung unter „Dokumente“ nachsehen oder die Zahlungsaufforderung neu erzeugen."
+            }
         },
         "shippingReset": {
             "button": "Auf Teilweise versendet zurücksetzen",
