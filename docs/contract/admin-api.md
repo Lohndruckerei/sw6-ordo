@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-06 · **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-06 · **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -45,9 +45,12 @@ Stand: 2026-12-06 · **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, 
 | `POST /order/{ordoOrderId}/payment/request` | `ld_ordo.payment_release` | `{reason?}` | wie `GET …/payment`; 400 `LD_ORDO__INVALID`, wenn der Belegtyp fehlt (Pecunia nicht installiert), die Zahlung schon eingegangen ist oder die Bestellung keine Zahlung hat | Akte (ab 1.8, F26): „Zahlungsaufforderung erzeugen“, siehe 5.5 |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
 | `POST /position/{positionId}/reset-partially-shipped` | `ld_ordo.editor` | `{reason}` (Pflicht) | `{stateId, stageId}`; 400 `LD_ORDO__INVALID`, wenn die Position weder `shipped` ist noch auf `shipping_shipped` steht, der Stand `shipping_partially_shipped` fehlt bzw. inaktiv ist oder der Grund fehlt | Akte (ab 1.7, F25 a): „Auf Teilweise versendet zurücksetzen“, siehe 5.2 |
+| `POST /position/{positionId}/supplier-reference` | `ld_ordo.editor` | `{supplierReference, reason?}` (`null` oder leer = entfernen, max. 128 Zeichen) | `{supplierReference, supplierReferenceSource}`; 400 bei mehr als 128 Zeichen | Akte (ab 1.9, F28 a), siehe 5.6 |
+| `GET /search?term=` | `ld_ordo_order:read` | `term` (mind. 2 Zeichen) | `{ordoOrderIds[], positionIds[]}` (je höchstens 200) | Auftrags- und Positionslisten (ab 1.9), siehe 5.6 |
+| `GET /order-number-year` | `ld_ordo.admin` | – | `{active, year, target, ranges[{id, salesChannelIds[], pattern, start, lastValue, next, raised}], history[]}` | Einstellungen (ab 1.9), siehe 5.6 |
 
 ## 3. Entities (nur lesen)
-- `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
+- `ld_ordo_position` (ab 1.9 zusätzlich `positionNumber`, `positionIndex`, `supplierReference`, `supplierReferenceSource`, 5.6): `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
   `assignmentSource`, `holdReason`, `orderLineItem`, `ordoOrder.order.orderCustomer`, `ordoOrderId`.
 - `ld_ordo_order`, `ld_ordo_event` (Protokoll), `state_machine_state` (Namen für `ld_ordo_position.state`).
   Protokolltypen der Lieferanten-Antworten (0.3, Automatik): `supplier_order_confirmed` (`payload` `number`, `supplier`,
@@ -169,7 +172,7 @@ sie. Der Arbeitsplatz zeigt sie an und ruft die Routen auf.
 |---|---|
 | `type` | Art, siehe Tabelle unten (technischer Name, Snippet `ld-ordo.workspace.tasks.types.<type>` im Arbeitsplatz) |
 | `area` | zuständiger Bereich wie in `AREAS` (`service`, `artwork`, …); Chef sieht alle |
-| `ordoOrderId`, `positionId?` | Auftrag, ggf. Position (IDs lose wie überall) |
+| `ordoOrderId`, `positionId?` | Auftrag, ggf. Position (IDs lose wie überall); ab 1.9 ist `ordoOrderId` bei `number_range_full` `null` (Aufgabe ohne Auftrag) |
 | `source`, `sourceRef?` | Herkunft (`ordo`, `proba`) und deren ID (z. B. `artworkId`, `supplierOrderId`) |
 | `status` | `open`, `done` (erledigt von Hand oder automatisch) |
 | `snoozedUntil?` | zurückgestellt bis; danach wieder fällig |
@@ -649,3 +652,60 @@ den Kunden“ ein (`documentTypeIds`) – per Migration 1795001900, und falls Pe
 Flows bleiben; dort trägt der Betrieb den Beleg im Flow Builder selbst ein.
 
 **Offen für den Arbeitsplatz:** Knopf „Zahlungsaufforderung erzeugen“ und Anzeige/Download des letzten Belegs in der Akte.
+
+### 5.6 Nummern (ab 1.9, Runde 24: F27 a, F28 a, umg-nummernkreis a)
+
+**„Best.-Nr. - Pos.“ (F27 a).** Jede Position hat eine Nummer aus Bestellnummer und Position in der Kundenbestellung,
+geschrieben mit Leerzeichen um den Bindestrich: „269453 - 1“.
+- **Regel (gemeinsam mit LieferLotse `positionReference` ab 0.21.0):** Pos. = `order_line_item.position` der obersten
+  Bestellposition (bei einer Kindposition die des obersten Elternteils), Live-Version. Shopware zählt ab 1 lückenlos über
+  alle obersten Positionen, auch Zuschläge (Testshop: 41 Bestellungen geprüft; z. B. 10364: 1, 2 Produkte, 3 Verpackung) –
+  so stimmt die Nummer mit Bestellung und Rechnung überein. Ist `position` leer oder < 1, gibt es keine Pos. (`positionIndex`
+  `null`, `positionNumber` = nur die Bestellnummer). Stornierte Positionen behalten ihre Nummer (die Zeile bleibt).
+- **Keine eigene Speicherung:** Ordo bildet die Nummer beim Lesen (Dienst `PositionNumber`). Am `ld_ordo_position` kommen
+  `positionNumber` (string) und `positionIndex` (int oder `null`) als Laufzeitfelder bei jedem Lesen über die DAL mit, auch
+  als Assoziation (Akte, Listen, Aufgaben mit `position`). Filtern/Sortieren über die DAL geht damit **nicht** – dafür
+  `orderLineItem.position` bzw. die Suche unten.
+- **Protokoll:** Einträge an einer Position beginnen ab 1.9 mit der Nummer, z. B. „269453 - 1: Versand gemeldet …“;
+  `payload.positionNumber` dazu. Alte Einträge bleiben unverändert.
+- **Mails:** `ordo.position.state_changed` (`position`) und `ordo.position.stage_changed` (`stage`) tragen
+  `positionNumber` und `positionIndex`; die Zahlungsmails (`ordo.payment.reminder_due`, `ordo.payment.info_requested`)
+  `reminder.positions[]` = `{positionId, positionNumber, positionIndex, label, quantity}` aller nicht stornierten Positionen
+  nach `positionIndex`. Die mitgelieferten Vorlagen „Ordo: Zahlungserinnerung“ und „Ordo: Zahlungsinformation“ bekommen per
+  Migration 1795002000 eine Liste „Ihre Positionen“ – nur, wenn ihr Text (je Sprache, HTML und Text) noch genau der
+  mitgelieferte ist; geänderte Vorlagen bleiben, der Betrieb kann die Variable selbst einsetzen.
+
+**Suche (`GET /search?term=`).** Findet Aufträge und Positionen; der Arbeitsplatz filtert damit seine Listen
+(`equalsAny id`). Leerzeichen am Rand egal, Groß/klein egal.
+- „269453 - 1“ und „269453-1“ (auch „269453 -1“, „269453- 1“) → die Position 1 der Bestellung 269453 und ihr Auftrag.
+- „269453“ → der Auftrag (genaue Bestellnummer) und alle seine Positionen.
+- Sonst Teiltreffer (mind. 2 Zeichen) in der Auftragsnummer des Lieferanten: Position (`supplierReference`) und
+  Lieferantenbestellung (`ld_ordo_supplier_order.supplierReference`), z. B. „com-409914“ → Auftrag und betroffene Positionen.
+- Eine Bestellnummer mit Bindestrich wird zuerst als ganze Nummer gesucht, dann als „Nummer - Pos.“.
+
+**Auftragsnummer des Lieferanten je Position (F28 a).** `ld_ordo_position.supplierReference` (max. 128 Zeichen oder `null`)
+und `supplierReferenceSource` (`lieferlotse`, `manual` oder `null`).
+- **Automatisch** aus Antworten von LieferLotse (Bestätigung und Versandmeldung): `items[].supplierReference` (ab
+  LieferLotse 0.21.0, Zuordnung wie Mengen über `items[].position` bzw. Produktnummer) setzt die Position; sonst setzt
+  `reference` der Meldung alle Positionen dieser Lieferantenbestellung, die noch **keine** Nummer haben. Eine von Hand
+  gesetzte Nummer (`manual`) wird nie automatisch überschrieben; eine automatische kann eine neuere `items[]`-Nummer ersetzen.
+- **Von Hand** (`POST /position/{positionId}/supplier-reference`, `ld_ordo.editor`): setzen, ändern, leeren; Quelle danach
+  `manual` (geleert: `null`, dann darf die Automatik wieder).
+- **Protokoll** `supplier_reference_set` an der Position (Automatik bzw. Benutzer): „269453 - 1: Auftragsnummer des
+  Lieferanten com-409914 (vorher: –)“, `payload` {`from`, `to`, `source`, `reason`, `messageId`}.
+- Die bisherige `ld_ordo_supplier_order.supplierReference` bleibt unverändert.
+
+**Bestellnummer mit Jahr (umg-nummernkreis a).** Einstellung `LdOrdo.config.orderNumberYear` (bool, Vorgabe aus, Karte
+„Bestellnummern“, Hilfetext mit Beispiel). Geplanter Task `ld_ordo.order_number_year` (täglich):
+- Für jeden Nummernkreis des Typs `order` mit Muster `{n}`: Ziel = JJ0001 des laufenden Jahres (2027 → 270001). Ist das
+  größer als `start`, setzt Ordo `start` auf das Ziel – **nur anheben, nie senken**; andere Muster bleiben.
+- Shopware vergibt die nächste Nummer als max(`last_value` + 1, `start`) (IncrementSqlStorage, im Test geprüft): Im neuen Jahr
+  beginnt es also bei JJ0001, sonst läuft es normal weiter.
+- Log (notice) und Verlauf in `LdOrdo.orderNumberYear.history` (letzte 20: `{at, year, numberRangeId, from, to}`); ohne
+  Auftrag gibt es kein Akte-Protokoll.
+- Ab JJ9900 (`last_value` ≥ JJ9900 im laufenden Jahr) legt Ordo **einmal je Jahr** die Aufgabe `number_range_full`
+  „Nummernkreis fast voll“ an (Bereich `chef`, `ordoOrderId` `null`, `data` {`year`, `lastValue`, `numberRangeId`}).
+- Den Startwert 260001 im Testshop setzt die Umgebung, nicht Ordo.
+
+**Offen für den Arbeitsplatz:** Anzeige der Nummer in Akte, Listen und Aufgaben, Suche über `search`, Feld
+„Auftragsnummer des Lieferanten“ mit Protokoll, Einstellung und Anzeige „Bestellnummer mit Jahr“, Aufgaben ohne Auftrag.
