@@ -147,7 +147,15 @@ class StageService
                             return null;
                         }
                         $position['seenEventIds'] = $eventId !== null && $this->seen($positionId, $eventId) ? [$eventId] : [];
-                        if (StageRules::automaticSkip($position, ['stageId' => $stage['id'], 'area' => $stage['area']], $eventId, $occurredAt) !== null) {
+                        $skip = StageRules::automaticSkip($position, ['stageId' => $stage['id'], 'area' => $stage['area'], 'technicalName' => $stage['technicalName'] ?? null], $eventId, $occurredAt);
+                        if ($skip === StageRules::SKIP_AFTER_SHIPPED) {
+                            $this->logger->info('Ordo: Stand nach dem Versand nicht zurückgesetzt', [
+                                'positionId' => $positionId, 'event' => $eventName, 'matchKey' => $matchKey, 'eventId' => $eventId,
+                                'state' => $position['state'], 'stage' => $position['technicalName'], 'target' => $stage['technicalName'] ?? null,
+                                'reason' => $skip,
+                            ]);
+                        }
+                        if ($skip !== null) {
                             return null;
                         }
 
