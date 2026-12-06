@@ -677,7 +677,8 @@ geschrieben mit Leerzeichen um den Bindestrich: „269453 - 1“.
 
 **Suche (`GET /search?term=`).** Findet Aufträge und Positionen; der Arbeitsplatz filtert damit seine Listen
 (`equalsAny id`). Leerzeichen am Rand egal, Groß/klein egal.
-- „269453 - 1“ und „269453-1“ (auch „269453 -1“, „269453- 1“) → die Position 1 der Bestellung 269453 und ihr Auftrag.
+- „269453 - 1“ und „269453-1“ (auch „269453 -1“, „269453- 1“ und mit Gedankenstrich „269453 – 1“) → die Position 1 der
+  Bestellung 269453 und ihr Auftrag.
 - „269453“ → der Auftrag (genaue Bestellnummer) und alle seine Positionen.
 - Sonst Teiltreffer (mind. 2 Zeichen) in der Auftragsnummer des Lieferanten: Position (`supplierReference`) und
   Lieferantenbestellung (`ld_ordo_supplier_order.supplierReference`), z. B. „com-409914“ → Auftrag und betroffene Positionen.
@@ -686,9 +687,12 @@ geschrieben mit Leerzeichen um den Bindestrich: „269453 - 1“.
 **Auftragsnummer des Lieferanten je Position (F28 a).** `ld_ordo_position.supplierReference` (max. 128 Zeichen oder `null`)
 und `supplierReferenceSource` (`lieferlotse`, `manual` oder `null`).
 - **Automatisch** aus Antworten von LieferLotse (Bestätigung und Versandmeldung): `items[].supplierReference` (ab
-  LieferLotse 0.21.0, Zuordnung wie Mengen über `items[].position` bzw. Produktnummer) setzt die Position; sonst setzt
+  LieferLotse 0.21.0, main 314220a) setzt die Position; sonst setzt
   `reference` der Meldung alle Positionen dieser Lieferantenbestellung, die noch **keine** Nummer haben. Eine von Hand
   gesetzte Nummer (`manual`) wird nie automatisch überschrieben; eine automatische kann eine neuere `items[]`-Nummer ersetzen.
+- **Zuordnung der items (ab 0.21.0, gilt auch für Mengen und Sendungsnummern):** zuerst `items[].orderLineItemId` (LieferLotse
+  löst sie aus der zurückgeschickten `items[].positionReference` „269453 - 1“ auf, sonst `null`), dann wie bisher
+  `items[].position` bzw. Produktnummer. `positionReference` liest Ordo nur mit.
 - **Von Hand** (`POST /position/{positionId}/supplier-reference`, `ld_ordo.editor`): setzen, ändern, leeren; Quelle danach
   `manual` (geleert: `null`, dann darf die Automatik wieder).
 - **Protokoll** `supplier_reference_set` an der Position (Automatik bzw. Benutzer): „269453 - 1: Auftragsnummer des
