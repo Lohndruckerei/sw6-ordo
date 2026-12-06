@@ -111,6 +111,7 @@
             "payment_withdrawn": "Payment no longer cleared",
             "payment_reminder_sent": "Payment reminder sent",
             "payment_info_sent": "Payment information resent",
+            "payment_request_created": "Payment request created",
             "shipment_reported": "Shipment reported (Vectura)",
             "shipping_reset": "Reset to partially shipped"
         },

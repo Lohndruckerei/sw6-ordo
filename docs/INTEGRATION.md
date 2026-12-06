@@ -121,6 +121,10 @@ protokolliert mit Proba-Status als Grund):
   „Rechnung 30 Tage“ aus Pecunia (`ld_pecunia_invoice_30`, nur als String, keine Abhängigkeit) zur Vorgabe; 1795001700
   ergänzt ihre ID, wenn es sie gibt und die Einstellung noch genau Rechnung + Lastschrift + Nachnahme ist. Ohne Pecunia beim
   Update nichts – dann ergänzt der Betrieb sie in der Einstellung (Hilfetext).
+- **Pecunia – Zahlungsaufforderung** (F26, KONZEPT E31, admin-api.md 1.8, 5.5): Ordo erzeugt den Pecunia-Beleg
+  `ld_pecunia_payment_request` über Shopwares `DocumentGenerator` (technischer Name als String, keine Pecunia-Klasse,
+  `DocumentGenerator` und `FlowPayloadUpdater` mit `on-invalid="null"`) und hängt ihn per `documentTypeIds` an die
+  Ordo-Zahlungsmails. Fehlt der Belegtyp, lässt Ordo still aus (Log). Inhalt, „Zahlbar bis“ und GiroCode sind Pecunias Sache.
   Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
