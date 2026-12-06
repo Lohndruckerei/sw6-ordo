@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-06 · **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-06 · **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -43,6 +43,7 @@ Stand: 2026-12-06 · **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versan
 | `POST /order/{ordoOrderId}/payment/remind` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; sendet die nächste Zahlungserinnerung (Stufe 1, sonst 2 = letzte; zählt als diese Stufe; nach Stufe 2 noch einmal die letzte ohne neue Stufe und ohne zweite Aufgabe) über `ordo.payment.reminder_due`; 400, wenn die Zahlung geklärt, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_reminder_sent` (5.4) | Arbeitsplatz |
 | `POST /order/{ordoOrderId}/payment/resend-info` | `ld_ordo.payment_release` | `{reason}` (optional) | ab 1.2: wie `GET …/payment`; „Zahlungsinformation erneut senden“ über `ordo.payment.info_requested`; 400, wenn die Zahlung schon `paid`/`authorized`, die Bestellung storniert ist oder es keine Zahlung gibt; Protokoll `payment_info_sent` (5.4) | Arbeitsplatz |
 | `POST /position/{positionId}/stage` | `ld_ordo.stage` | `{stageId, reason}` (Grund Pflicht, Stand aktiv) | `{stageId, stageSetAt, customerStageId, customerStageSetAt}`; 400 `LD_ORDO__INVALID` ohne Grund, bei inaktivem/unbekanntem Stand oder wenn der Stand schon gesetzt ist; Protokoll `stage_changed` (5.2) | Akte, Arbeitsplatz (Stand-Leiste) |
+| `POST /position/{positionId}/reset-partially-shipped` | `ld_ordo.editor` | `{reason}` (Pflicht) | `{stateId, stageId}`; 400 `LD_ORDO__INVALID`, wenn die Position weder `shipped` ist noch auf `shipping_shipped` steht, der Stand `shipping_partially_shipped` fehlt bzw. inaktiv ist oder der Grund fehlt | Akte (ab 1.7, F25 a): „Auf Teilweise versendet zurücksetzen“, siehe 5.2 |
 
 ## 3. Entities (nur lesen)
 - `ld_ordo_position`: `stateMachineState` (technicalName), `target` (`supplier`/`internal`), `supplierId`,
@@ -66,7 +67,7 @@ Stand: 2026-12-06 · **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versan
   wenn `total` die Positionsmenge erreicht; fehlt `quantity`, gilt die noch offene Menge; dieselbe `eventId` zählt nur
   einmal. Umgeschaltet wird nur aus `released`, `in_production` und `ready_to_ship` (Aktion `ship` bzw. `move_shipped`, Grund
   z. B. „Vectura: versendet (opus:4711), 2 von 2 Stück“, eigenes Protokoll `state_changed`); andere Status (z. B. `on_hold`)
-  und schon fertige Positionen werden nur protokolliert. Danach wie jeder Statuswechsel: Stand „Versendet“, „Abgeschlossen“
+  und schon fertige Positionen werden nur protokolliert. Danach wie jeder Statuswechsel: Stand „Komplett versendet“ (bis 1.6 „Versendet“), „Abgeschlossen“
   und Rechnung (E31) folgen.
   **Teilversand (ab 1.5, KONZEPT E34):** `shipment_reported` gibt es für **jede** gemeldete Position mit Ordo-Akte (auch
   Lieferanten-Positionen und solche ohne Ziel; umgeschaltet werden weiter nur interne, sonst `decision` `not_internal`).
@@ -83,6 +84,15 @@ Stand: 2026-12-06 · **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versan
   Erreicht sie die Menge, `ship` → „Versendet“; darunter „Teilweise versendet“, Status bleibt. Ohne Stückzahl gilt wie bisher
   die ganze offene Menge. Schon versendete Positionen: nur Protokoll. Mehrmenge im Text „Mehrmenge gemeldet (550 statt 500)“.
   `partial` zählt ab 1.6 die Positionen, die nach der Summe noch Teilmenge sind (vorher: Teilmenge dieser Meldung).
+  **Weitere Pakete (ab 1.7, F25 a):** Eine Meldung ohne Stückzahl (Vectura: „Menge unbekannt“, `quantity` fehlt oder `null`)
+  gilt weiter als „komplett versendet“ (ganze offene Menge). Ist die Position aber schon fertig (`shipped`, `delivered`,
+  `cancelled`), zählt sie **0** und kommt nur mit Sendungsnummer ins Protokoll: in `shipment_reported` bzw.
+  `lineItemQuantities` `quantity` 0, `parcel: true`, `excess` 0, Stand und Status bleiben; Text z. B. „Weiteres Paket
+  gemeldet (opus:4711): 00340434… – Position ist schon „Komplett versendet“, Menge unverändert“. Mit Stückzahl zählt eine
+  Meldung zu einer fertigen Position wie bisher (nur Protokoll, ggf. Mehrmenge). `parcel` fehlt in älteren Einträgen (= `false`).
+  **Nach dem Zurücksetzen (ab 1.7):** Steht die Summe früherer Meldungen schon auf der Positionsmenge, die Position aber nicht
+  mehr auf einem fertigen Status (Route `reset-partially-shipped`, 5.2), schaltet die **nächste** Meldung – mit oder ohne
+  Stückzahl – wieder um (`ship`, „Komplett versendet“), `total` = Positionsmenge, `excess` 0, `resumed: true` im Eintrag.
   **Sendungen je Position (ab 0.8, LieferLotse 0.20.2 `items[].trackingCodes[]`, mit Vectura abgestimmt):** (1) Hat keine
   Position eigene Nummern, ein Aufruf `ordo:<supplierReplyId>` mit allen Nummern der Meldung. (2) Sonst bilden Positionen mit
   gleicher Nummernliste (Reihenfolge egal) eine Sendung `ordo:<supplierReplyId>:<n>`, n = 1, 2, … in der Reihenfolge der
@@ -307,7 +317,7 @@ Pflegeseite zeigt einen Auslöser darauf wie bei anderen Namen als „Ordo hört
 6. Stornierte Position (technischer Status `cancelled`) → nichts.
 7. **Kein Rücksprung nach dem Versand** (ab 1.4, Skip-Grund `after_shipped`, Opus-Test 10011/10350: `opus.job.finished`
    kam nach Vecturas „Versendet“ und setzte „Übergabe an Versand“): Ist die Position technisch `shipped` oder
-   `delivered` oder steht sie auf einem End-Stand des Versands (`shipping_shipped` Versendet, `shipping_pickup_ready`
+   `delivered` oder steht sie auf einem End-Stand des Versands (`shipping_shipped` Komplett versendet, `shipping_pickup_ready`
    Abholbereit, ab 1.5 `shipping_partially_shipped` Teilweise versendet), setzt die Automatik nur noch `shipping_shipped` oder einen Stand des Bereichs `done` – keinen früheren
    Versand-Stand (Verpackung, Wartet auf andere Positionen, Übergabe an Versand) und keinen aus Produktion oder Vorstufe,
    auch wenn das Ereignis neuer ist. Grundlage sind die technischen Namen, nicht die Sortierung im Katalog: der Betrieb
@@ -413,7 +423,7 @@ Stand); andere Werte → `\InvalidArgumentException`.
 | | `shipping_handover` Übergabe an Versand | `opus.job.finished`, `opus.step.finished` [`shipping_ready`], `ordo.position.state_changed` [`ready_to_ship`] |
 | | `shipping_pickup_ready` Abholbereit (ab 1.3) | `opus.shipment.pickup_ready` (Opus 0.12; eine Meldung je Versandgruppe, gilt für alle Positionen aus `shipmentGroup.lineItemIds`) |
 | | `shipping_partially_shipped` Teilweise versendet (ab 1.5) | `ld_vectura.shipment.shipped` [`partial`] – Schlüssel setzt Ordo je Position (gemeldete Summe unter der Menge), nicht Vectura |
-| | `shipping_shipped` Versendet | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
+| | `shipping_shipped` Komplett versendet (bis 1.6 „Versendet“) | `ld_vectura.shipment.shipped`, `ordo.position.state_changed` [`shipped`] |
 | done | `done` Abgeschlossen | `ordo.order.completed` (ab 0.5, für bestehende Kataloge per Migration 1795000800), `ordo.position.state_changed` [`delivered`] |
 
 Die drei Opus-Stände ab 0.9 kommen in bestehende Kataloge per Migration 1795001000: nur fehlende Stände und Auslöser,
@@ -424,9 +434,25 @@ für dasselbe Ereignis ohne Schlüssel schon einer angelegt ist.
 „Teilweise versendet“ ab 1.5 per Migration 1795001600 vor „Versendet“ (nach „Abholbereit“, sonst „Übergabe an Versand“, sonst
 „Verpackung“), Auslöser `ld_vectura.shipment.shipped` [`partial`] nur, wenn für diesen Schlüssel noch keiner da ist. Fehlt der
 Auslöser mit `partial`, gilt der ohne Schlüssel (dann „Versendet“ auch bei Teilmenge, wie vor 1.5).
+Ab 1.7 (F25 a) heißt `shipping_shipped` „Komplett versendet“/„Fully shipped“ und der Status `shipped` der Maschine
+`ld_ordo_position.state` ebenso. Migration 1795001800 ändert nur Namen, die noch der alten Vorgabe entsprechen
+(„Versendet“/„Shipped“ je Sprache); vom Betrieb geänderte Namen bleiben. Alte Protokolltexte bleiben unverändert.
+
+**Auf Teilweise versendet zurücksetzen** (ab 1.7, F25 a, Route `POST /position/{positionId}/reset-partially-shipped`):
+Für Positionen, die als komplett versendet gelten, obwohl noch etwas fehlt. Erlaubt nur, wenn die Position technisch
+`shipped` ist oder auf `shipping_shipped` steht; Grund Pflicht. Ablauf in dieser Reihenfolge, jeweils mit Protokoll:
+(1) Status: bei `shipped` Übergang `move_supplier_ordered` (Position mit Lieferantenbestellung bzw. Ziel `supplier`) oder
+`move_ready_to_ship` (sonst), Grund „Auf Teilweise versendet zurückgesetzt: <Grund>“; danach wie jeder Statuswechsel
+(`ordo.position.state_changed`, Flow-Ereignis), `completedAt` der Akte wird geleert. Steht die Position schon auf einem
+dieser beiden Status, bleibt er. (2) Stand von Hand `shipping_partially_shipped` mit demselben Grund (Quelle `manual`).
+(3) „Abgeschlossen“ des Auftrags zurücknehmen: Andere Positionen desselben Auftrags mit Stand im Bereich `done` bekommen
+von Hand `shipping_shipped` zurück (Grund „Abschluss zurückgenommen: Position … auf Teilweise versendet zurückgesetzt“);
+stornierte bleiben ohne Stand. Protokolltyp der Aktion: `shipping_reset` an der Position (`payload` `from`, `to`, `stageId`,
+`reopened` = Zahl der Positionen aus (3)). Die nächste Versandmeldung (Vectura oder Lieferant, mit oder ohne Stückzahl,
+Abschnitt 3) schaltet wieder auf `shipped` und „Komplett versendet“, danach folgt „Abgeschlossen“ wie gewohnt.
 
 Farben der Vorbelegung (`colorKey`): `info` für Eingänge, Prüfung und Nachbestellung, `success` für Zahlung eingegangen,
-Versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
+Komplett versendet und Abgeschlossen, `warning` für Rückfrage, In Klärung, Druckfreigabe und Warten auf neue Daten, `danger` für
 Fehler, `progress` für Produktion und Übergabe an Versand, `neutral` für interne Stände.
 
 Versand (Entscheidung des Benutzers zu Vectura f1, 2026-12-03: „Es braucht eigentlich nur "Versendet" und eine
