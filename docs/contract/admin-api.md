@@ -700,7 +700,7 @@ und `supplierReferenceSource` (`lieferlotse`, `manual` oder `null`).
 - Die bisherige `ld_ordo_supplier_order.supplierReference` bleibt unverändert.
 
 **Bestellnummer mit Jahr (umg-nummernkreis a).** Einstellung `LdOrdo.config.orderNumberYear` (bool, Vorgabe aus, Karte
-„Bestellnummern“, Hilfetext mit Beispiel). Geplanter Task `ld_ordo.order_number_year` (täglich):
+„Bestellnummern“, Hilfetext mit Beispiel). Geplanter Task `ld_ordo.order_number_year` (stündlich, am 1.1. bekommt höchstens die erste Stunde noch alte Nummern):
 - Für jeden Nummernkreis des Typs `order` mit Muster `{n}`: Ziel = JJ0001 des laufenden Jahres (2027 → 270001). Ist das
   größer als `start`, setzt Ordo `start` auf das Ziel – **nur anheben, nie senken**; andere Muster bleiben.
 - Shopware vergibt die nächste Nummer als max(`last_value` + 1, `start`) (IncrementSqlStorage, im Test geprüft): Im neuen Jahr
