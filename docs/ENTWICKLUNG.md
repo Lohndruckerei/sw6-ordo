@@ -83,6 +83,11 @@ das neue Bundle nicht. Die gebauten Dateien unter
 `src/Resources/public` werden mit eingecheckt. Nach einem Branch-Wechsel im Hauptordner (den der Container lädt)
 sofort `$SW bin/console cache:clear`.
 
+Neue Migrationen im Testshop mit `plugin:update LdOrdo` einspielen, nicht nur mit `database:migrate`: Migrationen, die
+Flows ändern (z. B. 1795001900, Beleganhang der Zahlungsmails), merken den `flow.indexer` nur vor, und den startet erst
+`plugin:update`. Nach einem reinen `database:migrate` gilt sonst die alte Ablaufkopie des Flows weiter, z. B. Mail ohne
+Anhang. Nachholen mit `$SW "bin/console dal:refresh:index --only=flow.indexer && bin/console cache:clear"`.
+
 ## Admin-Design
 ```bash
 cd ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design && ./sync.sh ordo
