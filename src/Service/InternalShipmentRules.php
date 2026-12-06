@@ -117,9 +117,9 @@ final class InternalShipmentRules
         return $state === PositionState::READY_TO_SHIP ? 'ship' : PositionState::MOVE_PREFIX . PositionState::SHIPPED;
     }
 
-    public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source, ?int $excess = null): string
+    public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source, ?int $excess = null, bool $quantityUnknown = false): string
     {
-        $from = $source !== null && $source !== '' ? ' (' . $source . ')' : '';
+        $from = self::from($source, $quantityUnknown);
         $amount = \sprintf('%d Stück, insgesamt %d von %d', $quantity, self::capped($total, $positionQuantity), $positionQuantity);
         $excess ??= self::excess($total, $positionQuantity);
         $note = $excess > 0 ? \sprintf('; Mehrmenge gemeldet (%d statt %d)', $total, max(1, $positionQuantity)) : '';
@@ -139,12 +139,20 @@ final class InternalShipmentRules
      *
      * @param list<mixed> $trackingCodes
      */
-    public static function parcelMessage(?string $source, array $trackingCodes, string $state): string
+    public static function parcelMessage(?string $source, array $trackingCodes, string $state, bool $quantityUnknown = false): string
     {
         $codes = implode(', ', array_filter(array_map(static fn (mixed $code): string => \is_scalar($code) ? trim((string) $code) : '', $trackingCodes)));
 
         return \sprintf('Weiteres Paket gemeldet%s: %s – Position ist schon „%s“, Menge unverändert',
-            $source !== null && $source !== '' ? ' (' . $source . ')' : '', $codes !== '' ? $codes : 'ohne Sendungsnummer', PositionState::STATES[$state][0] ?? $state);
+            self::from($source, $quantityUnknown), $codes !== '' ? $codes : 'ohne Sendungsnummer', PositionState::STATES[$state][0] ?? $state);
+    }
+
+    /** Herkunft in Klammern, z. B. „ (opus:4711)“, mit Vectura `quantityUnknown` (vec-22-1 b) „ (opus:4711, Menge unbekannt)“. */
+    private static function from(?string $source, bool $quantityUnknown): string
+    {
+        $parts = array_filter([$source !== null && $source !== '' ? $source : null, $quantityUnknown ? 'Menge unbekannt' : null]);
+
+        return $parts !== [] ? ' (' . implode(', ', $parts) . ')' : '';
     }
 
     /** Grund des Statuswechsels im Protokoll, z. B. „Vectura: versendet (opus:4711), 2 von 2 Stück“. */

@@ -91,6 +91,9 @@ Stand: 2026-12-06 · **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, 
   `lineItemQuantities` `quantity` 0, `parcel: true`, `excess` 0, Stand und Status bleiben; Text z. B. „Weiteres Paket
   gemeldet (opus:4711): 00340434… – Position ist schon „Komplett versendet“, Menge unverändert“. Mit Stückzahl zählt eine
   Meldung zu einer fertigen Position wie bisher (nur Protokoll, ggf. Mehrmenge). `parcel` fehlt in älteren Einträgen (= `false`).
+  Vectura (vec-22-1 b, sendungen.md §1–3) meldet ein solches Paket als `{orderLineItemId, quantity: null, quantityUnknown:
+  true}`; Ordo übernimmt `quantityUnknown` in `shipment_reported` (fehlt = `false`) und ergänzt den Text um „Menge unbekannt“,
+  z. B. „Weiteres Paket gemeldet (opus:4711, Menge unbekannt): 00340434 – …“. Gezählt wird wie ohne Stückzahl.
   **Nach dem Zurücksetzen (ab 1.7):** Steht die Summe früherer Meldungen schon auf der Positionsmenge, die Position aber nicht
   mehr auf einem fertigen Status (Route `reset-partially-shipped`, 5.2), schaltet die **nächste** Meldung – mit oder ohne
   Stückzahl – wieder um (`ship`, „Komplett versendet“), `total` = Positionsmenge, `excess` 0, `resumed: true` im Eintrag.
