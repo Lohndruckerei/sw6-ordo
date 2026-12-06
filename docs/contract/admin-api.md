@@ -483,6 +483,9 @@ zurücksetzen) und `ordo.position.state_changed` [`in_production`] aus demselben
 wer ihn trotzdem anlegt, bekommt bei gleichem Stand nichts, Regel 3) und `opus.step.blocked` [`exchange`] (den Stand
 beim Datentausch setzt Proba mit `exchange_requested`, nicht Opus; Opus-Vertrag 0.6). Kundentexte de/en stehen in der
 Migration; der Betrieb ändert sie im Katalog.
+`opus.step.blocked` mit dem Systemgrund `data_missing` (REKLA- oder ND-Job ohne freigegebene Daten,
+`customerActionRequired: false`, ab Opus 0.14) übergeht Ordo: kein `prepress_error`, kein Stand, keine Kundenaufgabe,
+höchstens ein Protokolleintrag. Opus gibt den Schritt selbst frei, sobald Proba freigibt.
 
 **Offen für den Arbeitsplatz:** Pflege-Seite (Stände je Bereich sortieren, Auslöser, Warnung bei unbekanntem
 `eventName`), Stand-Leiste (fünf Bereiche, aktueller Stand hervorgehoben, letzter Kundenstand markiert), Verlauf aus
@@ -937,8 +940,10 @@ Jedes Ereignis trägt eine `eventId` (für Duplikate beim Empfänger).
 | `ordo.complaint.transport_damage` | siehe 5.7.8 | Vectura |
 Ordo hört (nur Namen als String, ohne Plugin nie aufgerufen): `opus.job.created|started|finished|cancelled` und
 `opus.step.blocked|problem_reported` – ab Opus 0.14 tragen alle `opus.*`-Ereignisse mit Jobbezug `baseNumber`, `kind`,
-`counter`, `version` und `complaintId`; Ordo ordnet über `complaintId` zu (Protokoll; `created` verknüpft `jobNumber` mit
-`replacement.jobNumber`, `cancelled` → Aufgabe `complaint_execute`), `ld_vectura.shipment.shipped|cancelled` (5.7.8),
+`counter`, `version`, `jobId` und `complaintId`. Opus-Jobnummern sind nur unter den nicht abgebrochenen Jobs eindeutig
+(nach einem Abbruch bekommt ein neuer Job wieder `270001 - 1`); Ordo ordnet deshalb über `jobId` zu, nie nur über die
+Nummer, bei Reklamationen über `complaintId` + `jobId` (Protokoll; `created` verknüpft `jobId` und `jobNumber`
+mit `replacement`, `cancelled` → Aufgabe `complaint_execute`), `ld_vectura.shipment.shipped|cancelled` (5.7.8),
 `ld_vectura.damage.reported`, `pecunia.complaint.settled`, `pecunia.refund.released`, `pecunia.refund.completed`.
 
 #### 5.7.10 Mails (Flow Builder, Mail-Vorlagen wie 5.4)
@@ -1041,7 +1046,7 @@ Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufruf
 - `ld_ordo_complaint_position`: `id`, `complaintId`, `positionId`, `orderLineItemId`, `reference`, `counter` (int ≥ 1,
   Zähler im Präfix der Referenz: 1 → `REKLA_`, 2 → `REKLA2_`, …),
   `positionNumber` (Schnappschuss), `quantity`, `target`, `supplierId`, `shipmentIds` (JSON), `replacement` (JSON
-  `{kind opus|supplier, jobNumber?, supplierOrderId?, requestedAt, dueDate?, cancelledAt?, shippedAt?, shipmentIds[],
+  `{kind opus|supplier, jobId?, jobNumber?, supplierOrderId?, requestedAt, dueDate?, cancelledAt?, shippedAt?, shipmentIds[],
   trackingCodes[]}`), `lineTotalNet`, `lineTotalGross` (Schnappschuss für Auswertungen).
 - `ld_ordo_complaint_comment`, `ld_ordo_complaint_media`, `ld_ordo_complaint_history` wie oben;
   `ld_ordo_supplier_order.complaintId` (neu, `null`).
