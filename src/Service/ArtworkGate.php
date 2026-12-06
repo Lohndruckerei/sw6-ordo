@@ -41,8 +41,11 @@ final class ArtworkGate
      */
     public const PAYMENT_BLOCKED = ['failed', 'cancelled', 'refunded', 'refunded_partially', 'chargeback'];
 
-    /** Vorgabe der Einstellung `gateDeferredPaymentMethods`, solange sie nie gespeichert wurde (technische Namen). */
-    public const DEFERRED_DEFAULT = ['payment_invoicepayment', 'payment_debitpayment', 'payment_cashpayment'];
+    /**
+     * Vorgabe der Einstellung `gateDeferredPaymentMethods`, solange sie nie gespeichert wurde (technische Namen): Rechnung,
+     * Lastschrift, Nachnahme und „Rechnung 30 Tage“ aus Pecunia (nur der Name, ohne Pecunia passt er auf nichts).
+     */
+    public const DEFERRED_DEFAULT = ['payment_invoicepayment', 'payment_debitpayment', 'payment_cashpayment', 'ld_pecunia_invoice_30'];
 
     /** Systemkonfiguration: Shopware-Zahlarten (IDs), bei denen das Tor nicht auf den Zahlungseingang wartet. */
     public const CONFIG_DEFERRED = 'LdOrdo.config.gateDeferredPaymentMethods';
