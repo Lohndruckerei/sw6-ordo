@@ -812,22 +812,32 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   Aktion „Mängelrüge senden“ (`notify_supplier`) je Lieferant; danach Aufgabe `complaint_supplier_answer` (Kundenservice),
   bis die Antwort eingetragen ist (`supplier_decision`: `result` `accepted|partial|rejected`, `text`, optional
   `supplierReference` des Lieferanten für die Reklamation). Erst danach `review` und `decide` in Ordo.
-- **Vorschlag an LieferLotse (Mängelrüge):** Dienst `Lohndruckerei\LieferLotse\Service\Order\SupplierComplaintService`
-  (`on-invalid="null"`), analog zum Storno (INTEGRATION.md, `previewCancel`/`cancel`):
-  `previewComplaint(string $supplierId, string $orderId, array $complaint, Context)` und
-  `sendComplaint(…gleich…)` → `TransportResult` (`success`, `message`, `details` mit `mode` `send|portal|phone|blocked`,
-  `portalUrl`, `phone`). `$complaint` = `{reference (REKLA_…), complaintNumber, problemType, problemLabel, description,
-  receivedAt, positions[{orderLineItemId, positionReference, quantity, supplierReference?}], supplierOrderNumber,
-  supplierReference?, mediaIds[] (private Medien, LieferLotse hängt sie an), replyTo?}`. Ohne Dienst bzw. bei `phone`/`portal`:
-  Ordo zeigt den Text zum Übernehmen und vermerkt „von Hand gemeldet“ (`mode: manual`). Antworten des Lieferanten zur
-  Mängelrüge trägt der Kundenservice ein (kein automatischer Eingang in 1.10).
-- **Ersatzbestellung** bei `resolution: reproduction` an Lieferanten-Positionen: Ordo bestellt über LieferLotse mit der
-  Referenz `REKLA_…` als Bestellnummer der Lieferantenbestellung (statt `<Best.-Nr.>-<Lieferantennr.>`), mit der
-  Reklamationsmenge. **Vorschlag an LieferLotse:** `SupplierOrderBuilder::build($order, $supplierId, $ctx, $lineItemIds,
-  ['number' => 'REKLA_270001 - 1', 'quantities' => [lineItemId => qty], 'complaintId' => …, 'note' => 'Ersatz zu …'])`
-  (neues optionales Argument `$options`); der Eingang ordnet Antworten auf `REKLA_…`-Bestellungen über diese Nummer zu
-  (heute nur `<Best.-Nr.>-<Lieferantennr.>`, siehe LieferLotse-Hinweis F29). Ordo speichert die Ersatzbestellung in
-  `ld_ordo_supplier_order` mit neuem Feld `complaintId` und **ändert den Status der Original-Position nicht**.
+- **Mängelrüge – mit LieferLotse abgestimmt (LieferLotse 0.22.0):** Ordo ruft lose (`$container->has()`)
+  `Lohndruckerei\LieferLotse\Service\Complaint\SupplierComplaintService::notify(array $request, Context): TransportResult`.
+  - `$request`: Pflicht `supplierId`, `orderId`, `reference` (`REKLA_270001 - 1`, Referenz der ersten Position dieses
+    Lieferanten), `positions[{orderLineItemId, quantity, positionReference?, supplierReference?, label?}]`, `problemType`,
+    `text` (Beschreibung des Kunden plus Hinweis des Kundenservice); optional `complaintId`, `mediaIds[]` (Fotos der
+    Reklamation), `replyTo`, `recipients[]`, `cc[]`.
+  - LieferLotse wählt die Empfänger (Ansprechpartner „support“, dann „sales“, allgemeine E-Mail, E-Mail-Schnittstelle),
+    Vorlage `ld_supplier_complaint` in der Sprache des Lieferanten; LieferLotse speichert nichts.
+  - **Erfolg:** Ordo vermerkt `recipients`, `cc`, `subject`, `attachments`, `mailMessageId` aus `details` in
+    `supplierNotices` (Protokoll `complaint_supplier_notified`), Status `supplier_notified`, Aufgabe `complaint_supplier_answer`.
+  - **`manualTask: complaint_by_phone_or_portal`** (kein Empfänger): nichts gesendet, Status bleibt `submitted`, Aufgabe
+    `complaint_execute` „Mängelrüge telefonisch bzw. im Lieferantenportal melden“; danach vermerkt der Kundenservice
+    `notify-supplier` mit `mode: manual` → `supplier_notified`.
+  - **Fotos zusammen über 15 MB:** nichts gesendet, 400 mit Hinweis „Bitte weniger oder kleinere Fotos auswählen“
+    (`mediaIds` in der Anfrage wählbar).
+  - **`internal: true`** (Lieferant ist intern): keine Mängelrüge; Ordo behandelt die Position wie eine interne (Opus).
+  - Ohne LieferLotse: nur `mode: manual`.
+  Antworten des Lieferanten zur Mängelrüge trägt der Kundenservice ein (kein automatischer Eingang in 1.10).
+- **Ersatzbestellung** bei `resolution: reproduction` an Lieferanten-Positionen (**mit LieferLotse abgestimmt**): Ordo
+  bestellt wie eine Folgebestellung (`SupplierOrderManager`, normale Folgenummer, z. B. `270001-COMDATEK-3`, **kein**
+  `REKLA_` in der Lieferantennummer) und setzt vor dem Senden `SupplierOrder::setComplaintReference('REKLA_270001 - 1')`
+  (LieferLotse druckt „Ersatzlieferung … ohne Berechnung“ in Mail/XML/CSV/JSON; `positionReference` bleibt). Menge = Menge
+  der Reklamationsposition (Ordo setzt sie wie bei Teilbestellungen an den Positionen der gebauten Bestellung). Antworten
+  ordnet der Eingang wie bisher über die Folgenummer zu. Ordo speichert die Ersatzbestellung in `ld_ordo_supplier_order`
+  mit neuem Feld `complaintId` und **ändert den Status der Original-Position nicht**; ihre Versandmeldung setzt
+  `replacement.shippedAt` der Reklamationsposition statt Status/Stand der Position (keine Mehrmenge).
 
 #### 5.7.7 Neuproduktion intern (Opus) und Regulierung (Pecunia)
 - **Neuproduktion:** Einstellung `LdOrdo.config.complaintReplacementAuto` (bool, **Vorgabe aus**): an = bei `decide` mit
@@ -836,28 +846,30 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   `ordo.complaint.replacement_requested` (5.7.9); interne Positionen setzt Opus um (Opus-Vorschlag im VORSCHLAG,
   `REKLA_`-Job, express), Lieferanten-Positionen bestellt Ordo selbst nach 5.7.6. Ohne Opus bei interner Position:
   Aufgabe `complaint_execute` (von Hand).
-- **Regulierung** (`price_reduction`, `credit_full`): Ordo ruft bei `decide` (bzw. Knopf „Regulierung anstoßen“, wenn der
-  Aufruf scheiterte) **Pecunia** lose auf. **Mit Pecunia abgestimmt** (sw6-pecunia `contract/reklamation`, docs/INTEGRATION.md,
-  bestätigt von Ordo-Entwicklung 2026-12-06): Dienst-ID `Lohndruckerei\Pecunia\Service\Complaint\ComplaintSettlementService`
-  (`on-invalid="null"`, Ordo ruft ihn als `object` auf, ohne Pecunia-Klassen)
+- **Regulierung** (`price_reduction`, `credit_full`) – **mit Pecunia abgestimmt** (sw6-pecunia main 2377618,
+  docs/INTEGRATION.md, Vertrag Reklamation 1.2): Ordo ruft nach `decide` (bzw. Knopf „Regulierung anstoßen“ nach einem
+  Fehler) lose den Dienst `Lohndruckerei\Pecunia\Service\Complaint\ComplaintSettlementService` (öffentlich, als `object`
+  über die ID, `on-invalid="null"`, ohne Pecunia-Klassen):
   `settle(string $complaintId, string $orderId, array $positions [{orderLineItemId, quantity}], string $type
-  (price_reduction|credit_full), ?float $amount (brutto), ?float $percent, string $reason, Context $context): array`.
-  - Rückgabe: `{documentId, documentNumber, documentType (credit_note|storno|null), amountGross, amountNet, currencyIsoCode,
-    refund (none|offset|mollie|transfer_pending), refundState (done|pending|failed)}`; Ordo speichert sie als `settlement`
-    an der Reklamation (Protokoll `complaint_settled`) und setzt `executing`.
-  - **Idempotent je `complaintId`:** ein zweiter Aufruf (z. B. „Regulierung anstoßen“ nach Fehler) liefert dasselbe Ergebnis.
-  - **Exception** = nicht reguliert: die Reklamation bleibt `decided`, Ordo protokolliert den Fehler und legt die Aufgabe
-    `complaint_execute` „von Hand regulieren“ an. Ohne Pecunia genauso.
-  - `refundState: done` → Ordo setzt `resolved`. `pending` (Mollie-Erstattung offen bis zur Freigabe, pec-rekla2 b, bzw.
-    `transfer_pending`): Aufgabe `complaint_refund_open` (Bereich `chef`), Reklamation bleibt `executing`.
-  - Ereignisse von Pecunia (Ordo hört nur auf die Namen): `pecunia.complaint.settled` (Inhalt wie die Rückgabe, für den
-    Fall, dass Pecunia später nachträgt; gleiches Ergebnis ändert nichts), `pecunia.refund.released` (nur Protokoll
-    `complaint_refund_released`), `pecunia.refund.completed` {complaintId, orderId, amountGross, method} → Protokoll,
-    Aufgabe `complaint_refund_open` erledigt, Reklamation `resolved`.
-  - `failed`: Protokoll, Aufgabe `complaint_execute`, bleibt `executing`.
-  Gibt es eine Zahlungsaufforderung und ist noch nicht bezahlt, erzeugt Ordo nach der Gutschrift eine neue (5.5).
-- Die Kundenmail zur Entscheidung schickt Ordo (5.7.10) nach dem Aufruf von `settle()`; die Gutschrift hängt als jüngster
-  Beleg des Typs `credit_note` an (`documentTypeIds` im mitgelieferten Flow, wie 5.5).
+  (price_reduction|credit_full), ?float $amount (brutto, Währung der Bestellung), ?float $percent (0 < p ≤ 100), string $reason,
+  Context $context, ?string $complaintNumber = 'REKLA_270001 - 1')`. Bei `price_reduction` genau eines von `amount`/`percent`,
+  bei `credit_full` beide `null`.
+  - Rückgabe (= Daten von `pecunia.complaint.settled`): `{documentId, documentNumber, documentType (credit_note|storno|null),
+    documentTechnicalName (z. B. credit_note, zugferd_credit_note, zugferd_embedded_credit_note, storno, …), amountGross,
+    amountNet, currencyIsoCode, refund (none|offset|mollie|transfer_pending), refundState (done|pending|failed)}`. Ordo
+    speichert sie als `settlement` (Protokoll `complaint_settled`) und setzt `executing`.
+  - **Idempotent je `complaintId`.** **Exception** = nichts gebucht: Reklamation bleibt `decided`, Protokoll, Aufgabe
+    `complaint_execute` „von Hand regulieren bzw. erneut anstoßen“. Ohne Pecunia genauso.
+  - `refund` `none`/`offset` (immer `done`) → `resolved`. `pending` (Mollie bis zur Freigabe, pec-rekla2 b; Überweisung
+    `transfer_pending`) bzw. `failed` → Aufgabe `complaint_refund_open` (Bereich `chef`, mit Link auf Pecunias Freigabeseite,
+    Route nennt Pecunia), Reklamation bleibt `executing`.
+  - Ereignisse (Ordo hört nur auf die Namen): `pecunia.complaint.settled` (auch erneut, z. B. Mollie lehnt ab →
+    `transfer_pending`; Ordo aktualisiert `settlement`), `pecunia.refund.released` (Protokoll `complaint_refund_released`),
+    `pecunia.refund.completed` {complaintId, orderId, amountGross, currencyIsoCode, method mollie|transfer} → Protokoll,
+    Aufgabe `complaint_refund_open` erledigt, `resolved`.
+  - Gibt es eine Zahlungsaufforderung und ist noch nicht bezahlt, erzeugt Ordo nach `settle()` eine neue (5.5).
+- Die Kundenmail zur Entscheidung schickt Ordo (5.7.10) nach dem Aufruf von `settle()`; der Beleg hängt **über seine
+  `documentId`** an (nicht über den Belegtyp, der je nach Rechnung wechselt), siehe 5.7.10.
 
 #### 5.7.8 Vectura
 - **Transportschaden:** Beim Anlegen mit `problemType: transport_damage` (und bei Änderung darauf) sendet Ordo
@@ -887,6 +899,13 @@ Mitgeliefert (Migration, Vorlagen de/en, Flows aktiv): „Ordo: Reklamation eing
 bei `late`), „Ordo: Reklamation – Rückfrage“ (Kunde, Nachricht + Link ins Konto/Portal), „Ordo: Reklamation entschieden“
 (Kunde, Ergebnis + Nachricht, ggf. Gutschrift), „Ordo: Neue Reklamation“ (Mitarbeiter, Empfänger Shop-Admin-Adresse,
 im Flow änderbar). Nicht sichtbare Reklamationen (`visibleToCustomer: false`) bekommen keine Kundenmails.
+**Beleg als Anhang (Pecunia 1.1):** Die Flow-Aktion „Mail senden“ hängt über `documentTypeIds` nur den jüngsten Beleg je
+Typ an. Für „Reklamation entschieden“ gibt Ordo deshalb die `documentId` aus `settle()` gezielt mit: Ordo löst
+`ordo.complaint.decided` mit einem Context aus, der Shopwares Erweiterung `MailSendSubscriberConfig` (Name
+`SendMailAction::MAIL_CONFIG_EXTENSION`) mit `documentIds = [documentId]` trägt – so hängt Shopwares `SendMailAction`
+genau diesen Beleg an (derselbe Weg wie Shopwares „Beleg senden“). Der mitgelieferte Flow hat keine `documentTypeIds`.
+Ohne Beleg (`documentId` `null`) keine Anlage. Die Daten des Ereignisses tragen zusätzlich `documentIds[]`,
+`documentNumber` und `documentTechnicalName` (für Texte in der Vorlage).
 
 #### 5.7.11 Aufgaben (5.1)
 `complaint_review` „Reklamation prüfen“ (Bereich `service`, je Reklamation; erledigt bei `decide`/`resolve`),
@@ -905,7 +924,7 @@ ausführen, abschließen) und `ld_ordo.complaint_decide` („Reklamationen entsc
 | `GET /complaint/{complaintId}` | `ld_ordo_complaint:read` | – | Reklamation mit `positions`, `media[{id, fileName, mimeType, size, source, uploadedAt}]`, `comments`, `history`, `allowedActions[]`, `settlement`, `damageReports`, `replacements` |
 | `POST /complaint/{complaintId}/update` | `ld_ordo.complaint` | Teilmenge von `{problemType, description, receivedAt, visibleToCustomer, proposal}`, `reason` | Reklamation; Protokoll alt→neu |
 | `POST /complaint/{complaintId}/comment` | `ld_ordo.complaint` | `{visibility, message, uploadIds[]?}` | Kommentar |
-| `POST /complaint/{complaintId}/notify-supplier` | `ld_ordo.complaint` | `{supplierId, mode: send\|manual, note?}`; `GET …/notify-supplier/preview?supplierId=` liefert Text/Weg | Reklamation |
+| `POST /complaint/{complaintId}/notify-supplier` | `ld_ordo.complaint` | `{supplierId, mode: send\|manual, note?, mediaIds[]?}` (`send` über LieferLotse 0.22.0, `manual` = von Hand gemeldet; 400 bei Fotos über 15 MB) | Reklamation |
 | `POST /complaint/{complaintId}/supplier-decision` | `ld_ordo.complaint` | `{supplierId, result, text, supplierReference?}` | Reklamation |
 | `POST /complaint/{complaintId}/review` | `ld_ordo.complaint` | `{reason?}` (Pflicht, wenn Mängelrüge übersprungen) | Reklamation |
 | `POST /complaint/{complaintId}/request-info` | `ld_ordo.complaint` | `{message}` (Pflicht, an den Kunden) | Reklamation |
@@ -925,24 +944,34 @@ Assoziationen `positions`, `ordoOrder.order`); Suche über `search` (5.6) findet
 Öffentlicher Dienst `ordo.complaint_customer` (Alias, `on-invalid="null"` beim Aufrufer). Zugehörigkeit wie Proba: eine
 Bestellung gehört dem Aufrufer, wenn `orderCustomer.customerId` in `$customerIds` liegt (Portal: Kunden des Firmenkontos;
 Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufrufer. Fremde/unbekannte IDs → „nicht gefunden“.
-- `options(string $orderId, array $customerIds, Context)` → wie `complaint-options` (ohne `supplierId`, `target`).
+- **Mit Partnerportal abgestimmt (Nachtrag 2026-12-06):** Portal und Storefront rechnen nichts selbst: Status, Fristen und
+  Listen kommen fertig aus dem Dienst. Hersteller bzw. Lieferanten erscheinen nie (auch nicht `supplier_notified`/`_decided`,
+  die als `in_review` gelten).
+- `options(string $orderId, array $customerIds, Context, ?string $receivedAt = null)` → `{positions[{orderLineItemId,
+  positionNumber, label, quantity, complained}], problemTypes[{key, label, deadlineDays|null, deadline{until, late}|null}],
+  proposalTypes[{key, label, needsAmountOrPercent}], limits{minFiles 1, maxFiles, maxFilesTotal, maxSize, types[]},
+  photoHint}` – Anzeigenamen in der Sprache des Kunden (Context-Sprache); `deadline` nur mit `receivedAt`, je Schadensart
+  berechnet (`until` = Datum, `late` bool, 5.7.3).
 - `uploadStart(array $customerIds, array $file)`, `uploadChunk(string $uploadId, int $index, string $bytes, array $customerIds)`,
   `uploadComplete(string $uploadId, array $customerIds)` → wie 5.7.4.
 - `create(array $customerIds, array $input, Context)` mit `{orderId, positions[{orderLineItemId, quantity}], problemType,
-  description (Pflicht, 10–5000 Zeichen), receivedAt (Pflicht, nicht in der Zukunft, nicht vor dem Bestelldatum),
+  description (Pflicht, 10–5000 Zeichen), receivedAt (**Pflicht**, Datum, nicht in der Zukunft, nicht vor dem Bestelldatum),
   proposal?{type, amount?|percent?}, uploadIds[] (mind. 1), origin portal|storefront, actor{customerId, name}}` →
   Kundenansicht.
 - `list(array $customerIds, array $filter{status?, page, limit}, Context)` → `{items[], total, page, limit}`; nur
   `visibleToCustomer`.
 - `view(string $complaintId, array $customerIds, Context)` → Kundenansicht: `{id, number, orderId, orderNumber,
-  customerStatus, late, deadlineAt, receivedAt, problemType, description, proposal, resolution (ab decided), decisionAmount,
+  customerStatus (fertig zugeordnet: submitted|in_review|waiting_for_customer|accepted|rejected|resolved), deadline{until,
+  late}, problemType{key, label}, proposal{key, label, amount?, percent?}, receivedAt, problemType, description, proposal, resolution (ab decided), decisionAmount,
   decisionPercent, settlement{documentNumber, amount, refund, refundState}, replacements[{reference, shippedAt,
   trackingCodes}], positions[{orderLineItemId, positionNumber, reference, label, quantity}], comments[] (nur customer,
   Absender „Lohndruckerei“ bzw. Name des Kunden), media[] (nur Dateien des Kunden und solche, die der Kundenservice an einen
   `customer`-Kommentar hängt), createdBy (Anzeigename; bei staff „Kundenservice“), origin, createdAt, updatedAt, nextAction (reply bei
   waiting_for_customer, sonst null)}`. Keine internen Notizen, keine Mitarbeiternamen, keine Preise außer den
   Regulierungsbeträgen.
-- `reply(string $complaintId, array $customerIds, array $input{message, uploadIds[]}, Context)` → nur in
+- Kommentare in der Kundenansicht: `comments[{id, message, createdAt, author}]` mit `author` „Lohndruckerei“ (Kundenservice)
+  bzw. Name des Kunden; interne Kommentare nie.
+- `reply(string $complaintId, array $customerIds, array $input{message, uploadIds[]}, Context)` → eigener Aufruf zum Nachreichen von Text und Fotos, nur in
   `waiting_for_customer`; setzt `in_review`, Kommentar und Fotos, Aufgabe `complaint_review` wieder offen.
 - `media(string $complaintId, string $mediaId, array $customerIds, Context)` → `{stream, fileName, mimeType, size}`.
 - **Storefront** (29-1 a): Ordo-eigene Store-API-Routen unter `/store-api/ld-ordo/account/complaint…` rufen denselben
@@ -969,4 +998,5 @@ Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufruf
 #### 5.7.15 Offen für den Arbeitsplatz und Abstimmung
 Arbeitsplatz: Liste „Reklamationen“ (Filter, Chip „nach Frist“), Reklamation in der Akte (Anlegen von Hand mit Fotos,
 Kommentare intern/an Kunden, Aktionen nach `allowedActions`), Einstellungen, Snippets. Gegenlesen: Partnerportal
-(5.7.13), Opus (5.7.7, 5.7.9), Pecunia (5.7.7, **abgestimmt**), Vectura (5.7.8), LieferLotse (5.7.6).
+(5.7.13, **abgestimmt**), Opus (5.7.7, 5.7.9), Pecunia (5.7.7, **abgestimmt**), Vectura (5.7.8), LieferLotse (5.7.6,
+**abgestimmt**).
