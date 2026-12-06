@@ -40,7 +40,7 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 | `approval_needed` | Freigabe nötig | `awaiting_approval` | `approve` | true |
 | `payment_open` | Zahlung offen | `awaiting_payment` | `pay` | true |
 | `in_production` | In Produktion | `released`, `supplier_ordered`, `in_production`, `ready_to_ship` | `none` | false |
-| `shipped` | Versendet | `shipped` | `none` | false |
+| `shipped` | Komplett versendet (bis Ordo 1.7 „Versendet“) | `shipped` | `none` | false |
 | `delivered` | Zugestellt | `delivered` | `none` | false |
 | `cancelled` | Storniert | `cancelled` | `none` | false |
 
