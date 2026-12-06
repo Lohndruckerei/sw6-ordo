@@ -683,6 +683,11 @@ geschrieben mit Leerzeichen um den Bindestrich: „269453 - 1“.
 - Sonst Teiltreffer (mind. 2 Zeichen) in der Auftragsnummer des Lieferanten: Position (`supplierReference`) und
   Lieferantenbestellung (`ld_ordo_supplier_order.supplierReference`), z. B. „com-409914“ → Auftrag und betroffene Positionen.
 - Eine Bestellnummer mit Bindestrich wird zuerst als ganze Nummer gesucht, dann als „Nummer - Pos.“.
+- **Nummernschema Stand 2** (o25-1 b, Opus): `[ART[n]_]270001 - 1[-Version][_Datei]`. Ein Präfix aus 2–6 Buchstaben mit
+  optionalem Zähler ab 2 und `_` (z. B. `REKLA_`, `REKLA2_`, `ND_`) und eine Datei-Endung `_a` werden abgeschnitten; eine
+  Version `-2` direkt hinter der Pos. (ohne Leerzeichen) zählt nicht. Beispiele: „REKLA2_270001 - 1-3_a“, „ND_270001 - 1“,
+  „270001 - 1-2“, „270001-1“ → 270001, Pos. 1; „REKLA_270001“ → Bestellung 270001. Nur „270001-1-2“ ohne jedes Leerzeichen
+  ist uneindeutig: Ordo sucht nach der ganzen Nummer zuerst als (270001-1, Pos. 2), dann als (270001, Pos. 1).
 
 **Auftragsnummer des Lieferanten je Position (F28 a).** `ld_ordo_position.supplierReference` (max. 128 Zeichen oder `null`)
 und `supplierReferenceSource` (`lieferlotse`, `manual` oder `null`).
