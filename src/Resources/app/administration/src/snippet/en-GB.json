@@ -556,7 +556,9 @@
                 "admin": "Workflow settings and stage catalogue",
                 "archive": "Archive: read and download artwork",
                 "stage": "Set the stage of an item manually",
-                "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder"
+                "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder",
+                "complaint": "Edit complaints (create, comment, notify supplier, request information, execute, close)",
+                "complaint_decide": "Decide and reopen complaints (no amount limit)"
             }
         }
     },

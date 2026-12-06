@@ -146,6 +146,40 @@
     </card>
 
     <card>
+        <title>Complaints</title>
+        <title lang="de-DE">Reklamationen</title>
+
+        <input-field type="int">
+            <name>complaintDeadlineTransportDays</name>
+            <label>Deadline for transport damage (working days)</label>
+            <label lang="de-DE">Meldefrist Transportschaden (Werktage)</label>
+            <helpText>Working days (Mon–Fri) after „received on“ within which a transport damage must be reported. The deadline ends at the end of that day (German time). Late complaints are still accepted, marked „late“, and the customer sees a note. Example: 1 → received Friday 4 Dec, deadline Monday 7 Dec, 23:59.</helpText>
+            <helpText lang="de-DE">Werktage (Mo–Fr) nach „erhalten am“, in denen ein Transportschaden gemeldet werden muss („unverzüglich“). Die Frist endet am Ende dieses Tages (deutsche Zeit). Spätere Reklamationen werden trotzdem angenommen, als „nach Frist“ markiert, und der Kunde sieht einen Hinweis. Beispiel: 1 → erhalten Freitag 4.12., Frist bis Montag 7.12., 23:59.</helpText>
+            <min>0</min>
+            <defaultValue>1</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>complaintDeadlinePrintDays</name>
+            <label>Deadline for print errors, wrong item, configuration or quantity (working days)</label>
+            <label lang="de-DE">Meldefrist Druckfehler, falsche Ware, Konfiguration oder Menge (Werktage)</label>
+            <helpText>Working days (Mon–Fri) after „received on“ for print errors, wrong item, wrong configuration and wrong quantity. „Other“ has no deadline. Example: 2 → received Friday 4 Dec, deadline Tuesday 8 Dec, 23:59. Public holidays currently count as working days.</helpText>
+            <helpText lang="de-DE">Werktage (Mo–Fr) nach „erhalten am“ für Druckfehler, falsche Ware, falsche Konfiguration und falsche Menge. „Sonstiges“ hat keine Frist. Beispiel: 2 → erhalten Freitag 4.12., Frist bis Dienstag 8.12., 23:59. Feiertage zählen vorerst als Werktage.</helpText>
+            <min>0</min>
+            <defaultValue>2</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
+            <name>complaintReplacementAuto</name>
+            <label>Start reproduction automatically</label>
+            <label lang="de-DE">Neuproduktion automatisch anstoßen</label>
+            <helpText>On: deciding a complaint with „reproduction“ immediately starts the replacement (Opus job for internal positions, replacement order for supplier positions). Off (default): the button „Start reproduction“ does it; the decision can override this setting per case. Example: off → decide on Monday, check the artwork, then press the button.</helpText>
+            <helpText lang="de-DE">An: Die Entscheidung „Neuproduktion“ stößt den Ersatz sofort an (Opus-Job bei internen Positionen, Ersatzbestellung bei Lieferanten-Positionen). Aus (Vorgabe): Das macht der Knopf „Neuproduktion anstoßen“; bei der Entscheidung lässt sich die Einstellung je Fall übersteuern. Beispiel: aus → am Montag entscheiden, Daten prüfen, dann den Knopf drücken.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+    </card>
+
+    <card>
         <title>Administration</title>
         <title lang="de-DE">Administration</title>
 

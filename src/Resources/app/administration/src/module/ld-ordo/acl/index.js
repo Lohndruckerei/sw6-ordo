@@ -29,6 +29,12 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 // Zahlungsaufforderung in der Akte (Vertrag 1.8, 5.5): Belegtyp prüfen, Beleg öffnen/herunterladen
                 'document:read',
                 'document_type:read',
+                // Reklamationen (Vertrag 1.10, 5.7.12): lesen; schreiben nur über die Routen
+                'ld_ordo_complaint:read',
+                'ld_ordo_complaint_position:read',
+                'ld_ordo_complaint_comment:read',
+                'ld_ordo_complaint_media:read',
+                'ld_ordo_complaint_history:read',
             ],
             dependencies: [],
         },
@@ -81,5 +87,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         stage: { privileges: [], dependencies: ['ld_ordo.viewer'] },
         // Zahlungstor E30: Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren (Grund Pflicht, admin-api.md 5.3)
         payment_release: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        // Reklamationen (Vertrag 1.10, 5.7.12): bearbeiten bzw. entscheiden (ohne Betragsgrenze)
+        complaint: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        complaint_decide: { privileges: [], dependencies: ['ld_ordo.viewer', 'ld_ordo.complaint'] },
     },
 });

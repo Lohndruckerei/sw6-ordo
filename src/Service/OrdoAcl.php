@@ -30,6 +30,15 @@ final class OrdoAcl
     public const STAGE = 'ld_ordo.stage';
     /** Zahlungstor E30 (admin-api.md 1.1, 5.3): Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren. */
     public const PAYMENT_RELEASE = 'ld_ordo.payment_release';
+    /** Reklamationen bearbeiten (admin-api.md 1.10, 5.7.12): anlegen, ändern, kommentieren, Mängelrüge, Rückfrage, ausführen, abschließen. */
+    public const COMPLAINT = 'ld_ordo.complaint';
+    /** Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze), setzt COMPLAINT voraus. */
+    public const COMPLAINT_DECIDE = 'ld_ordo.complaint_decide';
+    /** Lesen der Reklamationen (in VIEWER). */
+    public const COMPLAINT_READ = [
+        'ld_ordo_complaint:read', 'ld_ordo_complaint_position:read', 'ld_ordo_complaint_comment:read',
+        'ld_ordo_complaint_media:read', 'ld_ordo_complaint_history:read',
+    ];
     public const MENSURA_PURCHASE = 'ld_mensura.purchase';
 
     /** Arbeitsbereich => Recht. Chef und Kundenservice dürfen in jedem Status handeln. */
@@ -45,6 +54,7 @@ final class OrdoAcl
             'ld_ordo_order:read', 'ld_ordo_position:read', 'ld_ordo_event:read', 'ld_ordo_task:read', 'ld_ordo_stage:read',
             'ld_ordo_stage_translation:read', 'ld_ordo_stage_trigger:read', 'order:read', 'order_customer:read',
             'order_line_item:read', 'currency:read', 'state_machine:read', 'state_machine_state:read', 'state_machine_transition:read',
+            ...self::COMPLAINT_READ,
         ],
         self::EDITOR => [
             'ld_ordo_order:create', 'ld_ordo_order:update', 'ld_ordo_position:create', 'ld_ordo_position:update',
@@ -65,14 +75,16 @@ final class OrdoAcl
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
         self::STAGE => [],
         self::PAYMENT_RELEASE => [],
+        self::COMPLAINT => [],
+        self::COMPLAINT_DECIDE => [],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
-            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE]],
+            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Notizen.',
-            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE]],
+            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
             [self::VIEWER, self::ARTWORK, self::ARCHIVE, self::STAGE]],
         'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',

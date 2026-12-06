@@ -556,7 +556,9 @@
                 "admin": "Workflow-Einstellungen und Statuskatalog",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
                 "stage": "Stand je Position von Hand setzen",
-                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden"
+                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden",
+                "complaint": "Reklamationen bearbeiten (anlegen, kommentieren, Mängelrüge, Rückfrage, ausführen, abschließen)",
+                "complaint_decide": "Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze)"
             }
         }
     },
