@@ -73,10 +73,12 @@ class InternalShipmentService
                     $total = $count['sum'];
                     $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity'], $internal);
                     $trackingCodes = \is_array($payload['trackingCodes'] ?? null) ? array_values($payload['trackingCodes']) : [];
+                    // Vectura vec-22-1 b: weiteres Paket ohne Menge kommt mit `quantityUnknown: true` (gezählt wie ohne Menge)
+                    $unknown = ($item['quantityUnknown'] ?? false) === true;
 
                     $this->orderFileService->log($position['ordoOrderId'], InternalShipmentRules::TYPE,
-                        $count['parcel'] ? InternalShipmentRules::parcelMessage($source, $trackingCodes, $position['state'])
-                            : InternalShipmentRules::message($decision, $quantity, $count['total'], $position['quantity'], $position['state'], $source, $count['excess']), [
+                        $count['parcel'] ? InternalShipmentRules::parcelMessage($source, $trackingCodes, $position['state'], $unknown)
+                            : InternalShipmentRules::message($decision, $quantity, $count['total'], $position['quantity'], $position['state'], $source, $count['excess'], $unknown), [
                             'eventId' => $eventId,
                             'shipmentId' => $payload['shipmentId'] ?? null,
                             'origin' => $payload['origin'] ?? null,
@@ -92,6 +94,7 @@ class InternalShipmentService
                             'state' => $position['state'],
                             'parcel' => $count['parcel'],
                             'resumed' => $count['resumed'],
+                            'quantityUnknown' => $unknown,
                         ], $context, $position['id']);
                     ++$result['logged'];
 
