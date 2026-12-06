@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Service\NumberRangeYearService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\SearchService;
 use Lohndruckerei\Ordo\Service\SupplierReferenceService;
@@ -17,7 +18,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Nummern (Vertrag admin-api.md 1.9, 5.6): Suche nach „Best.-Nr. - Pos.“ und Auftragsnummer des Lieferanten, Auftragsnummer
- * des Lieferanten je Position von Hand (`ld_ordo.editor`).
+ * des Lieferanten je Position von Hand (`ld_ordo.editor`), Stand „Bestellnummer mit Jahr“ (`ld_ordo.admin`).
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class NumbersController extends AbstractController
@@ -25,6 +26,7 @@ class NumbersController extends AbstractController
     public function __construct(
         private readonly SearchService $search,
         private readonly SupplierReferenceService $references,
+        private readonly NumberRangeYearService $numberRangeYear,
     ) {
     }
 
@@ -62,5 +64,16 @@ class NumbersController extends AbstractController
         }
 
         return new JsonResponse($result);
+    }
+
+    #[Route(
+        path: '/api/_action/ld-ordo/order-number-year',
+        name: 'api.action.ld-ordo.order-number-year',
+        defaults: ['_acl' => [OrdoAcl::ADMIN]],
+        methods: ['GET'],
+    )]
+    public function orderNumberYear(): Response
+    {
+        return new JsonResponse($this->numberRangeYear->view());
     }
 }

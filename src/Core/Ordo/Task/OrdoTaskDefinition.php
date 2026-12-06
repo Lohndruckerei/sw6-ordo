@@ -53,7 +53,8 @@ class OrdoTaskDefinition extends EntityDefinition
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new StringField('type', 'type', 32))->addFlags(new Required()),
             (new StringField('area', 'area', 32))->addFlags(new Required()),
-            (new FkField('ordo_order_id', 'ordoOrderId', OrdoOrderDefinition::class))->addFlags(new Required()),
+            // ab 1.9 ohne Auftrag möglich (Aufgabe „Nummernkreis fast voll“, Migration 1795002000)
+            new FkField('ordo_order_id', 'ordoOrderId', OrdoOrderDefinition::class),
             new FkField('position_id', 'positionId', OrdoPositionDefinition::class),
             (new StringField('source', 'source', 16))->addFlags(new Required()),
             new StringField('source_ref', 'sourceRef', 64),

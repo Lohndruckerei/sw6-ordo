@@ -21,6 +21,8 @@ final class TaskRules
     public const SHIPMENT_HANDOVER_FAILED = 'shipment_handover_failed';
     /** „Zahlung klären“ nach der letzten Zahlungserinnerung (E32, admin-api.md 1.2, 5.4); je Auftrag. */
     public const PAYMENT_OPEN = 'payment_open';
+    /** „Nummernkreis fast voll“ ab JJ9900 (umg-nummernkreis a, admin-api.md 1.9, 5.6); ohne Auftrag, einmal je Jahr. */
+    public const NUMBER_RANGE_FULL = 'number_range_full';
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -30,6 +32,7 @@ final class TaskRules
         self::SUPPLIER_ORDER_FAILED => 'service',
         self::SHIPMENT_HANDOVER_FAILED => 'service',
         self::PAYMENT_OPEN => 'service',
+        self::NUMBER_RANGE_FULL => 'chef',
     ];
 
     /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */
