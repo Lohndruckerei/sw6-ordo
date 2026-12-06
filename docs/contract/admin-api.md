@@ -831,12 +831,16 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   - `$request`: Pflicht `supplierId`, `orderId`, `reference` (`REKLA_270001 - 1`, Referenz der ersten Position dieses
     Lieferanten), `positions[{orderLineItemId, quantity, positionReference?, supplierReference?, label?}]`, `problemType`,
     `text` (Beschreibung des Kunden plus Hinweis des Kundenservice); optional `complaintId`, `mediaIds[]` (Fotos der
-    Reklamation), `replyTo`, `recipients[]`, `cc[]`; **erbeten** (Ordo sendet es schon, LieferLotse übernimmt es bei
-    Bedarf in die Mail): `deadline` (YYYY-MM-DD, gewünschte Antwort des Lieferanten). Es gibt kein
+    Reklamation), `replyTo`, `recipients[]`, `cc[]`, `deadline` (YYYY-MM-DD; Ordo übergibt `deadlineAt` der Reklamation).
+    Eine unvollständige Anfrage ergibt `failure` (nichts gesendet, Aufgabe `complaint_execute`). Es gibt kein
     `previewComplaint`/`sendComplaint` und kein `$options` an `build()`; die Mängelrüge läuft nur über `notify`.
   - LieferLotse wählt die Empfänger (Ansprechpartner „support“, dann „sales“, allgemeine E-Mail, E-Mail-Schnittstelle),
     Vorlage `ld_supplier_complaint` in der Sprache des Lieferanten; LieferLotse speichert nichts.
-  - **Erfolg:** Ordo vermerkt `recipients`, `cc`, `subject`, `attachments`, `mailMessageId` aus `details` in
+  - **Mindeststand LieferLotse 0.22.0** (sw6-lieferlotse main 53521a9); ältere Stände: nur `mode: manual`.
+  - `details.mailMessageId` ist immer `null` – Ordo zählt nicht darauf. Schlüssel für Antworten ist die
+    Reklamationsnummer im Betreff; LieferLotses Positionsleser versteht das Nummernschema (`REKLA2_270001 - 1`,
+    `ND_270001 - 3-2_a`).
+  - **Erfolg:** Ordo vermerkt `recipients`, `cc`, `subject`, `attachments` aus `details` in
     `supplierNotices` (Protokoll `complaint_supplier_notified`), Status `supplier_notified`, Aufgabe `complaint_supplier_answer`.
   - **`manualTask: complaint_by_phone_or_portal`** (kein Empfänger): nichts gesendet, Status bleibt `submitted`, Aufgabe
     `complaint_execute` „Mängelrüge telefonisch bzw. im Lieferantenportal melden“; danach vermerkt der Kundenservice
@@ -847,11 +851,17 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   - Ohne LieferLotse: nur `mode: manual`.
   Antworten des Lieferanten zur Mängelrüge trägt der Kundenservice ein (kein automatischer Eingang in 1.10).
 - **Ersatzbestellung** bei `resolution: reproduction` an Lieferanten-Positionen (**mit LieferLotse abgestimmt**): Ordo
-  bestellt wie eine Folgebestellung (`SupplierOrderManager`, normale Folgenummer, z. B. `270001-COMDATEK-3`, **kein**
-  `REKLA_` in der Lieferantennummer) und setzt vor dem Senden `SupplierOrder::setComplaintReference('REKLA_270001 - 1')`
-  (LieferLotse druckt „Ersatzlieferung … ohne Berechnung“ in Mail/XML/CSV/JSON; `positionReference` bleibt). Menge = Menge
-  der Reklamationsposition (Ordo setzt sie wie bei Teilbestellungen an den Positionen der gebauten Bestellung). Antworten
-  ordnet der Eingang wie bisher über die Folgenummer zu. Ordo speichert die Ersatzbestellung in `ld_ordo_supplier_order`
+  bestellt wie eine Folgebestellung (normale Folgenummer, z. B. `270001-COMDATEK-3`, **kein** `REKLA_` in der
+  Lieferantennummer), bestätigt mit LieferLotse 0.22.0:
+  1. `build($order, $supplierId, $context, [lineItemIds])` – nur die reklamierten Positionen dieses Lieferanten;
+  2. je Item `SupplierOrderItem::setQuantity(<reklamierte Menge>)` (mindestens 1, sonst `InvalidArgumentException`);
+  3. `setNumber(<Folgenummer>)` und `setComplaintReference('REKLA_270001 - 1')` (Referenz der Reklamationsposition,
+     ggf. `REKLA2_…`);
+  4. `send()`.
+  LieferLotse druckt „Ersatzlieferung … ohne Berechnung“ in Mail/XML/CSV/JSON; `positionReference` bleibt die der
+  ursprünglichen Position. Fehlt `setQuantity` (`method_exists`, LieferLotse älter als 0.22.0): keine Automatik, nur
+  Aufgabe `complaint_execute` „Ersatz beim Lieferanten bestellen“. Antworten ordnet der Eingang wie bisher über die
+  Folgenummer zu. Ordo speichert die Ersatzbestellung in `ld_ordo_supplier_order`
   mit neuem Feld `complaintId` und **ändert den Status der Original-Position nicht**; ihre Versandmeldung setzt
   `replacement.shippedAt` der Reklamationsposition statt Status/Stand der Position (keine Mehrmenge).
 
@@ -913,7 +923,8 @@ Mit Vectura abgestimmt (Vectura-Entwurf a530294, sendungen.md Abschnitt 7):
 
 #### 5.7.9 Ereignisse (Flow Builder, `ScalarValuesAware` wie die übrigen `ordo.*`)
 Die Werte stehen je Ereignis unter einem Schlüssel von `getValues()`: `complaint` bei `created`, `state_changed`,
-`info_requested`, `decided` und `transport_damage`; `replacement` bei `replacement_requested` und `replacement_cancelled`.
+`info_requested`, `decided` und `transport_damage`; `replacement` bei `replacement_requested` und `replacement_cancelled` (also `getValues()['complaint']` bzw.
+`getValues()['replacement']`; die oberste Ebene nur als Rückfall).
 Jedes Ereignis trägt eine `eventId` (für Duplikate beim Empfänger).
 | Ereignis | Daten | Wofür |
 |---|---|---|
