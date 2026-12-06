@@ -82,11 +82,12 @@ class ArtworkGateTest extends TestCase
     public function testDeferredMethod(): void
     {
         $invoice = '0196000000007000800000000000a1f0';
-        // nie gespeichert: Vorgabe nach technischem Namen (Rechnung, Lastschrift, Nachnahme)
+        // nie gespeichert: Vorgabe nach technischem Namen (Rechnung, Lastschrift, Nachnahme, Rechnung 30 Tage aus Pecunia)
         static::assertSame(true, ArtworkGate::deferredMethod(null, $invoice, 'payment_invoicepayment'));
         static::assertSame(true, ArtworkGate::deferredMethod(null, null, 'payment_debitpayment'));
         static::assertSame(true, ArtworkGate::deferredMethod(null, null, 'payment_cashpayment'));
-        static::assertSame(['payment_invoicepayment', 'payment_debitpayment', 'payment_cashpayment'], ArtworkGate::DEFERRED_DEFAULT);
+        static::assertSame(true, ArtworkGate::deferredMethod(null, null, 'ld_pecunia_invoice_30'));
+        static::assertSame(['payment_invoicepayment', 'payment_debitpayment', 'payment_cashpayment', 'ld_pecunia_invoice_30'], ArtworkGate::DEFERRED_DEFAULT);
         static::assertSame(false, ArtworkGate::deferredMethod(null, $invoice, 'payment_prepayment'));
         static::assertSame(false, ArtworkGate::deferredMethod(null, $invoice, null));
         // gespeichert: nur die gewählten IDs, Groß-/Kleinschreibung egal

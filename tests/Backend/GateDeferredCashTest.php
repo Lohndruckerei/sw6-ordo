@@ -49,9 +49,9 @@ class GateDeferredCashTest extends TestCase
         }
         static::assertSame(ArtworkGate::CONFIG_DEFERRED, Migration1795001300GateDeferredCash::CONFIG_KEY);
         static::assertSame(
-            ArtworkGate::DEFERRED_DEFAULT,
+            \Lohndruckerei\Ordo\Migration\Migration1795001700GateDeferredInvoice30::OLD_DEFAULT,
             [...Migration1795001300GateDeferredCash::OLD_DEFAULT, Migration1795001300GateDeferredCash::CASH],
-            'neue Vorgabe = alte Vorgabe + Nachnahme'
+            'Vorgabe nach 1300 = alte Vorgabe + Nachnahme (Ausgangspunkt von 1700)'
         );
     }
 }

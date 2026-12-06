@@ -117,7 +117,10 @@ protokolliert mit Proba-Status als Grund):
   Vorgabe Rechnung (`payment_invoicepayment`), Lastschrift (`payment_debitpayment`) und seit E30 Nachnahme
   (`payment_cashpayment`, Migration 1795001300): die Migration trägt deren IDs ein, wenn die Einstellung noch nie
   gespeichert wurde; 1795001300 ergänzt Nachnahme nur, wenn die Einstellung noch genau die alte Vorgabe (Rechnung +
-  Lastschrift) ist; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen.
+  Lastschrift) ist; fehlt der Eintrag ganz, gilt dieselbe Vorgabe nach technischem Namen. Seit 2026-12-06 gehört auch
+  „Rechnung 30 Tage“ aus Pecunia (`ld_pecunia_invoice_30`, nur als String, keine Abhängigkeit) zur Vorgabe; 1795001700
+  ergänzt ihre ID, wenn es sie gibt und die Einstellung noch genau Rechnung + Lastschrift + Nachnahme ist. Ohne Pecunia beim
+  Update nichts – dann ergänzt der Betrieb sie in der Einstellung (Hilfetext).
   Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.
