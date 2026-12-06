@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-06 · **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-06 · **1.10** (Entwurf, mit allen Plugins abgestimmt): Reklamationen (Runde 25, F29 a, 5.7): Entität `ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>` (Zähler im Präfix), Beträge netto und brutto, Status von `submitted` bis `resolved` mit Historie, Fristen, Fotos (Upload in Stücken, privat), Kommentare, Mängelrüge und Ersatzbestellung über LieferLotse, Neuproduktion über Opus, Regulierung über Pecunia, Ersatzsendung und Schadensmeldung mit Vectura, Ereignisse `ordo.complaint.*`, Rechte `ld_ordo.complaint`/`ld_ordo.complaint_decide`, Kundendienst `ordo.complaint_customer`; **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -718,3 +718,339 @@ und `supplierReferenceSource` (`lieferlotse`, `manual` oder `null`).
 
 **Offen für den Arbeitsplatz:** Anzeige der Nummer in Akte, Listen und Aufgaben, Suche über `search`, Feld
 „Auftragsnummer des Lieferanten“ mit Protokoll, Einstellung und Anzeige „Bestellnummer mit Jahr“, Aufgaben ohne Auftrag.
+
+### 5.7 Reklamationen (ab 1.10, Runde 25: F29 a, 29-1 a, 29-2 a, 29-3 c, 29-4 b; Entwurf zum Gegenlesen)
+
+Grundlage: `fragenkatalog/VORSCHLAG-REKLAMATION.md` (Entscheidungen Runde 25) und `VORMERKUNG-AUSWERTUNGEN.md`. Ordo führt
+die Reklamation; Partnerportal und Storefront-Kundenkonto (Formular, Liste, Detail), Opus (`REKLA_`-Job), LieferLotse
+(Mängelrüge, Ersatzbestellung), Pecunia (Gutschrift, Erstattung) und Vectura (Ersatzsendung, Schadensmeldung) koppeln nur
+lose (Dienste mit `on-invalid="null"`, Ereignisse, IDs ohne Fremdschlüssel). Ohne die anderen Plugins bleibt die
+Reklamation in Ordo voll nutzbar: Mängelrüge, Neuproduktion und Regulierung dann „von Hand“ (Aufgabe).
+Die Schnittstellen der anderen Plugins sind mit deren Sitzungen abgestimmt (5.7.15).
+
+#### 5.7.1 Begriffe und Nummern
+- **Reklamation** (`ld_ordo_complaint`) gehört zu einer Akte (`ordoOrderId`, `orderId`) und umfasst **eine oder mehrere
+  Positionen** mit Menge (`ld_ordo_complaint_position`).
+- **Referenz je Position** (Nummernschema Stand 2, o25-1 b): `REKLA[n]_<Best.-Nr. - Pos.>` mit der Nummer aus 5.6. Die
+  erste Reklamation einer Position heißt `REKLA_270001 - 1`, die zweite `REKLA2_270001 - 1`, dann `REKLA3_…` – **der Zähler
+  steht im Präfix**, gezählt über alle Reklamationen der Position (intern oder beim Lieferanten). „-2“ hinter der Pos. ist
+  die Datenversion von Proba und gehört nicht zur Reklamation. Ordo vergibt die fertige Referenz; Opus übernimmt sie
+  unverändert als `jobNumber` und zählt nicht selbst. Die Referenz ist fest (beim Anlegen gebildet und gespeichert).
+  `counter` (1, 2, …) steht zusätzlich als Feld an der Reklamationsposition.
+- **Nummer der Reklamation** (`number`) = Referenz der ersten betroffenen Position (kleinste Pos.); weitere Positionen
+  stehen mit ihrer eigenen Referenz in `positions[]` (keine Anzeige „(+n)“).
+- **Stabile Schlüssel** (für Auswertungen, nie umbenennen, Anzeigenamen nur über Snippets):
+  - `problemType` (gemeinsame Liste mit LieferLotse und Vectura): `transport_damage` (Transportschaden), `print_error`
+    (Druckfehler), `wrong_item` (falsche Ware), `wrong_quantity` (falsche Menge), `other` (Sonstiges) – das ist LieferLotses
+    Satz –, dazu Ordos Ergänzung `wrong_config` (falsche Konfiguration, z. B. falsches Material oder Format). Ordo gibt den
+    Schlüssel unverändert weiter; LieferLotse zeigt unbekannte Schlüssel als Text. **Erweiterbar:** neue Schlüssel nur
+    hinzufügen; Leser behandeln unbekannte Schlüssel wie `other` (Anzeige des Schlüssels).
+  - `proposalType` (Vorschlag des Kunden): `reproduction`, `price_reduction` (mit Betrag **oder** `proposalPercent`),
+    `credit_full`; `null` erlaubt (von Hand erfasst ohne Vorschlag).
+  - `resolution` (Entscheidung): `reproduction`, `price_reduction` (mit Betrag oder `decisionPercent`), `credit_full`,
+    `rejected`.
+- **Beträge** (Vorschlag, Entscheidung, Regulierung) nach außen immer als `{net, gross, currency}` (Money-Format des
+  Portals; der Shop ist B2B, Portal und Kundenkonto zeigen netto). Intern speichert Ordo netto **und** brutto
+  (`…AmountNet`, `…AmountGross`, `currencyIsoCode`). Eingabe netto (Kunde) bzw. netto oder brutto (Kundenservice); Ordo
+  rechnet mit dem Steuersatz der betroffenen Positionen um (mehrere Steuersätze anteilig nach Positionswert). An Pecunia
+  geht brutto (`amount`), die Regulierung kommt aus Pecunias `amountNet`/`amountGross`/`currencyIsoCode`.
+  - `origin`: `portal`, `storefront`, `staff`; `channel` (wie kam es herein): `portal`, `storefront`, `phone`, `mail`,
+    `other` (bei `staff` Pflicht, sonst = origin).
+
+#### 5.7.2 Status und Ablauf
+| `state` | Bedeutung | Kunde sieht (`customerStatus`) |
+|---|---|---|
+| `submitted` | eingegangen | `submitted` |
+| `supplier_notified` | Mängelrüge an den Lieferanten gesendet bzw. von Hand als gemeldet vermerkt (nur wenn mindestens eine Lieferanten-Position betroffen ist) | `in_review` |
+| `supplier_decided` | Antwort des Lieferanten vom Kundenservice eingetragen | `in_review` |
+| `in_review` | Ordo prüft | `in_review` |
+| `waiting_for_customer` | Fotos bzw. genauerer Schadensbericht angefordert (Mail und Portal) | `waiting_for_customer` |
+| `decided` | entschieden (`resolution`), Recht `ld_ordo.complaint_decide` | `accepted` bzw. `rejected` |
+| `executing` | Ausführung läuft (Opus-Job, Ersatzbestellung, Pecunia) | `accepted` |
+| `resolved` | erledigt | `resolved` (bzw. `rejected` bei `rejected`) |
+
+Erlaubte Wechsel (alles andere 400 `LD_ORDO__INVALID`):
+```
+submitted ──notify_supplier──► supplier_notified ──supplier_decision──► supplier_decided ──review──► in_review
+submitted ──review──► in_review                      (auch mit Lieferanten-Position, Grund Pflicht: „ohne Mängelrüge“)
+in_review ──request_info──► waiting_for_customer ──Antwort des Kunden bzw. resume──► in_review
+in_review | supplier_decided ──decide──► decided
+decided ──(Automatik bzw. „Neuproduktion anstoßen“ / „Regulierung anstoßen“)──► executing ──(Rückmeldungen bzw. resolve)──► resolved
+decided (rejected) ──► resolved   (sofort, beide Zeitpunkte gespeichert)
+resolved ──reopen──► in_review    (Recht ld_ordo.complaint_decide, Grund Pflicht; Entscheidung bleibt bis zur neuen stehen)
+jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pflicht, z. B. „Kunde zieht zurück“; `closeReason`)
+```
+- `decided` → `executing` automatisch, sobald eine Ausführung angestoßen ist (siehe 5.7.6/5.7.7); `executing` → `resolved`
+  automatisch, wenn alle Ausführungen fertig sind: Neuproduktion = Ersatz versendet (`ld_vectura.shipment.shipped` mit
+  `complaintId` bzw. Versandmeldung der Ersatzbestellung), Regulierung = `settle()` bzw. `pecunia.complaint.settled` mit
+  `refundState` `done` bzw. danach `pecunia.refund.completed`. Ohne Plugin: von Hand `resolve`.
+- **Jeder Wechsel** schreibt eine Zeile in `ld_ordo_complaint_history` (`fromState`, `toState`, `at`, `userId`, `userName`,
+  `actorType` `staff|customer|automatic`, `reason`, `source` = Route bzw. Ereignisname) und ins Akte-Protokoll
+  (`complaint_state_changed`, Text „REKLA_270001 - 1: in Prüfung → entschieden (Neuproduktion) – <Grund>“), und Ordo
+  sendet `ordo.complaint.state_changed`.
+- Zeitpunkte zusätzlich als Felder an der Reklamation (für Listen und Auswertungen): `submittedAt`, `supplierNotifiedAt`,
+  `supplierDecidedAt`, `reviewStartedAt`, `decidedAt`, `executionStartedAt`, `resolvedAt` (jeweils das **erste**
+  Erreichen; `reopen` setzt `resolvedAt` zurück, die Historie behält alles) und `stateChangedAt`.
+
+#### 5.7.3 Fristen (29-3 c)
+- Einstellungen (Karte „Reklamationen“): `LdOrdo.config.complaintDeadlineTransportDays` (int, Vorgabe **1**, „unverzüglich“)
+  für `transport_damage`; `LdOrdo.config.complaintDeadlinePrintDays` (int, Vorgabe **2**) für `print_error`,
+  `wrong_item`, `wrong_config`, `wrong_quantity`. `other` und unbekannte Schlüssel: keine Frist.
+- Gezählt in **Werktagen** (Mo–Fr; Feiertage zählen in der ersten Fassung als Werktage) ab `receivedAt` („erhalten am“,
+  Datum, Pflicht für Kunden): Frist endet am Ende des n-ten Werktags danach (deutsche Zeit). Beispiel: erhalten Freitag
+  4.12., Druckfehler → Frist bis Dienstag 8.12., 23:59.
+- `deadlineAt` (Datum) und `late` (bool) setzt Ordo beim Anlegen aus `receivedAt` und `submittedAt`. Nach der Frist wird die
+  Reklamation **trotzdem angenommen**, mit `late: true`; der Kunde sieht den Hinweis („Ihre Reklamation ging nach der
+  Meldefrist ein; der Kundenservice prüft sie trotzdem.“), Bestätigungsmail und Portal zeigen ihn. Beim Ändern von
+  `receivedAt`/`problemType` durch den Kundenservice rechnet Ordo neu (Protokoll).
+
+#### 5.7.4 Fotos und Dateien (29-2 a)
+- Kunden: **mindestens 1** Datei beim Anlegen (Hinweis „Je mehr Fotos, umso besser“); höchstens **10 je Einreichung**
+  (Anlegen bzw. Antwort auf Rückfrage), **30 je Reklamation**; je Datei **20 MB**; Formate **JPG, PNG, HEIC/HEIF, PDF**
+  (Prüfung am Inhalt, nicht nur an der Endung). Kundenservice: gleiche Grenzen, kein Mindestwert.
+- Upload in Stücken wie Proba: `upload` (anmelden: `fileName`, `size`, `mimeType?`) → `{uploadId, chunkSize (5 MiB),
+  chunks}` → `chunk/{index}` (0-basiert, beliebige Reihenfolge, wiederholbar) → `{received, missing[]}` → `complete` →
+  `{uploadId, fileName, size, mimeType}`. 413 zu groß, 415 Format. Nicht verwendete Uploads löscht Ordo nach 24 h.
+- Gespeichert als Shopware-Medien, **privat** (`private: true`, Ordner „Ordo Reklamationen“), verknüpft über
+  `ld_ordo_complaint_media` (`mediaId`, `source` `customer|staff`, `commentId?`, `uploadedAt`). Ausgabe nur über Ordos
+  Routen bzw. den Kundendienst (Prüfung der Zugehörigkeit), nie über öffentliche URLs.
+
+#### 5.7.5 Kommentare (F29 a)
+- `ld_ordo_complaint_comment`: `visibility` `internal|customer`, `authorType` `staff|customer|system`, `message` (max. 5000),
+  `createdAt`, `authorUserId`/`authorCustomerId`. Dem Kunden zeigt Ordo nur `customer`-Kommentare; als Absender von
+  `staff` steht **„Lohndruckerei“** (nie ein Mitarbeitername). Rückfrage (`request_info`) und Entscheidung mit Nachricht
+  erzeugen je einen `customer`-Kommentar; Antworten des Kunden sind `customer`-Kommentare mit `authorType: customer`.
+
+#### 5.7.6 Lieferanten-Positionen (F29 a, Anmerkung des Benutzers)
+- Ist mindestens eine Position beim Lieferanten (`target: supplier`), geht die Reklamation **zuerst an den Lieferanten**:
+  Aktion „Mängelrüge senden“ (`notify_supplier`) je Lieferant; danach Aufgabe `complaint_supplier_answer` (Kundenservice),
+  bis die Antwort eingetragen ist (`supplier_decision`: `result` `accepted|partial|rejected`, `text`, optional
+  `supplierReference` des Lieferanten für die Reklamation). Erst danach `review` und `decide` in Ordo.
+- **Mängelrüge – mit LieferLotse abgestimmt (LieferLotse 0.22.0):** Ordo ruft lose (`$container->has()`)
+  `Lohndruckerei\LieferLotse\Service\Complaint\SupplierComplaintService::notify(array $request, Context): TransportResult`.
+  - `$request`: Pflicht `supplierId`, `orderId`, `reference` (`REKLA_270001 - 1`, Referenz der ersten Position dieses
+    Lieferanten), `positions[{orderLineItemId, quantity, positionReference?, supplierReference?, label?}]`, `problemType`,
+    `text` (Beschreibung des Kunden plus Hinweis des Kundenservice); optional `complaintId`, `mediaIds[]` (Fotos der
+    Reklamation), `replyTo`, `recipients[]`, `cc[]`, `deadline` (YYYY-MM-DD; Ordo übergibt `deadlineAt` der Reklamation).
+    Eine unvollständige Anfrage ergibt `failure` (nichts gesendet, Aufgabe `complaint_execute`). Es gibt kein
+    `previewComplaint`/`sendComplaint` und kein `$options` an `build()`; die Mängelrüge läuft nur über `notify`.
+  - LieferLotse wählt die Empfänger (Ansprechpartner „support“, dann „sales“, allgemeine E-Mail, E-Mail-Schnittstelle),
+    Vorlage `ld_supplier_complaint` in der Sprache des Lieferanten; LieferLotse speichert nichts.
+  - **Mindeststand LieferLotse 0.22.0** (sw6-lieferlotse main 53521a9); ältere Stände: nur `mode: manual`.
+  - `details.mailMessageId` ist **derzeit immer `null`** – nicht darauf bauen. Schlüssel für Antworten ist die
+    Reklamationsnummer im Betreff; LieferLotses Positionsleser versteht das Nummernschema (`REKLA2_270001 - 1`,
+    `ND_270001 - 3-2_a`).
+  - **Erfolg:** Ordo vermerkt `recipients`, `cc`, `subject`, `attachments` aus `details` in
+    `supplierNotices` (Protokoll `complaint_supplier_notified`), Status `supplier_notified`, Aufgabe `complaint_supplier_answer`.
+  - **`manualTask: complaint_by_phone_or_portal`** (kein Empfänger): nichts gesendet, Status bleibt `submitted`, Aufgabe
+    `complaint_execute` „Mängelrüge telefonisch bzw. im Lieferantenportal melden“; danach vermerkt der Kundenservice
+    `notify-supplier` mit `mode: manual` → `supplier_notified`.
+  - **Fotos zusammen über 15 MB:** nichts gesendet, 400 mit Hinweis „Bitte weniger oder kleinere Fotos auswählen“
+    (`mediaIds` in der Anfrage wählbar).
+  - **`internal: true`** (Lieferant ist intern): keine Mängelrüge; Ordo behandelt die Position wie eine interne (Opus).
+  - Ohne LieferLotse: nur `mode: manual`.
+  Antworten des Lieferanten zur Mängelrüge trägt der Kundenservice ein (kein automatischer Eingang in 1.10).
+- **Ersatzbestellung** bei `resolution: reproduction` an Lieferanten-Positionen (**mit LieferLotse abgestimmt**): Ordo
+  bestellt wie eine Folgebestellung (normale Folgenummer, z. B. `270001-COMDATEK-3`, **kein** `REKLA_` in der
+  Lieferantennummer), bestätigt mit LieferLotse 0.22.0:
+  1. `build($order, $supplierId, $context, [lineItemIds])` – nur die reklamierten Positionen dieses Lieferanten;
+  2. je Item `SupplierOrderItem::setQuantity(<reklamierte Menge>)` (mindestens 1, sonst `InvalidArgumentException`);
+  3. `setNumber(<Folgenummer>)` und `setComplaintReference('REKLA_270001 - 1')` (Referenz der Reklamationsposition,
+     ggf. `REKLA2_…`);
+  4. `send()`.
+  LieferLotse druckt „Ersatzlieferung … ohne Berechnung“ in Mail/XML/CSV/JSON; `positionReference` bleibt die der
+  ursprünglichen Position. Fehlt `setQuantity` (`method_exists`, LieferLotse älter als 0.22.0): keine Automatik, nur
+  Aufgabe `complaint_execute` „Ersatz beim Lieferanten bestellen“. Antworten ordnet der Eingang wie bisher über die
+  Folgenummer zu. Ordo speichert die Ersatzbestellung in `ld_ordo_supplier_order`
+  mit neuem Feld `complaintId` und **ändert den Status der Original-Position nicht**; ihre Versandmeldung setzt
+  `replacement.shippedAt` der Reklamationsposition statt Status/Stand der Position (keine Mehrmenge).
+
+#### 5.7.7 Neuproduktion intern (Opus) und Regulierung (Pecunia)
+- **Neuproduktion:** Einstellung `LdOrdo.config.complaintReplacementAuto` (bool, **Vorgabe aus**): an = bei `decide` mit
+  `reproduction` sofort anstoßen; aus = Knopf **„Neuproduktion anstoßen“** (`replacement`); bei `decide` kann
+  `startReplacement: true|false` die Einstellung je Fall übersteuern. Ordo sendet je Position
+  `ordo.complaint.replacement_requested` (5.7.9); Opus legt nur bei `target: internal` mit Mensura-Konfiguration einen
+  `REKLA_`-Job an (express), Lieferanten-Positionen bestellt Ordo selbst nach 5.7.6. Ohne Opus bei interner Position (bzw.
+  ohne `opus.job.created` mit dieser `complaintId`): Aufgabe `complaint_execute` (von Hand).
+- **Ersatz zurücknehmen:** Wird eine Reklamation nach `replacement_requested` umentschieden (`reopen` + andere Entscheidung)
+  oder per `resolve` ohne Ersatz geschlossen, sendet Ordo je betroffene Position `ordo.complaint.replacement_cancelled`;
+  Opus storniert einen noch nicht gestarteten Job, sonst nur Warnung. Eine Ersatzbestellung beim Lieferanten storniert
+  Ordo nicht automatisch (Aufgabe `complaint_execute` „Ersatzbestellung beim Lieferanten stornieren“).
+- **Regulierung** (`price_reduction`, `credit_full`) – **mit Pecunia abgestimmt** (sw6-pecunia main 2377618,
+  docs/INTEGRATION.md, Vertrag Reklamation 1.2): Ordo ruft nach `decide` (bzw. Knopf „Regulierung anstoßen“ nach einem
+  Fehler) lose den Dienst `Lohndruckerei\Pecunia\Service\Complaint\ComplaintSettlementService` (öffentlich, als `object`
+  über die ID, `on-invalid="null"`, ohne Pecunia-Klassen):
+  `settle(string $complaintId, string $orderId, array $positions [{orderLineItemId, quantity}], string $type
+  (price_reduction|credit_full), ?float $amount (brutto, Währung der Bestellung), ?float $percent (0 < p ≤ 100), string $reason,
+  Context $context, ?string $complaintNumber = null)` – Einzelparameter; Ordo übergibt immer die Reklamationsnummer
+  (`number`, z. B. `REKLA_270001 - 1`). Bei `price_reduction` genau eines von `amount`/`percent`,
+  bei `credit_full` beide `null`.
+  - Rückgabe (= Daten von `pecunia.complaint.settled`): `{documentId, documentNumber, documentType (credit_note|storno|null),
+    documentTechnicalName (z. B. credit_note, zugferd_credit_note, zugferd_embedded_credit_note, storno, …), amountGross,
+    amountNet, currencyIsoCode, refund (none|offset|mollie|transfer_pending), refundState (done|pending|failed)}`. Ordo
+    speichert sie als `settlement` (Protokoll `complaint_settled`) und setzt `executing`.
+  - **Idempotent je `complaintId`.** **Exception** = nichts gebucht: Reklamation bleibt `decided` (nicht `executing`),
+    Protokoll, Aufgabe `complaint_execute` „von Hand regulieren bzw. erneut anstoßen“; „Regulierung anstoßen“ ist gefahrlos.
+    Ohne Pecunia genauso. `$complaintNumber` = `number` der Reklamation.
+  - `refund` `none`/`offset` (immer `done`) → Regulierung erledigt, **keine** Aufgabe, `resolved`. `pending` (Mollie bis zur
+    Freigabe, pec-rekla2 b; Überweisung `transfer_pending`) bzw. `failed` → Aufgabe `complaint_refund_open` (Bereich
+    `chef`; `data.releaseUrl` = Link auf Pecunias Freigabeseite, optional, bis Pecunia die Route nennt), Reklamation bleibt
+    `executing`. Ein erneutes `pecunia.complaint.settled` (z. B. `failed` → `transfer_pending`) überschreibt `settlement`;
+    die Aufgabe bleibt eine (dedupeKey je Reklamation).
+  - Ereignisse (Ordo hört nur auf die Namen): `pecunia.complaint.settled` (auch erneut, z. B. Mollie lehnt ab →
+    `transfer_pending`; Ordo aktualisiert `settlement`), `pecunia.refund.released` (Protokoll `complaint_refund_released`),
+    `pecunia.refund.completed` {complaintId, orderId, amountGross, currencyIsoCode, method mollie|transfer} → Protokoll,
+    Aufgabe `complaint_refund_open` erledigt, `resolved`.
+  - Gibt es eine Zahlungsaufforderung und ist noch nicht bezahlt, erzeugt Ordo nach `settle()` eine neue (5.5).
+- Die Kundenmail zur Entscheidung schickt Ordo (5.7.10) nach dem Aufruf von `settle()`; der Beleg hängt **über seine
+  `documentId`** an (nicht über den Belegtyp, der je nach Rechnung wechselt), siehe 5.7.10.
+
+#### 5.7.8 Vectura
+Mit Vectura abgestimmt (Vectura-Entwurf a530294, sendungen.md Abschnitt 7):
+- **Transportschaden:** Beim Anlegen mit `problemType: transport_damage` (und bei Änderung darauf) sendet Ordo
+  `ordo.complaint.transport_damage`; die Werte stehen **unter `getValues()['complaint']`** (wie bei den übrigen
+  `ordo.complaint.*`): {complaintId, complaintNumber, orderId, positions[{orderLineItemId, positionReference, quantity}],
+  shipmentIds[] (aus Vecturas `forOrder` nach `orderLineItemId`, sonst leer), receivedAt, eventId}. Vectura liest
+  `complaint` (die oberste Ebene nur als Rückfall), zeigt Frist und Datenblock.
+- `ld_vectura.damage.reported` {complaintId, shipmentId, reportedAt, carrierReference, Bezug (orderId, orderLineItemIds),
+  eventId, actor} speichert Ordo als `damageReports[]` an der Reklamation (Protokoll `complaint_damage_reported`);
+  Duplikate erkennt Ordo an der `eventId`.
+- **Ersatzsendung:** Ordo (Ersatzbestellung beim Lieferanten) bzw. Opus melden die Sendung über `registerExternal` mit
+  `complaintId` und `complaintNumber` an der **ursprünglichen** Bestellung. `ld_vectura.shipment.shipped` und
+  `ld_vectura.shipment.cancelled` tragen dann `complaintId` und zählen nicht zum Lieferstatus. Ordo ordnet sie **der
+  Reklamation** zu (`replacement.shippedAt`, Sendungsnummern an der Reklamationsposition; `cancelled` nur Protokoll) und
+  zählt sie **nicht** zur Menge der Position (keine Mehrmenge, kein Stand, Regel 7).
+
+#### 5.7.9 Ereignisse (Flow Builder, `ScalarValuesAware` wie die übrigen `ordo.*`)
+Die Werte stehen je Ereignis unter einem Schlüssel von `getValues()`: `complaint` bei `created`, `state_changed`,
+`info_requested`, `decided` und `transport_damage`; `replacement` bei `replacement_requested` und `replacement_cancelled` (also `getValues()['complaint']` bzw.
+`getValues()['replacement']`; die oberste Ebene nur als Rückfall).
+Jedes Ereignis trägt eine `eventId` (für Duplikate beim Empfänger).
+| Ereignis | Daten | Wofür |
+|---|---|---|
+| `ordo.complaint.created` | `complaint` {id, number, orderId, orderNumber, origin, channel, problemType, late, deadlineAt, receivedAt, proposalType, positions[{orderLineItemId, positionNumber, reference, label, quantity, target}]} | Bestätigungsmail an den Kunden, Mail an Mitarbeiter, Portal |
+| `ordo.complaint.state_changed` | `complaint` + `fromState`, `toState`, `customerStatus`, `resolution`, `reason` | Portal („Wartet auf Sie“), Auswertung |
+| `ordo.complaint.info_requested` | `complaint` + `message` (an den Kunden) | Mail „Bitte weitere Fotos/Angaben“ |
+| `ordo.complaint.decided` | `complaint` + `resolution`, `decisionAmount`, `decisionPercent`, `message` (an den Kunden, optional) | Mail mit Entscheidung |
+| `ordo.complaint.replacement_requested` | `replacement` je Position: `eventId`, `complaintId`, `complaintNumber`, `orderId`, `orderLineItemId`, `positionNumber`, `baseNumber` (Best.-Nr. - Pos., z. B. `270001 - 1`), `reference` (fertige Referenz mit Zähler, z. B. `REKLA2_270001 - 1`; Opus übernimmt sie als `jobNumber`), `counter`, `quantity` (**Stück**), `reason` (Text), `problemType`, `target` (`internal` \| `supplier`), `dueDate` (YYYY-MM-DD oder `null` = Termin der Originalposition), `requestedAt` | Opus (`REKLA_`-Job, nur `internal` mit Mensura-Konfiguration), Dritte |
+| `ordo.complaint.replacement_cancelled` | `replacement`: `eventId`, `complaintId`, `orderLineItemId`, `reference`, `reason` | Opus storniert einen noch nicht gestarteten Job, sonst Warnung (5.7.7) |
+| `ordo.complaint.transport_damage` | siehe 5.7.8 | Vectura |
+Ordo hört (nur Namen als String, ohne Plugin nie aufgerufen): `opus.job.created|started|finished|cancelled` und
+`opus.step.blocked|problem_reported` – ab Opus 0.14 tragen alle `opus.*`-Ereignisse mit Jobbezug `baseNumber`, `kind`,
+`counter`, `version` und `complaintId`; Ordo ordnet über `complaintId` zu (Protokoll; `created` verknüpft `jobNumber` mit
+`replacement.jobNumber`, `cancelled` → Aufgabe `complaint_execute`), `ld_vectura.shipment.shipped|cancelled` (5.7.8),
+`ld_vectura.damage.reported`, `pecunia.complaint.settled`, `pecunia.refund.released`, `pecunia.refund.completed`.
+
+#### 5.7.10 Mails (Flow Builder, Mail-Vorlagen wie 5.4)
+Mitgeliefert (Migration, Vorlagen de/en, Flows aktiv): „Ordo: Reklamation eingegangen“ (Kunde, mit Nachfrist-Hinweis
+bei `late`), „Ordo: Reklamation – Rückfrage“ (Kunde, Nachricht + Link ins Konto/Portal), „Ordo: Reklamation entschieden“
+(Kunde, Ergebnis + Nachricht, ggf. Gutschrift), „Ordo: Neue Reklamation“ (Mitarbeiter, Empfänger Shop-Admin-Adresse,
+im Flow änderbar). Nicht sichtbare Reklamationen (`visibleToCustomer: false`) bekommen keine Kundenmails.
+**Beleg als Anhang (Pecunia 1.1):** Die Flow-Aktion „Mail senden“ hängt über `documentTypeIds` nur den jüngsten Beleg je
+Typ an. Für „Reklamation entschieden“ gibt Ordo deshalb die `documentId` aus `settle()` gezielt mit: Ordo löst
+`ordo.complaint.decided` mit einem Context aus, der Shopwares Erweiterung `MailSendSubscriberConfig` (Name
+`SendMailAction::MAIL_CONFIG_EXTENSION`) mit `documentIds = [documentId]` trägt – so hängt Shopwares `SendMailAction`
+genau diesen Beleg an (derselbe Weg wie Shopwares „Beleg senden“). Der mitgelieferte Flow hat keine `documentTypeIds`.
+Ohne Beleg (`documentId` `null`) keine Anlage. Die Daten des Ereignisses tragen zusätzlich `documentIds[]`,
+`documentNumber` und `documentTechnicalName` (für Texte in der Vorlage).
+
+#### 5.7.11 Aufgaben (5.1)
+`complaint_review` „Reklamation prüfen“ (Bereich `service`, je Reklamation; erledigt bei `decide`/`resolve`),
+`complaint_supplier_answer` „Antwort des Lieferanten eintragen“ (`service`, nach `notify_supplier`),
+`complaint_execute` „Reklamation ausführen“ (`service`, ohne Opus/Pecunia oder bei Fehlern), `complaint_refund_open`
+„Erstattung offen“ (`chef`, bei `refundState` `pending`/`failed`, `data.releaseUrl` optional). Schlüssel je Reklamation (`dedupeKey` `complaint:<complaintId>`), Aufgaben hängen an der Akte.
+
+#### 5.7.12 Admin-Routen (Präfix `/api/_action/ld-ordo`)
+Neue Rechte: `ld_ordo.complaint` („Reklamationen bearbeiten“: anlegen, ändern, kommentieren, Mängelrüge, Rückfrage,
+ausführen, abschließen) und `ld_ordo.complaint_decide` („Reklamationen entscheiden“, ohne Betragsgrenze, setzt
+`ld_ordo.complaint` voraus). Lesen: `ld_ordo_complaint:read` (in `ld_ordo.viewer`).
+| Methode, Pfad | Recht | Anfrage | Antwort |
+|---|---|---|---|
+| `GET /order/{ordoOrderId}/complaint-options` | `ld_ordo_complaint:read` | – | `{positions[{positionId, orderLineItemId, positionNumber, label, quantity, target, supplierId, complained (Menge in offenen Reklamationen)}], problemTypes[{key, label}], proposalTypes[{key, label}]` (Anzeigenamen in der Sprache des Context, de-DE/en-GB)`, deadlineDays{transport, print}, deadlines[{problemType, until, late}]` (nur mit `?receivedAt=`)`, limits{maxFiles, maxFilesTotal, maxSize, types[]}}` |
+| `POST /order/{ordoOrderId}/complaint` | `ld_ordo.complaint` | `{positions[{positionId, quantity}], problemType, description, receivedAt?, channel, proposal?{type, amountNet?\|amountGross?, percent?}, uploadIds[], visibleToCustomer? (Vorgabe true), comment?}` | Reklamation (wie `GET`) |
+| `GET /complaint/{complaintId}` | `ld_ordo_complaint:read` | – | Reklamation mit `positions`, `media[{id, fileName, mimeType, size, source, uploadedAt}]`, `comments`, `history`, `allowedActions[]`, `settlement`, `damageReports`, `replacements` |
+| `POST /complaint/{complaintId}/update` | `ld_ordo.complaint` | Teilmenge von `{problemType, description, receivedAt, visibleToCustomer, proposal}`, `reason` | Reklamation; Protokoll alt→neu |
+| `POST /complaint/{complaintId}/comment` | `ld_ordo.complaint` | `{visibility, message, uploadIds[]?}` | Kommentar |
+| `POST /complaint/{complaintId}/notify-supplier` | `ld_ordo.complaint` | `{supplierId, mode: send\|manual, note?, mediaIds[]?}` (`send` über LieferLotse 0.22.0, `manual` = von Hand gemeldet; 400 bei Fotos über 15 MB) | Reklamation |
+| `POST /complaint/{complaintId}/supplier-decision` | `ld_ordo.complaint` | `{supplierId, result, text, supplierReference?}` | Reklamation |
+| `POST /complaint/{complaintId}/review` | `ld_ordo.complaint` | `{reason?}` (Pflicht, wenn Mängelrüge übersprungen) | Reklamation |
+| `POST /complaint/{complaintId}/request-info` | `ld_ordo.complaint` | `{message}` (Pflicht, an den Kunden) | Reklamation |
+| `POST /complaint/{complaintId}/resume` | `ld_ordo.complaint` | `{reason}` | zurück zu `in_review` ohne Antwort des Kunden |
+| `POST /complaint/{complaintId}/decide` | `ld_ordo.complaint_decide` | `{resolution, reason, amountNet?\|amountGross?, percent?, messageToCustomer?, startReplacement?, dueDate?}` | Reklamation |
+| `POST /complaint/{complaintId}/replacement` | `ld_ordo.complaint` | `{reason?}` „Neuproduktion anstoßen“ | Reklamation |
+| `POST /complaint/{complaintId}/settle` | `ld_ordo.complaint` | `{reason?}` „Regulierung anstoßen“ (erneut, nach Fehler) | Reklamation |
+| `POST /complaint/{complaintId}/resolve` | `ld_ordo.complaint` | `{reason}` | Reklamation |
+| `POST /complaint/{complaintId}/reopen` | `ld_ordo.complaint_decide` | `{reason}` | Reklamation |
+| `POST /complaint/upload`, `PUT /complaint/upload/{uploadId}/chunk/{index}`, `POST /complaint/upload/{uploadId}/complete` | `ld_ordo.complaint` | wie 5.7.4 | wie 5.7.4 |
+| `POST /complaint/{complaintId}/media` | `ld_ordo.complaint` | `{uploadIds[]}` | Reklamation |
+| `GET /complaint/{complaintId}/media/{mediaId}` | `ld_ordo_complaint:read` | – | Datei (privat, `Content-Disposition`) |
+Liste im Arbeitsplatz über die DAL (`ld_ordo_complaint`, Filter `state`, `problemType`, `resolution`, `late`, `origin`,
+Assoziationen `positions`, `ordoOrder.order`); Suche über `search` (5.6) findet ab 1.10 auch `REKLA_…` und `REKLA2_…`
+(Präfix wird abgeschnitten) sowie die Reklamationen der gefundenen Positionen.
+
+#### 5.7.13 Kundendienst für Partnerportal und Storefront (29-1 a)
+Öffentlicher Dienst `ordo.complaint_customer` (Alias, `on-invalid="null"` beim Aufrufer). Zugehörigkeit wie Proba: eine
+Bestellung gehört dem Aufrufer, wenn `orderCustomer.customerId` in `$customerIds` liegt (Portal: Kunden des Firmenkontos;
+Kundenkonto: der angemeldete Kunde). Rechte, Bereich und Konto prüft der Aufrufer. Fremde/unbekannte IDs → „nicht gefunden“.
+- **Mit Partnerportal abgestimmt (Nachtrag 2026-12-06):** Portal und Storefront rechnen nichts selbst: Status, Fristen und
+  Listen kommen fertig aus dem Dienst. Hersteller bzw. Lieferanten erscheinen nie (auch nicht `supplier_notified`/`_decided`,
+  die als `in_review` gelten).
+- `options(string $orderId, array $customerIds, Context, ?string $receivedAt = null)` → `{positions[{orderLineItemId,
+  positionNumber, label, quantity, complained}], problemTypes[{key, label}], proposalTypes[{key, label}], deadlines[{problemType,
+  until, late}]` (nur mit `receivedAt`; `until` = Datum oder `null` ohne Frist)`, limits{minFiles 1, maxFiles, maxFilesTotal,
+  maxSize, types[]}, photoHint}` – Anzeigenamen in der Sprache des Context (de-DE/en-GB).
+- `deadline(string $problemType, string $receivedAt, Context)` → `{until, late}` (einzeln, z. B. beim Ändern im Formular).
+  Die Werktagsrechnung gibt es nur in Ordo.
+- `uploadStart(array $customerIds, array $file)`, `uploadChunk(string $uploadId, int $index, string $bytes, array $customerIds)`,
+  `uploadComplete(string $uploadId, array $customerIds)` → wie 5.7.4.
+- `create(array $customerIds, array $input, Context)` mit `{orderId, positions[{orderLineItemId, quantity}], problemType,
+  description (Pflicht, 10–5000 Zeichen), receivedAt (**Pflicht**, Datum, nicht in der Zukunft, nicht vor dem Bestelldatum),
+  proposal?{type, amountNet?|percent?}, uploadIds[] (mind. 1), origin portal|storefront, actor{customerId, name}}` →
+  Kundenansicht. `createdBy` ist `actor.name` (Name des angemeldeten Portal-Benutzers bzw. Kunden); Kollegen des
+  Firmenkontos sehen ihn.
+- `list(array $customerIds, array $filter{status?, page, limit}, Context)` → `{items[{id, number, orderId, orderNumber,
+  customerStatus, late, nextAction, positions[{reference, label}], createdAt, updatedAt}], total, page, limit}`; nur
+  `visibleToCustomer`; `status` filtert nach **`customerStatus`** (nicht nach `state`).
+- `view(string $complaintId, array $customerIds, Context)` → Kundenansicht: `{id, number, orderId, orderNumber,
+  customerStatus (fertig zugeordnet: submitted|in_review|waiting_for_customer|accepted|rejected|resolved), deadline{until,
+  late} (`until` = intern `deadlineAt`), problemType{key, label}, proposal{key, label, amount{net, gross, currency}?, percent?},
+  receivedAt, description, resolution{key, label} (ab decided), decisionAmount{net, gross, currency}, decisionPercent,
+  settlement{documentNumber, amount{net, gross, currency}, refund, refundState}, replacements[{reference, shippedAt,
+  trackingCodes}], positions[{orderLineItemId, positionNumber, reference, label, quantity}], comments[] (nur customer,
+  Absender „Lohndruckerei“ bzw. Name des Kunden), media[] (nur Dateien des Kunden und solche, die der Kundenservice an einen
+  `customer`-Kommentar hängt), createdBy (Anzeigename; bei staff „Kundenservice“), origin, createdAt, updatedAt, nextAction (reply bei
+  waiting_for_customer, sonst null)}`. Keine internen Notizen, keine Mitarbeiternamen, keine Preise außer den
+  Regulierungsbeträgen.
+- Kommentare in der Kundenansicht: `comments[{id, message, createdAt, author}]` mit `author` „Lohndruckerei“ (Kundenservice)
+  bzw. Name des Kunden; interne Kommentare nie.
+- `reply(string $complaintId, array $customerIds, array $input{message, uploadIds[]}, Context)` → eigener Aufruf zum Nachreichen von Text und Fotos, nur in
+  `waiting_for_customer`; setzt `in_review`, Kommentar und Fotos, Aufgabe `complaint_review` wieder offen.
+- `media(string $complaintId, string $mediaId, array $customerIds, Context)` → `{stream, fileName, mimeType, size}`.
+- **Storefront** (29-1 a): Ordo-eigene Store-API-Routen unter `/store-api/ld-ordo/account/complaint…` rufen denselben
+  Dienst mit dem angemeldeten Kunden auf (store-api.yaml 0.3); Formular, Liste und Detail im Kundenkonto baut
+  Ordo-Frontend.
+
+#### 5.7.14 Datenmodell (Auswertbarkeit, VORMERKUNG-AUSWERTUNGEN)
+- `ld_ordo_complaint`: `id`, `ordoOrderId`, `orderId`, `orderVersionId`, `number`, `problemType`, `description`,
+  `receivedAt`, `deadlineAt`, `late`, `proposalType`, `proposalAmountNet`, `proposalAmountGross`, `proposalPercent`,
+  `origin`, `channel`,
+  `createdByCustomerId`, `createdByUserId`, `createdByName`, `visibleToCustomer`, `state`, `resolution`, `decisionReason`,
+  `decisionAmountNet`, `decisionAmountGross`, `decisionPercent`, `currencyId`, `currencyIsoCode`, `decidedByUserId`, `closeReason`, Zeitpunkte aus 5.7.2,
+  `replacementShippedAt`, `settlement` (JSON), `supplierNotices` (JSON je Lieferant `{supplierId, mode, sentAt, userId,
+  result, text, decidedAt, supplierReference}`), `damageReports` (JSON), `customFields`, `createdAt`, `updatedAt`.
+- `ld_ordo_complaint_position`: `id`, `complaintId`, `positionId`, `orderLineItemId`, `reference`, `counter` (int ≥ 1,
+  Zähler im Präfix der Referenz: 1 → `REKLA_`, 2 → `REKLA2_`, …),
+  `positionNumber` (Schnappschuss), `quantity`, `target`, `supplierId`, `shipmentIds` (JSON), `replacement` (JSON
+  `{kind opus|supplier, jobNumber?, supplierOrderId?, requestedAt, dueDate?, cancelledAt?, shippedAt?, shipmentIds[],
+  trackingCodes[]}`), `lineTotalNet`, `lineTotalGross` (Schnappschuss für Auswertungen).
+- `ld_ordo_complaint_comment`, `ld_ordo_complaint_media`, `ld_ordo_complaint_history` wie oben;
+  `ld_ordo_supplier_order.complaintId` (neu, `null`).
+- Durchlaufzeiten (z. B. eingegangen → entschieden, entschieden → erledigt) lassen sich aus den Zeitpunkten bzw. der
+  Historie berechnen; Schlüssel statt Texte; Bezug über `positionNumber`/`orderLineItemId`.
+- Migrationen ab 1795002100.
+
+#### 5.7.15 Offen für den Arbeitsplatz und Abstimmung
+Arbeitsplatz: Liste „Reklamationen“ (Filter, Chip „nach Frist“), Reklamation in der Akte (Anlegen von Hand mit Fotos,
+Kommentare intern/an Kunden, Aktionen nach `allowedActions`), Einstellungen, Snippets. Gegenlesen: Partnerportal
+(5.7.1–5.7.5, 5.7.13), Opus (5.7.7, 5.7.9, Opus 0.14), Pecunia (5.7.7, Pecunia 1.2), Vectura (5.7.8, a530294) und
+LieferLotse (5.7.6, 0.22.0) haben gegengelesen; ihre Rückmeldungen sind eingearbeitet (2026-12-06).
