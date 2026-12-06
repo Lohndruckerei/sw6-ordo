@@ -11,7 +11,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * KONZEPT E33: Vectura `ShipmentStatusEvent` (nach Klassennamen, ohne Vectura-Klassen) → interne Positionen auf
- * „Versendet“. Läuft vor dem Statuskatalog (StageSubscriber -200), damit der Status schon steht. Ab E34 (Vertrag 1.5)
+ * „Komplett versendet“. Läuft vor dem Statuskatalog (StageSubscriber -200), damit der Status schon steht. Ab E34 (Vertrag 1.5)
  * setzt er auch den Stand zu `ld_vectura.shipment.shipped` je Position (Teil- oder ganze Menge). Wirft nie.
  */
 class InternalShipmentSubscriber implements EventSubscriberInterface

@@ -13,7 +13,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 /**
  * Ordo Archiv (8a): Abschluss der Akte (Beginn der Aufbewahrungsfrist) nach jedem Statuswechsel einer Position nachführen.
  * Ist der Auftrag damit abgeschlossen, setzt StageService „Abgeschlossen“ (`ordo.order.completed`, Vertrag 5.2) – nach dem
- * Stand aus dem Statuswechsel selbst (StageSubscriber, -200), damit der Verlauf z. B. „Versendet“ vor „Abgeschlossen“ zeigt.
+ * Stand aus dem Statuswechsel selbst (StageSubscriber, -200), damit der Verlauf z. B. „Komplett versendet“ vor „Abgeschlossen“ zeigt.
  */
 class ArchiveCompletionSubscriber implements EventSubscriberInterface
 {
