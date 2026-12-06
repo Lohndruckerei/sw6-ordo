@@ -570,4 +570,45 @@ class SupplierReplyTest extends TestCase
             static::assertArrayHasKey('vectura_shipment_warnings', $snippets['ld-ordo']['events'], $locale);
         }
     }
+
+    /** 24 a (KONZEPT E34): Teilmengen über alle Versandmeldungen zusammenzählen. */
+    public function testShipQuantityAcrossMessages(): void
+    {
+        $ordered = PositionState::SUPPLIER_ORDERED;
+        // 250 + 250 von 500 → Versendet
+        $first = SupplierReplyRules::shipQuantity($ordered, 250, 500, 0);
+        static::assertSame(['quantity' => 250, 'total' => 250, 'reported' => 250, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP_PARTIAL], $first);
+        static::assertSame(SupplierReplyRules::SHIP, SupplierReplyRules::shipQuantity($ordered, 250, 500, 250)['decision']);
+        // 250 + 300 von 500 → Versendet, Mehrmenge
+        $over = SupplierReplyRules::shipQuantity($ordered, 300, 500, 250);
+        static::assertSame(['quantity' => 300, 'total' => 500, 'reported' => 550, 'excess' => 50, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP], $over);
+        static::assertSame('Mehrmenge gemeldet (550 statt 500)', SupplierReplyRules::excessNote($over));
+        static::assertSame(null, SupplierReplyRules::excessNote($first));
+        // Teilmenge, danach ohne Menge → ganze offene Menge
+        static::assertSame(['quantity' => 250, 'total' => 500, 'reported' => 500, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP],
+            SupplierReplyRules::shipQuantity($ordered, null, 500, 250));
+        // ohne Menge, erste Meldung: ganze Position (unverändert)
+        static::assertSame(SupplierReplyRules::SHIP, SupplierReplyRules::shipQuantity(PositionState::READY_TO_SHIP, null, 500, 0)['decision']);
+        // schon versendet: nur Protokoll, auch mit Teilmenge
+        static::assertSame(SupplierReplyRules::SHIP_ALREADY, SupplierReplyRules::shipQuantity(PositionState::SHIPPED, 10, 500, 0)['decision']);
+        static::assertSame(SupplierReplyRules::SHIP_ALREADY, SupplierReplyRules::shipQuantity(PositionState::DELIVERED, null, 500, 0)['decision']);
+        // ganze Menge, aber Status passt nicht (z. B. angehalten)
+        static::assertSame(SupplierReplyRules::SHIP_SKIPPED, SupplierReplyRules::shipQuantity(PositionState::ON_HOLD, 500, 500, 0)['decision']);
+
+        // frühere Meldungen: dieselbe messageId nur einmal, die laufende zählt nicht, alte Einträge ohne Mengen = 0
+        $a = strtoupper(self::A);
+        $payloads = [
+            ['messageId' => 'm1', 'lineItemQuantities' => [$a => ['quantity' => 250], self::B => ['quantity' => 40]]],
+            ['messageId' => 'm1', 'lineItemQuantities' => [self::A => ['quantity' => 250]]],
+            ['messageId' => 'm2', 'lineItemQuantities' => [self::A => ['quantity' => 100]]],
+            ['messageId' => 'alt', 'positions' => 1],
+            ['messageId' => 'm3', 'lineItemQuantities' => [self::A => ['quantity' => 999]]],
+        ];
+        static::assertSame([self::A => 350, self::B => 40], SupplierReplyRules::earlierQuantities($payloads, 'm3'));
+        static::assertSame([self::A => 1349, self::B => 40], SupplierReplyRules::earlierQuantities($payloads, null));
+
+        // bestellte Menge je Bestellposition aus dem payload
+        static::assertSame([self::A => 500, self::B => 100, self::C => 1], SupplierReplyRules::matchItems([], self::PAYLOAD, [])['ordered']);
+        static::assertSame([self::A => 500, self::B => 100, self::C => 1], SupplierReplyRules::matchItems(self::shipmentReply()['items'], self::PAYLOAD, [])['ordered']);
+    }
 }

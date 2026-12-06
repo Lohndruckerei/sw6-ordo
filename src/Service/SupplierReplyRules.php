@@ -32,6 +32,12 @@ final class SupplierReplyRules
     /** Positionsstatus, aus denen eine Versandmeldung „Versendet“ schaltet (Übergang `ship`). */
     public const SHIPPABLE = [PositionState::SUPPLIER_ORDERED, PositionState::READY_TO_SHIP];
 
+    /** Entscheidung je Position einer Versandmeldung (24 a, KONZEPT E34): Summe über alle Meldungen. */
+    public const SHIP = 'ship';
+    public const SHIP_PARTIAL = 'partial';
+    public const SHIP_ALREADY = 'already_shipped';
+    public const SHIP_SKIPPED = 'skipped';
+
     private const TEXT = 1000;
 
     /** Präfix der eigenen Übergabe an Vectura (`externalId`). */
@@ -162,7 +168,7 @@ final class SupplierReplyRules
     public static function affected(array $items, array $payloadItems, array $lineItemIds): array
     {
         $result = self::matchItems($items, $payloadItems, $lineItemIds);
-        unset($result['quantities'], $result['codes']);
+        unset($result['quantities'], $result['codes'], $result['ordered']);
 
         return $result;
     }
@@ -175,8 +181,10 @@ final class SupplierReplyRules
      * @param list<string>                                                        $lineItemIds
      *
      * `codes` = eigene Sendungsnummern je Bestellposition (`items[].trackingCodes`, leer ohne eigene Nummer).
+     * `ordered` = bestellte Menge je Bestellposition aus `payload.items` (null = unbekannt), für die Summe (24 a).
+     * `partial` vergleicht nur diese eine Meldung mit der bestellten Menge; über alle Meldungen entscheidet shipQuantity().
      *
-     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>, codes: array<string, list<string>>}
+     * @return array{lineItemIds: list<string>, partial: list<string>, unknown: list<string>, quantities: array<string, ?int>, codes: array<string, list<string>>, ordered: array<string, ?int>}
      */
     public static function matchItems(array $items, array $payloadItems, array $lineItemIds): array
     {
@@ -198,7 +206,8 @@ final class SupplierReplyRules
         if ($items === []) {
             $ids = array_column($ordered, 'id');
 
-            return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null), 'codes' => array_fill_keys($ids, [])];
+            return ['lineItemIds' => $ids, 'partial' => [], 'unknown' => [], 'quantities' => array_fill_keys($ids, null), 'codes' => array_fill_keys($ids, []),
+                'ordered' => array_column($ordered, 'quantity', 'id')];
         }
 
         $result = [];
@@ -237,7 +246,66 @@ final class SupplierReplyRules
             }
         }
 
-        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities, 'codes' => $codes];
+        return ['lineItemIds' => $result, 'partial' => $partial, 'unknown' => $unknown, 'quantities' => $quantities, 'codes' => $codes,
+            'ordered' => array_column($ordered, 'quantity', 'id')];
+    }
+
+    /**
+     * Teilmengen über alle Versandmeldungen (24 a, KONZEPT E34): `$before` = Summe der früheren Meldungen dieser Position.
+     * Ohne Stückzahl (`$reported` null) gilt die ganze offene Menge. Schon versendete/zugestellte Positionen: nur Protokoll.
+     * Unter der Menge: Teilmenge (Stand „Teilweise versendet“); sonst `ship`, wenn der Status es erlaubt.
+     * `total` ist auf die Positionsmenge begrenzt, `reported` ungekürzt, `excess` die Mehrmenge.
+     *
+     * @return array{quantity: int, total: int, reported: int, excess: int, positionQuantity: int, decision: string}
+     */
+    public static function shipQuantity(?string $state, ?int $reported, int $positionQuantity, int $before): array
+    {
+        $positionQuantity = max(1, $positionQuantity);
+        $quantity = InternalShipmentRules::quantity($reported, $positionQuantity, $before);
+        $sum = $before + $quantity;
+        $decision = match (true) {
+            $state === PositionState::SHIPPED || $state === PositionState::DELIVERED => self::SHIP_ALREADY,
+            $sum < $positionQuantity => self::SHIP_PARTIAL,
+            \in_array($state, self::SHIPPABLE, true) => self::SHIP,
+            default => self::SHIP_SKIPPED,
+        };
+
+        return ['quantity' => $quantity, 'total' => InternalShipmentRules::capped($sum, $positionQuantity), 'reported' => $sum,
+            'excess' => InternalShipmentRules::excess($sum, $positionQuantity), 'positionQuantity' => $positionQuantity, 'decision' => $decision];
+    }
+
+    /**
+     * Frühere Mengen je Bestellposition aus den Protokoll-Payloads `supplier_order_shipped` (`lineItemQuantities`, ab 24 a):
+     * jede `messageId` nur einmal, die laufende Meldung zählt nicht mit. Ältere Einträge ohne Mengen zählen 0.
+     *
+     * @param list<array<string, mixed>> $payloads
+     *
+     * @return array<string, int>
+     */
+    public static function earlierQuantities(array $payloads, ?string $messageId): array
+    {
+        $seen = [];
+        $sums = [];
+        foreach ($payloads as $payload) {
+            $id = \is_string($payload['messageId'] ?? null) ? $payload['messageId'] : null;
+            if ($id !== null && ($id === $messageId || isset($seen[$id]))) {
+                continue;
+            }
+            if ($id !== null) {
+                $seen[$id] = true;
+            }
+            foreach (\is_array($payload['lineItemQuantities'] ?? null) ? $payload['lineItemQuantities'] : [] as $lineItemId => $entry) {
+                $sums[strtolower((string) $lineItemId)] = ($sums[strtolower((string) $lineItemId)] ?? 0) + max(0, (int) (\is_array($entry) ? ($entry['quantity'] ?? 0) : 0));
+            }
+        }
+
+        return $sums;
+    }
+
+    /** Hinweis bei Mehrmenge, z. B. „Mehrmenge gemeldet (550 statt 500)“; sonst null. */
+    public static function excessNote(array $quantity): ?string
+    {
+        return ($quantity['excess'] ?? 0) > 0 ? \sprintf('Mehrmenge gemeldet (%d statt %d)', $quantity['reported'], $quantity['positionQuantity']) : null;
     }
 
     /** Text fürs Protokoll: Spediteur und Sendungsnummern. */
