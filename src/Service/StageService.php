@@ -34,6 +34,7 @@ class StageService
         private readonly PositionStageProvider $stageProvider,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly ?PositionNumber $positionNumber = null,
     ) {
     }
 
@@ -430,6 +431,8 @@ class StageService
             'positionId', 'lineItemId', 'orderId', 'stageId', 'key', 'technicalName', 'area', 'visibility', 'customerText', 'previousStageId',
             'previousTechnicalName', 'customerChanged', 'source', 'reason', 'eventName', 'matchKey', 'eventId',
         ]));
+        // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
+        $values += $this->positionNumber?->values(\is_string($changed['positionId'] ?? null) ? $changed['positionId'] : null) ?? ['positionNumber' => null, 'positionIndex' => null];
         try {
             $event = new PositionStageChangedEvent($values, $context);
             $this->dispatcher->dispatch($event, $event->getName());

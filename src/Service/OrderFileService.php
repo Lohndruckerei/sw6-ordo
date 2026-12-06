@@ -58,6 +58,7 @@ class OrderFileService
         private readonly AssignmentService $assignmentService,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly ?PositionNumber $positionNumber = null,
     ) {
     }
 
@@ -326,7 +327,8 @@ class OrderFileService
                     'to' => $to,
                     'reason' => $reason ?: null,
                     'actor' => $this->user($context)['name'] ?? 'system',
-                ], $context);
+                    // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
+                ] + ($this->positionNumber?->values($positionId) ?? ['positionNumber' => null, 'positionIndex' => null]), $context);
                 $this->dispatcher->dispatch($event, $event->getName());
             }
         } catch (\Throwable $e) {
@@ -365,6 +367,18 @@ class OrderFileService
     public function log(string $ordoOrderId, string $type, ?string $message, ?array $payload, Context $context, ?string $positionId = null): void
     {
         $user = $this->user($context);
+        // ab 1.9 (F27 a): Einträge an einer Position beginnen mit „Best.-Nr. - Pos.“, payload.positionNumber
+        if ($positionId !== null && $this->positionNumber !== null) {
+            try {
+                $number = $this->positionNumber->forPosition($positionId);
+            } catch (\Throwable) {
+                $number = null;
+            }
+            if ($number !== null) {
+                $message = PositionNumber::prefix($number, $message);
+                $payload = ($payload ?? []) + ['positionNumber' => $number];
+            }
+        }
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($ordoOrderId, $type, $message, $payload, $positionId, $user): void {
             $this->eventRepository->create([[
                 'id' => Uuid::randomHex(),
