@@ -123,6 +123,18 @@
     }
 }
 
+// „Auf Teilweise versendet zurücksetzen“ unter dem Status einer Position (F25 a)
+.lo-order-detail__reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.lo-shipping-reset-modal .mt-banner {
+    margin-bottom: 16px;
+}
+
 // Bereich „Zahlung“ der Akte (lo-payment-gate, KONZEPT E30/E32)
 .lo-payment-gate {
     .lo-info-card,

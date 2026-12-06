@@ -24,9 +24,9 @@
                 "action": "Braucht Aktion",
                 "actionHelp": "Mindestens eine Position wartet auf den Kunden (Daten, Freigabe, Zahlung, Rückfrage) oder ist angehalten.",
                 "open": "Offen",
-                "openHelp": "Mindestens eine Position ist noch nicht versendet oder storniert.",
+                "openHelp": "Mindestens eine Position ist noch nicht komplett versendet oder storniert.",
                 "finished": "Abgeschlossen",
-                "finishedHelp": "Alle Positionen sind versendet, zugestellt oder storniert.",
+                "finishedHelp": "Alle Positionen sind komplett versendet, zugestellt oder storniert.",
                 "all": "Alle",
                 "allHelp": "Alle Aufträge ohne Filter."
             }
@@ -305,10 +305,10 @@
         "eventDetails": {
             "deliveryDate": "Liefertermin {date}",
             "reference": "Referenz {reference}",
-            "shipped": "{count} Position versendet | {count} Positionen versendet",
+            "shipped": "{count} Position komplett versendet | {count} Positionen komplett versendet",
             "partial": "{count} Teilmenge, Position bleibt offen | {count} Teilmengen, Positionen bleiben offen",
             "skipped": "{count} Position nicht geschaltet (Status) | {count} Positionen nicht geschaltet (Status)",
-            "alreadyShipped": "{count} Position war schon versendet | {count} Positionen waren schon versendet",
+            "alreadyShipped": "{count} Position war schon komplett versendet | {count} Positionen waren schon komplett versendet",
             "fallback": "zugeordnet über letzte Bestellung des Lieferanten – bitte prüfen"
         },
         "archive": {
@@ -482,6 +482,23 @@
                 }
             },
             "nextNoneOff": "keine (Automatik aus)"
+        },
+        "shippingReset": {
+            "button": "Auf Teilweise versendet zurücksetzen",
+            "help": "Für Positionen, die als komplett versendet gelten, obwohl noch etwas fehlt. Beispiel: Der Lieferant meldete ein Paket ohne Stückzahl, es fehlen aber noch 200 Stück – zurücksetzen, die nächste Versandmeldung schaltet wieder auf „Komplett versendet“.",
+            "title": "Auf Teilweise versendet zurücksetzen",
+            "text": "„{position}“ gilt danach wieder als teilweise versendet: Der Status geht zurück auf „Beim Lieferanten bestellt“ bzw. „Versandbereit“, der Stand auf „Teilweise versendet“. Die nächste Versandmeldung (mit oder ohne Stückzahl) schaltet wieder auf „Komplett versendet“.",
+            "warningTitle": "„Abgeschlossen“ wird zurückgenommen",
+            "warning": "War der Auftrag schon abgeschlossen, wird das zurückgenommen: Die übrigen fertigen Positionen stehen danach wieder auf „Komplett versendet“, und der Kunde sieht im Kundenkonto nicht mehr „Abgeschlossen“.",
+            "reason": "Grund",
+            "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Lieferant meldete ein Paket ohne Stückzahl, es fehlen noch 200 Stück“.",
+            "reasonPlaceholder": "z. B. Kunde meldet: 2 von 5 Kartons fehlen",
+            "submit": "Zurücksetzen",
+            "done": "„{position}“ steht wieder auf „Teilweise versendet“.",
+            "error": "Zurücksetzen fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
+            "error403": "Keine Berechtigung: Zum Zurücksetzen braucht Ihre Rolle das Recht „Ordo – Bearbeiten“. Bitte den Administrator fragen.",
+            "error404": "Die Position gibt es nicht mehr. Bitte die Akte neu laden.",
+            "error409": "Die Position wurde inzwischen geändert. Bitte die Akte neu laden und erneut versuchen."
         }
     },
     "global": {
