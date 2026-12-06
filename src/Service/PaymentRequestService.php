@@ -163,10 +163,18 @@ class PaymentRequestService
             return null;
         }
         $orderContext = PaymentReminderService::orderContext($file, $context);
-        $operation = new DocumentGenerateOperation($file['orderId']);
-        $result = $orderContext->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->documentGenerator->generate(
-            PaymentRequestRules::DOCUMENT_TYPE, [$file['orderId'] => $operation], $c
-        ));
+        // `config` leer: Nummer, Datum, „Zahlbar bis“, Bankdaten und GiroCode ergänzt Pecunia selbst (keine documentNumber mitgeben)
+        $operation = new DocumentGenerateOperation($file['orderId'], 'pdf', []);
+        try {
+            $result = $orderContext->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->documentGenerator->generate(
+                PaymentRequestRules::DOCUMENT_TYPE, [$file['orderId'] => $operation], $c
+            ));
+        } catch (\Throwable $e) {
+            // z. B. Belegtyp in der Datenbank, aber Pecunias Renderer fehlt (Pecunia deaktiviert oder älterer Stand)
+            $this->logger->error('Ordo: Zahlungsaufforderung nicht erzeugt', ['orderId' => $file['orderId'], 'exception' => $e->getMessage()]);
+
+            return null;
+        }
         foreach ($result->getErrors() as $error) {
             $this->logger->error('Ordo: Zahlungsaufforderung nicht erzeugt', ['orderId' => $file['orderId'],
                 'exception' => $error instanceof \Throwable ? $error->getMessage() : (string) json_encode($error)]);
