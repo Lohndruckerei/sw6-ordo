@@ -91,6 +91,28 @@ class PaymentClearanceTest extends TestCase
         static::assertSame('Zahlung „keine“', PaymentClearance::openText(null));
     }
 
+    /** Zahlart-Name: Admin-API in der Sprache des Requests, Protokoll und Automatik in der Sprache der Bestellung. */
+    public function testMethodNameLanguage(): void
+    {
+        if (!class_exists(\Shopware\Core\Defaults::class)) {
+            static::markTestSkipped('braucht Shopware (Defaults, Uuid)');
+        }
+        $system = \Shopware\Core\Defaults::LANGUAGE_SYSTEM;
+        $german = '01994d239970718a8f44e92089b804dd';
+        static::assertSame([$german, $system], PaymentClearance::languageChain(null, $german), 'ohne Kette: Bestellung, dann System');
+        static::assertSame([$system], PaymentClearance::languageChain(null, null));
+        static::assertSame([$system], PaymentClearance::languageChain(null, $system));
+        static::assertSame([$german, $system], PaymentClearance::languageChain([strtoupper($german)], $system), 'Admin-Kette gewinnt, System ans Ende');
+        static::assertSame([$system, $german], PaymentClearance::languageChain([$system, $german], null));
+        static::assertSame([$system], PaymentClearance::languageChain(['kaputt', null], $german), 'ungültige IDs fallen weg');
+
+        $names = [$system => 'Paid in advance', strtoupper($german) => 'Vorkasse'];
+        static::assertSame('Vorkasse', PaymentClearance::pickName($names, [$german, $system]));
+        static::assertSame('Paid in advance', PaymentClearance::pickName($names, [$system, $german]));
+        static::assertSame('Paid in advance', PaymentClearance::pickName([$system => 'Paid in advance', $german => '  '], [$german, $system]), 'leerer Name zählt nicht');
+        static::assertSame(null, PaymentClearance::pickName([], [$german, $system]));
+    }
+
     public function testReasonTexts(): void
     {
         $open = ['cleared' => false, 'reason' => null, 'payment' => ['state' => 'open', 'methodName' => 'Vorkasse']];

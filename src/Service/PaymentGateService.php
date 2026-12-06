@@ -45,14 +45,15 @@ class PaymentGateService
     }
 
     /**
-     * Antwort von `GET /order/{ordoOrderId}/payment`.
+     * Antwort von `GET /order/{ordoOrderId}/payment`. Mit `$context` kommt der Name der Zahlart in dessen Sprachkette
+     * (Admin-Request), sonst in der Sprache der Bestellung.
      *
      * @return array<string, mixed>
      */
-    public function view(string $ordoOrderId): array
+    public function view(string $ordoOrderId, ?Context $context = null): array
     {
         $orderId = $this->orderIdOf($ordoOrderId);
-        $state = $this->clearance->evaluate($orderId);
+        $state = $this->clearance->evaluate($orderId, null, $context?->getLanguageIdChain());
         $blocking = $this->blockingPositions($ordoOrderId);
 
         return [
@@ -88,7 +89,7 @@ class PaymentGateService
         ], $context);
         $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_release');
 
-        return $this->view($ordoOrderId);
+        return $this->view($ordoOrderId, $context);
     }
 
     /** „Freigabe zurücknehmen“: nur, solange keine Position hinter dem Tor ist. */
@@ -118,7 +119,7 @@ class PaymentGateService
         ], $context);
         $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_withdraw');
 
-        return $this->view($ordoOrderId);
+        return $this->view($ordoOrderId, $context);
     }
 
     /**
@@ -164,7 +165,7 @@ class PaymentGateService
             'reason' => $reason, 'transactionId' => $payment['transactionId'], 'stateBefore' => $payment['state'],
         ], $context);
 
-        return $this->view($ordoOrderId);
+        return $this->view($ordoOrderId, $context);
     }
 
     /**
