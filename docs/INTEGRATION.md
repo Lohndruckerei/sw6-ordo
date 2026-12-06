@@ -435,6 +435,10 @@ sendungen.md §6; KONZEPT E33, Admin-API 1.3, Branch kern/versendet-intern):**
   Schlüssel („Versendet“), mit `eventId`, `occurredAt` und Sendungsnummern aus dem Ereignis. Vectura kennt den Schlüssel
   nicht, er braucht dort nichts. Lieferanten-Versandmeldungen (`SupplierReplyService`): Positionen mit Teilmenge bekommen
   „Teilweise versendet“ (Status bleibt). Regel 7 behandelt „Teilweise versendet“ als End-Stand. Migration 1795001600.
+- **Lieferanten-Teilmengen zusammengezählt (Frage 24 a, Admin-API 1.6, Branch kern/lieferant-summe):** `SupplierReplyService::ship`
+  summiert je Position über alle `supplier_order_shipped` derselben Lieferantenbestellung (`lineItemQuantities`, je `messageId`
+  einmal; LieferLotse-Doppelmeldungen fängt schon `ld_ordo_supplier_reply.message_id` ab). Summe ≥ Menge → `ship`, darunter
+  „Teilweise versendet“. Die Übergabe an Vectura bleibt je Meldung (Menge dieser Meldung).
 
 ## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
 

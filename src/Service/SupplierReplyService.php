@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition as SupplierOrderDefinition;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -242,17 +243,29 @@ class SupplierReplyService
         $already = [];
         $skipped = [];
         $partialIds = [];
+        $partialLineItems = [];
+        $quantities = [];
+        $notes = [];
+        // Teilmengen über alle Versandmeldungen dieser Lieferantenbestellung (24 a, KONZEPT E34)
+        $earlier = SupplierReplyRules::earlierQuantities($this->earlierShipments($order), $reply['messageId'] ?? null);
         foreach ($positions as $lineItemId => $position) {
-            if (\in_array($lineItemId, $affected['partial'], true)) {
+            $quantity = SupplierReplyRules::shipQuantity($position['state'], $affected['quantities'][$lineItemId] ?? null,
+                $affected['ordered'][$lineItemId] ?? $position['quantity'], $earlier[$lineItemId] ?? 0);
+            $quantities[$lineItemId] = ['positionId' => $position['id']] + $quantity;
+            if (($note = SupplierReplyRules::excessNote($quantity)) !== null) {
+                $notes[] = $note;
+            }
+            if ($quantity['decision'] === SupplierReplyRules::SHIP_ALREADY) {
+                $already[] = $position['id']; // schon versendet: nur Protokoll, kein Fehler
+                continue;
+            }
+            if ($quantity['decision'] === SupplierReplyRules::SHIP_PARTIAL) {
                 $partialIds[] = $position['id'];
+                $partialLineItems[] = $lineItemId;
                 continue; // Teilmenge: Status bleibt, Stand „Teilweise versendet“ (E34), Protokoll
             }
-            if (!\in_array($position['state'], SupplierReplyRules::SHIPPABLE, true)) {
-                if ($position['state'] === PositionState::SHIPPED || $position['state'] === PositionState::DELIVERED) {
-                    $already[] = $position['id']; // schon versendet: nur Protokoll, kein Fehler
-                } else {
-                    $skipped[] = ['positionId' => $position['id'], 'state' => $position['state']];
-                }
+            if ($quantity['decision'] === SupplierReplyRules::SHIP_SKIPPED) {
+                $skipped[] = ['positionId' => $position['id'], 'state' => $position['state']];
                 continue;
             }
             try {
@@ -274,12 +287,18 @@ class SupplierReplyService
         $handover = $this->handOver($order, $reply, $affected, $groups, $rowId);
 
         $context = Context::createDefaultContext();
-        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $this->message($order, $reply['note']), $this->payload($order, $reply, [
+        $note = $reply['note'];
+        if ($notes !== []) {
+            $note = trim(($note !== null && $note !== '' ? $note . ' – ' : '') . implode('; ', $notes));
+        }
+        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $this->message($order, $note), $this->payload($order, $reply, [
             'carrier' => $reply['carrier'],
             'trackingCodes' => $reply['trackingCodes'],
             'positions' => \count($shipped),
             'alreadyShipped' => \count($already),
-            'partial' => \count($affected['partial']),
+            'partial' => \count($partialIds),
+            // ab 24 a: Mengen je Bestellposition (quantity = diese Meldung, total begrenzt, reported ungekürzt, excess, decision)
+            'lineItemQuantities' => $quantities,
             'skipped' => $skipped,
             'unknownItems' => $affected['unknown'],
             'lineItemTracking' => SupplierReplyRules::lineItemTracking($groups),
@@ -291,7 +310,7 @@ class SupplierReplyService
             \sprintf('Lieferant hat %s versendet', $order['number']), $reply['supplierId']);
 
         return ['lineItemIds' => $affected['lineItemIds'], 'lineItemTracking' => SupplierReplyRules::lineItemTracking($groups),
-            'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $affected['partial'], 'skipped' => $skipped]
+            'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $partialLineItems, 'skipped' => $skipped]
             + ($handover !== null ? ['handover' => $handover] : []);
     }
 
@@ -475,7 +494,7 @@ class SupplierReplyService
      *
      * @param list<string> $lineItemIds
      *
-     * @return array<string, array{id: string, state: ?string}>
+     * @return array<string, array{id: string, state: ?string, quantity: int}>
      */
     private function positions(string $ordoOrderId, array $lineItemIds): array
     {
@@ -483,18 +502,43 @@ class SupplierReplyService
             return [];
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(p.`id`)) AS id, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, s.`technical_name` AS state
+            'SELECT LOWER(HEX(p.`id`)) AS id, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, s.`technical_name` AS state, li.`quantity` AS quantity
              FROM `ld_ordo_position` p LEFT JOIN `state_machine_state` s ON s.`id` = p.`state_id`
+             LEFT JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
              WHERE p.`ordo_order_id` = :order AND p.`order_line_item_id` IN (:items)',
-            ['order' => Uuid::fromHexToBytes($ordoOrderId), 'items' => Uuid::fromHexToBytesList($lineItemIds)],
+            ['order' => Uuid::fromHexToBytes($ordoOrderId), 'items' => Uuid::fromHexToBytesList($lineItemIds), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['items' => ArrayParameterType::BINARY]
         );
         $result = [];
         foreach ($rows as $row) {
-            $result[(string) $row['lineItemId']] = ['id' => (string) $row['id'], 'state' => $row['state'] !== null ? (string) $row['state'] : null];
+            $result[(string) $row['lineItemId']] = ['id' => (string) $row['id'], 'state' => $row['state'] !== null ? (string) $row['state'] : null,
+                'quantity' => max(1, (int) ($row['quantity'] ?? 1))];
         }
 
         return $result;
+    }
+
+    /**
+     * Payloads früherer Versandmeldungen dieser Lieferantenbestellung (Protokoll `supplier_order_shipped`), für die Summe.
+     *
+     * @param array<string, mixed> $order
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function earlierShipments(array $order): array
+    {
+        $payloads = [];
+        foreach ($this->connection->fetchFirstColumn(
+            'SELECT `payload` FROM `ld_ordo_event` WHERE `ordo_order_id` = :order AND `type` = :type ORDER BY `created_at`',
+            ['order' => Uuid::fromHexToBytes($order['ordoOrderId']), 'type' => 'supplier_order_shipped']
+        ) as $raw) {
+            $payload = \is_string($raw) ? json_decode($raw, true) : null;
+            if (\is_array($payload) && strtolower((string) ($payload['supplierOrderId'] ?? '')) === strtolower((string) $order['id'])) {
+                $payloads[] = $payload;
+            }
+        }
+
+        return $payloads;
     }
 
     /**
