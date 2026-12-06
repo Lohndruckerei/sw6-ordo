@@ -104,7 +104,7 @@ class StageTest extends TestCase
         static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
         // ab Opus 0.12 „Abholbereit“ nach der Übergabe (kundensichtbar), „Wartet auf andere Positionen“ nur intern
-        static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Teilweise versendet', 'Versendet'], $names('shipping'));
+        static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Teilweise versendet', 'Komplett versendet'], $names('shipping'));
         static::assertSame(['Abgeschlossen'], $names('done'));
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES['shipping_packing'][1]);
         static::assertSame(['shipping_packing', 'shipping_collect_waiting', 'shipping_handover', 'shipping_pickup_ready', 'shipping_partially_shipped', 'shipping_shipped'], array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === 'shipping')),

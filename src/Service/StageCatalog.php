@@ -95,7 +95,7 @@ final class StageCatalog
             'Ihre Ware liegt zur Abholung bereit.', 'Your goods are ready for pickup.', 'regular-storefront', 'success'],
         'shipping_partially_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Teilweise versendet', 'Partially shipped',
             'Ein Teil Ihrer Ware ist schon unterwegs, der Rest folgt.', 'Part of your goods is already on its way, the rest will follow.', 'regular-truck', 'progress'],
-        'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Versendet', 'Shipped',
+        'shipping_shipped' => [self::AREA_SHIPPING, self::CUSTOMER, 'Komplett versendet', 'Fully shipped',
             'Ihre Ware ist unterwegs.', 'Your goods are on their way.', 'regular-truck', 'success'],
 
         'done' => [self::AREA_DONE, self::CUSTOMER, 'Abgeschlossen', 'Completed',

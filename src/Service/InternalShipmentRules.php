@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 /**
- * Interne Positionen automatisch auf „Versendet“ (KONZEPT E33), ohne Shopware testbar: was eine Vectura-Meldung
+ * Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33), ohne Shopware testbar: was eine Vectura-Meldung
  * `ld_vectura.shipment.shipped` mit einer internen Position macht.
  *
  * Regel für Mengen: Ordo zählt die gemeldeten Mengen je Position über alle Sendungen zusammen (jede Meldung einmal,
@@ -14,7 +14,7 @@ namespace Lohndruckerei\Ordo\Service;
  *
  * Teilversand (KONZEPT E34, Vertrag 1.5): Die Summe gilt für jede gemeldete Position (auch Lieferant), umgeschaltet werden
  * nur interne. Angezeigt wird sie höchstens bis zur Positionsmenge, eine Mehrmenge steht als Hinweis im Text. Den Stand
- * setzt Ordo je Position: unter der Menge „Teilweise versendet“ (Schlüssel `partial`), sonst „Versendet“.
+ * setzt Ordo je Position: unter der Menge „Teilweise versendet“ (Schlüssel `partial`), sonst „Komplett versendet“.
  */
 final class InternalShipmentRules
 {
@@ -26,7 +26,7 @@ final class InternalShipmentRules
     public const NOT_SWITCHABLE = 'not_switchable';
     public const NOT_INTERNAL = 'not_internal';
 
-    /** Aus diesen Status schaltet Ordo automatisch auf „Versendet“ (nach der Freigabe, intern unterwegs). */
+    /** Aus diesen Status schaltet Ordo automatisch auf „Komplett versendet“ (nach der Freigabe, intern unterwegs). */
     public const SWITCHABLE = [PositionState::RELEASED, PositionState::IN_PRODUCTION, PositionState::READY_TO_SHIP];
 
     /** Intern = Ziel `internal` und keine Lieferantenbestellung. */
@@ -43,6 +43,34 @@ final class InternalShipmentRules
         }
 
         return max(0, $positionQuantity - $before);
+    }
+
+    /**
+     * Mengen einer Meldung je Position (Vertrag 1.5–1.7): `quantity` = diese Meldung, `sum` = ungekürzte Summe,
+     * `total` = Summe begrenzt auf die Positionsmenge, `excess` = Mehrmenge.
+     * - F25 a: Ohne Stückzahl gilt die ganze offene Menge („komplett versendet“) – ist die Position aber schon fertig, ist
+     *   es ein weiteres Paket: Menge 0, nur Sendungsnummer ins Protokoll (`parcel`).
+     * - Nach „Auf Teilweise versendet zurücksetzen“ (Summe schon voll, Position nicht mehr fertig) schließt die nächste
+     *   Meldung ab, ohne Mehrmenge (`resumed`).
+     *
+     * @return array{quantity: int, sum: int, total: int, excess: int, parcel: bool, resumed: bool}
+     */
+    public static function count(mixed $reported, int $positionQuantity, int $before, ?string $state): array
+    {
+        $positionQuantity = max(1, $positionQuantity);
+        $before = max(0, $before);
+        $finished = $state !== null && \in_array($state, PositionState::FINISHED, true);
+        if ($finished && !is_numeric($reported)) {
+            return ['quantity' => 0, 'sum' => $before, 'total' => self::capped($before, $positionQuantity), 'excess' => 0, 'parcel' => true, 'resumed' => false];
+        }
+        $quantity = self::quantity($reported, $positionQuantity, $before);
+        $sum = $before + $quantity;
+        if (!$finished && $before >= $positionQuantity) {
+            return ['quantity' => $quantity, 'sum' => $sum, 'total' => $positionQuantity, 'excess' => 0, 'parcel' => false, 'resumed' => true];
+        }
+
+        return ['quantity' => $quantity, 'sum' => $sum, 'total' => self::capped($sum, $positionQuantity),
+            'excess' => self::excess($sum, $positionQuantity), 'parcel' => false, 'resumed' => false];
     }
 
     /**
@@ -77,7 +105,7 @@ final class InternalShipmentRules
         return max(0, $total - max(1, $positionQuantity));
     }
 
-    /** Schlüssel für den Stand zu `ld_vectura.shipment.shipped`: `partial` unter der Menge, sonst null („Versendet“). */
+    /** Schlüssel für den Stand zu `ld_vectura.shipment.shipped`: `partial` unter der Menge, sonst null („Komplett versendet“). */
     public static function stageKey(int $total, int $positionQuantity): ?string
     {
         return $total < max(1, $positionQuantity) ? StageCatalog::KEY_PARTIAL : null;
@@ -89,20 +117,42 @@ final class InternalShipmentRules
         return $state === PositionState::READY_TO_SHIP ? 'ship' : PositionState::MOVE_PREFIX . PositionState::SHIPPED;
     }
 
-    public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source): string
+    public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source, ?int $excess = null, bool $quantityUnknown = false): string
     {
-        $from = $source !== null && $source !== '' ? ' (' . $source . ')' : '';
+        $from = self::from($source, $quantityUnknown);
         $amount = \sprintf('%d Stück, insgesamt %d von %d', $quantity, self::capped($total, $positionQuantity), $positionQuantity);
-        $excess = self::excess($total, $positionQuantity);
+        $excess ??= self::excess($total, $positionQuantity);
         $note = $excess > 0 ? \sprintf('; Mehrmenge gemeldet (%d statt %d)', $total, max(1, $positionQuantity)) : '';
 
         return match ($decision) {
-            self::SHIP => \sprintf('Versand gemeldet%s: %s – Position auf „Versendet“', $from, $amount),
+            self::SHIP => \sprintf('Versand gemeldet%s: %s – Position auf „%s“', $from, $amount, PositionState::STATES[PositionState::SHIPPED][0]),
             self::PARTIAL => \sprintf('Teilmenge versendet%s: %s – Position bleibt, bis die ganze Menge versendet ist', $from, $amount),
             self::FINISHED => \sprintf('Versand gemeldet%s: %s – Position ist schon „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
             self::NOT_INTERNAL => \sprintf('Versand gemeldet%s: %s – keine interne Position, Status bleibt „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
             default => \sprintf('Versand gemeldet%s: %s – Position steht auf „%s“, nicht automatisch umgeschaltet', $from, $amount, PositionState::STATES[$state][0] ?? $state),
         } . $note;
+    }
+
+    /**
+     * Weiteres Paket ohne Stückzahl zu einer fertigen Position (F25 a), z. B. „Weiteres Paket gemeldet (opus:4711):
+     * 00340434 – Position ist schon „Komplett versendet“, Menge unverändert“.
+     *
+     * @param list<mixed> $trackingCodes
+     */
+    public static function parcelMessage(?string $source, array $trackingCodes, string $state, bool $quantityUnknown = false): string
+    {
+        $codes = implode(', ', array_filter(array_map(static fn (mixed $code): string => \is_scalar($code) ? trim((string) $code) : '', $trackingCodes)));
+
+        return \sprintf('Weiteres Paket gemeldet%s: %s – Position ist schon „%s“, Menge unverändert',
+            self::from($source, $quantityUnknown), $codes !== '' ? $codes : 'ohne Sendungsnummer', PositionState::STATES[$state][0] ?? $state);
+    }
+
+    /** Herkunft in Klammern, z. B. „ (opus:4711)“, mit Vectura `quantityUnknown` (vec-22-1 b) „ (opus:4711, Menge unbekannt)“. */
+    private static function from(?string $source, bool $quantityUnknown): string
+    {
+        $parts = array_filter([$source !== null && $source !== '' ? $source : null, $quantityUnknown ? 'Menge unbekannt' : null]);
+
+        return $parts !== [] ? ' (' . implode(', ', $parts) . ')' : '';
     }
 
     /** Grund des Statuswechsels im Protokoll, z. B. „Vectura: versendet (opus:4711), 2 von 2 Stück“. */

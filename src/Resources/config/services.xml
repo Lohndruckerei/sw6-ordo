@@ -122,7 +122,11 @@
             <argument type="service" id="Shopware\Core\Framework\Event\BusinessEventCollector"/>
         </service>
 
-        <service id="Lohndruckerei\Ordo\Subscriber\OrderPlacedSubscriber"/>
+        <service id="Lohndruckerei\Ordo\Subscriber\OrderPlacedSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
+        </service>
 
         <!-- Freigabe-Tor, Druckdaten aus Proba: Proba ist optional (on-invalid="null"), Ordo läuft auch ohne -->
         <service id="Lohndruckerei\Ordo\Service\ArtworkSync">
@@ -158,7 +162,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
-        <!-- Interne Positionen automatisch auf „Versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped) -->
+        <!-- Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped) -->
         <service id="Lohndruckerei\Ordo\Service\InternalShipmentService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
@@ -171,6 +175,20 @@
             <argument type="service" id="logger"/>
         </service>
 
+        <!-- Auf Teilweise versendet zurücksetzen (F25 a, Vertrag 1.7, 5.2) -->
+        <service id="Lohndruckerei\Ordo\Service\ShippingResetService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\ShippingResetController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ShippingResetService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <!-- Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Vertrag admin-api.md 1.2, 5.4) -->
         <service id="Lohndruckerei\Ordo\Service\PaymentReminderService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -180,6 +198,20 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+        </service>
+
+        <!-- Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Beleg aus Pecunia, nur als String -->
+        <service id="Lohndruckerei\Ordo\Service\PaymentRequestService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Shopware\Core\Checkout\Document\Service\DocumentGenerator" on-invalid="null"/>
+            <argument type="service" id="Shopware\Core\Content\Flow\Indexing\FlowPayloadUpdater" on-invalid="null"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\PaymentRequestSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Service\PaymentReminderTask">
@@ -342,6 +374,7 @@
         <service id="Lohndruckerei\Ordo\Controller\Api\PaymentController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

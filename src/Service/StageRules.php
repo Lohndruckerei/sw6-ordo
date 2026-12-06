@@ -18,7 +18,7 @@ final class StageRules
     public const SKIP_CANCELLED = 'cancelled';
     public const SKIP_AFTER_SHIPPED = 'after_shipped';
 
-    /** Stand „Versendet“: bleibt nach dem Versand für die Automatik erlaubt (Regel 7). */
+    /** Stand „Komplett versendet“: bleibt nach dem Versand für die Automatik erlaubt (Regel 7). */
     public const SHIPPED_STAGE = 'shipping_shipped';
 
     /** End-Stände des Versands: danach kein Rücksprung durch die Automatik (Regel 7; „Teilweise versendet“ ab 1.5). */
@@ -61,8 +61,8 @@ final class StageRules
     /**
      * Darf die Automatik den Stand setzen? null = ja, sonst der Grund, warum nicht (SKIP_*).
      *
-     * Regel 7 (Vertrag 1.4): nach dem Versand – technisch `shipped`/`delivered` oder Stand „Versendet“/„Abholbereit“ – nur
-     * noch „Versendet“ oder Bereich `done`. Technische Namen fehlen in alten Aufrufen: dann zählt nur der Status.
+     * Regel 7 (Vertrag 1.4): nach dem Versand – technisch `shipped`/`delivered` oder Stand „Komplett versendet“/„Abholbereit“ – nur
+     * noch „Komplett versendet“ oder Bereich `done`. Technische Namen fehlen in alten Aufrufen: dann zählt nur der Status.
      *
      * @param array{stageId: ?string, area: ?string, setAt: ?\DateTimeImmutable, state: ?string, seenEventIds: list<string>, technicalName?: ?string} $position
      * @param array{stageId: string, area: string, technicalName?: ?string} $target

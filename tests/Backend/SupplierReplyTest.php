@@ -577,15 +577,15 @@ class SupplierReplyTest extends TestCase
         $ordered = PositionState::SUPPLIER_ORDERED;
         // 250 + 250 von 500 → Versendet
         $first = SupplierReplyRules::shipQuantity($ordered, 250, 500, 0);
-        static::assertSame(['quantity' => 250, 'total' => 250, 'reported' => 250, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP_PARTIAL], $first);
+        static::assertSame(['quantity' => 250, 'total' => 250, 'reported' => 250, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP_PARTIAL, 'parcel' => false, 'resumed' => false], $first);
         static::assertSame(SupplierReplyRules::SHIP, SupplierReplyRules::shipQuantity($ordered, 250, 500, 250)['decision']);
         // 250 + 300 von 500 → Versendet, Mehrmenge
         $over = SupplierReplyRules::shipQuantity($ordered, 300, 500, 250);
-        static::assertSame(['quantity' => 300, 'total' => 500, 'reported' => 550, 'excess' => 50, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP], $over);
+        static::assertSame(['quantity' => 300, 'total' => 500, 'reported' => 550, 'excess' => 50, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP, 'parcel' => false, 'resumed' => false], $over);
         static::assertSame('Mehrmenge gemeldet (550 statt 500)', SupplierReplyRules::excessNote($over));
         static::assertSame(null, SupplierReplyRules::excessNote($first));
         // Teilmenge, danach ohne Menge → ganze offene Menge
-        static::assertSame(['quantity' => 250, 'total' => 500, 'reported' => 500, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP],
+        static::assertSame(['quantity' => 250, 'total' => 500, 'reported' => 500, 'excess' => 0, 'positionQuantity' => 500, 'decision' => SupplierReplyRules::SHIP, 'parcel' => false, 'resumed' => false],
             SupplierReplyRules::shipQuantity($ordered, null, 500, 250));
         // ohne Menge, erste Meldung: ganze Position (unverändert)
         static::assertSame(SupplierReplyRules::SHIP, SupplierReplyRules::shipQuantity(PositionState::READY_TO_SHIP, null, 500, 0)['decision']);
@@ -610,5 +610,30 @@ class SupplierReplyTest extends TestCase
         // bestellte Menge je Bestellposition aus dem payload
         static::assertSame([self::A => 500, self::B => 100, self::C => 1], SupplierReplyRules::matchItems([], self::PAYLOAD, [])['ordered']);
         static::assertSame([self::A => 500, self::B => 100, self::C => 1], SupplierReplyRules::matchItems(self::shipmentReply()['items'], self::PAYLOAD, [])['ordered']);
+    }
+
+    /** F25 a (Vertrag 1.7): weiteres Paket ohne Menge nur ins Protokoll; nach dem Zurücksetzen schließt die nächste Meldung ab. */
+    public function testFurtherParcelAndResume(): void
+    {
+        // versendet (500 von 500), weiteres Paket ohne Menge: 0, keine Mehrmenge, nur Protokoll
+        static::assertSame(['quantity' => 0, 'total' => 500, 'reported' => 500, 'excess' => 0, 'positionQuantity' => 500,
+            'decision' => SupplierReplyRules::SHIP_ALREADY, 'parcel' => true, 'resumed' => false],
+            SupplierReplyRules::shipQuantity(PositionState::SHIPPED, null, 500, 500));
+        // auch von Hand versendet ohne frühere Mengen: zählt nichts dazu
+        static::assertSame([0, 0, true], array_values(array_intersect_key(SupplierReplyRules::shipQuantity(PositionState::SHIPPED, null, 500, 0), ['quantity' => 1, 'reported' => 1, 'parcel' => 1])));
+        static::assertSame([0, true], [SupplierReplyRules::shipQuantity(PositionState::DELIVERED, null, 500, 500)['quantity'], SupplierReplyRules::shipQuantity(PositionState::DELIVERED, null, 500, 500)['parcel']]);
+        // mit Stückzahl wie bisher (nur Protokoll, Mehrmenge)
+        static::assertSame([5, 5, false], array_values(array_intersect_key(SupplierReplyRules::shipQuantity(PositionState::SHIPPED, 5, 500, 500), ['quantity' => 1, 'excess' => 1, 'parcel' => 1])));
+        // ohne Menge, noch nicht versendet: ganze offene Menge (unverändert)
+        static::assertSame([250, false], [SupplierReplyRules::shipQuantity(PositionState::SUPPLIER_ORDERED, null, 500, 250)['quantity'], SupplierReplyRules::shipQuantity(PositionState::SUPPLIER_ORDERED, null, 500, 250)['parcel']]);
+
+        // zurückgesetzt (supplier_ordered, Summe schon 500): nächste Meldung schaltet um – ohne Menge …
+        static::assertSame(['quantity' => 0, 'total' => 500, 'reported' => 500, 'excess' => 0, 'positionQuantity' => 500,
+            'decision' => SupplierReplyRules::SHIP, 'parcel' => false, 'resumed' => true],
+            SupplierReplyRules::shipQuantity(PositionState::SUPPLIER_ORDERED, null, 500, 500));
+        // … und mit Menge, ohne Mehrmenge
+        $resumed = SupplierReplyRules::shipQuantity(PositionState::SUPPLIER_ORDERED, 120, 500, 500);
+        static::assertSame([120, 500, 620, 0, SupplierReplyRules::SHIP, true], [$resumed['quantity'], $resumed['total'], $resumed['reported'], $resumed['excess'], $resumed['decision'], $resumed['resumed']]);
+        static::assertSame(null, SupplierReplyRules::excessNote($resumed));
     }
 }

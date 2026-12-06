@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Subscriber;
 
 use Lohndruckerei\Ordo\Service\OrderFileService;
+use Lohndruckerei\Ordo\Service\PaymentRequestService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -13,12 +14,14 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Auftragsannahme: Zu jeder neuen Bestellung entsteht die Auftragsakte mit Positionen im Status „Neu“.
  * Ein Fehler hier darf die Bestellung des Kunden nie verhindern – er wird nur protokolliert;
  * fehlende Akten legt `bin/console ordo:order:sync` nachträglich an.
+ * Danach bei Vorkasse die Zahlungsaufforderung (F26, Vertrag 1.8, 5.5) – vor den Flows von `checkout.order.placed`.
  */
 class OrderPlacedSubscriber implements EventSubscriberInterface
 {
     public function __construct(
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
+        private readonly ?PaymentRequestService $paymentRequests = null,
     ) {
     }
 
@@ -36,6 +39,9 @@ class OrderPlacedSubscriber implements EventSubscriberInterface
                 'orderId' => $event->getOrderId(),
                 'exception' => $e->getMessage(),
             ]);
+
+            return;
         }
+        $this->paymentRequests?->afterOrderPlaced($event->getOrderId()); // wirft nie
     }
 }

@@ -14,7 +14,7 @@
                 "approval_needed": "Approval needed",
                 "payment_open": "Payment pending",
                 "in_production": "In production",
-                "shipped": "Shipped",
+                "shipped": "Fully shipped",
                 "delivered": "Delivered",
                 "cancelled": "Cancelled"
             },

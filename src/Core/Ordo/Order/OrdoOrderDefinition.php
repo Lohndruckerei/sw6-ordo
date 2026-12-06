@@ -67,6 +67,8 @@ class OrdoOrderDefinition extends EntityDefinition
             // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4): schreibt nur PaymentReminderService
             new IntField('payment_reminder_level', 'paymentReminderLevel'),
             new DateTimeField('payment_reminder_at', 'paymentReminderAt'),
+            // Zahlungsaufforderung F26 (admin-api.md 1.8, 5.5): schreibt nur PaymentRequestService
+            new JsonField('payment_request', 'paymentRequest'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

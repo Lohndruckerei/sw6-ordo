@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Controller\Api;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PaymentGateService;
 use Lohndruckerei\Ordo\Service\PaymentReminderService;
+use Lohndruckerei\Ordo\Service\PaymentRequestService;
 use Shopware\Core\Framework\Context;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,6 +26,7 @@ class PaymentController extends AbstractController
     public function __construct(
         private readonly PaymentGateService $paymentGate,
         private readonly PaymentReminderService $reminders,
+        private readonly ?PaymentRequestService $paymentRequests = null,
     ) {
     }
 
@@ -97,6 +99,24 @@ class PaymentController extends AbstractController
     {
         return $this->run(function () use ($ordoOrderId, $request, $context): array {
             $this->reminders->resendInfo($ordoOrderId, self::reason($request), $context);
+
+            return $this->paymentGate->view($ordoOrderId, $context);
+        });
+    }
+
+    #[Route(
+        path: '/api/_action/ld-ordo/order/{ordoOrderId}/payment/request',
+        name: 'api.action.ld-ordo.order.payment.request',
+        defaults: ['_acl' => [OrdoAcl::PAYMENT_RELEASE]],
+        methods: ['POST'],
+    )]
+    public function paymentRequest(string $ordoOrderId, Request $request, Context $context): Response
+    {
+        return $this->run(function () use ($ordoOrderId, $request, $context): array {
+            if ($this->paymentRequests === null) {
+                throw new \InvalidArgumentException('Zahlungsaufforderungen sind nicht verfügbar.');
+            }
+            $this->paymentRequests->createManually($ordoOrderId, self::reason($request), $context);
 
             return $this->paymentGate->view($ordoOrderId, $context);
         });

@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): `ld_vectura.shipment.shipped` (Vectura sendungen.md,
+ * Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33): `ld_vectura.shipment.shipped` (Vectura sendungen.md,
  * schema 1; intern über Opus „Versand fertig“ mit `origin` `internal` und `externalId` `opus:<groupId>`, aber auch
  * Paketschein oder manuell) schaltet interne Positionen (Ziel `internal`, ohne Lieferantenbestellung), sobald die
  * gemeldete Menge die Positionsmenge erreicht (InternalShipmentRules). Eigene Übergaben (`externalId` `ordo:…`) setzt
@@ -23,7 +23,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * Teilversand (KONZEPT E34, Vertrag 1.5): Protokoll und Mengen gelten für jede gemeldete Position mit Akte (umgeschaltet
  * werden nur interne). Den Stand zu `ld_vectura.shipment.shipped` setzt dieser Dienst je Position über StageService::apply –
- * unter der Menge mit Schlüssel `partial` („Teilweise versendet“), sonst ohne („Versendet“); StageSubscriber lässt das
+ * unter der Menge mit Schlüssel `partial` („Teilweise versendet“), sonst ohne („Komplett versendet“); StageSubscriber lässt das
  * Ereignis dafür aus.
  */
 class InternalShipmentService
@@ -66,40 +66,51 @@ class InternalShipmentService
                     if ($eventId !== null && isset($reported['events'][$eventId])) {
                         continue; // dieselbe Meldung noch einmal (Wiederholung)
                     }
-                    $quantity = InternalShipmentRules::quantity($item['quantity'] ?? null, $position['quantity'], $reported['total']);
-                    $total = $reported['total'] + $quantity;
+                    // F25 a (1.7): ohne Stückzahl zu einer fertigen Position nur ein weiteres Paket; nach dem Zurücksetzen schließt die
+                    // nächste Meldung ab
+                    $count = InternalShipmentRules::count($item['quantity'] ?? null, $position['quantity'], $reported['total'], $position['state']);
+                    $quantity = $count['quantity'];
+                    $total = $count['sum'];
                     $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity'], $internal);
+                    $trackingCodes = \is_array($payload['trackingCodes'] ?? null) ? array_values($payload['trackingCodes']) : [];
+                    // Vectura vec-22-1 b: weiteres Paket ohne Menge kommt mit `quantityUnknown: true` (gezählt wie ohne Menge)
+                    $unknown = ($item['quantityUnknown'] ?? false) === true;
 
                     $this->orderFileService->log($position['ordoOrderId'], InternalShipmentRules::TYPE,
-                        InternalShipmentRules::message($decision, $quantity, $total, $position['quantity'], $position['state'], $source), [
+                        $count['parcel'] ? InternalShipmentRules::parcelMessage($source, $trackingCodes, $position['state'], $unknown)
+                            : InternalShipmentRules::message($decision, $quantity, $count['total'], $position['quantity'], $position['state'], $source, $count['excess'], $unknown), [
                             'eventId' => $eventId,
                             'shipmentId' => $payload['shipmentId'] ?? null,
                             'origin' => $payload['origin'] ?? null,
                             'externalId' => $payload['externalId'] ?? null,
-                            'trackingCodes' => \is_array($payload['trackingCodes'] ?? null) ? array_values($payload['trackingCodes']) : [],
+                            'trackingCodes' => $trackingCodes,
                             'quantity' => $quantity,
-                            'total' => InternalShipmentRules::capped($total, $position['quantity']),
-                            'reported' => $total,
-                            'excess' => InternalShipmentRules::excess($total, $position['quantity']),
+                            'total' => $count['total'],
+                            'reported' => $count['sum'],
+                            'excess' => $count['excess'],
                             'positionQuantity' => $position['quantity'],
                             'internal' => $internal,
                             'decision' => $decision,
                             'state' => $position['state'],
+                            'parcel' => $count['parcel'],
+                            'resumed' => $count['resumed'],
+                            'quantityUnknown' => $unknown,
                         ], $context, $position['id']);
                     ++$result['logged'];
 
                     if ($decision === InternalShipmentRules::SHIP) {
                         $this->orderFileService->transition($position['id'], InternalShipmentRules::action($position['state']),
-                            InternalShipmentRules::reason($source, $total, $position['quantity']), $context);
+                            InternalShipmentRules::reason($source, $count['total'], $position['quantity']), $context);
                         ++$result['switched'];
                     }
 
-                    // Stand je Position: Teilmenge „Teilweise versendet“, sonst „Versendet“ (Regel 7 gilt wie immer)
-                    if ($this->stages !== null) {
+                    // Stand je Position: Teilmenge „Teilweise versendet“, sonst „Komplett versendet“ (Regel 7 gilt wie immer)
+                    // weiteres Paket zu einer fertigen Position: Stand bleibt (F25 a)
+                    if ($this->stages !== null && !$count['parcel']) {
                         $stageKey = InternalShipmentRules::stageKey($total, $position['quantity']);
                         $meta = $stageMeta;
                         if ($stageKey !== null) {
-                            $meta['reason'] = InternalShipmentRules::partialReason($source, $total, $position['quantity']);
+                            $meta['reason'] = InternalShipmentRules::partialReason($source, $count['total'], $position['quantity']);
                         }
                         $result['staged'] += $this->stages->apply($key, $stageKey, ['positionIds' => [$position['id']]], $meta, $context);
                     }
