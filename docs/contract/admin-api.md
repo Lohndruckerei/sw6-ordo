@@ -837,7 +837,7 @@ jeder Status außer resolved ──resolve──► resolved (von Hand, Grund Pf
   - LieferLotse wählt die Empfänger (Ansprechpartner „support“, dann „sales“, allgemeine E-Mail, E-Mail-Schnittstelle),
     Vorlage `ld_supplier_complaint` in der Sprache des Lieferanten; LieferLotse speichert nichts.
   - **Mindeststand LieferLotse 0.22.0** (sw6-lieferlotse main 53521a9); ältere Stände: nur `mode: manual`.
-  - `details.mailMessageId` ist immer `null` – Ordo zählt nicht darauf. Schlüssel für Antworten ist die
+  - `details.mailMessageId` ist **derzeit immer `null`** – nicht darauf bauen. Schlüssel für Antworten ist die
     Reklamationsnummer im Betreff; LieferLotses Positionsleser versteht das Nummernschema (`REKLA2_270001 - 1`,
     `ND_270001 - 3-2_a`).
   - **Erfolg:** Ordo vermerkt `recipients`, `cc`, `subject`, `attachments` aus `details` in
