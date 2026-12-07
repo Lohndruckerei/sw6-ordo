@@ -13,6 +13,10 @@ Shopware.Component.register('lo-payment-gate', () => import('./component/lo-paym
 Shopware.Component.register('lo-assignment-modal', () => import('./component/lo-assignment-modal'));
 Shopware.Component.register('lo-transition-modal', () => import('./component/lo-transition-modal'));
 Shopware.Component.register('lo-shipping-reset-modal', () => import('./component/lo-shipping-reset-modal'));
+Shopware.Component.register('lo-supplier-reference-modal', () => import('./component/lo-supplier-reference-modal'));
+Shopware.Component.register('lo-task-list', () => import('./component/lo-task-list'));
+// Einstellungsseite des Plugins (config.xml, Karte „Bestellnummern – Stand“), Vertrag 1.9, 5.6
+Shopware.Component.register('lo-order-number-year', () => import('./component/lo-order-number-year'));
 Shopware.Component.register('lo-workspace', () => import('./page/lo-workspace'));
 
 const COLOR = '#0B6E79';

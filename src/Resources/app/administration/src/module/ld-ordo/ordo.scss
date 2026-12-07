@@ -216,3 +216,131 @@
         gap: 4px;
     }
 }
+
+// „Best.-Nr. - Pos.“ (Vertrag 1.9, 5.6): über der Bezeichnung, Ziffern gleich breit
+.lo-posnr {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary-default);
+}
+
+// Zeile, zu der die Suche gesprungen ist
+.lo-order-detail__positions tr.is--focus td {
+    background: color-mix(in srgb, var(--lo-brand) 8%, transparent);
+}
+
+// Auftragsnummer des Lieferanten je Position (F28 a)
+.lo-order-detail__reference {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+}
+
+.lo-supplier-reference-modal {
+    .mt-banner {
+        margin-bottom: 16px;
+    }
+
+    &__hint {
+        margin: -8px 0 16px;
+        font-size: 13px;
+    }
+}
+
+// Suche im Arbeitsplatz
+.lo-workspace__search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+    margin-bottom: 16px;
+
+    .mt-field,
+    .sw-field {
+        flex: 1 1 280px;
+        margin-bottom: 0;
+    }
+}
+
+.lo-workspace__search-result {
+    margin-bottom: 16px;
+}
+
+// Aufgabenliste je Bereich (Vertrag 5.1, ab 1.9 auch ohne Auftrag)
+.lo-task-list {
+    margin-bottom: 24px;
+    padding: 16px;
+    border: 1px solid var(--color-border-primary-default);
+    border-left: 3px solid var(--lo-warn-dot);
+    border-radius: 8px;
+    background: var(--color-elevation-surface-raised);
+
+    &__title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__items {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__item {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 12px 0;
+        border-top: 1px solid var(--color-border-secondary-default);
+    }
+
+    &__text {
+        flex: 1 1 320px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    &__buttons {
+        display: flex;
+        gap: 8px;
+    }
+}
+
+// Einstellungen: Bestellnummern mit Jahr
+.lo-order-number-year {
+    &__state {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-bottom: 8px;
+    }
+
+    &__ranges {
+        margin: 8px 0 16px;
+    }
+
+    &__subtitle {
+        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__history {
+        margin: 0;
+        padding-left: 20px;
+
+        li {
+            padding: 2px 0;
+        }
+    }
+}

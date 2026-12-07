@@ -54,7 +54,10 @@ export default {
             </thead>
             <tbody>
                 <tr v-for="file in archive.files" :key="file.id">
-                    <td>{{ file.positionLabel || '–' }}</td>
+                    <td>
+                        <div v-if="positionNumbers[file.lineItemId]" class="lo-posnr">{{ positionNumbers[file.lineItemId] }}</div>
+                        {{ file.positionLabel || '–' }}
+                    </td>
                     <td>
                         <strong>{{ file.name }}</strong>
                         <div class="lo-muted">{{ kindLabel(file.kind) }} · {{ $tc('ld-ordo.archive.version', { version: file.version }) }}</div>
@@ -99,6 +102,8 @@ export default {
 
     props: {
         ordoOrderId: { type: String, required: true },
+        /** „Best.-Nr. - Pos.“ je orderLineItemId (Vertrag 1.9, 5.6), aus der Akte. */
+        positionNumbers: { type: Object, default: () => ({}) },
     },
 
     data() {

@@ -1,3 +1,5 @@
+import { positionTitle } from '../../constants';
+
 const { Mixin } = Shopware;
 
 /**
@@ -41,7 +43,7 @@ export default {
 
     computed: {
         label() {
-            return this.position.orderLineItem?.label || '';
+            return positionTitle(this.position);
         },
         canSubmit() {
             return !this.isSaving && this.reason.trim() !== '';
