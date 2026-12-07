@@ -1,8 +1,10 @@
 {% sw_extends '@Storefront/storefront/page/account/order-history/order-detail-list.html.twig' %}
 
-{# Auftragsstand je Position (Ordo, Vertrag 0.1): Liste mit `order`, Ajax-Detailansicht mit `page.order`. #}
+{# Auftragsstand je Position (Ordo, Vertrag 0.1) und Knopf „Reklamieren“ je Position (5.7.13):
+   Liste mit `order`, Ajax-Detailansicht mit `page.order`. #}
 {% block page_account_order_item_detail_line_item %}
     {{ parent() }}
+    {% set ldOrdoOrder = order ?? page.order ?? null %}
     {% set ldOrdoProgress = order.extensions.ldOrdoProgress ?? page.order.extensions.ldOrdoProgress ?? null %}
     {% if ldOrdoProgress and ldOrdoProgress.tracked %}
         {% for ldOrdoPosition in ldOrdoProgress.positions %}
@@ -10,5 +12,12 @@
                 {% sw_include '@LdOrdo/storefront/component/ld-ordo/position-progress.html.twig' with { position: ldOrdoPosition } %}
             {% endif %}
         {% endfor %}
+    {% endif %}
+    {% if ldOrdoOrder %}
+        {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-button.html.twig' with {
+            ldOrdoComplaintOrderId: ldOrdoOrder.id,
+            ldOrdoComplaintWindow: ldOrdoOrder.extensions.ldOrdoComplaint ?? null,
+            ldOrdoComplaintLineItemId: lineItem.id
+        } %}
     {% endif %}
 {% endblock %}

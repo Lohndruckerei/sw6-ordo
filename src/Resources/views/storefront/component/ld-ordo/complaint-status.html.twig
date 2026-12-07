@@ -1,0 +1,12 @@
+{# Status-Badge einer Reklamation (customerStatus, 5.7.2). Erwartet `ldOrdoStatus`; unbekannte Werte wie in_review. #}
+{% block ld_ordo_complaint_status %}
+    {% set ldOrdoKnown = ['submitted', 'in_review', 'waiting_for_customer', 'accepted', 'rejected', 'resolved'] %}
+    {% set ldOrdoKey = ldOrdoStatus in ldOrdoKnown ? ldOrdoStatus : 'in_review' %}
+    {% set ldOrdoTones = {
+        submitted: 'info', in_review: 'info', waiting_for_customer: 'warning',
+        accepted: 'success', rejected: 'secondary', resolved: 'success'
+    } %}
+    <span class="badge text-bg-{{ ldOrdoTones[ldOrdoKey] }} ld-ordo-complaint-status ld-ordo-complaint-status--{{ ldOrdoKey }}">
+        {{ ('ldOrdo.complaint.status.' ~ ldOrdoKey)|trans|sw_sanitize }}
+    </span>
+{% endblock %}

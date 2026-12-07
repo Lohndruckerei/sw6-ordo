@@ -1,0 +1,193 @@
+{% sw_extends '@Storefront/storefront/page/account/_page.html.twig' %}
+
+{#
+    Reklamation im Kundenkonto (Ordo-Frontend, 5.7.13 `view`): Status, Angaben, Entscheidung und Antwort der
+    Lohndruckerei, Verlauf (nur Kommentare für den Kunden), Dateien und – bei einer Rückfrage – das Antwortformular.
+    Beträge nur als Regulierung bzw. Entscheidung (netto); nie EK, Marge, Lieferanten oder interne Notizen.
+#}
+{% block page_account_main_content %}
+    {% set ldOrdoC = ldOrdo.complaint %}
+    {% set ldOrdoLocale = app.request.locale %}
+    <div class="account-welcome ld-ordo-complaint ld-ordo-complaint-detail-page">
+        {% block ld_ordo_complaint_detail_header %}
+            <a class="ld-ordo-complaint-back" href="{{ path('frontend.ld-ordo.complaint.list') }}">{{ 'ldOrdo.complaint.detail.back'|trans|sw_sanitize }}</a>
+            <div class="ld-ordo-complaint-detail-head">
+                <h1>{{ 'ldOrdo.complaint.detail.heading'|trans({ '%number%': ldOrdoC.number })|sw_sanitize }}</h1>
+                {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-status.html.twig' with { ldOrdoStatus: ldOrdoC.customerStatus } %}
+            </div>
+            <p>{{ ('ldOrdo.complaint.statusHint.' ~ (ldOrdoC.customerStatus in ['submitted', 'in_review', 'waiting_for_customer', 'accepted', 'rejected', 'resolved'] ? ldOrdoC.customerStatus : 'in_review'))|trans|sw_sanitize }}</p>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_late %}
+            {% if ldOrdoC.deadline.late ?? false %}
+                {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with { type: 'warning', content: 'ldOrdo.complaint.detail.late'|trans|sw_sanitize } %}
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_reply_needed %}
+            {% if ldOrdoC.nextAction == 'reply' %}
+                {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with { type: 'warning', content: 'ldOrdo.complaint.detail.replyNeeded'|trans|sw_sanitize } %}
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_decision %}
+            {% if ldOrdoC.resolution %}
+                <div class="card ld-ordo-complaint-card ld-ordo-complaint-decision">
+                    <div class="card-body">
+                        <h2 class="card-title h5">{{ 'ldOrdo.complaint.detail.decision'|trans|sw_sanitize }}</h2>
+                        <p class="mb-1"><strong>{{ ldOrdoC.resolution.label|e }}</strong></p>
+                        {% if ldOrdoC.decisionAmount and ldOrdoC.decisionAmount.net is not null %}
+                            <p class="mb-1">{{ 'ldOrdo.complaint.detail.amountNet'|trans({ '%amount%': ldOrdoC.decisionAmount.net|currency(ldOrdoC.decisionAmount.currency) })|sw_sanitize }}</p>
+                        {% elseif ldOrdoC.decisionPercent is not null %}
+                            <p class="mb-1">{{ 'ldOrdo.complaint.detail.percentValue'|trans({ '%percent%': ldOrdoC.decisionPercent|number_format(2, ',', '.') })|sw_sanitize }}</p>
+                        {% endif %}
+                        {% if ldOrdoC.settlement %}
+                            <p class="mb-1">
+                                {{ 'ldOrdo.complaint.detail.settlement'|trans|sw_sanitize }}
+                                {% if ldOrdoC.settlement.documentNumber %}{{ ldOrdoC.settlement.documentNumber|e }}{% endif %}
+                                {% if ldOrdoC.settlement.amount and ldOrdoC.settlement.amount.net is not null %}
+                                    · {{ 'ldOrdo.complaint.detail.amountNet'|trans({ '%amount%': ldOrdoC.settlement.amount.net|currency(ldOrdoC.settlement.amount.currency) })|sw_sanitize }}
+                                {% endif %}
+                            </p>
+                            {% if ldOrdoC.settlement.refund %}
+                                <p class="mb-1">{{ ((ldOrdoC.settlement.refundState ?? '') == 'done' ? 'ldOrdo.complaint.detail.refundDone' : 'ldOrdo.complaint.detail.refundOpen')|trans|sw_sanitize }}</p>
+                            {% endif %}
+                        {% endif %}
+                        {% for ldOrdoRepl in ldOrdoC.replacements %}
+                            <p class="mb-1">
+                                {{ 'ldOrdo.complaint.detail.replacement'|trans({ '%reference%': ldOrdoRepl.reference })|sw_sanitize }}
+                                {% if ldOrdoRepl.shippedAt %}
+                                    · {{ 'ldOrdo.complaint.detail.shippedAt'|trans({ '%date%': ldOrdoRepl.shippedAt|format_date('medium', locale=ldOrdoLocale) })|sw_sanitize }}
+                                {% else %}
+                                    · {{ 'ldOrdo.complaint.detail.inProduction'|trans|sw_sanitize }}
+                                {% endif %}
+                                {% for ldOrdoCode in ldOrdoRepl.trackingCodes ?? [] %}
+                                    · <span class="ld-ordo-complaint-reference">{{ ldOrdoCode|e }}</span>
+                                {% endfor %}
+                            </p>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_facts %}
+            <div class="card ld-ordo-complaint-card">
+                <div class="card-body">
+                    <h2 class="card-title h5">{{ 'ldOrdo.complaint.detail.facts'|trans|sw_sanitize }}</h2>
+                    <dl class="row ld-ordo-complaint-facts">
+                        <dt class="col-sm-4">{{ 'ldOrdo.complaint.detail.order'|trans|sw_sanitize }}</dt>
+                        <dd class="col-sm-8">{{ ldOrdoC.orderNumber|e }}</dd>
+                        <dt class="col-sm-4">{{ 'ldOrdo.complaint.form.problemType'|trans|sw_sanitize }}</dt>
+                        <dd class="col-sm-8">{{ ldOrdoC.problemType.label|e }}</dd>
+                        <dt class="col-sm-4">{{ 'ldOrdo.complaint.form.receivedAt'|trans|sw_sanitize }}</dt>
+                        <dd class="col-sm-8">{{ ldOrdoC.receivedAt ? ldOrdoC.receivedAt|format_date('medium', locale=ldOrdoLocale) : '–' }}</dd>
+                        {% if ldOrdoC.deadline.until ?? null %}
+                            <dt class="col-sm-4">{{ 'ldOrdo.complaint.detail.deadline'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8">{{ ldOrdoC.deadline.until|format_date('medium', locale=ldOrdoLocale) }}</dd>
+                        {% endif %}
+                        <dt class="col-sm-4">{{ 'ldOrdo.complaint.detail.createdAt'|trans|sw_sanitize }}</dt>
+                        <dd class="col-sm-8">{{ ldOrdoC.createdAt|format_datetime('medium', 'short', locale=ldOrdoLocale) }}{% if ldOrdoC.createdBy %} · {{ ldOrdoC.createdBy|e }}{% endif %}</dd>
+                        {% if ldOrdoC.proposal %}
+                            <dt class="col-sm-4">{{ 'ldOrdo.complaint.form.proposal'|trans|sw_sanitize }}</dt>
+                            <dd class="col-sm-8">
+                                {{ ldOrdoC.proposal.label|e }}
+                                {% if ldOrdoC.proposal.amount and ldOrdoC.proposal.amount.net is not null %}
+                                    · {{ 'ldOrdo.complaint.detail.amountNet'|trans({ '%amount%': ldOrdoC.proposal.amount.net|currency(ldOrdoC.proposal.amount.currency) })|sw_sanitize }}
+                                {% elseif ldOrdoC.proposal.percent is not null %}
+                                    · {{ 'ldOrdo.complaint.detail.percentValue'|trans({ '%percent%': ldOrdoC.proposal.percent|number_format(2, ',', '.') })|sw_sanitize }}
+                                {% endif %}
+                            </dd>
+                        {% endif %}
+                    </dl>
+                    <h3 class="h6">{{ 'ldOrdo.complaint.form.positions'|trans|sw_sanitize }}</h3>
+                    <ul class="ld-ordo-complaint-detail-positions">
+                        {% for ldOrdoPos in ldOrdoC.positions %}
+                            <li>
+                                <span class="ld-ordo-complaint-reference">{{ ldOrdoPos.reference|e }}</span>
+                                {{ ldOrdoPos.label|e }}
+                                · {{ 'ldOrdo.complaint.detail.quantity'|trans({ '%quantity%': ldOrdoPos.quantity })|sw_sanitize }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <h3 class="h6">{{ 'ldOrdo.complaint.form.description'|trans|sw_sanitize }}</h3>
+                    <p class="ld-ordo-complaint-text">{{ ldOrdoC.description|e|nl2br }}</p>
+                </div>
+            </div>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_comments %}
+            <div class="card ld-ordo-complaint-card">
+                <div class="card-body">
+                    <h2 class="card-title h5">{{ 'ldOrdo.complaint.detail.messages'|trans|sw_sanitize }}</h2>
+                    {% if ldOrdoC.comments is empty %}
+                        <p class="mb-0">{{ 'ldOrdo.complaint.detail.noMessages'|trans|sw_sanitize }}</p>
+                    {% else %}
+                        <ol class="list-unstyled ld-ordo-complaint-comments">
+                            {% for ldOrdoComment in ldOrdoC.comments %}
+                                <li class="ld-ordo-complaint-comment ld-ordo-complaint-comment--{{ ldOrdoComment.authorType == 'customer' ? 'customer' : 'staff' }}">
+                                    <div class="ld-ordo-complaint-comment-meta">
+                                        <strong>{{ ldOrdoComment.author|e }}</strong>
+                                        · {{ ldOrdoComment.createdAt|format_datetime('medium', 'short', locale=ldOrdoLocale) }}
+                                    </div>
+                                    <div class="ld-ordo-complaint-text">{{ ldOrdoComment.message|e|nl2br }}</div>
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    {% endif %}
+                </div>
+            </div>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_media %}
+            <div class="card ld-ordo-complaint-card">
+                <div class="card-body">
+                    <h2 class="card-title h5">{{ 'ldOrdo.complaint.detail.files'|trans|sw_sanitize }}</h2>
+                    {% if ldOrdoC.media is empty %}
+                        <p class="mb-0">{{ 'ldOrdo.complaint.detail.noFiles'|trans|sw_sanitize }}</p>
+                    {% else %}
+                        <ul class="list-unstyled ld-ordo-complaint-media">
+                            {% for ldOrdoMedia in ldOrdoC.media %}
+                                <li>
+                                    <a href="{{ path('frontend.ld-ordo.complaint.media', { complaintId: ldOrdoC.id, mediaId: ldOrdoMedia.id }) }}" rel="nofollow">{{ ldOrdoMedia.fileName|e }}</a>
+                                    <span class="form-text">({{ (ldOrdoMedia.size / 1048576)|number_format(1, ',', '.') }} MB)</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            </div>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_detail_reply %}
+            {% if ldOrdoC.nextAction == 'reply' %}
+                <div class="card ld-ordo-complaint-card ld-ordo-complaint-reply" id="ld-ordo-complaint-reply">
+                    <div class="card-body">
+                        <h2 class="card-title h5">{{ 'ldOrdo.complaint.detail.replyTitle'|trans|sw_sanitize }}</h2>
+                        {% if ldOrdo.error %}
+                            {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with { type: 'danger', content: ldOrdo.error|e } %}
+                        {% endif %}
+                        <form method="post"
+                              action="{{ path('frontend.ld-ordo.complaint.reply', { complaintId: ldOrdoC.id }) }}"
+                              data-ld-ordo-complaint-form="true"
+                              data-ld-ordo-complaint-form-options="{{ { minFiles: 0 }|json_encode|e('html_attr') }}">
+                            <label class="form-label" for="ldOrdoReplyMessage">{{ 'ldOrdo.complaint.detail.replyMessage'|trans|sw_sanitize }}*</label>
+                            <textarea class="form-control" id="ldOrdoReplyMessage" name="message" rows="4" required maxlength="5000">{{ (ldOrdo.values.message ?? '')|e }}</textarea>
+                            <div class="form-text">{{ 'ldOrdo.complaint.help.reply'|trans|sw_sanitize }}</div>
+                            <div class="mt-3">
+                                {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-upload.html.twig' with {
+                                    ldOrdoUploads: ldOrdo.uploads,
+                                    ldOrdoLimits: { maxFiles: 10, maxSize: 20971520 },
+                                    ldOrdoRequired: false
+                                } %}
+                            </div>
+                            <div class="ld-ordo-complaint-actions">
+                                <button type="submit" class="btn btn-primary" data-ld-ordo-complaint-submit="true">{{ 'ldOrdo.complaint.detail.replySubmit'|trans|sw_sanitize }}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+        {% endblock %}
+    </div>
+{% endblock %}

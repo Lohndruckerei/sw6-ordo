@@ -1,0 +1,85 @@
+{% sw_extends '@Storefront/storefront/page/account/_page.html.twig' %}
+
+{# „Meine Reklamationen“ (Ordo-Frontend, 5.7.13 `list`): Filter nach customerStatus, 10 je Seite. #}
+{% block page_account_main_content %}
+    {% set ldOrdoResult = ldOrdo.result %}
+    <div class="account-welcome ld-ordo-complaint ld-ordo-complaint-list-page">
+        {% block ld_ordo_complaint_list_header %}
+            <h1>{{ 'ldOrdo.complaint.list.title'|trans|sw_sanitize }}</h1>
+            <p>{{ 'ldOrdo.complaint.list.intro'|trans|sw_sanitize }}</p>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_list_filter %}
+            <form method="get" action="{{ path('frontend.ld-ordo.complaint.list') }}" class="ld-ordo-complaint-filter">
+                <label class="form-label" for="ldOrdoStatusFilter">{{ 'ldOrdo.complaint.list.filter'|trans|sw_sanitize }}</label>
+                <div class="d-flex gap-2">
+                    <select class="form-select" id="ldOrdoStatusFilter" name="status">
+                        <option value="">{{ 'ldOrdo.complaint.list.all'|trans|sw_sanitize }}</option>
+                        {% for ldOrdoKey in ldOrdo.statuses %}
+                            <option value="{{ ldOrdoKey }}" {% if ldOrdo.status == ldOrdoKey %}selected{% endif %}>{{ ('ldOrdo.complaint.status.' ~ ldOrdoKey)|trans|sw_sanitize }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary">{{ 'ldOrdo.complaint.list.apply'|trans|sw_sanitize }}</button>
+                </div>
+            </form>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_list_items %}
+            {% if ldOrdoResult.items is empty %}
+                <div class="ld-ordo-complaint-empty">
+                    <p class="h5">{{ (ldOrdo.status ? 'ldOrdo.complaint.list.emptyFiltered' : 'ldOrdo.complaint.list.empty')|trans|sw_sanitize }}</p>
+                    <p>{{ 'ldOrdo.complaint.list.emptyHint'|trans|sw_sanitize }}</p>
+                    <a class="btn btn-outline-primary" href="{{ path('frontend.account.order.page') }}">{{ 'ldOrdo.complaint.list.toOrders'|trans|sw_sanitize }}</a>
+                </div>
+            {% else %}
+                <ul class="list-unstyled ld-ordo-complaint-items">
+                    {% for ldOrdoItem in ldOrdoResult.items %}
+                        <li class="card ld-ordo-complaint-item{{ ldOrdoItem.nextAction == 'reply' ? ' is-action' : '' }}">
+                            <div class="card-body">
+                                <div class="ld-ordo-complaint-item-head">
+                                    <a class="h5 mb-0" href="{{ path('frontend.ld-ordo.complaint.detail', { complaintId: ldOrdoItem.id }) }}">{{ ldOrdoItem.number|e }}</a>
+                                    {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-status.html.twig' with { ldOrdoStatus: ldOrdoItem.customerStatus } %}
+                                    {% if ldOrdoItem.late %}
+                                        <span class="badge text-bg-light">{{ 'ldOrdo.complaint.lateBadge'|trans|sw_sanitize }}</span>
+                                    {% endif %}
+                                </div>
+                                <p class="mb-1">
+                                    {{ 'ldOrdo.complaint.list.order'|trans({ '%number%': ldOrdoItem.orderNumber ?? '' })|sw_sanitize }}
+                                    · {{ 'ldOrdo.complaint.list.createdAt'|trans({ '%date%': ldOrdoItem.createdAt|format_date('medium', locale=app.request.locale) })|sw_sanitize }}
+                                </p>
+                                {% if ldOrdoItem.positions is not empty %}
+                                    <ul class="ld-ordo-complaint-item-positions">
+                                        {% for ldOrdoPos in ldOrdoItem.positions %}
+                                            <li><span class="ld-ordo-complaint-reference">{{ ldOrdoPos.reference|e }}</span> {{ ldOrdoPos.label|e }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% endif %}
+                                {% if ldOrdoItem.nextAction == 'reply' %}
+                                    <p class="ld-ordo-complaint-next mb-1">{{ 'ldOrdo.complaint.list.replyNeeded'|trans|sw_sanitize }}</p>
+                                {% endif %}
+                                <a class="btn btn-sm {{ ldOrdoItem.nextAction == 'reply' ? 'btn-primary' : 'btn-outline-primary' }}"
+                                   href="{{ path('frontend.ld-ordo.complaint.detail', { complaintId: ldOrdoItem.id }) }}">
+                                    {{ (ldOrdoItem.nextAction == 'reply' ? 'ldOrdo.complaint.list.reply' : 'ldOrdo.complaint.list.show')|trans|sw_sanitize }}
+                                </a>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+
+                {% if ldOrdo.pages > 1 %}
+                    {% set ldOrdoQuery = ldOrdo.status ? { status: ldOrdo.status } : {} %}
+                    <nav class="ld-ordo-complaint-pagination" aria-label="{{ 'ldOrdo.complaint.list.pagination'|trans|striptags }}">
+                        <ul class="pagination">
+                            {% for ldOrdoPage in 1..ldOrdo.pages %}
+                                <li class="page-item{{ ldOrdoPage == ldOrdoResult.page ? ' active' : '' }}">
+                                    <a class="page-link" href="{{ path('frontend.ld-ordo.complaint.list', ldOrdoQuery|merge({ p: ldOrdoPage })) }}"
+                                       {% if ldOrdoPage == ldOrdoResult.page %}aria-current="page"{% endif %}>{{ ldOrdoPage }}</a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </nav>
+                {% endif %}
+            {% endif %}
+        {% endblock %}
+    </div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% sw_extends '@Storefront/storefront/page/account/sidebar.html.twig' %}
+
+{# Ordo-Frontend: Eintrag „Meine Reklamationen“ unter „Bestellungen“ (5.7.13). #}
+{% block page_account_sidebar_link_orders %}
+    {{ parent() }}
+    {% set ldOrdoComplaintActive = (activeRoute ?? '') starts with 'frontend.ld-ordo.complaint.' %}
+    <a href="{{ path('frontend.ld-ordo.complaint.list') }}"
+       title="{{ 'ldOrdo.complaint.list.title'|trans|striptags }}"
+       class="list-group-item list-group-item-action account-aside-item{% if ldOrdoComplaintActive %} is-active{% endif %}"
+       {% if ldOrdoComplaintActive %} aria-current="page"{% endif %}>
+        {{ 'ldOrdo.complaint.list.title'|trans|sw_sanitize }}
+    </a>
+{% endblock %}

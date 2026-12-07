@@ -41,6 +41,142 @@
                 "approve": "Den Korrekturabzug senden wir Ihnen per E-Mail.",
                 "pay": "Den Zahlungslink senden wir Ihnen per E-Mail."
             }
+        },
+        "complaint": {
+            "deadlineText": "Bitte melden Sie Transportschäden unverzüglich, spätestens innerhalb von %transportDays% Werktag(en) nach Erhalt. Druck-, Konfigurations-, Mengen- und Warenfehler melden Sie bitte innerhalb von %defectDays% Werktagen nach Erhalt. Ist die Frist abgelaufen, können Sie die Reklamation trotzdem stellen; unser Kundenservice prüft sie dann im Einzelfall.",
+            "faqLink": "Wie reklamiere ich?",
+            "faqUrl": "/Informationen/Hilfe-Center/#ld-faq-reklamation",
+            "lateBadge": "nach Frist",
+            "button": {
+                "order": "Reklamieren",
+                "position": "Diese Position reklamieren",
+                "until": "Meldefrist bis voraussichtlich %date%",
+                "expired": "Die Meldefrist ist abgelaufen.",
+                "late": "Trotzdem reklamieren"
+            },
+            "status": {
+                "submitted": "Eingegangen",
+                "in_review": "In Prüfung",
+                "waiting_for_customer": "Ihre Antwort fehlt",
+                "accepted": "Anerkannt",
+                "rejected": "Abgelehnt",
+                "resolved": "Erledigt"
+            },
+            "statusHint": {
+                "submitted": "Wir haben Ihre Reklamation erhalten und melden uns, sobald wir sie geprüft haben.",
+                "in_review": "Wir prüfen Ihre Reklamation.",
+                "waiting_for_customer": "Wir brauchen noch Angaben oder Fotos von Ihnen. Bitte antworten Sie unten.",
+                "accepted": "Wir haben Ihre Reklamation anerkannt und kümmern uns um die Lösung.",
+                "rejected": "Wir konnten Ihre Reklamation leider nicht anerkennen. Die Begründung steht in den Nachrichten.",
+                "resolved": "Ihre Reklamation ist erledigt."
+            },
+            "form": {
+                "title": "Reklamation melden",
+                "intro": "Beschreiben Sie bitte, was mit Ihrer Ware nicht stimmt, und laden Sie Fotos hoch. Wir melden uns so schnell wie möglich.",
+                "positions": "Betroffene Positionen",
+                "noPositions": "Für diese Bestellung gibt es keine Positionen, die reklamiert werden können.",
+                "positionNumber": "Pos. %number%",
+                "complained": "bereits reklamiert",
+                "quantity": "Betroffene Menge",
+                "ofQuantity": "von %quantity% Stück",
+                "problem": "Was ist passiert?",
+                "problemType": "Art des Problems",
+                "choose": "Bitte wählen …",
+                "receivedAt": "Erhalten am",
+                "deadlineUntil": "Meldefrist für diese Art: bis %date%.",
+                "deadlineLate": "Die Meldefrist endete am %date%. Sie können die Reklamation trotzdem absenden; unser Kundenservice prüft sie dann im Einzelfall.",
+                "deadlineNone": "Für diese Art gibt es keine feste Meldefrist.",
+                "description": "Beschreibung",
+                "descriptionPlaceholder": "z. B. „Auf 200 von 500 Flyern ist das Logo verschmiert, Karton außen unbeschädigt.“",
+                "proposal": "Ihr Lösungsvorschlag",
+                "proposalType": "Vorschlag (freiwillig)",
+                "proposalNone": "Kein Vorschlag",
+                "amountNet": "Betrag netto",
+                "percent": "Prozent",
+                "amountPlaceholder": "z. B. 25,00",
+                "percentPlaceholder": "z. B. 20",
+                "photos": "Fotos und Dateien",
+                "cancel": "Abbrechen",
+                "submit": "Reklamation absenden",
+                "required": "Mit * markierte Felder sind Pflichtfelder."
+            },
+            "help": {
+                "positions": "Wählen Sie alle Positionen, die betroffen sind, und geben Sie die Menge an, z. B. 200 von 500 Flyern.",
+                "problemType": "Beispiel: Ist der Karton eingedrückt und die Ware beschädigt, wählen Sie „Transportschaden“.",
+                "receivedAt": "Das Datum, an dem die Sendung bei Ihnen ankam (steht oft auf dem Lieferschein oder in der Sendungsverfolgung).",
+                "description": "Mindestens 10 Zeichen. Was genau ist falsch, wie viele Stück sind betroffen, wo sieht man den Fehler?",
+                "proposal": "Sie können vorschlagen, wie wir den Fehler ausgleichen: Neuproduktion, Preisminderung oder volle Gutschrift. Wir entscheiden nach der Prüfung.",
+                "reduction": "Entweder ein Betrag netto (z. B. 25,00) oder ein Prozentsatz vom Positionswert (z. B. 20).",
+                "reply": "Beantworten Sie bitte unsere Rückfrage. Fotos können Sie zusätzlich hochladen."
+            },
+            "upload": {
+                "choose": "Dateien auswählen",
+                "limits": "Bis zu %max% Dateien je Einreichung, je Datei höchstens %size% MB. Formate: %types%.",
+                "uploading": "wird hochgeladen …",
+                "done": "hochgeladen",
+                "failed": "Hochladen fehlgeschlagen.",
+                "remove": "Entfernen"
+            },
+            "list": {
+                "title": "Meine Reklamationen",
+                "intro": "Hier sehen Sie Ihre Reklamationen, ihren Stand und unsere Antworten. Eine neue Reklamation starten Sie unter „Bestellungen“ an der betroffenen Bestellung.",
+                "filter": "Status",
+                "all": "Alle",
+                "apply": "Anzeigen",
+                "empty": "Sie haben noch keine Reklamation gemeldet.",
+                "emptyFiltered": "Keine Reklamationen mit diesem Status.",
+                "emptyHint": "Stimmt mit einer Lieferung etwas nicht? Öffnen Sie die Bestellung und klicken Sie auf „Reklamieren“.",
+                "toOrders": "Zu meinen Bestellungen",
+                "order": "Bestellung %number%",
+                "createdAt": "gemeldet am %date%",
+                "replyNeeded": "Wir haben eine Rückfrage an Sie.",
+                "reply": "Jetzt antworten",
+                "show": "Details",
+                "pagination": "Seiten"
+            },
+            "detail": {
+                "title": "Reklamation",
+                "heading": "Reklamation %number%",
+                "back": "← Meine Reklamationen",
+                "late": "Ihre Reklamation ging nach der Meldefrist ein; der Kundenservice prüft sie trotzdem.",
+                "replyNeeded": "Wir haben eine Rückfrage an Sie. Bitte antworten Sie unten, damit wir weitermachen können.",
+                "decision": "Entscheidung der Lohndruckerei",
+                "amountNet": "%amount% netto",
+                "percentValue": "%percent% %",
+                "settlement": "Gutschrift/Beleg:",
+                "refundOpen": "Die Erstattung ist veranlasst.",
+                "refundDone": "Der Betrag wurde erstattet.",
+                "replacement": "Ersatz %reference%",
+                "shippedAt": "versendet am %date%",
+                "inProduction": "in Arbeit",
+                "facts": "Ihre Angaben",
+                "order": "Bestellung",
+                "deadline": "Meldefrist",
+                "createdAt": "Gemeldet",
+                "quantity": "%quantity% Stück",
+                "messages": "Nachrichten",
+                "noMessages": "Noch keine Nachrichten.",
+                "files": "Fotos und Dateien",
+                "noFiles": "Keine Dateien.",
+                "replyTitle": "Ihre Antwort",
+                "replyMessage": "Nachricht",
+                "replySubmit": "Antwort senden"
+            },
+            "flash": {
+                "created": "Danke! Ihre Reklamation %number% ist eingegangen. Sie erhalten eine Bestätigung per E-Mail.",
+                "replied": "Danke! Ihre Antwort ist bei uns eingegangen."
+            },
+            "error": {
+                "noPosition": "Bitte wählen Sie mindestens eine Position.",
+                "noPhoto": "Bitte laden Sie mindestens ein Foto hoch.",
+                "noMessage": "Bitte schreiben Sie eine Nachricht.",
+                "busy": "Bitte warten Sie, bis alle Dateien hochgeladen sind.",
+                "tooMany": "Höchstens %max% Dateien je Einreichung.",
+                "fileTooLarge": "Die Datei ist größer als 20 MB.",
+                "format": "Erlaubt sind JPG, PNG, HEIC/HEIF und PDF.",
+                "invalid": "Ihre Angaben sind unvollständig oder ungültig. Bitte prüfen Sie das Formular.",
+                "notFound": "Nicht gefunden."
+            }
         }
     }
 }

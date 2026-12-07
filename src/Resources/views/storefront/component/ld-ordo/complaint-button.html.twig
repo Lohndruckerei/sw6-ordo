@@ -1,0 +1,37 @@
+{#
+    Knopf „Reklamieren“ im Kundenkonto (Ordo-Frontend, 5.7.13).
+    Erwartet `ldOrdoComplaintOrderId`, `ldOrdoComplaintWindow` (Erweiterung ldOrdoComplaint, siehe ComplaintWindow) und
+    `ldOrdoComplaintLineItemId` (null = ganze Bestellung).
+    Frist läuft → Knopf. Frist abgelaufen → Hinweis mit Link „Trotzdem reklamieren“ (Ordo nimmt späte Reklamationen an,
+    der Fristtext sagt das zu). Nicht versendet bzw. ohne Erweiterung → nichts.
+#}
+{% block ld_ordo_complaint_button %}
+    {% set ldOrdoWindow = ldOrdoComplaintWindow %}
+    {% if ldOrdoComplaintLineItemId and ldOrdoWindow %}
+        {% set ldOrdoWindow = ldOrdoWindow.positions[ldOrdoComplaintLineItemId] ?? null %}
+    {% endif %}
+    {% if ldOrdoWindow and (ldOrdoWindow.open or ldOrdoWindow.expired) %}
+        {% set ldOrdoParams = { orderId: ldOrdoComplaintOrderId } %}
+        {% if ldOrdoComplaintLineItemId %}
+            {% set ldOrdoParams = ldOrdoParams|merge({ position: ldOrdoComplaintLineItemId }) %}
+        {% endif %}
+        {% set ldOrdoUrl = path('frontend.ld-ordo.complaint.new', ldOrdoParams) %}
+        <div class="ld-ordo-complaint-button{{ ldOrdoComplaintLineItemId ? ' ld-ordo-complaint-button--position' : ' ld-ordo-complaint-button--order' }}">
+            {% if ldOrdoWindow.open %}
+                <a class="btn btn-outline-primary btn-sm" href="{{ ldOrdoUrl }}">
+                    {{ (ldOrdoComplaintLineItemId ? 'ldOrdo.complaint.button.position' : 'ldOrdo.complaint.button.order')|trans|sw_sanitize }}
+                </a>
+                {% if ldOrdoWindow.until %}
+                    <span class="ld-ordo-complaint-button-until">
+                        {{ 'ldOrdo.complaint.button.until'|trans({ '%date%': ldOrdoWindow.until|format_date('medium', locale=app.request.locale) })|sw_sanitize }}
+                    </span>
+                {% endif %}
+            {% else %}
+                <span class="ld-ordo-complaint-button-expired">
+                    {{ 'ldOrdo.complaint.button.expired'|trans|sw_sanitize }}
+                    <a href="{{ ldOrdoUrl }}">{{ 'ldOrdo.complaint.button.late'|trans|sw_sanitize }}</a>
+                </span>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

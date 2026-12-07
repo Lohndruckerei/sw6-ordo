@@ -41,6 +41,142 @@
                 "approve": "We will send you the proof by e-mail.",
                 "pay": "We will send you the payment link by e-mail."
             }
+        },
+        "complaint": {
+            "deadlineText": "Please report transport damage immediately, at the latest within %transportDays% working day(s) of receipt. Please report printing, configuration, quantity or product defects within %defectDays% working days of receipt. If the deadline has passed, you can still submit the claim; our customer service will review it individually.",
+            "faqLink": "How do I make a claim?",
+            "faqUrl": "/Informationen/Hilfe-Center/#ld-faq-reklamation",
+            "lateBadge": "after deadline",
+            "button": {
+                "order": "Make a claim",
+                "position": "Claim this item",
+                "until": "Deadline probably until %date%",
+                "expired": "The reporting deadline has passed.",
+                "late": "Claim anyway"
+            },
+            "status": {
+                "submitted": "Received",
+                "in_review": "Under review",
+                "waiting_for_customer": "Your reply needed",
+                "accepted": "Accepted",
+                "rejected": "Rejected",
+                "resolved": "Resolved"
+            },
+            "statusHint": {
+                "submitted": "We have received your claim and will get back to you once we have reviewed it.",
+                "in_review": "We are reviewing your claim.",
+                "waiting_for_customer": "We need more information or photos from you. Please reply below.",
+                "accepted": "We have accepted your claim and are taking care of the solution.",
+                "rejected": "Unfortunately we could not accept your claim. The reason is in the messages.",
+                "resolved": "Your claim has been resolved."
+            },
+            "form": {
+                "title": "Report a claim",
+                "intro": "Please describe what is wrong with your goods and upload photos. We will get back to you as soon as possible.",
+                "positions": "Affected items",
+                "noPositions": "This order has no items that can be claimed.",
+                "positionNumber": "Item %number%",
+                "complained": "already claimed",
+                "quantity": "Affected quantity",
+                "ofQuantity": "of %quantity% pieces",
+                "problem": "What happened?",
+                "problemType": "Type of problem",
+                "choose": "Please choose …",
+                "receivedAt": "Received on",
+                "deadlineUntil": "Reporting deadline for this type: %date%.",
+                "deadlineLate": "The reporting deadline ended on %date%. You can still submit the claim; our customer service will review it individually.",
+                "deadlineNone": "There is no fixed reporting deadline for this type.",
+                "description": "Description",
+                "descriptionPlaceholder": "e.g. “The logo is smudged on 200 of 500 flyers, outer box undamaged.”",
+                "proposal": "Your suggested solution",
+                "proposalType": "Suggestion (optional)",
+                "proposalNone": "No suggestion",
+                "amountNet": "Net amount",
+                "percent": "Percent",
+                "amountPlaceholder": "e.g. 25.00",
+                "percentPlaceholder": "e.g. 20",
+                "photos": "Photos and files",
+                "cancel": "Cancel",
+                "submit": "Submit claim",
+                "required": "Fields marked with * are required."
+            },
+            "help": {
+                "positions": "Select all affected items and enter the quantity, e.g. 200 of 500 flyers.",
+                "problemType": "Example: if the box is dented and the goods are damaged, choose “Transport damage”.",
+                "receivedAt": "The date the shipment arrived (often on the delivery note or in the tracking).",
+                "description": "At least 10 characters. What exactly is wrong, how many pieces are affected, where can the defect be seen?",
+                "proposal": "You can suggest how we should make up for the defect: reproduction, price reduction or full credit. We decide after our review.",
+                "reduction": "Either a net amount (e.g. 25.00) or a percentage of the item value (e.g. 20).",
+                "reply": "Please answer our question. You can also upload photos."
+            },
+            "upload": {
+                "choose": "Choose files",
+                "limits": "Up to %max% files per submission, at most %size% MB each. Formats: %types%.",
+                "uploading": "uploading …",
+                "done": "uploaded",
+                "failed": "Upload failed.",
+                "remove": "Remove"
+            },
+            "list": {
+                "title": "My claims",
+                "intro": "Here you can see your claims, their status and our replies. To start a new claim, open the affected order under “Orders”.",
+                "filter": "Status",
+                "all": "All",
+                "apply": "Show",
+                "empty": "You have not reported any claims yet.",
+                "emptyFiltered": "No claims with this status.",
+                "emptyHint": "Something wrong with a delivery? Open the order and click “Make a claim”.",
+                "toOrders": "To my orders",
+                "order": "Order %number%",
+                "createdAt": "reported on %date%",
+                "replyNeeded": "We have a question for you.",
+                "reply": "Reply now",
+                "show": "Details",
+                "pagination": "Pages"
+            },
+            "detail": {
+                "title": "Claim",
+                "heading": "Claim %number%",
+                "back": "← My claims",
+                "late": "Your claim was received after the reporting deadline; customer service will still review it.",
+                "replyNeeded": "We have a question for you. Please reply below so we can continue.",
+                "decision": "Decision of Lohndruckerei",
+                "amountNet": "%amount% net",
+                "percentValue": "%percent% %",
+                "settlement": "Credit note/document:",
+                "refundOpen": "The refund has been initiated.",
+                "refundDone": "The amount has been refunded.",
+                "replacement": "Replacement %reference%",
+                "shippedAt": "shipped on %date%",
+                "inProduction": "in progress",
+                "facts": "Your details",
+                "order": "Order",
+                "deadline": "Reporting deadline",
+                "createdAt": "Reported",
+                "quantity": "%quantity% pieces",
+                "messages": "Messages",
+                "noMessages": "No messages yet.",
+                "files": "Photos and files",
+                "noFiles": "No files.",
+                "replyTitle": "Your reply",
+                "replyMessage": "Message",
+                "replySubmit": "Send reply"
+            },
+            "flash": {
+                "created": "Thank you! Your claim %number% has been received. You will get a confirmation by email.",
+                "replied": "Thank you! We have received your reply."
+            },
+            "error": {
+                "noPosition": "Please select at least one item.",
+                "noPhoto": "Please upload at least one photo.",
+                "noMessage": "Please write a message.",
+                "busy": "Please wait until all files have been uploaded.",
+                "tooMany": "At most %max% files per submission.",
+                "fileTooLarge": "The file is larger than 20 MB.",
+                "format": "Allowed formats are JPG, PNG, HEIC/HEIF and PDF.",
+                "invalid": "Your details are incomplete or invalid. Please check the form.",
+                "notFound": "Not found."
+            }
         }
     }
 }

@@ -1,0 +1,16 @@
+{#
+    Fristtext für Reklamationen (Ordo-Frontend, pp-28-1 b): Wortlaut nur als Snippet, weil er noch rechtlich geprüft wird
+    (fragenkatalog/ENTWURF-REKLAMATIONSFRIST.md, Abschnitt 1). Platzhalter aus den Ordo-Einstellungen
+    complaintDeadlineTransportDays/complaintDeadlinePrintDays. Erwartet `ldOrdoDays` {transportDays, defectDays}.
+#}
+{% block ld_ordo_complaint_deadline_text %}
+    <div class="alert alert-info ld-ordo-complaint-deadline-text" role="note">
+        <div class="alert-content-container">
+            <p class="mb-1">{{ 'ldOrdo.complaint.deadlineText'|trans({
+                '%transportDays%': ldOrdoDays.transportDays,
+                '%defectDays%': ldOrdoDays.defectDays
+            })|sw_sanitize }}</p>
+            <a href="{{ 'ldOrdo.complaint.faqUrl'|trans|striptags|e('html_attr') }}">{{ 'ldOrdo.complaint.faqLink'|trans|sw_sanitize }}</a>
+        </div>
+    </div>
+{% endblock %}

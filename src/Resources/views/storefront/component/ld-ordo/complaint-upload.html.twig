@@ -1,0 +1,57 @@
+{#
+    Foto-Upload in Stücken (5.7.4) für Formular und Antwort. Erwartet `ldOrdoUploads` (schon fertige Uploads nach einem
+    Fehler: [{id, name}]), `ldOrdoLimits` {minFiles, maxFiles, maxSize, types} und `ldOrdoRequired` (Pflicht-Fotos).
+    Das Skript LdOrdoComplaintUpload lädt jede Datei über die Ajax-Routen hoch und legt `uploads[i][id|name]` an.
+#}
+{% block ld_ordo_complaint_upload %}
+    {% set ldOrdoMaxFiles = ldOrdoLimits.maxFiles ?? 10 %}
+    {% set ldOrdoMaxSize = ldOrdoLimits.maxSize ?? 20971520 %}
+    {% set ldOrdoTypes = ldOrdoLimits.types ?? ['jpg', 'jpeg', 'png', 'heic', 'heif', 'pdf'] %}
+    <div class="ld-ordo-complaint-upload"
+         data-ld-ordo-complaint-upload="true"
+         data-ld-ordo-complaint-upload-options="{{ {
+             uploadUrl: path('frontend.ld-ordo.complaint.upload'),
+             maxFiles: ldOrdoMaxFiles,
+             maxSize: ldOrdoMaxSize,
+             types: ldOrdoTypes,
+             required: ldOrdoRequired,
+             texts: {
+                 uploading: 'ldOrdo.complaint.upload.uploading'|trans|striptags,
+                 done: 'ldOrdo.complaint.upload.done'|trans|striptags,
+                 failed: 'ldOrdo.complaint.upload.failed'|trans|striptags,
+                 remove: 'ldOrdo.complaint.upload.remove'|trans|striptags,
+                 tooLarge: 'ldOrdo.complaint.error.fileTooLarge'|trans|striptags,
+                 format: 'ldOrdo.complaint.error.format'|trans|striptags,
+                 tooMany: 'ldOrdo.complaint.error.tooMany'|trans({ '%max%': ldOrdoMaxFiles })|striptags,
+                 noPhoto: 'ldOrdo.complaint.error.noPhoto'|trans|striptags,
+                 busy: 'ldOrdo.complaint.error.busy'|trans|striptags
+             }
+         }|json_encode|e('html_attr') }}">
+        <label class="form-label" for="ldOrdoFiles{{ ldOrdoRequired ? 'Required' : 'Optional' }}">
+            {{ 'ldOrdo.complaint.upload.choose'|trans|sw_sanitize }}
+        </label>
+        <input class="form-control" type="file" multiple
+               id="ldOrdoFiles{{ ldOrdoRequired ? 'Required' : 'Optional' }}"
+               accept=".jpg,.jpeg,.png,.heic,.heif,.pdf,image/jpeg,image/png,image/heic,image/heif,application/pdf"
+               data-ld-ordo-complaint-upload-input="true">
+        <div class="form-text">
+            {{ 'ldOrdo.complaint.upload.limits'|trans({
+                '%max%': ldOrdoMaxFiles,
+                '%size%': (ldOrdoMaxSize / 1048576)|round,
+                '%types%': 'JPG, PNG, HEIC/HEIF, PDF'
+            })|sw_sanitize }}
+        </div>
+        <ul class="list-unstyled ld-ordo-complaint-files" data-ld-ordo-complaint-upload-list="true">
+            {% for ldOrdoUpload in ldOrdoUploads %}
+                <li class="ld-ordo-complaint-file is-done" data-upload-id="{{ ldOrdoUpload.id }}">
+                    <span class="ld-ordo-complaint-file-name">{{ ldOrdoUpload.name|e }}</span>
+                    <span class="ld-ordo-complaint-file-state text-success">{{ 'ldOrdo.complaint.upload.done'|trans|sw_sanitize }}</span>
+                    <button type="button" class="btn btn-link btn-sm" data-ld-ordo-complaint-upload-remove="true">{{ 'ldOrdo.complaint.upload.remove'|trans|sw_sanitize }}</button>
+                    <input type="hidden" name="uploads[{{ loop.index0 }}][id]" value="{{ ldOrdoUpload.id }}">
+                    <input type="hidden" name="uploads[{{ loop.index0 }}][name]" value="{{ ldOrdoUpload.name|e('html_attr') }}">
+                </li>
+            {% endfor %}
+        </ul>
+        <div class="invalid-feedback d-block" data-ld-ordo-complaint-upload-error="true" aria-live="polite" hidden></div>
+    </div>
+{% endblock %}

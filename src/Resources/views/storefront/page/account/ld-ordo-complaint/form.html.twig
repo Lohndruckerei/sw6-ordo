@@ -1,0 +1,195 @@
+{% sw_extends '@Storefront/storefront/page/account/_page.html.twig' %}
+
+{#
+    Reklamation anlegen (Ordo-Frontend, 5.7.13): Positionen, Schadensart, „erhalten am“, Beschreibung, Vorschlag (optional)
+    und Pflicht-Fotos. Fotos lädt das Skript LdOrdoComplaintUpload in Stücken hoch und legt je Datei die Felder
+    `uploads[i][id|name]` an; abgeschickt wird klassisch per POST. Bei Fehlern rendert der Controller das Formular mit
+    `ldOrdo.values`, `ldOrdo.uploads` und `ldOrdo.error` erneut.
+#}
+{% block page_account_main_content %}
+    {% set ldOrdoOptions = ldOrdo.options %}
+    {% set ldOrdoValues = ldOrdo.values %}
+    {% set ldOrdoPositionValues = ldOrdoValues.positions ?? {} %}
+    {% set ldOrdoProposal = ldOrdoValues.proposal ?? {} %}
+
+    <div class="account-welcome ld-ordo-complaint ld-ordo-complaint-form-page">
+        {% block ld_ordo_complaint_form_header %}
+            <h1>{{ 'ldOrdo.complaint.form.title'|trans|sw_sanitize }}</h1>
+            <p>{{ 'ldOrdo.complaint.form.intro'|trans|sw_sanitize }}</p>
+        {% endblock %}
+
+        {% block ld_ordo_complaint_form_deadline_text %}
+            {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-deadline-text.html.twig' with { ldOrdoDays: ldOrdo.days } %}
+        {% endblock %}
+
+        {% block ld_ordo_complaint_form_error %}
+            {% if ldOrdo.error %}
+                {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with { type: 'danger', content: ldOrdo.error|e } %}
+            {% endif %}
+        {% endblock %}
+
+        <form method="post"
+              action="{{ path('frontend.ld-ordo.complaint.create', { orderId: ldOrdo.orderId }) }}"
+              class="ld-ordo-complaint-form"
+              data-ld-ordo-complaint-form="true"
+              data-ld-ordo-complaint-form-options="{{ {
+                  deadlineUrl: path('frontend.ld-ordo.complaint.deadline'),
+                  minFiles: ldOrdoOptions.limits.minFiles ?? 1
+              }|json_encode|e('html_attr') }}">
+
+            {% block ld_ordo_complaint_form_positions %}
+                <fieldset class="card ld-ordo-complaint-card">
+                    <div class="card-body">
+                        <legend class="card-title h5">{{ 'ldOrdo.complaint.form.positions'|trans|sw_sanitize }}</legend>
+                        <p class="form-text">{{ 'ldOrdo.complaint.help.positions'|trans|sw_sanitize }}</p>
+                        {% if ldOrdoOptions.positions is empty %}
+                            <p>{{ 'ldOrdo.complaint.form.noPositions'|trans|sw_sanitize }}</p>
+                        {% endif %}
+                        <ul class="list-unstyled ld-ordo-complaint-positions">
+                            {% for ldOrdoPos in ldOrdoOptions.positions %}
+                                {% set ldOrdoPosId = ldOrdoPos.orderLineItemId %}
+                                {% set ldOrdoPosValue = ldOrdoPositionValues[ldOrdoPosId] ?? {} %}
+                                {% set ldOrdoChecked = (ldOrdoPosValue.selected ?? '') == '1' or (ldOrdoOptions.positions|length == 1) %}
+                                <li class="ld-ordo-complaint-position">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" value="1"
+                                               id="ldOrdoPos{{ ldOrdoPosId }}"
+                                               name="positions[{{ ldOrdoPosId }}][selected]"
+                                               data-ld-ordo-complaint-position="true"
+                                               {% if ldOrdoChecked %}checked{% endif %}>
+                                        <label class="form-check-label" for="ldOrdoPos{{ ldOrdoPosId }}">
+                                            <strong>{{ 'ldOrdo.complaint.form.positionNumber'|trans({ '%number%': ldOrdoPos.positionNumber })|sw_sanitize }}</strong>
+                                            {{ ldOrdoPos.label|e }}
+                                            {% if ldOrdoPos.complained %}
+                                                <span class="badge text-bg-light">{{ 'ldOrdo.complaint.form.complained'|trans|sw_sanitize }}</span>
+                                            {% endif %}
+                                        </label>
+                                    </div>
+                                    <div class="ld-ordo-complaint-quantity">
+                                        <label class="form-label" for="ldOrdoQty{{ ldOrdoPosId }}">{{ 'ldOrdo.complaint.form.quantity'|trans|sw_sanitize }}</label>
+                                        <input class="form-control form-control-sm" type="number" min="1" max="{{ ldOrdoPos.quantity }}" step="1"
+                                               id="ldOrdoQty{{ ldOrdoPosId }}"
+                                               name="positions[{{ ldOrdoPosId }}][quantity]"
+                                               value="{{ (ldOrdoPosValue.quantity ?? ldOrdoPos.quantity)|e }}">
+                                        <span class="form-text">{{ 'ldOrdo.complaint.form.ofQuantity'|trans({ '%quantity%': ldOrdoPos.quantity })|sw_sanitize }}</span>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <div class="invalid-feedback d-block" data-ld-ordo-complaint-error="positions" hidden>
+                            {{ 'ldOrdo.complaint.error.noPosition'|trans|sw_sanitize }}
+                        </div>
+                    </div>
+                </fieldset>
+            {% endblock %}
+
+            {% block ld_ordo_complaint_form_problem %}
+                <fieldset class="card ld-ordo-complaint-card">
+                    <div class="card-body">
+                        <legend class="card-title h5">{{ 'ldOrdo.complaint.form.problem'|trans|sw_sanitize }}</legend>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="ldOrdoProblemType">{{ 'ldOrdo.complaint.form.problemType'|trans|sw_sanitize }}*</label>
+                                <select class="form-select" id="ldOrdoProblemType" name="problemType" required data-ld-ordo-complaint-problem="true">
+                                    <option value="">{{ 'ldOrdo.complaint.form.choose'|trans|sw_sanitize }}</option>
+                                    {% for ldOrdoType in ldOrdoOptions.problemTypes %}
+                                        <option value="{{ ldOrdoType.key|e }}" {% if (ldOrdoValues.problemType ?? '') == ldOrdoType.key %}selected{% endif %}>{{ ldOrdoType.label|e }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text">{{ 'ldOrdo.complaint.help.problemType'|trans|sw_sanitize }}</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="ldOrdoReceivedAt">{{ 'ldOrdo.complaint.form.receivedAt'|trans|sw_sanitize }}*</label>
+                                <input class="form-control" type="date" id="ldOrdoReceivedAt" name="receivedAt" required
+                                       max="{{ ldOrdo.today }}" value="{{ (ldOrdoValues.receivedAt ?? '')|e }}"
+                                       data-ld-ordo-complaint-received="true">
+                                <div class="form-text">{{ 'ldOrdo.complaint.help.receivedAt'|trans|sw_sanitize }}</div>
+                            </div>
+                        </div>
+                        <div class="ld-ordo-complaint-deadline" data-ld-ordo-complaint-deadline="true" aria-live="polite" hidden
+                             data-text-until="{{ 'ldOrdo.complaint.form.deadlineUntil'|trans|e('html_attr') }}"
+                             data-text-late="{{ 'ldOrdo.complaint.form.deadlineLate'|trans|e('html_attr') }}"
+                             data-text-none="{{ 'ldOrdo.complaint.form.deadlineNone'|trans|e('html_attr') }}"></div>
+
+                        <div class="mt-3">
+                            <label class="form-label" for="ldOrdoDescription">{{ 'ldOrdo.complaint.form.description'|trans|sw_sanitize }}*</label>
+                            <textarea class="form-control" id="ldOrdoDescription" name="description" rows="5" required minlength="10" maxlength="5000"
+                                      placeholder="{{ 'ldOrdo.complaint.form.descriptionPlaceholder'|trans|e('html_attr') }}">{{ (ldOrdoValues.description ?? '')|e }}</textarea>
+                            <div class="form-text">{{ 'ldOrdo.complaint.help.description'|trans|sw_sanitize }}</div>
+                        </div>
+                    </div>
+                </fieldset>
+            {% endblock %}
+
+            {% block ld_ordo_complaint_form_proposal %}
+                <fieldset class="card ld-ordo-complaint-card" data-ld-ordo-complaint-proposal="true">
+                    <div class="card-body">
+                        <legend class="card-title h5">{{ 'ldOrdo.complaint.form.proposal'|trans|sw_sanitize }}</legend>
+                        <p class="form-text">{{ 'ldOrdo.complaint.help.proposal'|trans|sw_sanitize }}</p>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="ldOrdoProposalType">{{ 'ldOrdo.complaint.form.proposalType'|trans|sw_sanitize }}</label>
+                                <select class="form-select" id="ldOrdoProposalType" name="proposal[type]" data-ld-ordo-complaint-proposal-type="true">
+                                    <option value="">{{ 'ldOrdo.complaint.form.proposalNone'|trans|sw_sanitize }}</option>
+                                    {% for ldOrdoType in ldOrdoOptions.proposalTypes %}
+                                        <option value="{{ ldOrdoType.key|e }}" {% if (ldOrdoProposal.type ?? '') == ldOrdoType.key %}selected{% endif %}>{{ ldOrdoType.label|e }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6" data-ld-ordo-complaint-reduction="true" {% if (ldOrdoProposal.type ?? '') != 'price_reduction' %}hidden{% endif %}>
+                                {% set ldOrdoMode = (ldOrdoProposal.mode ?? 'amount') == 'percent' ? 'percent' : 'amount' %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="proposal[mode]" id="ldOrdoModeAmount" value="amount" {% if ldOrdoMode == 'amount' %}checked{% endif %}>
+                                    <label class="form-check-label" for="ldOrdoModeAmount">{{ 'ldOrdo.complaint.form.amountNet'|trans|sw_sanitize }}</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="proposal[mode]" id="ldOrdoModePercent" value="percent" {% if ldOrdoMode == 'percent' %}checked{% endif %}>
+                                    <label class="form-check-label" for="ldOrdoModePercent">{{ 'ldOrdo.complaint.form.percent'|trans|sw_sanitize }}</label>
+                                </div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="ldOrdoAmountNet">{{ 'ldOrdo.complaint.form.amountNet'|trans|sw_sanitize }}</label>
+                                        <input class="form-control" type="text" inputmode="decimal" id="ldOrdoAmountNet" name="proposal[amountNet]"
+                                               placeholder="{{ 'ldOrdo.complaint.form.amountPlaceholder'|trans|e('html_attr') }}"
+                                               value="{{ (ldOrdoProposal.amountNet ?? '')|e }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="visually-hidden" for="ldOrdoPercent">{{ 'ldOrdo.complaint.form.percent'|trans|sw_sanitize }}</label>
+                                        <input class="form-control" type="text" inputmode="decimal" id="ldOrdoPercent" name="proposal[percent]"
+                                               placeholder="{{ 'ldOrdo.complaint.form.percentPlaceholder'|trans|e('html_attr') }}"
+                                               value="{{ (ldOrdoProposal.percent ?? '')|e }}">
+                                    </div>
+                                </div>
+                                <div class="form-text">{{ 'ldOrdo.complaint.help.reduction'|trans|sw_sanitize }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            {% endblock %}
+
+            {% block ld_ordo_complaint_form_photos %}
+                <fieldset class="card ld-ordo-complaint-card">
+                    <div class="card-body">
+                        <legend class="card-title h5">{{ 'ldOrdo.complaint.form.photos'|trans|sw_sanitize }}*</legend>
+                        <p class="form-text">{{ ldOrdoOptions.photoHint|e }}</p>
+                        {% sw_include '@LdOrdo/storefront/component/ld-ordo/complaint-upload.html.twig' with {
+                            ldOrdoUploads: ldOrdo.uploads,
+                            ldOrdoLimits: ldOrdoOptions.limits,
+                            ldOrdoRequired: true
+                        } %}
+                    </div>
+                </fieldset>
+            {% endblock %}
+
+            {% block ld_ordo_complaint_form_actions %}
+                <div class="ld-ordo-complaint-actions">
+                    <a class="btn btn-light" href="{{ path('frontend.account.order.page') }}">{{ 'ldOrdo.complaint.form.cancel'|trans|sw_sanitize }}</a>
+                    <button type="submit" class="btn btn-primary" data-ld-ordo-complaint-submit="true">
+                        {{ 'ldOrdo.complaint.form.submit'|trans|sw_sanitize }}
+                    </button>
+                </div>
+                <p class="form-text">{{ 'ldOrdo.complaint.form.required'|trans|sw_sanitize }}</p>
+            {% endblock %}
+        </form>
+    </div>
+{% endblock %}
