@@ -46,7 +46,9 @@ class InternalShipmentService
     public function onShipped(string $key, array $payload, array $stageMeta = []): array
     {
         $result = ['switched' => 0, 'logged' => 0, 'staged' => 0];
-        if ($key !== 'ld_vectura.shipment.shipped' || SupplierReplyRules::isOwnHandover($payload['externalId'] ?? null)) {
+        if ($key !== 'ld_vectura.shipment.shipped' || SupplierReplyRules::isOwnHandover($payload['externalId'] ?? null)
+            || ComplaintExecutionRules::complaintIdOf($payload) !== null) {
+            // Ersatzsendung einer Reklamation zählt nicht zur Menge der Position (5.7.8)
             return $result;
         }
         $eventId = \is_string($payload['eventId'] ?? null) ? $payload['eventId'] : null;

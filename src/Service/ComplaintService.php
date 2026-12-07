@@ -501,7 +501,8 @@ class ComplaintService
     }
 
     /**
-     * Entscheiden (5.7.12 `decide`). `rejected` schließt sofort (beide Zeitpunkte gespeichert).
+     * Entscheiden (5.7.12 `decide`). `rejected` schließt sofort (beide Zeitpunkte gespeichert). Ausführung und Kundenmail
+     * (`ordo.complaint.decided`) übernimmt ComplaintExecutionService::decide().
      *
      * @param array<string, mixed> $payload
      * @param array<string, mixed> $actor
@@ -529,7 +530,6 @@ class ComplaintService
         if ($message !== null) {
             $this->insertComment($complaintId, 'customer', $message, $actor);
         }
-        $this->notifier?->decided($this->row($complaintId), $this->positions($complaintId), $message, $context);
         if ($resolution === 'rejected') {
             $this->move($complaintId, ComplaintRules::FINISH, $reason, ['type' => 'automatic'] + $actor, $context, 'decide');
         }

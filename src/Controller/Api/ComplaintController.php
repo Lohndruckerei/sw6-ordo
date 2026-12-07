@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Service\ComplaintExecutionService;
 use Lohndruckerei\Ordo\Service\ComplaintService;
 use Lohndruckerei\Ordo\Service\ComplaintUploadService;
 use Lohndruckerei\Ordo\Service\OrderFileService;
@@ -31,6 +32,7 @@ class ComplaintController extends AbstractController
         private readonly ComplaintService $complaints,
         private readonly ComplaintUploadService $uploads,
         private readonly OrderFileService $orderFileService,
+        private readonly ComplaintExecutionService $execution,
     ) {
     }
 
@@ -86,12 +88,10 @@ class ComplaintController extends AbstractController
             if ($supplierId === null || !Uuid::isValid($supplierId)) {
                 throw new \InvalidArgumentException('Feld „supplierId“ fehlt.');
             }
-            $mode = $this->string($request->request->get('mode'));
-            if ($mode !== 'manual') {
-                // `send` über LieferLotse kommt mit den losen Aufrufen (5.7.6)
-                throw new \DomainException('Mängelrüge senden ist noch nicht verfügbar – bitte „von Hand gemeldet“ vermerken.');
-            }
-            $this->complaints->supplierNotified($id, $supplierId, 'manual', $this->string($request->request->get('note')), [], $this->actor($context), $context);
+            $all = $request->request->all();
+            $mediaIds = \array_key_exists('mediaIds', $all) && \is_array($all['mediaIds']) ? array_values($all['mediaIds']) : null;
+            $this->execution->notifySupplier($id, $supplierId, (string) $this->string($request->request->get('mode')), $this->string($request->request->get('note')),
+                $mediaIds, $this->actor($context), $context);
         });
     }
 
@@ -122,13 +122,27 @@ class ComplaintController extends AbstractController
     #[Route(path: self::PREFIX . '/complaint/{complaintId}/decide', name: 'api.action.ld-ordo.complaint.decide', defaults: ['_acl' => ['ld_ordo.complaint_decide']], methods: ['POST'])]
     public function decide(string $complaintId, Request $request, Context $context): Response
     {
-        return $this->act($complaintId, $context, fn (string $id) => $this->complaints->decide($id, $request->request->all(), $this->actor($context), $context));
+        return $this->act($complaintId, $context, fn (string $id) => $this->execution->decide($id, $request->request->all(), $this->actor($context), $context));
+    }
+
+    /** „Neuproduktion anstoßen“ (5.7.7). */
+    #[Route(path: self::PREFIX . '/complaint/{complaintId}/replacement', name: 'api.action.ld-ordo.complaint.replacement', defaults: ['_acl' => ['ld_ordo.complaint']], methods: ['POST'])]
+    public function replacement(string $complaintId, Request $request, Context $context): Response
+    {
+        return $this->act($complaintId, $context, fn (string $id) => $this->execution->startReplacement($id, $this->string($request->request->get('reason')), null, $this->actor($context), $context));
+    }
+
+    /** „Regulierung anstoßen“ (erneut, nach einem Fehler; Pecunia ist idempotent je Reklamation). */
+    #[Route(path: self::PREFIX . '/complaint/{complaintId}/settle', name: 'api.action.ld-ordo.complaint.settle', defaults: ['_acl' => ['ld_ordo.complaint']], methods: ['POST'])]
+    public function settle(string $complaintId, Request $request, Context $context): Response
+    {
+        return $this->act($complaintId, $context, fn (string $id) => $this->execution->settle($id, $context));
     }
 
     #[Route(path: self::PREFIX . '/complaint/{complaintId}/resolve', name: 'api.action.ld-ordo.complaint.resolve', defaults: ['_acl' => ['ld_ordo.complaint']], methods: ['POST'])]
     public function resolve(string $complaintId, Request $request, Context $context): Response
     {
-        return $this->act($complaintId, $context, fn (string $id) => $this->complaints->resolve($id, $this->string($request->request->get('reason')), $this->actor($context), $context));
+        return $this->act($complaintId, $context, fn (string $id) => $this->execution->resolve($id, $this->string($request->request->get('reason')), $this->actor($context), $context));
     }
 
     #[Route(path: self::PREFIX . '/complaint/{complaintId}/reopen', name: 'api.action.ld-ordo.complaint.reopen', defaults: ['_acl' => ['ld_ordo.complaint_decide']], methods: ['POST'])]

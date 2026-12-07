@@ -9,6 +9,8 @@ use Lohndruckerei\Ordo\Event\ComplaintCreatedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintDecidedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintFlowEvent;
 use Lohndruckerei\Ordo\Event\ComplaintInfoRequestedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintReplacementCancelledEvent;
+use Lohndruckerei\Ordo\Event\ComplaintReplacementRequestedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintStateChangedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintTransportDamageEvent;
 use Psr\Log\LoggerInterface;
@@ -32,6 +34,8 @@ class ComplaintNotifier
         private readonly EventDispatcherInterface $dispatcher,
         private readonly TaskService $taskService,
         private readonly LoggerInterface $logger,
+        /** Vectura `ShipmentStatusProvider` (on-invalid="null"): Sendungen zum Transportschaden; ohne Vectura leer */
+        private readonly ?object $vecturaStatus = null,
     ) {
     }
 
@@ -98,15 +102,50 @@ class ComplaintNotifier
     }
 
     /**
-     * Transportschaden für Vectura (5.7.8). `shipmentIds` füllt der lose Aufruf an Vectura (Commit 4), bis dahin leer.
+     * Transportschaden für Vectura (5.7.8). `shipmentIds` aus Vecturas `forOrder` (nicht stornierte Sendungen mit einer
+     * der Positionen), ohne Vectura leer (Vectura nimmt dann selbst alle passenden Sendungen).
      *
      * @param array<string, mixed>       $row
      * @param list<array<string, mixed>> $positions
      * @param list<string>               $shipmentIds
      */
-    public function transportDamage(array $row, array $positions, Context $context, array $shipmentIds = []): void
+    public function transportDamage(array $row, array $positions, Context $context, ?array $shipmentIds = null): void
     {
+        $shipmentIds ??= $this->damageShipments($row, $positions, $context);
         $this->dispatch(ComplaintTransportDamageEvent::class, $row, self::transportPayload($row, $positions, $shipmentIds, Uuid::randomHex()), $context);
+    }
+
+    /**
+     * `ordo.complaint.replacement_requested` bzw. `replacement_cancelled` je Position (Werte unter `replacement`).
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $values ComplaintExecutionRules::replacementRequested()/replacementCancelled()
+     */
+    public function replacement(bool $cancelled, array $row, array $values, Context $context): void
+    {
+        $this->dispatch($cancelled ? ComplaintReplacementCancelledEvent::class : ComplaintReplacementRequestedEvent::class, $row, $values, $context);
+    }
+
+    /**
+     * @param array<string, mixed>       $row
+     * @param list<array<string, mixed>> $positions
+     *
+     * @return list<string>
+     */
+    private function damageShipments(array $row, array $positions, Context $context): array
+    {
+        if ($this->vecturaStatus === null || !method_exists($this->vecturaStatus, 'forOrder')) {
+            return [];
+        }
+        try {
+            $shipments = $this->vecturaStatus->forOrder(Uuid::fromBytesToHex((string) $row['order_id']), $context);
+
+            return ComplaintExecutionRules::damageShipmentIds(\is_array($shipments) ? $shipments : [], array_map('strtolower', array_column($positions, 'orderLineItemId')));
+        } catch (\Throwable $e) {
+            $this->logger->warning('Ordo: Sendungen zum Transportschaden nicht lesbar', ['complaint' => $row['number'] ?? null, 'exception' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     /**
@@ -132,6 +171,28 @@ class ComplaintNotifier
                 'complaintNumber' => $row['number'],
             ], null, \sprintf('%s: %s', $row['number'], self::TASK_MESSAGES[$type] ?? $type), $key);
         }
+    }
+
+    /**
+     * Einzelne Aufgabe je Reklamation anlegen (z. B. `complaint_execute` mit eigenem Text, 5.7.11).
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $data
+     */
+    public function raiseTask(array $row, string $type, string $message, array $data = []): void
+    {
+        $complaintId = Uuid::fromBytesToHex((string) $row['id']);
+        $this->taskService->raise($type, Uuid::fromBytesToHex((string) $row['ordo_order_id']), null, 'ordo', $complaintId, [
+            'complaintId' => $complaintId,
+            'complaintNumber' => $row['number'],
+        ] + $data, null, \sprintf('%s: %s', $row['number'], $message), TaskRules::complaintKey($complaintId));
+    }
+
+    /** @param array<string, mixed> $row */
+    public function resolveTask(array $row, string $type, string $reason): void
+    {
+        $complaintId = Uuid::fromBytesToHex((string) $row['id']);
+        $this->taskService->resolve($type, Uuid::fromBytesToHex((string) $row['ordo_order_id']), null, \sprintf('%s: %s', $row['number'], $reason), null, TaskRules::complaintKey($complaintId));
     }
 
     private const TASK_MESSAGES = [
