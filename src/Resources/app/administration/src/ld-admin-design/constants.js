@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.5.0 (4ab4995) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.6.0 (af51835) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
 export const DEFAULT_DESIGN = 'b';
 
@@ -13,6 +13,9 @@ export const STATUS_ICONS = {
 
 /** Kategorie-Farben c1–c4 (Druckfarben: Cyan, Magenta, Gelb, Key). */
 export const CATEGORY_COLORS = ['c1', 'c2', 'c3', 'c4'];
+
+/** Erlaubte Farben für p-chip: Kategorie-Farben plus „neutral“ für Merkmale ohne Kategorie (DESIGN.md 7.3). */
+export const CHIP_COLORS = [...CATEGORY_COLORS, 'neutral'];
 
 /**
  * Plugin-Markierung (Testmodus): feste Farbe je Plugin-Präfix (DESIGN.md 7.11).

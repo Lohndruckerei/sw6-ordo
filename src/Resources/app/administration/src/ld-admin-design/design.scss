@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 1.5.0 (4ab4995) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 1.6.0 (af51835) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .lo-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Die Klasse .lo-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
@@ -36,6 +36,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --lo-c2: #e5007e;
     --lo-c3: #e0a800;
     --lo-c4: #2b2b33;
+    // Merkmal ohne Kategorie (p-chip color="neutral", DESIGN.md 7.3)
+    --lo-neutral: #52667a;
 }
 
 // ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
