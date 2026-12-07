@@ -1,4 +1,4 @@
-import{s as c,d as m,O as l,F as d,B as p}from"./constants-Bcu8buSt.js";import{o as u}from"./ld-ordo-BmdFdxV1.js";const{Mixin:n}=Shopware,{Criteria:r}=Shopware.Data,y={template:`
+import{s as c,d as m,O as l,F as d,B as p}from"./constants-Bcu8buSt.js";import{o as u}from"./ld-ordo-D6MhUakP.js";const{Mixin:n}=Shopware,{Criteria:r}=Shopware.Data,y={template:`
 <sw-page class="lo-order-list" :class="loDesignClass">
     <template #search-bar>
         <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearch" />
