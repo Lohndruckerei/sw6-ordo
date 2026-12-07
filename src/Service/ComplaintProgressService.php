@@ -126,7 +126,8 @@ class ComplaintProgressService
                 'refundState' => $settlement['refundState'],
                 'amountGross' => $settlement['amountGross'],
                 'currencyIsoCode' => $settlement['currencyIsoCode'],
-                'releaseUrl' => null,
+                'releaseRoute' => ComplaintExecutionRules::RELEASE_ROUTE,
+                'releaseUrl' => ComplaintExecutionRules::refundReleaseUrl(isset($row['number']) ? (string) $row['number'] : null, (string) $settlement['refundState']),
             ]);
         }
 

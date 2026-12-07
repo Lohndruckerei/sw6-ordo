@@ -61,6 +61,16 @@ class ComplaintExecutionTest extends TestCase
         static::assertTrue(X::replacementActive(['requestedAt' => 'x', 'shippedAt' => 'y']));
     }
 
+    public function testRefundReleaseUrl(): void
+    {
+        static::assertSame('#/ld/pecunia/settlement?state=pending&complaint=REKLA_270001%20-%202', X::refundReleaseUrl('REKLA_270001 - 2', 'pending'));
+        static::assertSame('#/ld/pecunia/settlement?state=failed&complaint=REKLA2_270001%20-%202', X::refundReleaseUrl(' REKLA2_270001 - 2 ', 'failed'));
+        static::assertSame('#/ld/pecunia/settlement?state=pending&complaint=A%26B%2FC', X::refundReleaseUrl('A&B/C', null), 'URL-kodiert');
+        static::assertSame(null, X::refundReleaseUrl(null, 'pending'));
+        static::assertSame(null, X::refundReleaseUrl('  ', 'pending'));
+        static::assertSame('ld.pecunia.settlement', X::RELEASE_ROUTE);
+    }
+
     public function testSettleArgs(): void
     {
         $row = ['resolution' => 'price_reduction', 'decision_amount_gross' => '23.80', 'decision_percent' => null] + $this->row();

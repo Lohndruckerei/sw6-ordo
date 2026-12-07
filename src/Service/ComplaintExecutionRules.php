@@ -25,6 +25,8 @@ final class ComplaintExecutionRules
 
     /** Pecunia `refundState`. */
     public const REFUND_DONE = 'done';
+    /** Pecunias Regulierungsseite (ab 0.8.0); nur verlinken, wenn die Route im Admin existiert */
+    public const RELEASE_ROUTE = 'ld.pecunia.settlement';
 
     private function __construct()
     {
@@ -215,6 +217,20 @@ final class ComplaintExecutionRules
             'refundState' => $str($result['refundState'] ?? null) ?? self::REFUND_DONE,
             'settledAt' => $at,
         ];
+    }
+
+    /**
+     * Link der Aufgabe `complaint_refund_open` auf Pecunias Regulierungsseite (Route `ld.pecunia.settlement`, ab
+     * Pecunia 0.8.0; Rechte ld_pecunia.viewer oder ld_pecunia.refund). Die Administration zeigt ihn nur, wenn
+     * `$router.resolve()` die Route kennt, sonst bleibt die Aufgabe ohne Link.
+     */
+    public static function refundReleaseUrl(?string $complaintNumber, ?string $refundState): ?string
+    {
+        if ($complaintNumber === null || trim($complaintNumber) === '') {
+            return null;
+        }
+
+        return \sprintf('#/ld/pecunia/settlement?state=%s&complaint=%s', $refundState === 'failed' ? 'failed' : 'pending', rawurlencode(trim($complaintNumber)));
     }
 
     /**
