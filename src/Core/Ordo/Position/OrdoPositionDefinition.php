@@ -13,6 +13,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
@@ -77,6 +79,12 @@ class OrdoPositionDefinition extends EntityDefinition
             new StringField('customer_stage_source', 'customerStageSource', 128),
             // Kennzeichen „Nachbestellung“ (Proba Q49, Vertrag 0.7); schreibt nur ReorderService
             new JsonField('reorder', 'reorder'),
+            // Auftragsnummer des Lieferanten je Position (F28 a, admin-api.md 1.9, 5.6): schreibt nur SupplierReferenceService
+            new StringField('supplier_reference', 'supplierReference', 128),
+            new StringField('supplier_reference_source', 'supplierReferenceSource', 16),
+            // „Best.-Nr. - Pos.“ (F27 a, 5.6): ohne Speicherung, beim Lesen gesetzt (PositionNumberSubscriber)
+            (new StringField('position_number', 'positionNumber'))->addFlags(new Runtime()),
+            (new IntField('position_index', 'positionIndex'))->addFlags(new Runtime()),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             new ManyToOneAssociationField('supplierOrder', 'supplier_order_id', OrdoSupplierOrderDefinition::class, 'id', false),

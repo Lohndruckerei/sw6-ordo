@@ -35,6 +35,10 @@ class OrdoPositionEntity extends Entity
     protected ?string $customerStageSource = null;
     /** @var array<string, mixed>|null */
     protected ?array $reorder = null;
+    protected ?string $supplierReference = null;
+    protected ?string $supplierReferenceSource = null;
+    protected ?string $positionNumber = null;
+    protected ?int $positionIndex = null;
     protected ?OrdoStageEntity $stage = null;
     protected ?OrdoStageEntity $customerStage = null;
 
@@ -75,4 +79,13 @@ class OrdoPositionEntity extends Entity
     public function setReorder(?array $reorder): void { $this->reorder = $reorder; }
     public function getStage(): ?OrdoStageEntity { return $this->stage; }
     public function getCustomerStage(): ?OrdoStageEntity { return $this->customerStage; }
+    public function getSupplierReference(): ?string { return $this->supplierReference; }
+    public function setSupplierReference(?string $supplierReference): void { $this->supplierReference = $supplierReference; }
+    public function getSupplierReferenceSource(): ?string { return $this->supplierReferenceSource; }
+    public function setSupplierReferenceSource(?string $supplierReferenceSource): void { $this->supplierReferenceSource = $supplierReferenceSource; }
+    /** „269453 - 1“ (F27 a, Laufzeitfeld, PositionNumberSubscriber) */
+    public function getPositionNumber(): ?string { return $this->positionNumber; }
+    public function setPositionNumber(?string $positionNumber): void { $this->positionNumber = $positionNumber; }
+    public function getPositionIndex(): ?int { return $this->positionIndex; }
+    public function setPositionIndex(?int $positionIndex): void { $this->positionIndex = $positionIndex; }
 }

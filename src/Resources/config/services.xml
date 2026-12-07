@@ -50,6 +50,17 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\AssignmentService"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+
+        <!-- „Best.-Nr. - Pos.“ je Position (F27 a, Vertrag 1.9, 5.6) -->
+        <service id="Lohndruckerei\Ordo\Service\PositionNumber">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\PositionNumberSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="logger"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Service\SupplierOrderManager">
@@ -81,6 +92,13 @@
             <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentService" on-invalid="null"/>
             <!-- Stand „Teilweise versendet“ bei Teilmengen (KONZEPT E34) -->
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
+            <!-- Auftragsnummer des Lieferanten je Position (F28 a) -->
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReferenceService"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\SupplierReferenceService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierReplySubscriber">
@@ -198,6 +216,7 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
         </service>
 
         <!-- Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Beleg aus Pecunia, nur als String -->
@@ -222,6 +241,23 @@
             <argument type="service" id="scheduled_task.repository"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
+        </service>
+
+        <!-- Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6): stündlich, nur mit Einstellung -->
+        <service id="Lohndruckerei\Ordo\Service\NumberRangeYearService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\OrderNumberYearTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\OrderNumberYearTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\NumberRangeYearService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\ArtworkSubscriber">
@@ -327,6 +363,20 @@
             </call>
         </service>
 
+        <!-- Nummern (admin-api.md 1.9, 5.6): Suche nach „Best.-Nr. - Pos.“ und Auftragsnummer des Lieferanten -->
+        <service id="Lohndruckerei\Ordo\Service\SearchService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\NumbersController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SearchService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReferenceService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\NumberRangeYearService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Controller\Api\OrdoController" public="true">
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
@@ -348,6 +398,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionStageProvider"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
         </service>
 
         <!-- Kennzeichen „Nachbestellung“ (Proba Q49): nur nach Ereignisnamen, Proba und Partnerportal optional -->

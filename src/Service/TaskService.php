@@ -298,7 +298,8 @@ class TaskService
             'id' => $row['id'],
             'snoozedUntil' => $date,
         ]], $c));
-        $this->orderFileService->log((string) $row['ordoOrderId'], 'task_snoozed', $reason, [
+        // Aufgaben ohne Auftrag (z. B. „Nummernkreis fast voll“) haben kein Akte-Protokoll
+        $row['ordoOrderId'] !== null && $this->orderFileService->log((string) $row['ordoOrderId'], 'task_snoozed', $reason, [
             'taskId' => $row['id'],
             'type' => $row['type'],
             'until' => $date->format(\DATE_ATOM),
@@ -376,7 +377,7 @@ class TaskService
             'doneByUserId' => $userId,
             'doneReason' => $reason !== null ? mb_substr($reason, 0, TaskRules::MAX_REASON) : null,
         ]], $c));
-        $this->orderFileService->log((string) $row['ordoOrderId'], 'task_done', $reason, [
+        $row['ordoOrderId'] !== null && $this->orderFileService->log((string) $row['ordoOrderId'], 'task_done', $reason, [
             'taskId' => $row['id'],
             'type' => $row['type'],
             'automatic' => $automatic,
@@ -437,7 +438,7 @@ class TaskService
                     LOWER(HEX(t.`position_id`)) AS positionId, t.`source_ref` AS sourceRef, t.`status`, t.`data`,
                     LOWER(HEX(p.`order_line_item_id`)) AS lineItemId
              FROM `ld_ordo_task` t
-             JOIN `ld_ordo_order` o ON o.`id` = t.`ordo_order_id`
+             LEFT JOIN `ld_ordo_order` o ON o.`id` = t.`ordo_order_id` -- ab 1.9 auch Aufgaben ohne Auftrag
              LEFT JOIN `ld_ordo_position` p ON p.`id` = t.`position_id`
              WHERE ' . $where . ' ORDER BY t.`created_at`',
             $params,

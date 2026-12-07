@@ -15,7 +15,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * Übernimmt Antworten der Lieferanten aus LieferLotse (ab 0.19.0, „Eingang auswerten“):
- * - `confirmation`: Lieferantenbestellung → `confirmed`, Liefertermin (nur gespeichert) und Referenz des Lieferanten;
+ * - `confirmation`: Lieferantenbestellung → `confirmed`, Liefertermin (nur gespeichert) und Referenz des Lieferanten
+ *   (an der Lieferantenbestellung; je Position ab 1.9 über SupplierReferenceService, auch bei `shipment`, F28 a);
  * - `shipment`: betroffene Positionen → „Komplett versendet“ (Übergang `ship`), Spediteur und Sendungsnummern nur in Ordo
  *   (Protokoll, ld_ordo_supplier_reply) – Shopware-Lieferungen (`order_delivery.trackingCodes`) bleiben Vectura-Sache;
  *   schon versendete Positionen nur im Protokoll; mit Vectura zusätzlich Übergabe per `ShipmentService::registerExternal`
@@ -41,6 +42,8 @@ class SupplierReplyService
         private readonly ?object $vecturaShipments = null,
         /** Stand „Teilweise versendet“ für Teilmengen (KONZEPT E34); ohne (Tests) kein Stand */
         private readonly ?StageService $stages = null,
+        /** Auftragsnummer des Lieferanten je Position (F28 a); ohne (Tests) nur an der Lieferantenbestellung */
+        private readonly ?SupplierReferenceService $references = null,
     ) {
     }
 
@@ -222,8 +225,27 @@ class SupplierReplyService
         ]), $context);
         $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
             \sprintf('Lieferant hat %s bestätigt', $order['number']), $reply['supplierId']);
+        $this->applyReferences($order, $reply);
 
         return ['status' => $update['status'] ?? $order['status']];
+    }
+
+    /**
+     * Auftragsnummer des Lieferanten je Position (F28 a); Fehler nur ins Log, die Übernahme läuft weiter.
+     *
+     * @param array<string, mixed> $order
+     * @param array<string, mixed> $reply
+     */
+    private function applyReferences(array $order, array $reply): void
+    {
+        if ($this->references === null) {
+            return;
+        }
+        try {
+            $this->references->applyReply($order, $reply);
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Auftragsnummer des Lieferanten nicht übernommen', ['messageId' => $reply['messageId'] ?? null, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -308,6 +330,7 @@ class SupplierReplyService
         ]), $context);
         $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
             \sprintf('Lieferant hat %s versendet', $order['number']), $reply['supplierId']);
+        $this->applyReferences($order, $reply);
 
         return ['lineItemIds' => $affected['lineItemIds'], 'lineItemTracking' => SupplierReplyRules::lineItemTracking($groups),
             'shipped' => $shipped, 'alreadyShipped' => $already, 'partial' => $partialLineItems, 'skipped' => $skipped]

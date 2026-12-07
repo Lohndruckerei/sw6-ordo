@@ -15,7 +15,7 @@ class OrdoTaskEntity extends Entity
 
     protected string $type;
     protected string $area;
-    protected string $ordoOrderId;
+    protected ?string $ordoOrderId = null;
     protected ?string $positionId = null;
     protected string $source;
     protected ?string $sourceRef = null;
@@ -35,8 +35,8 @@ class OrdoTaskEntity extends Entity
     public function setType(string $type): void { $this->type = $type; }
     public function getArea(): string { return $this->area; }
     public function setArea(string $area): void { $this->area = $area; }
-    public function getOrdoOrderId(): string { return $this->ordoOrderId; }
-    public function setOrdoOrderId(string $ordoOrderId): void { $this->ordoOrderId = $ordoOrderId; }
+    public function getOrdoOrderId(): ?string { return $this->ordoOrderId; }
+    public function setOrdoOrderId(?string $ordoOrderId): void { $this->ordoOrderId = $ordoOrderId; }
     public function getPositionId(): ?string { return $this->positionId; }
     public function setPositionId(?string $positionId): void { $this->positionId = $positionId; }
     public function getSource(): string { return $this->source; }

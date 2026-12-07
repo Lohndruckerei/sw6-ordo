@@ -42,6 +42,7 @@ class PaymentReminderService
         private readonly SystemConfigService $systemConfig,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly ?PositionNumber $positionNumber = null,
     ) {
     }
 
@@ -275,6 +276,8 @@ class PaymentReminderService
             'repeat' => false,
             'daysSinceOrder' => PaymentReminderRules::daysSince($file['orderDate'], $now),
             'actor' => ['type' => $actor['id'] !== null ? 'user' : 'system', 'userId' => $actor['id'], 'name' => $actor['name']],
+            // ab 1.9 (F27 a): Positionen mit „Best.-Nr. - Pos.“ für die Mail
+            'positions' => $this->positionNumber?->orderPositions($file['ordoOrderId']) ?? [],
         ];
     }
 

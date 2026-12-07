@@ -113,7 +113,8 @@
             "payment_info_sent": "Payment information resent",
             "payment_request_created": "Payment request created",
             "shipment_reported": "Shipment reported (Vectura)",
-            "shipping_reset": "Reset to partially shipped"
+            "shipping_reset": "Reset to partially shipped",
+            "supplier_reference_set": "Supplier order number changed"
         },
         "transition": {
             "forward": "Forward",
@@ -301,7 +302,8 @@
                 "target_open": "Set target (no supplier found)",
                 "supplier_order_failed": "Supplier order failed – resend or redirect",
                 "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually",
-                "payment_open": "Clarify payment – final payment reminder sent, payment still open"
+                "payment_open": "Clarify payment – final payment reminder sent, payment still open",
+                "number_range_full": "Number range almost full – this year's order numbers are running out, check the number range"
             }
         },
         "eventDetails": {

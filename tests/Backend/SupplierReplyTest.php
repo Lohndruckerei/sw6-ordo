@@ -70,7 +70,7 @@ class SupplierReplyTest extends TestCase
         static::assertSame('AB-77', $reply['reference']);
         static::assertSame('2026-12-10', $reply['deliveryDate']);
         static::assertSame(['00340434', '00340435'], $reply['trackingCodes']);
-        static::assertSame([['position' => 2, 'productNumber' => null, 'quantity' => 100, 'trackingCodes' => []]], $reply['items'], 'ohne eigene Nummern: leere Liste');
+        static::assertSame([['position' => 2, 'productNumber' => null, 'quantity' => 100, 'trackingCodes' => [], 'supplierReference' => null, 'positionReference' => null, 'orderLineItemId' => null]], $reply['items'], 'ohne eigene Nummern: leere Liste, ohne Auftragsnummer null');
         static::assertSame(false, \array_key_exists('price', $reply));
     }
 
