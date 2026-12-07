@@ -505,13 +505,22 @@ private Shopware-Medien im Ordner „Ordo Reklamationen“). Stand der Umsetzung
 |---|---|
 | Datenmodell, Status, Historie, Admin-Routen, Fotos (Migration 1795002100) | Commit 1 |
 | Kundendienst `ordo.complaint_customer` (Partnerportal) und Store-API `/store-api/ld-ordo/account/complaint…` (Kundenkonto) | Commit 2 |
-| Mails, Flows (`ordo.complaint.*`), Aufgaben | folgt (Commit 3) |
+| Ereignisse `ordo.complaint.*` (Flow Builder), vier Mails mit aktiven Flows (Migration 1795002110), Aufgaben je Reklamation | Commit 3 |
 | lose Aufrufe: LieferLotse `notify`/Ersatzbestellung (ab 0.22.0, `wrong_config`-Text ab 0.22.1), Opus `REKLA_`-Job (0.14), Pecunia `settle` (1.2), Vectura Ersatzsendung/Schaden | folgt (Commit 4) |
 
 - **Partnerportal:** ruft `ordo.complaint_customer` lose auf (`on-invalid="null"`), übergibt die Kunden des Firmenkontos als
   `$customerIds`. Uploads gehören dem Konto (alle `$customerIds` zusammen), nicht dem einzelnen Benutzer.
 - **Kundenkonto (Storefront):** dieselbe Logik über die Store-API mit dem angemeldeten Kunden; Formular, Liste und Detail
   baut Ordo-Frontend.
+- **Ereignisse:** `created`, `state_changed`, `info_requested`, `decided`, `transport_damage` mit den Werten unter
+  `getValues()['complaint']`, `replacement_requested`/`replacement_cancelled` unter `['replacement']` (ab Commit 4
+  ausgelöst); jedes mit `eventId`. Fehler in Flows brechen die Reklamation nicht ab (nur Log).
+- **Mails:** „Ordo: Reklamation eingegangen“, „… – Rückfrage“, „… entschieden“ (Kunde, Empfänger „Standard“) und „Ordo: Neue
+  Reklamation“ (Empfänger „Shop-Admin“). Nicht sichtbare Reklamationen geben keine Kunden-Empfänger mit, dann geht keine
+  Kundenmail hinaus. Der Beleg aus Pecunia hängt über die `documentId` an (Context-Erweiterung `mail-attachments`).
+- **Aufgaben** (Schlüssel `complaint:<id>`): `complaint_review` ab Anlage, Kundenantwort und Wiederöffnen bis zur
+  Entscheidung; `complaint_supplier_answer` nach der Mängelrüge, bis alle Lieferanten geantwortet haben; Abschließen
+  (auch „abgelehnt“) erledigt alle. `complaint_execute` und `complaint_refund_open` (Bereich `chef`) legt Commit 4 an.
 
 ## Belegte Namen
 

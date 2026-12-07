@@ -6,6 +6,13 @@ namespace Lohndruckerei\Ordo\Subscriber;
 
 use Lohndruckerei\Ordo\Event\ArchiveDeletedEvent;
 use Lohndruckerei\Ordo\Event\ArchiveStoredEvent;
+use Lohndruckerei\Ordo\Event\ComplaintCreatedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintDecidedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintInfoRequestedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintReplacementCancelledEvent;
+use Lohndruckerei\Ordo\Event\ComplaintReplacementRequestedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintStateChangedEvent;
+use Lohndruckerei\Ordo\Event\ComplaintTransportDamageEvent;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
 use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
 use Lohndruckerei\Ordo\Event\PaymentInfoRequestedEvent;
@@ -32,6 +39,13 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         PaymentWithdrawnEvent::class,
         PaymentReminderDueEvent::class,
         PaymentInfoRequestedEvent::class,
+        ComplaintCreatedEvent::class,
+        ComplaintStateChangedEvent::class,
+        ComplaintInfoRequestedEvent::class,
+        ComplaintDecidedEvent::class,
+        ComplaintTransportDamageEvent::class,
+        ComplaintReplacementRequestedEvent::class,
+        ComplaintReplacementCancelledEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

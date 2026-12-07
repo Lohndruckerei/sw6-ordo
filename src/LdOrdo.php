@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo;
 
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Migration\Migration1795001400PaymentReminder;
+use Lohndruckerei\Ordo\Migration\Migration1795002110ComplaintMail;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 
@@ -19,13 +20,14 @@ class LdOrdo extends Plugin
     /**
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
      */
-    public const TABLES = ['ld_ordo_supplier_reply', 'ld_ordo_task', 'ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage', 'ld_ordo_supplier_order', 'ld_ordo_order'];
+    public const TABLES = ['ld_ordo_complaint_upload', 'ld_ordo_complaint_history', 'ld_ordo_complaint_media', 'ld_ordo_complaint_comment', 'ld_ordo_complaint_position', 'ld_ordo_complaint', 'ld_ordo_supplier_reply', 'ld_ordo_task', 'ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage', 'ld_ordo_supplier_order', 'ld_ordo_order'];
 
     public const STATE_MACHINE = 'ld_ordo_position.state';
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen und die Status-Maschine der Positionen entfernt, dazu die mitgelieferten
-     * Flows und Mail-Template-Typen der Zahlungserinnerungen (Migration1795001400PaymentReminder).
+     * Flows und Mail-Template-Typen der Zahlungserinnerungen (Migration1795001400PaymentReminder) und der Reklamationen
+     * (Migration1795002110ComplaintMail). Fotos der Reklamationen (privater Medienordner) bleiben wie das Archiv liegen.
      * Die Shopware-Bestellungen bleiben unverändert. Die Dateien des Ordo Archivs (Ablage `ld_ordo.archive.filesystem`)
      * bleiben bewusst liegen – Druckdaten werden nie mit dem Plugin gelöscht.
      */
@@ -55,10 +57,14 @@ class LdOrdo extends Plugin
         }
 
         // Zahlungserinnerungen (E32): flow_sequence und die Übersetzungen löschen per Fremdschlüssel mit
-        foreach ([Migration1795001400PaymentReminder::reminderFlowId(), Migration1795001400PaymentReminder::infoFlowId()] as $flowId) {
+        $flowIds = [Migration1795001400PaymentReminder::reminderFlowId(), Migration1795001400PaymentReminder::infoFlowId()];
+        foreach (Migration1795002110ComplaintMail::TYPES as $type) {
+            $flowIds[] = Migration1795002110ComplaintMail::flowId($type);
+        }
+        foreach ($flowIds as $flowId) {
             $connection->executeStatement('DELETE FROM `flow` WHERE id = UNHEX(:id)', ['id' => $flowId]);
         }
-        foreach ([Migration1795001400PaymentReminder::TYPE_REMINDER, Migration1795001400PaymentReminder::TYPE_INFO] as $type) {
+        foreach ([Migration1795001400PaymentReminder::TYPE_REMINDER, Migration1795001400PaymentReminder::TYPE_INFO, ...Migration1795002110ComplaintMail::TYPES] as $type) {
             $connection->executeStatement(
                 'DELETE t FROM `mail_template` t JOIN `mail_template_type` y ON y.id = t.mail_template_type_id WHERE y.technical_name = :type',
                 ['type' => $type]

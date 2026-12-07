@@ -45,7 +45,8 @@ class TaskService
 
     /**
      * Legt eine offene Aufgabe an, falls für Art + Schlüssel noch keine offen ist (auch zurückgestellte zählen als offen).
-     * Gibt die ID der neuen bzw. schon offenen Aufgabe zurück, bei einem Fehler `null`.
+     * Gibt die ID der neuen bzw. schon offenen Aufgabe zurück, bei einem Fehler `null`. `$dedupeKey` ersetzt den Schlüssel
+     * aus Auftrag/Position/Lieferant (Reklamationen: TaskRules::complaintKey()).
      *
      * @param array<string, mixed> $data
      */
@@ -58,8 +59,9 @@ class TaskService
         array $data = [],
         ?string $supplierId = null,
         ?string $message = null,
+        ?string $dedupeKey = null,
     ): ?string {
-        $key = TaskRules::dedupeKey($ordoOrderId, $positionId, $supplierId);
+        $key = $dedupeKey ?? TaskRules::dedupeKey($ordoOrderId, $positionId, $supplierId);
         try {
             $existing = $this->openId($type, $key);
             if ($existing !== null) {
@@ -111,10 +113,10 @@ class TaskService
     /**
      * Erledigt die offene Aufgabe einer Art + Schlüssel automatisch (Anlass weggefallen). Gibt die Anzahl zurück.
      */
-    public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null): int
+    public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null, ?string $dedupeKey = null): int
     {
         try {
-            $row = $this->openRow($type, TaskRules::dedupeKey($ordoOrderId, $positionId, $supplierId));
+            $row = $this->openRow($type, $dedupeKey ?? TaskRules::dedupeKey($ordoOrderId, $positionId, $supplierId));
             if ($row === null) {
                 return 0;
             }

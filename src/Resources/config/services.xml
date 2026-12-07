@@ -469,6 +469,15 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
             <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintNotifier"/>
+        </service>
+
+        <!-- Ereignisse ordo.complaint.* (Mails über mitgelieferte Flows) und Aufgaben je Reklamation (5.7.9–5.7.11) -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintNotifier">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="logger"/>
         </service>
 
         <!-- Kundendienst für Partnerportal und Storefront (5.7.13), öffentlich als ordo.complaint_customer -->

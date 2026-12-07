@@ -499,4 +499,28 @@ final class ComplaintRules
 
         return round((float) $value, 2);
     }
+
+    /** Anlegen als eigene „Aktion“ für tasks(). */
+    public const CREATE = 'create';
+
+    /**
+     * Aufgaben je Aktion (5.7.11, eine je Art und Reklamation): `raise` legt an (schon offene bleibt), `resolve` erledigt.
+     * `complaint_review` ab Anlage, Kundenantwort und Wiederöffnen bis zur Entscheidung; `complaint_supplier_answer` nach
+     * der Mängelrüge bis alle Lieferanten geantwortet haben; Abschließen erledigt alle.
+     *
+     * @return array{raise: list<string>, resolve: list<string>}
+     */
+    public static function tasks(string $action, string $to): array
+    {
+        $all = [TaskRules::COMPLAINT_REVIEW, TaskRules::COMPLAINT_SUPPLIER_ANSWER, TaskRules::COMPLAINT_EXECUTE, TaskRules::COMPLAINT_REFUND_OPEN];
+
+        return match ($action) {
+            self::CREATE, self::CUSTOMER_REPLY, self::REOPEN => ['raise' => [TaskRules::COMPLAINT_REVIEW], 'resolve' => []],
+            self::NOTIFY_SUPPLIER => ['raise' => [TaskRules::COMPLAINT_SUPPLIER_ANSWER], 'resolve' => []],
+            self::SUPPLIER_DECISION => ['raise' => [], 'resolve' => $to === self::SUPPLIER_DECIDED ? [TaskRules::COMPLAINT_SUPPLIER_ANSWER] : []],
+            self::DECIDE => ['raise' => [], 'resolve' => $to === self::RESOLVED ? $all : [TaskRules::COMPLAINT_REVIEW, TaskRules::COMPLAINT_SUPPLIER_ANSWER]],
+            self::RESOLVE, self::FINISH => ['raise' => [], 'resolve' => $all],
+            default => ['raise' => [], 'resolve' => []],
+        };
+    }
 }

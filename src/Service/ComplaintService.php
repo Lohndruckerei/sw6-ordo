@@ -61,6 +61,7 @@ class ComplaintService
         private readonly ComplaintUploadService $uploads,
         private readonly MediaService $mediaService,
         private readonly SystemConfigService $systemConfig,
+        private readonly ?ComplaintNotifier $notifier = null,
     ) {
     }
 
@@ -337,6 +338,11 @@ class ComplaintService
         if ($comment !== null) {
             $this->insertComment($complaintId, 'internal', $comment, $actor);
         }
+        if ($this->notifier !== null) {
+            $row = $this->row($complaintId);
+            $this->notifier->tasks($row, ComplaintRules::CREATE, ComplaintRules::SUBMITTED);
+            $this->notifier->created($row, $this->positions($complaintId), $context);
+        }
 
         return $complaintId;
     }
@@ -404,6 +410,10 @@ class ComplaintService
             implode('; ', $text),
             $reason !== null ? ' – ' . $reason : '',
         ), ['complaintId' => $complaintId, 'changes' => $changes, 'reason' => $reason], $context);
+        // auf Transportschaden geändert → Vectura (5.7.8)
+        if (($changes['problem_type']['to'] ?? null) === 'transport_damage') {
+            $this->notifier?->transportDamage($this->row($complaintId), $this->positions($complaintId), $context);
+        }
     }
 
     /**
@@ -469,6 +479,7 @@ class ComplaintService
         $text = (string) ComplaintRules::text($message, 'message');
         $this->move($complaintId, ComplaintRules::REQUEST_INFO, $text, $actor, $context, 'request-info');
         $this->insertComment($complaintId, 'customer', $text, $actor);
+        $this->notifier?->infoRequested($this->row($complaintId), $this->positions($complaintId), $text, $context);
     }
 
     /** Ohne Antwort des Kunden weiter prüfen. */
@@ -518,6 +529,7 @@ class ComplaintService
         if ($message !== null) {
             $this->insertComment($complaintId, 'customer', $message, $actor);
         }
+        $this->notifier?->decided($this->row($complaintId), $this->positions($complaintId), $message, $context);
         if ($resolution === 'rejected') {
             $this->move($complaintId, ComplaintRules::FINISH, $reason, ['type' => 'automatic'] + $actor, $context, 'decide');
         }
@@ -653,6 +665,13 @@ class ComplaintService
                 $reason !== null ? ' – ' . $reason : '',
             ), ['complaintId' => $complaintId, 'number' => $c['number'], 'from' => $from, 'to' => $to, 'action' => $action, 'source' => $source,
                 'actorType' => $actor['type'] ?? 'staff', 'reason' => $reason], $context);
+        }
+        if ($this->notifier !== null) {
+            $after = $this->row($complaintId);
+            $this->notifier->tasks($after, $action, $to);
+            if ($to !== $from) {
+                $this->notifier->stateChanged($after, $positions, $from, $to, $reason, $context);
+            }
         }
 
         return $to;

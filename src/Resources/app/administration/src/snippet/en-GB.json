@@ -303,7 +303,11 @@
                 "supplier_order_failed": "Supplier order failed – resend or redirect",
                 "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually",
                 "payment_open": "Clarify payment – final payment reminder sent, payment still open",
-                "number_range_full": "Number range almost full – this year's order numbers are running out, check the number range"
+                "number_range_full": "Number range almost full – this year's order numbers are running out, check the number range",
+                "complaint_review": "Review complaint",
+                "complaint_supplier_answer": "Enter the supplier's answer to the complaint",
+                "complaint_execute": "Carry out complaint – trigger replacement or settlement manually",
+                "complaint_refund_open": "Refund from complaint open – check release or bank transfer"
             }
         },
         "eventDetails": {

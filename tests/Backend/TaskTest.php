@@ -31,11 +31,17 @@ class TaskTest extends TestCase
 
     public function testFirstStageTypesBelongToService(): void
     {
-        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed', 'payment_open', 'number_range_full'], array_keys(TaskRules::AREAS));
+        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed', 'payment_open', 'number_range_full', 'complaint_review', 'complaint_supplier_answer', 'complaint_execute', 'complaint_refund_open'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $type => $area) {
-            // ab 1.9: „Nummernkreis fast voll“ geht an die Geschäftsführung (Bereich chef)
-            static::assertSame($type === TaskRules::NUMBER_RANGE_FULL ? 'chef' : 'service', $area, $type);
+            // ab 1.9: „Nummernkreis fast voll“, ab 1.10 „Erstattung offen“ gehen an die Geschäftsführung (Bereich chef)
+            static::assertSame(\in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN], true) ? 'chef' : 'service', $area, $type);
         }
+    }
+
+    public function testComplaintKeyOnePerComplaint(): void
+    {
+        static::assertSame('complaint:' . self::POSITION, TaskRules::complaintKey(strtoupper(self::POSITION)));
+        static::assertTrue(\strlen(TaskRules::complaintKey(self::POSITION)) <= 80);
     }
 
     /**
