@@ -2,8 +2,5 @@
 import './ld-admin-design';
 import './module/ld-ordo';
 
-import deDE from './snippet/de-DE.json';
-import enGB from './snippet/en-GB.json';
-
-Shopware.Locale.extend('de-DE', deDE);
-Shopware.Locale.extend('en-GB', enGB);
+// Snippets (snippet/de-DE.json, en-GB.json) liefert Shopware über GET /api/_admin/snippets (SnippetFinder durchsucht
+// Resources/app/administration/src); nicht importieren, sonst stecken sie zusätzlich im Einstieg jeder Admin-Seite.
