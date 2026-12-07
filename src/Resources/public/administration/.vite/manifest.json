@@ -4,7 +4,7 @@
     "name": "constants"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-Cbxq2FNR.js",
+    "file": "assets/index-Dv1TXqKs.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -25,13 +25,13 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/picker/index.js": {
-    "file": "assets/index-Bed3CNIa.js",
+    "file": "assets/index-DxifXA5S.js",
     "name": "index",
     "src": "ld-admin-design/component/picker/index.js",
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-Bfmd3UAc.js",
+    "file": "assets/index-gB5NG-3C.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -52,7 +52,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DqNrjIdf.js",
+    "file": "assets/index-DxRu4SCX.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -61,7 +61,7 @@
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-B1Fgx2v3.js",
+    "file": "assets/index-DwJwaWeH.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -79,7 +79,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-ordo-D6MhUakP.js",
+    "file": "assets/ld-ordo-DhFBe7i7.js",
     "name": "ld-ordo",
     "src": "main.js",
     "isEntry": true,
@@ -110,7 +110,7 @@
       "module/ld-ordo/page/lo-workspace/index.js"
     ],
     "css": [
-      "assets/ld-ordo-BtirzvWm.css"
+      "assets/ld-ordo-BDFSnrOM.css"
     ]
   },
   "module/ld-ordo/component/lo-archive-files/index.js": {
@@ -207,7 +207,7 @@
     "isDynamicEntry": true
   },
   "module/ld-ordo/page/lo-order-list/index.js": {
-    "file": "assets/index-8_giEZuC.js",
+    "file": "assets/index-CFfgRkYT.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-order-list/index.js",
     "isDynamicEntry": true,
