@@ -80,6 +80,8 @@ class OrdoSupplierOrderDefinition extends EntityDefinition
             new DateTimeField('confirmed_at', 'confirmedAt'),
             new DateField('confirmed_delivery_date', 'confirmedDeliveryDate'),
             new StringField('supplier_reference', 'supplierReference', 128),
+            // Ersatzbestellung zu einer Reklamation (1.10, 5.7.6), sonst null
+            new IdField('complaint_id', 'complaintId'),
             new StringField('user_name', 'userName'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'supplier_order_id'),

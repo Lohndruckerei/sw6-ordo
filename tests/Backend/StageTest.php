@@ -455,6 +455,18 @@ class StageTest extends TestCase
         foreach (StageCatalog::TRIGGERS as [$event]) {
             static::assertSame(false, $event === 'opus.step.problem_reported', 'kein Auslöser für problem_reported');
         }
+
+        // Opus 0.14: Systemgrund data_missing (REKLA-/ND-Job ohne freigegebene Daten) → kein Stand, kein prepress_error
+        $missing = StageEvents::read('opus.step.blocked', self::opus(['name' => 'opus.step.blocked', 'statusKey' => null, 'blockReasonCode' => 'data_missing',
+            'blockReason' => 'Daten noch nicht freigegeben', 'customerActionRequired' => false] + self::OPUS_STARTED));
+        static::assertSame('data_missing', $missing['matchKey']);
+        foreach (StageCatalog::TRIGGERS as [$event, $key]) {
+            static::assertSame(false, $event === 'opus.step.blocked' && $key === 'data_missing', 'kein Auslöser für data_missing');
+        }
+        $sim = new StageSimulation();
+        $sim->event('opus.step.started', 'lamination_started');
+        $sim->event('opus.step.blocked', 'data_missing');
+        static::assertSame(['production_laminating'], $sim->log);
     }
 
     public function testVecturaEventFromContract(): void

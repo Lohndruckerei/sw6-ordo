@@ -24,6 +24,22 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Task\OrdoTaskDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_task"/>
         </service>
+        <!-- Reklamationen (Vertrag 1.10, 5.7.14): lesen über die DAL, schreiben über ComplaintService -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_complaint"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintPositionDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_complaint_position"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintCommentDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_complaint_comment"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintMediaDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_complaint_media"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintHistoryDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_complaint_history"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_stage"/>
         </service>
@@ -94,6 +110,8 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
             <!-- Auftragsnummer des Lieferanten je Position (F28 a) -->
             <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReferenceService"/>
+            <!-- Reklamationen: Versandmeldung einer Ersatzbestellung (Vertrag 1.10, 5.7.6) -->
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintProgressService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Service\SupplierReferenceService">
@@ -433,6 +451,86 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Api\StageController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Reklamationen (F29 a, Vertrag 1.10, 5.7) -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintUploadService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="shopware.filesystem.private"/>
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+            <argument type="service" id="media.repository"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\ComplaintService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintNotifier"/>
+        </service>
+
+        <!-- Ereignisse ordo.complaint.* (Mails über mitgelieferte Flows) und Aufgaben je Reklamation (5.7.9–5.7.11) -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintNotifier">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="logger"/>
+            <!-- Vectura optional: Sendungen zum Transportschaden (forOrder) -->
+            <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentStatusProvider" on-invalid="null"/>
+        </service>
+
+        <!-- Rückmeldungen von Opus, Vectura und Pecunia zur Reklamation (5.7.7–5.7.9), nur Namen -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintProgressService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintNotifier"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\ComplaintSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintProgressService"/>
+        </service>
+
+        <!-- Ausführung: LieferLotse (Mängelrüge, Ersatzbestellung), Opus, Pecunia – alle lose (5.7.6, 5.7.7) -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintExecutionService">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintNotifier"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintProgressService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierOrderManager"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Complaint\SupplierComplaintService" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Pecunia\Service\Complaint\ComplaintSettlementService" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
+        </service>
+
+        <!-- Kundendienst für Partnerportal und Storefront (5.7.13), öffentlich als ordo.complaint_customer -->
+        <service id="Lohndruckerei\Ordo\Service\ComplaintCustomerService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
+        </service>
+        <service id="ordo.complaint_customer" alias="Lohndruckerei\Ordo\Service\ComplaintCustomerService" public="true"/>
+
+        <service id="Lohndruckerei\Ordo\Controller\Store\ComplaintStoreController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintCustomerService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Controller\Api\ComplaintController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintExecutionService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

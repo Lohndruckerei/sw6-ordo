@@ -266,6 +266,84 @@ class SupplierOrderManager
     }
 
     /**
+     * Ersatzbestellung zu einer Reklamation (Vertrag 1.10, 5.7.6, LieferLotse ab 0.22.0): wie eine Folgebestellung
+     * (Folgenummer, kein `REKLA_` in der Lieferantennummer), nur die reklamierten Positionen mit der reklamierten Menge,
+     * `setComplaintReference()` mit der Referenz der Reklamationsposition. Gespeichert mit `complaintId`; der Status der
+     * Original-Positionen bleibt unverändert. Ohne LieferLotse bzw. ohne `setQuantity` (älter als 0.22.0):
+     * DomainException (Aufruf legt dann die Aufgabe „Ersatz beim Lieferanten bestellen“ an).
+     *
+     * @param array<string, int> $quantities orderLineItemId => Menge (Stück)
+     *
+     * @return array{id: string, number: string, success: bool, message: string}
+     */
+    public function sendReplacement(string $ordoOrderId, string $supplierId, array $quantities, string $complaintId, string $complaintReference, Context $context): array
+    {
+        if (!$this->isAvailable()) {
+            throw new \DomainException('LieferLotse ist nicht installiert oder nicht aktiv.');
+        }
+        $supplierId = strtolower($supplierId);
+        $file = $this->file($ordoOrderId, $context);
+        $order = $this->builder->loadOrder($file->getOrderId(), $context);
+        try {
+            $supplierOrder = $this->builder->build($order, $supplierId, $context, array_keys($quantities));
+        } catch (\InvalidArgumentException $e) {
+            throw new \DomainException('LieferLotse konnte die Ersatzbestellung nicht bauen: ' . $e->getMessage(), 0, $e);
+        }
+        if (!method_exists($supplierOrder, 'setComplaintReference')) {
+            throw new \DomainException('LieferLotse ist älter als 0.22.0 – Ersatzbestellung bitte von Hand.');
+        }
+        foreach ($supplierOrder->getItems() as $item) {
+            if (!method_exists($item, 'setQuantity')) {
+                throw new \DomainException('LieferLotse ist älter als 0.22.0 – Ersatzbestellung bitte von Hand.');
+            }
+            $item->setQuantity(max(1, (int) ($quantities[strtolower($item->getOrderLineItemId())] ?? $quantities[$item->getOrderLineItemId()] ?? 1)));
+        }
+        $sent = ($file->getSupplierOrders() ?? new OrdoSupplierOrderCollection())->filter(
+            static fn ($o): bool => $o->getSupplierId() === $supplierId && \in_array($o->getStatus(), SupplierOrderDefinition::ACTIVE, true)
+        )->count();
+        $supplierOrder->setNumber($supplierOrder->getNumber() . '-' . ($sent + 1));
+        $supplierOrder->setComplaintReference($complaintReference);
+
+        $interface = $this->sender->findOrderInterface($supplierOrder);
+        $result = $this->sender->send($supplierOrder, $context);
+        $id = Uuid::randomHex();
+        $user = $this->userName($context);
+        $data = $supplierOrder->toTemplateData();
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($id, $ordoOrderId, $supplierOrder, $interface, $result, $quantities, $data, $user, $complaintId): void {
+            $this->supplierOrderRepository->create([[
+                'id' => $id,
+                'ordoOrderId' => $ordoOrderId,
+                'supplierId' => $supplierOrder->getSupplier()->getId(),
+                'supplierNumber' => $supplierOrder->getSupplier()->getSupplierNumber(),
+                'supplierName' => $supplierOrder->getSupplier()->getName(),
+                'number' => $supplierOrder->getNumber(),
+                'status' => $result->success ? SupplierOrderDefinition::STATUS_SENT : SupplierOrderDefinition::STATUS_FAILED,
+                'partial' => true,
+                'deliveryDate' => $supplierOrder->getDeliveryDate()?->format('Y-m-d'),
+                'interfaceName' => $interface?->getName(),
+                'transport' => $interface?->getTransport(),
+                'resultMessage' => $result->message,
+                'lineItemIds' => array_keys($quantities),
+                'payload' => $data,
+                'sentAt' => $result->success ? new \DateTimeImmutable() : null,
+                'userName' => $user,
+                'complaintId' => $complaintId,
+            ]], $c);
+        });
+        $this->orderFileService->log($ordoOrderId, $result->success ? 'supplier_order_sent' : 'supplier_order_failed', \sprintf(
+            'Ersatzbestellung %s zu %s: %s', $supplierOrder->getNumber(), $complaintReference, $result->message
+        ), [
+            'number' => $supplierOrder->getNumber(),
+            'supplier' => $supplierOrder->getSupplier()->getName(),
+            'positions' => \count($quantities),
+            'complaintId' => $complaintId,
+            'complaintReference' => $complaintReference,
+        ], $context);
+
+        return ['id' => $id, 'number' => $supplierOrder->getNumber(), 'success' => $result->success, 'message' => (string) $result->message];
+    }
+
+    /**
      * Einstellung „automatisch senden“ (Standard aus): nach einer Freigabe senden, sobald alle Positionen
      * dieses Lieferanten freigegeben sind. Fehler landen im Protokoll, nie beim Kunden.
      */

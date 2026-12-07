@@ -44,6 +44,8 @@ class SupplierReplyService
         private readonly ?StageService $stages = null,
         /** Auftragsnummer des Lieferanten je Position (F28 a); ohne (Tests) nur an der Lieferantenbestellung */
         private readonly ?SupplierReferenceService $references = null,
+        /** Reklamationen (Vertrag 1.10, 5.7.6): Versandmeldung einer Ersatzbestellung → Ersatz versendet */
+        private readonly ?ComplaintProgressService $complaintProgress = null,
     ) {
     }
 
@@ -167,8 +169,10 @@ class SupplierReplyService
     private function supplierOrder(array $reply): ?array
     {
         $sql = 'SELECT LOWER(HEX(so.`id`)) AS id, LOWER(HEX(so.`ordo_order_id`)) AS ordoOrderId, so.`number`, so.`status`,
-                       so.`supplier_name` AS supplierName, so.`line_item_ids` AS lineItemIds, so.`payload`
+                       so.`supplier_name` AS supplierName, so.`line_item_ids` AS lineItemIds, so.`payload`,
+                       LOWER(HEX(so.`complaint_id`)) AS complaintId, c.`number` AS complaintNumber
                 FROM `ld_ordo_supplier_order` so JOIN `ld_ordo_order` o ON o.`id` = so.`ordo_order_id`
+                LEFT JOIN `ld_ordo_complaint` c ON c.`id` = so.`complaint_id`
                 WHERE o.`order_id` = :orderId AND so.`supplier_id` = :supplierId %s
                 ORDER BY so.`status` IN (:active) DESC, so.`created_at` DESC LIMIT 1';
         $params = ['orderId' => Uuid::fromHexToBytes($reply['orderId']), 'supplierId' => Uuid::fromHexToBytes($reply['supplierId']),
@@ -181,14 +185,16 @@ class SupplierReplyService
             $row = $this->connection->fetchAssociative(\sprintf($sql, 'AND so.`number` = :number'), $params + ['number' => $reply['supplierOrderNumber']], $types);
         }
         if ($row === false) {
-            // Ersatzweg: Nummer fehlt oder passt nicht → letzte aktive Bestellung dieses Lieferanten (im Protokoll kenntlich)
+            // Ersatzweg: Nummer fehlt oder passt nicht → letzte aktive Bestellung dieses Lieferanten (im Protokoll kenntlich);
+            // Ersatzbestellungen von Reklamationen nur über ihre Nummer
             $matchedBy = SupplierReplyRules::MATCHED_BY_FALLBACK;
-            $row = $this->connection->fetchAssociative(\sprintf($sql, 'AND so.`status` IN (:active)'), $params, $types);
+            $row = $this->connection->fetchAssociative(\sprintf($sql, 'AND so.`status` IN (:active) AND so.`complaint_id` IS NULL'), $params, $types);
         }
         if ($row === false) {
             return null;
         }
         $row['matchedBy'] = $matchedBy;
+        $row['complaintId'] = \is_string($row['complaintId'] ?? null) && $row['complaintId'] !== '' ? $row['complaintId'] : null;
         $row['lineItemIds'] = json_decode((string) $row['lineItemIds'], true) ?: [];
         $payload = json_decode((string) $row['payload'], true) ?: [];
         $row['payloadItems'] = \is_array($payload['items'] ?? null) ? array_values($payload['items']) : [];
@@ -225,7 +231,9 @@ class SupplierReplyService
         ]), $context);
         $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
             \sprintf('Lieferant hat %s bestätigt', $order['number']), $reply['supplierId']);
-        $this->applyReferences($order, $reply);
+        if (($order['complaintId'] ?? null) === null) {
+            $this->applyReferences($order, $reply);
+        }
 
         return ['status' => $update['status'] ?? $order['status']];
     }
@@ -256,6 +264,9 @@ class SupplierReplyService
      */
     private function ship(array $order, array $reply, string $rowId): array
     {
+        if (($order['complaintId'] ?? null) !== null) {
+            return $this->shipReplacement($order, $reply, $rowId);
+        }
         $affected = SupplierReplyRules::matchItems($reply['items'], $order['payloadItems'], $order['lineItemIds']);
         $positions = $this->positions($order['ordoOrderId'], $affected['lineItemIds']);
         $text = SupplierReplyRules::shipmentText($reply['carrier'], $reply['trackingCodes']);
@@ -338,6 +349,42 @@ class SupplierReplyService
     }
 
     /**
+     * Versandmeldung einer Ersatzbestellung (Vertrag 1.10, 5.7.6): Status und Stand der Original-Positionen bleiben;
+     * `replacement.shippedAt` an der Reklamation, Übergabe an Vectura als Ersatzsendung (`complaintId`).
+     *
+     * @param array<string, mixed> $order
+     * @param array<string, mixed> $reply
+     *
+     * @return array<string, mixed>
+     */
+    private function shipReplacement(array $order, array $reply, string $rowId): array
+    {
+        $affected = SupplierReplyRules::matchItems($reply['items'], $order['payloadItems'], $order['lineItemIds']);
+        $groups = SupplierReplyRules::shipmentGroups($reply, $affected);
+        $handover = $this->handOver($order, $reply, $affected, $groups, $rowId);
+        $codes = array_values(array_filter(array_map('strval', \is_array($reply['trackingCodes'] ?? null) ? $reply['trackingCodes'] : [])));
+        $context = Context::createDefaultContext();
+        $recorded = 0;
+        if ($this->complaintProgress !== null) {
+            $recorded = $this->complaintProgress->recordShipped((string) $order['complaintId'], $affected['lineItemIds'], $handover['shipmentIds'] ?? [], $codes, null, 'supplier_reply', $context);
+        }
+        $this->orderFileService->log($order['ordoOrderId'], 'supplier_order_shipped', $this->message($order, \sprintf('Ersatzlieferung zu %s', $order['complaintNumber'] ?? 'Reklamation')), $this->payload($order, $reply, [
+            'carrier' => $reply['carrier'],
+            'trackingCodes' => $reply['trackingCodes'],
+            'complaintId' => $order['complaintId'],
+            'complaintNumber' => $order['complaintNumber'] ?? null,
+            'replacementPositions' => $recorded,
+            'unknownItems' => $affected['unknown'],
+            'shipmentIds' => $handover['shipmentIds'] ?? null,
+        ]), $context);
+        $this->tasks->resolve(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null,
+            \sprintf('Lieferant hat %s versendet', $order['number']), $reply['supplierId']);
+
+        return ['lineItemIds' => $affected['lineItemIds'], 'replacement' => true, 'complaintId' => $order['complaintId']]
+            + ($handover !== null ? ['handover' => $handover] : []);
+    }
+
+    /**
      * Versandmeldung an Vectura übergeben (nur wenn Vectura da ist), je Sendung aus SupplierReplyRules::shipmentGroups() ein
      * Aufruf. Warnungen und Fehler je Sendung ins Protokoll, Fehler zusätzlich als Aufgabe (eine je Auftrag + Lieferant); die
      * Aufgabe erledigt sich erst, wenn alle Sendungen der Meldung übergeben sind. Wirft nie. Das folgende
@@ -361,6 +408,10 @@ class SupplierReplyService
         $shipments = [];
         foreach ($groups as $group) {
             $input = SupplierReplyRules::handoverInput($reply, $affected, $rowId, $now, $group);
+            if ($input !== null && ($order['complaintId'] ?? null) !== null) {
+                // Ersatzsendung (Vectura sendungen.md 7.5): zählt nicht zum Lieferstatus
+                $input += ['complaintId' => $order['complaintId'], 'complaintNumber' => $order['complaintNumber'] ?? null];
+            }
             if ($input !== null) {
                 $shipments[] = ['n' => $group['n'], 'lineItemIds' => $group['lineItemIds'], 'trackingCodes' => $group['trackingCodes']]
                     + $this->register($order, $reply, $input);

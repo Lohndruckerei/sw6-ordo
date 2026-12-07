@@ -496,6 +496,51 @@ Opus `opus.step.rerouted` (je Position `opus_rerouted`, Abschnitt Opus).
   Schlüssel bleibt), in einen leeren Katalog schreibt sie nichts. Snippets `ld-ordo.stages.opusStepStarted.<Schlüssel>`
   (de/en) benennen die Opus-Schlüssel für die Pflege-Seite.
 
+## Reklamationen (F29 a, Vertrag 1.10, 5.7; Branch kern/reklamation)
+
+Ordo führt die Reklamation (`ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>`, Status, Historie, Fotos als
+private Shopware-Medien im Ordner „Ordo Reklamationen“). Stand der Umsetzung:
+
+| Teil | Stand |
+|---|---|
+| Datenmodell, Status, Historie, Admin-Routen, Fotos (Migration 1795002100) | Commit 1 |
+| Kundendienst `ordo.complaint_customer` (Partnerportal) und Store-API `/store-api/ld-ordo/account/complaint…` (Kundenkonto) | Commit 2 |
+| Ereignisse `ordo.complaint.*` (Flow Builder), vier Mails mit aktiven Flows (Migration 1795002110), Aufgaben je Reklamation | Commit 3 |
+| lose Aufrufe: LieferLotse `notify`/Ersatzbestellung (ab 0.22.0, `wrong_config`-Text ab 0.22.1), Opus `REKLA_`-Job (0.14), Pecunia `settle` (1.2), Vectura Ersatzsendung/Schaden | Commit 4 |
+
+- **Partnerportal:** ruft `ordo.complaint_customer` lose auf (`on-invalid="null"`), übergibt die Kunden des Firmenkontos als
+  `$customerIds`. Uploads gehören dem Konto (alle `$customerIds` zusammen), nicht dem einzelnen Benutzer.
+- **Kundenkonto (Storefront):** dieselbe Logik über die Store-API mit dem angemeldeten Kunden; Formular, Liste und Detail
+  baut Ordo-Frontend.
+- **Ereignisse:** `created`, `state_changed`, `info_requested`, `decided`, `transport_damage` mit den Werten unter
+  `getValues()['complaint']`, `replacement_requested`/`replacement_cancelled` unter `['replacement']` (ab Commit 4
+  ausgelöst); jedes mit `eventId`. Fehler in Flows brechen die Reklamation nicht ab (nur Log).
+- **Mails:** „Ordo: Reklamation eingegangen“, „… – Rückfrage“, „… entschieden“ (Kunde, Empfänger „Standard“) und „Ordo: Neue
+  Reklamation“ (Empfänger „Shop-Admin“). Nicht sichtbare Reklamationen geben keine Kunden-Empfänger mit, dann geht keine
+  Kundenmail hinaus. Der Beleg aus Pecunia hängt über die `documentId` an (Context-Erweiterung `mail-attachments`).
+- **Aufgaben** (Schlüssel `complaint:<id>`): `complaint_review` ab Anlage, Kundenantwort und Wiederöffnen bis zur
+  Entscheidung; `complaint_supplier_answer` nach der Mängelrüge, bis alle Lieferanten geantwortet haben; Abschließen
+  (auch „abgelehnt“) erledigt alle. `complaint_execute` (etwas ist von Hand zu tun) und `complaint_refund_open`
+  (Erstattung noch nicht durchgeführt, Bereich `chef`) kommen aus der Ausführung.
+
+### Ausführung (Commit 4, `ComplaintExecutionService`)
+Alle Aufrufe an andere Plugins laufen über Dienst-IDs mit `on-invalid="null"` und `method_exists`; Ereignisse der
+anderen Plugins hört `ComplaintSubscriber` nur über Namen bzw. Klassennamen als String. Fehlt ein Plugin, wird der
+Schritt zur Aufgabe `complaint_execute` (von Hand), die Reklamation läuft weiter.
+
+| Schritt | Route / Auslöser | Ablauf |
+|---|---|---|
+| Mängelrüge | `POST …/complaint/{id}/notify-supplier` (`mode` `send`/`manual`, `note`, `mediaIds`) | `send`: LieferLotse `SupplierComplaintService::notify` (Text = Beschreibung + Notiz, Fotos zusammen höchstens 15 MB). Erfolg → `supplier_notified` mit Empfängern/Betreff/Anhängen; `manualTask` → Aufgabe, Status bleibt; Fehler → Aufgabe und 400; interner Lieferant → 400. |
+| Neuproduktion | `decide` mit `reproduction` und `startReplacement` (oder Einstellung „Ersatz automatisch“), sonst `POST …/complaint/{id}/replacement` | je Position `replacement` am Datensatz und `ordo.complaint.replacement_requested`; intern → Opus legt den `REKLA_`-Job an (ohne Opus: von Hand), Lieferant → Ersatzbestellung über LieferLotse (Nummer `-<n>`, `complaintReference`, nur Reklamationsmenge). Status → `executing`. |
+| Rücknahme | andere Entscheidung nach Wiederöffnen, Abschließen mit offenem Ersatz | `ordo.complaint.replacement_cancelled`; Ersatzbestellungen beim Lieferanten → Aufgabe „stornieren“. |
+| Fortschritt | `opus.job.created` (verknüpft `jobId`/`jobNumber`), `opus.job.cancelled` (Aufgabe), Vectura-Sendung mit `complaintId`, Versandmeldung der Ersatzbestellung | Versand je Position in `replacement.shippedAt`; alles versendet → `replacement_shipped_at`, Abschluss `resolved`. |
+| Regulierung | `decide` mit `credit_full`/`price_reduction`, erneut `POST …/complaint/{id}/settle` | Pecunia `ComplaintSettlementService::settle` (Prozent vor Betrag); Ergebnis in `settlement` (idempotent, Pecunia meldet `pecunia.complaint.settled` schon während `settle`). Entscheidungsmail mit Beleg (`documentId`). Erstattung offen → `complaint_refund_open` mit `data.releaseRoute` `ld.pecunia.settlement` und `data.releaseUrl` `#/ld/pecunia/settlement?state=pending|failed&complaint=<Nummer>` (Seite ab Pecunia 0.8.0; die Administration verlinkt nur, wenn `$router.resolve` die Route kennt), `pecunia.refund.completed` → `resolved`. Ohne Pecunia oder bei Fehler: bleibt `decided`, Aufgabe. Die Zahlungsaufforderung erneuert sich über `order.written` von selbst. |
+| Transportschaden | Anlage mit `transport_damage`, `ld_vectura.damage.reported` | Sendungen der Positionen aus Vectura `ShipmentStatusProvider::forOrder` (ohne stornierte); Schadensmeldungen in `damage_reports` (doppelte `eventId` einmal). |
+
+**Regel 7:** Ersatzjobs (`REKLA_`) und Ersatzsendungen (mit `complaintId`) ändern nie Stand oder Status der
+Originalposition; `StageEvents` und `InternalShipmentService` überspringen sie, die Lieferantenbestellung der Reklamation
+übernimmt keine Referenzen.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

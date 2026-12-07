@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Service\ComplaintRules as R;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * F29 a (Vertrag 1.10, 5.7): Regeln der Reklamation ohne Datenbank. Speichern, Historie und Routen prüft der
+ * MySQL-Test (Wegwerf-Container).
+ */
+class ComplaintRulesTest extends TestCase
+{
+    public function testReferenceWithCounterInPrefix(): void
+    {
+        static::assertSame('REKLA_270001 - 1', R::reference('270001 - 1', 1));
+        static::assertSame('REKLA2_270001 - 1', R::reference('270001 - 1', 2));
+        static::assertSame('REKLA12_270001 - 3', R::reference('270001 - 3', 12));
+        static::assertSame('REKLA_270001 - 2', R::number([
+            ['reference' => 'REKLA_270001 - 3', 'positionIndex' => 3],
+            ['reference' => 'REKLA_270001 - 2', 'positionIndex' => 2],
+        ]), 'kleinste Pos.');
+        $this->throws(fn () => R::reference('270001 - 1', 0), \InvalidArgumentException::class);
+    }
+
+    public function testTransitions(): void
+    {
+        static::assertSame(R::SUPPLIER_NOTIFIED, R::next(R::SUBMITTED, R::NOTIFY_SUPPLIER, ['supplierPositions' => true]));
+        $this->throws(fn () => R::next(R::SUBMITTED, R::NOTIFY_SUPPLIER), \DomainException::class);
+        static::assertSame(R::SUPPLIER_DECIDED, R::next(R::SUPPLIER_NOTIFIED, R::SUPPLIER_DECISION));
+        static::assertSame(R::SUPPLIER_NOTIFIED, R::next(R::SUPPLIER_NOTIFIED, R::SUPPLIER_DECISION, ['allSuppliersAnswered' => false]), 'zweiter Lieferant fehlt noch');
+        static::assertSame(R::IN_REVIEW, R::next(R::SUBMITTED, R::REVIEW));
+        $this->throws(fn () => R::next(R::SUBMITTED, R::REVIEW, ['supplierPositions' => true]), \DomainException::class);
+        static::assertSame(R::IN_REVIEW, R::next(R::SUBMITTED, R::REVIEW, ['supplierPositions' => true, 'reason' => 'telefonisch geklärt']));
+        $this->throws(fn () => R::next(R::SUPPLIER_NOTIFIED, R::REVIEW), \DomainException::class);
+        static::assertSame(R::WAITING_FOR_CUSTOMER, R::next(R::IN_REVIEW, R::REQUEST_INFO));
+        static::assertSame(R::IN_REVIEW, R::next(R::WAITING_FOR_CUSTOMER, R::CUSTOMER_REPLY));
+        $this->throws(fn () => R::next(R::WAITING_FOR_CUSTOMER, R::RESUME), \DomainException::class);
+        static::assertSame(R::DECIDED, R::next(R::SUPPLIER_DECIDED, R::DECIDE, ['reason' => 'ok']));
+        $this->throws(fn () => R::next(R::SUBMITTED, R::DECIDE, ['reason' => 'ok']), \DomainException::class);
+        static::assertSame(R::EXECUTING, R::next(R::DECIDED, R::EXECUTE, ['resolution' => 'reproduction']));
+        $this->throws(fn () => R::next(R::DECIDED, R::EXECUTE, ['resolution' => 'rejected']), \DomainException::class);
+        static::assertSame(R::RESOLVED, R::next(R::DECIDED, R::FINISH));
+        static::assertSame(R::RESOLVED, R::next(R::EXECUTING, R::FINISH));
+        foreach (R::STATES as $state) {
+            if ($state === R::RESOLVED) {
+                $this->throws(fn () => R::next($state, R::RESOLVE, ['reason' => 'x']), \DomainException::class);
+                continue;
+            }
+            static::assertSame(R::RESOLVED, R::next($state, R::RESOLVE, ['reason' => 'Kunde zieht zurück']));
+            $this->throws(fn () => R::next($state, R::RESOLVE), \DomainException::class);
+        }
+        static::assertSame(R::IN_REVIEW, R::next(R::RESOLVED, R::REOPEN, ['reason' => 'neue Fotos']));
+        $this->throws(fn () => R::next(R::IN_REVIEW, R::REOPEN, ['reason' => 'x']), \DomainException::class);
+        $this->throws(fn () => R::next(R::IN_REVIEW, 'fly'), \DomainException::class);
+    }
+
+    public function testAllowedActions(): void
+    {
+        static::assertSame(['comment', 'update', 'review', 'resolve'], R::allowedActions(R::SUBMITTED));
+        static::assertSame(['comment', 'update', 'notify_supplier', 'review', 'resolve'], R::allowedActions(R::SUBMITTED, ['supplierPositions' => true]));
+        static::assertSame(['comment', 'update', 'supplier_decision', 'resolve'], R::allowedActions(R::SUPPLIER_NOTIFIED, ['supplierPositions' => true]));
+        static::assertSame(['comment', 'update', 'notify_supplier', 'supplier_decision', 'resolve'], R::allowedActions(R::SUPPLIER_NOTIFIED, ['supplierPositions' => true, 'allSuppliersNotified' => false]));
+        static::assertSame(['comment', 'update', 'request_info', 'decide', 'resolve'], R::allowedActions(R::IN_REVIEW));
+        static::assertSame(['comment', 'update', 'resume', 'resolve'], R::allowedActions(R::WAITING_FOR_CUSTOMER));
+        static::assertSame(['comment', 'update', 'resolve', 'replacement'], R::allowedActions(R::DECIDED, ['resolution' => 'reproduction']));
+        static::assertSame(['comment', 'update', 'resolve'], R::allowedActions(R::EXECUTING, ['resolution' => 'reproduction', 'replacementRequested' => true]));
+        static::assertSame(['comment', 'update', 'resolve', 'settle'], R::allowedActions(R::DECIDED, ['resolution' => 'credit_full']));
+        static::assertSame(['comment', 'reopen'], R::allowedActions(R::RESOLVED));
+    }
+
+    public function testCustomerStatus(): void
+    {
+        static::assertSame('submitted', R::customerStatus(R::SUBMITTED, null));
+        static::assertSame('in_review', R::customerStatus(R::SUPPLIER_NOTIFIED, null));
+        static::assertSame('in_review', R::customerStatus(R::SUPPLIER_DECIDED, null));
+        static::assertSame('in_review', R::customerStatus(R::IN_REVIEW, null));
+        static::assertSame('waiting_for_customer', R::customerStatus(R::WAITING_FOR_CUSTOMER, null));
+        static::assertSame('accepted', R::customerStatus(R::DECIDED, 'reproduction'));
+        static::assertSame('rejected', R::customerStatus(R::DECIDED, 'rejected'));
+        static::assertSame('accepted', R::customerStatus(R::EXECUTING, 'credit_full'));
+        static::assertSame('resolved', R::customerStatus(R::RESOLVED, 'price_reduction'));
+        static::assertSame('rejected', R::customerStatus(R::RESOLVED, 'rejected'));
+        static::assertSame('resolved', R::customerStatus(R::RESOLVED, null), 'von Hand geschlossen');
+    }
+
+    public function testDeadline(): void
+    {
+        static::assertSame('2026-12-08', R::deadline('print_error', '2026-12-04'), 'Vertrag: Fr 4.12. + 2 Werktage = Di 8.12.');
+        static::assertSame('2026-12-07', R::deadline('transport_damage', '2026-12-04'), 'Transport: 1 Werktag');
+        static::assertSame('2026-12-08', R::deadline('wrong_item', '2026-12-04'));
+        static::assertSame('2026-12-08', R::deadline('wrong_config', '2026-12-04'));
+        static::assertSame('2026-12-08', R::deadline('wrong_quantity', '2026-12-04'));
+        static::assertSame('2026-12-08', R::deadline('print_error', '2026-12-05'), 'Sa: Mo 7., Di 8.');
+        static::assertSame('2026-12-03', R::deadline('print_error', '2026-12-01'));
+        static::assertSame('2026-12-11', R::deadline('print_error', '2026-12-04', 1, 5));
+        static::assertSame(null, R::deadline('other', '2026-12-04'));
+        static::assertSame(null, R::deadline('neu_unbekannt', '2026-12-04'));
+        static::assertSame('2026-12-08', R::deadline('print_error', '2026-12-04T10:00:00+01:00'));
+        $this->throws(fn () => R::deadline('print_error', '4.12.2026'), \InvalidArgumentException::class);
+        $this->throws(fn () => R::deadline('print_error', '2026-02-30'), \InvalidArgumentException::class);
+
+        $tz = new \DateTimeZone('Europe/Berlin');
+        static::assertSame(false, R::late('2026-12-08', new \DateTimeImmutable('2026-12-08 23:59:00', $tz)));
+        static::assertSame(true, R::late('2026-12-08', new \DateTimeImmutable('2026-12-09 00:00:30', $tz)));
+        static::assertSame(true, R::late('2026-12-08', new \DateTimeImmutable('2026-12-08 23:30:00', new \DateTimeZone('UTC'))), '00:30 deutsche Zeit');
+        static::assertSame(false, R::late(null, new \DateTimeImmutable('2030-01-01')));
+    }
+
+    public function testAmounts(): void
+    {
+        static::assertSame(['net' => 100.0, 'gross' => 119.0], R::amounts(100, null, 200.0, 238.0));
+        static::assertSame(['net' => 100.0, 'gross' => 119.0], R::amounts(null, '119.00', 200.0, 238.0));
+        static::assertSame(['net' => 10.0, 'gross' => 11.3], R::amounts(10, null, 100.0, 113.0), 'gemischte Steuersätze anteilig');
+        static::assertSame(null, R::amounts(null, '', 1.0, 1.0));
+        $this->throws(fn () => R::amounts(1, 1, 1.0, 1.0), \InvalidArgumentException::class);
+        $this->throws(fn () => R::amounts('abc', null, 1.0, 1.0), \InvalidArgumentException::class);
+        static::assertSame(['net' => 5.0, 'gross' => 5.0], R::amounts(5, null, 0.0, 0.0), 'ohne Positionswert 1:1');
+
+        static::assertSame(['net' => 1.5, 'gross' => 1.79, 'currency' => 'EUR'], R::money(1.5, 1.79, 'EUR'));
+        static::assertSame(null, R::money(null, null, 'EUR'));
+
+        $v = R::valueFor('price_reduction', ['net' => 10.0, 'gross' => 11.9], null, 119.0);
+        static::assertSame(['net' => 10.0, 'gross' => 11.9], $v['amounts']);
+        static::assertSame(['amounts' => null, 'percent' => 20.0], R::valueFor('price_reduction', null, 20, 119.0));
+        $this->throws(fn () => R::valueFor('price_reduction', null, null, 119.0), \InvalidArgumentException::class);
+        $this->throws(fn () => R::valueFor('price_reduction', ['net' => 1.0, 'gross' => 1.19], 5, 119.0), \InvalidArgumentException::class);
+        $this->throws(fn () => R::valueFor('price_reduction', null, 101, 119.0), \InvalidArgumentException::class);
+        $this->throws(fn () => R::valueFor('price_reduction', ['net' => 200.0, 'gross' => 238.0], null, 119.0), \InvalidArgumentException::class);
+        $this->throws(fn () => R::valueFor('credit_full', null, 10, 119.0), \InvalidArgumentException::class);
+        static::assertSame(['amounts' => null, 'percent' => null], R::valueFor('reproduction', null, null, 119.0));
+    }
+
+    public function testPositionsAndTexts(): void
+    {
+        $available = ['aa' => ['quantity' => 500, 'complained' => 100], 'bb' => ['quantity' => 10, 'complained' => 0]];
+        static::assertSame(['aa' => 400, 'bb' => 1], R::positions([['positionId' => 'AA', 'quantity' => 400], ['positionId' => 'bb', 'quantity' => 1]], $available));
+        $this->throws(fn () => R::positions([['positionId' => 'aa', 'quantity' => 401]], $available), \InvalidArgumentException::class);
+        $this->throws(fn () => R::positions([['positionId' => 'cc', 'quantity' => 1]], $available), \InvalidArgumentException::class);
+        $this->throws(fn () => R::positions([['positionId' => 'bb', 'quantity' => 0]], $available), \InvalidArgumentException::class);
+        $this->throws(fn () => R::positions([['positionId' => 'bb', 'quantity' => 1], ['positionId' => 'bb', 'quantity' => 1]], $available), \InvalidArgumentException::class);
+        $this->throws(fn () => R::positions([], $available), \InvalidArgumentException::class);
+
+        static::assertSame('Text', R::text('  Text ', 'description'));
+        static::assertSame(null, R::text('  ', 'note', false));
+        $this->throws(fn () => R::text('', 'description'), \InvalidArgumentException::class);
+        $this->throws(fn () => R::text(str_repeat('x', 5001), 'description'), \InvalidArgumentException::class);
+        static::assertSame('wrong_config', R::key('wrong_config', R::PROBLEM_TYPES, 'problemType'));
+        $this->throws(fn () => R::key('wrong', R::PROBLEM_TYPES, 'problemType'), \InvalidArgumentException::class);
+        static::assertSame(null, R::key(null, R::PROPOSAL_TYPES, 'proposal', false));
+    }
+
+    public function testFiles(): void
+    {
+        static::assertSame('jpg', R::fileType("\xFF\xD8\xFF\xE0\x00\x10JFIF"));
+        static::assertSame('png', R::fileType("\x89PNG\r\n\x1A\n\x00\x00"));
+        static::assertSame('pdf', R::fileType('%PDF-1.7 ...'));
+        static::assertSame('heic', R::fileType("\x00\x00\x00\x18ftypheic\x00\x00"));
+        static::assertSame('heic', R::fileType("\x00\x00\x00\x18ftypmif1\x00\x00"));
+        static::assertSame(null, R::fileType("\x00\x00\x00\x18ftypisom\x00\x00"), 'MP4 nicht');
+        static::assertSame(null, R::fileType('<svg>'));
+        static::assertSame(null, R::fileType('GIF89a'));
+
+        static::assertSame(['fileName' => 'foto.HEIC', 'size' => 15 * 1024 * 1024, 'chunks' => 3], R::uploadPlan('foto.HEIC', 15 * 1024 * 1024));
+        static::assertSame(['fileName' => 'a_b.jpg', 'size' => 1, 'chunks' => 1], R::uploadPlan('a/b.jpg', 1));
+        $this->throws(fn () => R::uploadPlan('foto.jpg', 20 * 1024 * 1024 + 1), \LengthException::class);
+        $this->throws(fn () => R::uploadPlan('foto.gif', 10), \UnexpectedValueException::class);
+        $this->throws(fn () => R::uploadPlan('foto.jpg', 0), \InvalidArgumentException::class);
+
+        R::assertFileCount(1, 0, true);
+        R::assertFileCount(0, 0, false);
+        R::assertFileCount(10, 20, true);
+        $this->throws(fn () => R::assertFileCount(0, 0, true), \InvalidArgumentException::class);
+        $this->throws(fn () => R::assertFileCount(11, 0, false), \InvalidArgumentException::class);
+        $this->throws(fn () => R::assertFileCount(10, 21, false), \InvalidArgumentException::class);
+        static::assertTrue(R::suppliersDone(['s1', 's2', 's1'], ['s1' => ['sentAt' => 'x'], 's2' => ['sentAt' => 'y']], 'sentAt'));
+        static::assertSame(false, R::suppliersDone(['s1', 's2'], ['s1' => ['sentAt' => 'x']], 'sentAt'));
+    }
+
+    private function throws(callable $call, string $class): void
+    {
+        try {
+            $call();
+        } catch (\Throwable $e) {
+            static::assertSame($class, $e::class);
+
+            return;
+        }
+        static::assertSame($class, 'keine Ausnahme');
+    }
+}

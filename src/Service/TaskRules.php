@@ -23,6 +23,11 @@ final class TaskRules
     public const PAYMENT_OPEN = 'payment_open';
     /** „Nummernkreis fast voll“ ab JJ9900 (umg-nummernkreis a, admin-api.md 1.9, 5.6); ohne Auftrag, einmal je Jahr. */
     public const NUMBER_RANGE_FULL = 'number_range_full';
+    /** Reklamationen (Vertrag 1.10, 5.7.11): je Reklamation (`dedupeKey` `complaint:<complaintId>`), an der Akte. */
+    public const COMPLAINT_REVIEW = 'complaint_review';
+    public const COMPLAINT_SUPPLIER_ANSWER = 'complaint_supplier_answer';
+    public const COMPLAINT_EXECUTE = 'complaint_execute';
+    public const COMPLAINT_REFUND_OPEN = 'complaint_refund_open';
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -33,6 +38,10 @@ final class TaskRules
         self::SHIPMENT_HANDOVER_FAILED => 'service',
         self::PAYMENT_OPEN => 'service',
         self::NUMBER_RANGE_FULL => 'chef',
+        self::COMPLAINT_REVIEW => 'service',
+        self::COMPLAINT_SUPPLIER_ANSWER => 'service',
+        self::COMPLAINT_EXECUTE => 'service',
+        self::COMPLAINT_REFUND_OPEN => 'chef',
     ];
 
     /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */
@@ -66,6 +75,12 @@ final class TaskRules
         }
 
         return strtolower($ordoOrderId) . ($supplierId !== null ? ':' . strtolower($supplierId) : '');
+    }
+
+    /** Schlüssel der Reklamations-Aufgaben: eine offene Aufgabe je Art und Reklamation. */
+    public static function complaintKey(string $complaintId): string
+    {
+        return 'complaint:' . strtolower($complaintId);
     }
 
     public static function area(string $type): string

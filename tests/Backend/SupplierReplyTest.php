@@ -151,7 +151,7 @@ class SupplierReplyTest extends TestCase
 
         $migration = (string) file_get_contents($root . '/src/Migration/Migration1795000600SupplierReply.php');
         static::assertTrue(str_contains($migration, 'UNIQUE KEY `uniq.ld_ordo_supplier_reply.message` (`message_id`)'));
-        static::assertTrue(str_contains((string) file_get_contents($root . '/src/LdOrdo.php'), "TABLES = ['ld_ordo_supplier_reply', "));
+        static::assertSame(1, preg_match("/TABLES = \\[[^\\]]*'ld_ordo_supplier_reply'[^\\]]*'ld_ordo_supplier_order'/", (string) file_get_contents($root . '/src/LdOrdo.php')), 'ld_ordo_supplier_reply vor ld_ordo_supplier_order');
         $service = (string) file_get_contents($root . '/src/Service/SupplierReplyService.php');
         static::assertTrue(str_contains($service, 'INSERT IGNORE INTO `ld_ordo_supplier_reply`'));
 
@@ -292,14 +292,14 @@ class SupplierReplyTest extends TestCase
             {
             }
 
-            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null): ?string
+            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null, ?string $dedupeKey = null): ?string
             {
                 $this->entries[] = ['raise', $type, $sourceRef, $supplierId, $data];
 
                 return 'task';
             }
 
-            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null): int
+            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null, ?string $dedupeKey = null): int
             {
                 $this->entries[] = ['resolve', $type, $supplierId];
 
@@ -479,14 +479,14 @@ class SupplierReplyTest extends TestCase
             {
             }
 
-            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null): ?string
+            public function raise(string $type, string $ordoOrderId, ?string $positionId, string $source, ?string $sourceRef, array $data = [], ?string $supplierId = null, ?string $message = null, ?string $dedupeKey = null): ?string
             {
                 $this->entries[] = ['raise', $data];
 
                 return 'task';
             }
 
-            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null): int
+            public function resolve(string $type, string $ordoOrderId, ?string $positionId, string $reason, ?string $supplierId = null, ?string $dedupeKey = null): int
             {
                 $this->entries[] = ['resolve'];
 

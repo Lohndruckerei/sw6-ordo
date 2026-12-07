@@ -121,6 +121,11 @@ final class StageEvents
         }
 
         $data = self::data($event);
+        if (ComplaintExecutionRules::complaintIdOf($data) !== null) {
+            // Ersatz-Job (Opus REKLA_) bzw. Ersatzsendung (Vectura) gehört zur Reklamation, nie zum Stand der Position
+            // (Vertrag 1.10, 5.7.8: keine Mehrmenge, kein Stand); ComplaintSubscriber ordnet sie zu
+            return null;
+        }
         if (str_starts_with($eventName, 'ld_vectura.shipment.') && SupplierReplyRules::isOwnHandover($data['externalId'] ?? null)) {
             // eigene Übergabe einer Lieferanten-Versandmeldung (`externalId` `ordo:…`): Ordo hat Status und Stand schon gesetzt
             // (Teilmengen bewusst nicht), kein zweiter Stand (Vertrag sendungen.md, admin-api.md 5.2)

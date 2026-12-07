@@ -303,7 +303,11 @@
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
                 "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen",
                 "payment_open": "Zahlung klären – letzte Zahlungserinnerung gesendet, Zahlung noch offen",
-                "number_range_full": "Nummernkreis fast voll – Bestellnummern des Jahres gehen zu Ende, Nummernkreis prüfen"
+                "number_range_full": "Nummernkreis fast voll – Bestellnummern des Jahres gehen zu Ende, Nummernkreis prüfen",
+                "complaint_review": "Reklamation prüfen",
+                "complaint_supplier_answer": "Antwort des Lieferanten zur Reklamation eintragen",
+                "complaint_execute": "Reklamation ausführen – Ersatz bzw. Regulierung von Hand anstoßen",
+                "complaint_refund_open": "Erstattung aus Reklamation offen – Freigabe bzw. Überweisung prüfen"
             }
         },
         "eventDetails": {
@@ -647,7 +651,9 @@
                 "admin": "Workflow-Einstellungen und Statuskatalog",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
                 "stage": "Stand je Position von Hand setzen",
-                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden"
+                "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden",
+                "complaint": "Reklamationen bearbeiten (anlegen, kommentieren, Mängelrüge, Rückfrage, ausführen, abschließen)",
+                "complaint_decide": "Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze)"
             }
         }
     },
