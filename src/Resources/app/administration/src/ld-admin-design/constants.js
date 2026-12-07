@@ -1,9 +1,5 @@
-/* GENERIERT aus ld-admin-design 1.4.0 (bc12432) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-/**
- * Designrichtung: B · Druckbogen (entschieden am 02.12.2026). A und C entfallen.
- * DESIGNS und DEFAULT_DESIGN bleiben für Plugins, die sie noch abfragen.
- */
-export const DESIGNS = ['b'];
+/* GENERIERT aus ld-admin-design 1.5.0 (4ab4995) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
 export const DEFAULT_DESIGN = 'b';
 
 export const STATES = ['ok', 'warn', 'err', 'off'];
@@ -29,6 +25,7 @@ export const MARKER_COLORS = {
     lo: '#633bc6', // Ordo
     lp: '#e5007e', // Proba
     lu: '#2b2b33', // Opus
+    lz: '#65a30d', // Pecunia
 };
 export const MARKER_FALLBACK_COLOR = '#0b6e79';
 
