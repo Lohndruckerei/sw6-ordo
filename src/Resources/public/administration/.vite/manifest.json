@@ -1,10 +1,10 @@
 {
-  "_constants-CuvZYkr3.js": {
-    "file": "assets/constants-CuvZYkr3.js",
+  "_constants-Bcu8buSt.js": {
+    "file": "assets/constants-Bcu8buSt.js",
     "name": "constants"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-CO-uxAVw.js",
+    "file": "assets/index-BsGMMPOM.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -31,7 +31,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-BshAbIH7.js",
+    "file": "assets/index-BJhsWzUF.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -52,7 +52,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-BBWYQYx0.js",
+    "file": "assets/index-BZzK-6VZ.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -61,7 +61,7 @@
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-DLM6ySBz.js",
+    "file": "assets/index-DuuS0MZf.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -70,7 +70,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-ordo-iqoIZ6KN.js",
+    "file": "assets/ld-ordo-ROSJOQHm.js",
     "name": "ld-ordo",
     "src": "main.js",
     "isEntry": true,
@@ -94,53 +94,68 @@
       "module/ld-ordo/component/lo-assignment-modal/index.js",
       "module/ld-ordo/component/lo-transition-modal/index.js",
       "module/ld-ordo/component/lo-shipping-reset-modal/index.js",
+      "module/ld-ordo/component/lo-supplier-reference-modal/index.js",
+      "module/ld-ordo/component/lo-task-list/index.js",
+      "module/ld-ordo/component/lo-order-number-year/index.js",
       "module/ld-ordo/page/lo-workspace/index.js"
     ],
     "css": [
-      "assets/ld-ordo-D27XbCkt.css"
+      "assets/ld-ordo-DKawe1fx.css"
     ]
   },
   "module/ld-ordo/component/lo-archive-files/index.js": {
-    "file": "assets/index-Cfw_6WDa.js",
+    "file": "assets/index-6cTs0pLJ.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-archive-files/index.js",
     "isDynamicEntry": true
   },
   "module/ld-ordo/component/lo-assignment-modal/index.js": {
-    "file": "assets/index-CMu0t-PJ.js",
+    "file": "assets/index-BLp0eAHp.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-assignment-modal/index.js",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "_constants-Bcu8buSt.js"
+    ]
   },
   "module/ld-ordo/component/lo-order-file/index.js": {
-    "file": "assets/index-t-qqlowY.js",
+    "file": "assets/index-qCDws3vH.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-order-file/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_constants-CuvZYkr3.js"
+      "_constants-Bcu8buSt.js"
     ]
   },
+  "module/ld-ordo/component/lo-order-number-year/index.js": {
+    "file": "assets/index-BHpEaVQD.js",
+    "name": "index",
+    "src": "module/ld-ordo/component/lo-order-number-year/index.js",
+    "isDynamicEntry": true
+  },
   "module/ld-ordo/component/lo-payment-gate/index.js": {
-    "file": "assets/index-eiqCL86Y.js",
+    "file": "assets/index-KPDi_3oO.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-payment-gate/index.js",
     "isDynamicEntry": true
   },
   "module/ld-ordo/component/lo-position-state/index.js": {
-    "file": "assets/index-dSiRJxYZ.js",
+    "file": "assets/index-DI3rllEP.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-position-state/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_constants-CuvZYkr3.js"
+      "_constants-Bcu8buSt.js"
     ]
   },
   "module/ld-ordo/component/lo-shipping-reset-modal/index.js": {
-    "file": "assets/index-DDfzO6SJ.js",
+    "file": "assets/index-BM49bSee.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-shipping-reset-modal/index.js",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "_constants-Bcu8buSt.js"
+    ]
   },
   "module/ld-ordo/component/lo-supplier-orders/index.js": {
     "file": "assets/index-BpOLFmKM.js",
@@ -148,13 +163,31 @@
     "src": "module/ld-ordo/component/lo-supplier-orders/index.js",
     "isDynamicEntry": true
   },
+  "module/ld-ordo/component/lo-supplier-reference-modal/index.js": {
+    "file": "assets/index-D9jNpGol.js",
+    "name": "index",
+    "src": "module/ld-ordo/component/lo-supplier-reference-modal/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_constants-Bcu8buSt.js"
+    ]
+  },
+  "module/ld-ordo/component/lo-task-list/index.js": {
+    "file": "assets/index-LLQ55DKn.js",
+    "name": "index",
+    "src": "module/ld-ordo/component/lo-task-list/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_constants-Bcu8buSt.js"
+    ]
+  },
   "module/ld-ordo/component/lo-transition-modal/index.js": {
-    "file": "assets/index-DRyDjkXm.js",
+    "file": "assets/index-D6R03E68.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-transition-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_constants-CuvZYkr3.js"
+      "_constants-Bcu8buSt.js"
     ]
   },
   "module/ld-ordo/page/lo-order-detail/index.js": {
@@ -164,22 +197,22 @@
     "isDynamicEntry": true
   },
   "module/ld-ordo/page/lo-order-list/index.js": {
-    "file": "assets/index-CMvBEw6t.js",
+    "file": "assets/index-CMeGMwAT.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-order-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_constants-CuvZYkr3.js",
+      "_constants-Bcu8buSt.js",
       "main.js"
     ]
   },
   "module/ld-ordo/page/lo-workspace/index.js": {
-    "file": "assets/index-DaPzv9YG.js",
+    "file": "assets/index-DutMbA-d.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-workspace/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_constants-CuvZYkr3.js"
+      "_constants-Bcu8buSt.js"
     ],
     "css": [
       "assets/index-ghdwdrph.css"
