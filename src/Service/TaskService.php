@@ -7,8 +7,6 @@ namespace Lohndruckerei\Ordo\Service;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Task\OrdoTaskCollection;
-use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
-use Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
@@ -30,7 +28,16 @@ class TaskService
 {
     private const FINISHED = PositionState::FINISHED;
 
+    /** Proba `ArtworkStatusProvider` (lose, nur mit `forOrder`), sonst null. */
+    private readonly ?object $artworkStatusProvider;
+
+    /** Proba `Workflow\ApprovalReminderService` (lose, nur mit `restart`), sonst null. */
+    private readonly ?object $approvalReminderService;
+
     /**
+     * Proba-Dienste lose als `?object` (wie Vectura und Pecunia): ohne Proba bzw. bei anderer Schnittstelle null,
+     * nie ein TypeError aus einem veralteten Container.
+     *
      * @param EntityRepository<OrdoTaskCollection> $taskRepository
      */
     public function __construct(
@@ -38,9 +45,11 @@ class TaskService
         private readonly Connection $connection,
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
-        private readonly ?ArtworkStatusProvider $artworkStatusProvider = null,
-        private readonly ?ApprovalReminderService $approvalReminderService = null,
+        ?object $artworkStatusProvider = null,
+        ?object $approvalReminderService = null,
     ) {
+        $this->artworkStatusProvider = $artworkStatusProvider !== null && method_exists($artworkStatusProvider, 'forOrder') ? $artworkStatusProvider : null;
+        $this->approvalReminderService = $approvalReminderService !== null && method_exists($approvalReminderService, 'restart') ? $approvalReminderService : null;
     }
 
     /**

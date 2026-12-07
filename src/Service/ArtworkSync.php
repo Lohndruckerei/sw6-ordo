@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\Connection;
-use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -24,13 +23,18 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class ArtworkSync
 {
+    /** Proba `ArtworkStatusProvider` (lose, nur mit `forOrder`), sonst null. */
+    private readonly ?object $artworkStatusProvider;
+
+    /** Proba lose als `?object` (wie Vectura und Pecunia): ohne Proba bzw. bei anderer Schnittstelle null. */
     public function __construct(
         private readonly Connection $connection,
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
         private readonly PaymentClearance $paymentClearance,
-        private readonly ?ArtworkStatusProvider $artworkStatusProvider = null,
+        ?object $artworkStatusProvider = null,
     ) {
+        $this->artworkStatusProvider = $artworkStatusProvider !== null && method_exists($artworkStatusProvider, 'forOrder') ? $artworkStatusProvider : null;
     }
 
     public function available(): bool
