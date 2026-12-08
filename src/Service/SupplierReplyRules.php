@@ -444,6 +444,8 @@ final class SupplierReplyRules
             'orderId' => $reply['orderId'],
             'lineItems' => array_map(static fn (string $id): array => ['orderLineItemId' => $id, 'quantity' => $matched['quantities'][$id] ?? null], $lineItemIds),
             'carrierKey' => self::carrierKey($reply['carrier'] ?? null),
+            // Vectura-Vertrag 1.1 (Entwurf 08.12.2026): Spediteur-Text immer mit, auch neben einem erkannten carrierKey
+            'carrierName' => self::carrierName($reply['carrier'] ?? null),
             'trackingCodes' => array_values($group['trackingCodes'] ?? $reply['trackingCodes'] ?? []),
             'source' => 'supplier',
             'sourceKey' => $reply['supplierId'],
@@ -451,6 +453,14 @@ final class SupplierReplyRules
             'occurredAt' => $now->format(\DATE_ATOM),
             'actor' => ['type' => 'integration', 'name' => 'Ordo'],
         ];
+    }
+
+    /** Spediteur-Text für Vectura `carrierName` (Vertrag 1.1): getrimmt, höchstens 100 Zeichen, leer → null. */
+    public static function carrierName(mixed $carrier): ?string
+    {
+        $name = \is_string($carrier) ? trim($carrier) : '';
+
+        return $name !== '' ? mb_substr($name, 0, 100) : null;
     }
 
     /** Ist ein Vectura-Ereignis die eigene Übergabe (`externalId` `ordo:…`)? */

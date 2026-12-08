@@ -199,6 +199,7 @@ class SupplierReplyTest extends TestCase
             'orderId' => self::ORDER,
             'lineItems' => [['orderLineItemId' => self::A, 'quantity' => 200], ['orderLineItemId' => self::B, 'quantity' => null]],
             'carrierKey' => 'dhl',
+            'carrierName' => 'DHL Paket',
             'trackingCodes' => ['00340434'],
             'source' => 'supplier',
             'sourceKey' => self::SUPPLIER,
@@ -212,6 +213,17 @@ class SupplierReplyTest extends TestCase
         $spedition = SupplierReplyRules::handoverInput(self::shipmentReply(['carrier' => 'Spedition Müller', 'trackingCodes' => []]), $whole, self::REPLY_ID, new \DateTimeImmutable());
         static::assertSame([], $spedition['trackingCodes'], 'trackingCodes darf leer sein');
         static::assertSame(null, $spedition['carrierKey'], 'unbekannt → null, Vectura erkennt an der Nummer');
+        // Vectura-Vertrag 1.1: carrierName immer, wenn gemeldet (getrimmt, leer → null, höchstens 100 Zeichen)
+        static::assertSame('Spedition Müller', $spedition['carrierName'], 'unbekannter Spediteur als Text');
+        static::assertSame('dhl', $input['carrierKey'], 'neben erkanntem carrierKey');
+        static::assertSame('DHL Paket', $input['carrierName'], 'carrierName auch neben carrierKey');
+        $name = static fn (mixed $carrier): mixed => SupplierReplyRules::handoverInput(self::shipmentReply(['carrier' => $carrier]), $whole, self::REPLY_ID, new \DateTimeImmutable())['carrierName'];
+        static::assertSame('Spedition Müller', $name('  Spedition Müller  '), 'getrimmt');
+        static::assertSame(null, $name('   '), 'leer → null');
+        static::assertSame(null, $name(''), 'leer → null');
+        static::assertSame(null, $name(null), 'ohne carrier');
+        static::assertSame(str_repeat('ä', 100), $name(str_repeat('ä', 120)), 'über 100 Zeichen gekürzt (Zeichen, nicht Bytes)');
+        static::assertSame(str_repeat('x', 100), $name(str_repeat('x', 100)), 'genau 100 bleibt');
         static::assertSame(null, SupplierReplyRules::handoverInput($reply, ['lineItemIds' => [], 'quantities' => []], self::REPLY_ID, new \DateTimeImmutable()), 'nichts zugeordnet: keine Übergabe');
 
         foreach (['DHL' => 'dhl', 'Deutsche Post' => 'dhl', 'dpd' => 'dpd', 'GLS Germany' => 'gls', 'UPS Standard' => 'ups', 'Hermes' => 'hermes', 'FedEx' => 'fedex', 'TNT' => 'tnt', 'Groups' => null, null => null] as $text => $key) {

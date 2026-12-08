@@ -54,6 +54,9 @@ main 08b0247; umgesetzt in Vectura 0.5.0, main 0c49279). **Umgesetzt in Ordo (ke
 `SupplierReplyService::handOver` nach Ordos eigener Übernahme (Status, Sendungsnummern), Dienst lose per
 `on-invalid="null"`; Warnungen → Protokoll `vectura_shipment_warnings`, `ShipmentException` → `vectura_shipment_failed` und
 Aufgabe `shipment_handover_failed` (Kundenservice); Ergebnis als `replies[].handover` (Admin-API 0.6).
+**Vectura-Vertrag 1.1 carrierName, Entwurf 08.12.2026** (Vectura main 0eac232, sendungen.md 1.1): Ordo schickt den
+Spediteur-Text der Versandmeldung (`carrier`) zusätzlich als `carrierName` mit – getrimmt, höchstens 100 Zeichen, leer → null,
+immer wenn gemeldet, auch neben einem erkannten `carrierKey` (`SupplierReplyRules::handoverInput`).
 **Sendungen je Position (kern/sendungen-je-position, 2026-12-04, Admin-API 0.8, mit LieferLotse 0.20.2 und Vectura
 abgestimmt):** LieferLotse liefert `items[].trackingCodes[]` (immer eine Liste, leer ohne eigene Nummer; `trackingCodes[]`
 der Meldung = alle Nummern). `SupplierReplyRules::shipmentGroups`: (1) keine Position mit eigenen Nummern → ein Aufruf
