@@ -16,13 +16,26 @@ export default {
     <template v-else-if="file">
         <lo-info-card name="detail" :title="$tc('ld-ordo.detail.info.title')">{{ $tc('ld-ordo.detail.info.text') }}</lo-info-card>
 
-        <mt-card :title="$tc('ld-ordo.detail.summary')" position-identifier="lo-order-summary">
-            <dl class="lo-order-detail__facts">
-                <dt>{{ $tc('ld-ordo.list.columnCustomer') }}</dt><dd>{{ customerName }}</dd>
-                <dt>{{ $tc('ld-ordo.list.columnDate') }}</dt><dd>{{ formatDate(order?.orderDateTime) }}</dd>
-                <dt>{{ $tc('ld-ordo.list.columnAmount') }}</dt><dd>{{ currency(order?.amountNet) }}</dd>
-            </dl>
-        </mt-card>
+        <!-- Kopfkarte (DESIGN.md 7.5), rechts der Sprung in andere Arbeitsplätze (7.15, Ü1) -->
+        <section class="lo-header lo-order-file__header" :aria-label="$tc('ld-ordo.detail.summary')">
+            <div class="lo-header__icon"><mt-icon name="regular-clipboard" size="24px" /></div>
+            <div class="lo-header__main">
+                <h3 class="lo-header__title">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</h3>
+                <div class="lo-header__meta">
+                    <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
+                    <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
+                    <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
+                </div>
+            </div>
+            <div class="lo-header__chips">
+                <lo-workplace-jump
+                    :order-id="order?.id || null"
+                    :order-number="order?.orderNumber || null"
+                    :line-item-id="jumpPosition?.orderLineItemId || null"
+                    :position-number="jumpPositionIndex"
+                />
+            </div>
+        </section>
 
         <lo-payment-gate
             :key="'payment-' + reloadKey"
@@ -255,6 +268,18 @@ export default {
         /** „Best.-Nr. - Pos.“ je Bestellposition, für das Archiv (Dateien kennen nur die orderLineItemId). */
         lineItemNumbers() {
             return Object.fromEntries((this.file?.positions || []).map((position) => [position.orderLineItemId, this.number(position)]));
+        },
+        /** Position für den Sprung in andere Arbeitsplätze: die angesprungene (Suche, Einsprung), sonst keine. */
+        jumpPosition() {
+            return this.focusPositionId ? (this.file?.positions || []).find((position) => position.id === this.focusPositionId) || null : null;
+        },
+        /** Positionsnummer in der Bestellung (1, 2 …) für Opus „269453-1“. */
+        jumpPositionIndex() {
+            const position = this.jumpPosition;
+            if (!position) {
+                return null;
+            }
+            return position.positionIndex ?? (position.orderLineItem?.parentId ? null : position.orderLineItem?.position ?? null);
         },
         canReset() {
             return this.acl.can('ld_ordo.editor');

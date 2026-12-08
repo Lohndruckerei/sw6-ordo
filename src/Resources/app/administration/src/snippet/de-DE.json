@@ -29,6 +29,13 @@
                 "finishedHelp": "Alle Positionen sind komplett versendet, zugestellt oder storniert.",
                 "all": "Alle",
                 "allHelp": "Alle Aufträge ohne Filter."
+            },
+            "entry": {
+                "active": "Gefiltert auf den Auftrag, den Sie aus einem anderen Arbeitsplatz geöffnet haben (z. B. „In Ordo öffnen“ in Proba).",
+                "clear": "Alle Aufträge zeigen",
+                "emptyTitle": "Kein Auftrag zu dieser Bestellung",
+                "emptySubline": "Zu dieser Bestellung gibt es in Ordo noch keine Auftragsakte. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
+                "toList": "Zur Liste"
             }
         },
         "detail": {

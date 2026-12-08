@@ -80,6 +80,8 @@ registerWorkspace({
     privilege: 'ld_ordo.viewer',
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
+    // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
+    routes: ['ld.ordo.list'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

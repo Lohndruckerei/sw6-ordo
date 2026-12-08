@@ -29,6 +29,13 @@
                 "finishedHelp": "All items are fully shipped, delivered or cancelled.",
                 "all": "All",
                 "allHelp": "All orders without filter."
+            },
+            "entry": {
+                "active": "Filtered to the order you opened from another workplace (e.g. “Open in Ordo” in Proba).",
+                "clear": "Show all orders",
+                "emptyTitle": "No order file for this order",
+                "emptySubline": "There is no order file in Ordo for this order yet. Older orders are imported with the command “bin/console ordo:order:sync”.",
+                "toList": "To the list"
             }
         },
         "detail": {
