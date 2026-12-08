@@ -1,4 +1,4 @@
-import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, datepickerFormat, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -120,7 +120,7 @@ export default {
                 v-if="form.startReplacement"
                 v-model="form.dueDate"
                 date-type="date"
-                :format="datepickerFormat"
+                :format="dateInputFormat"
                 :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
@@ -146,7 +146,7 @@ export default {
         <mt-datepicker
             v-model="form.receivedAt"
             date-type="date"
-            :format="datepickerFormat"
+            :format="dateInputFormat"
             :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
             :label="$tc('ld-ordo.complaint.fields.receivedAt')"
             :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
@@ -233,6 +233,9 @@ export default {
     },
 
     computed: {
+        dateInputFormat() {
+            return DATE_INPUT_FORMAT;
+        },
         /** Prüfung ohne Mängelrüge (submitted mit Lieferanten-Position): Grund Pflicht (5.7.2). */
         reasonRequired() {
             if (this.action === 'review') {
@@ -351,8 +354,6 @@ export default {
     },
 
     methods: {
-        datepickerFormat,
-
         /**
          * Originaltermin und Bestelldatum der reklamierten Positionen (wie Opus: `ldDeliveryDate` der Position, sonst
          * `ld_delivery_date` der Bestellung) und daraus den Ersatz-Termin vorbelegen.

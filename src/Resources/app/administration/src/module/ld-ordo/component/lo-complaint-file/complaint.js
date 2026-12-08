@@ -189,19 +189,14 @@ export function formatMoney(vm, money) {
 }
 
 /**
- * Format für mt-datepicker (Prop `format`, Funktion). Das Feld ruft sie zum Anzeigen mit einem Date und beim Tippen mit
- * dem Text auf. Ohne sie liest es Getipptes nach dem Muster der Admin-Sprache (en: „dd/MM/yyyy“), „2026-12-08“ oder
- * „08.12.2026“ landen dann auf falschen Tagen. Verstanden werden „2026-12-08“, „08.12.2026“, „8.12.26“ und „08/12/2026“
- * (Tag vor Monat); ergibt der Text keinen gültigen Tag, bleibt das Feld leer.
+ * Muster für mt-datepicker (Prop `format`, date-fns). Ohne festes Muster liest das Feld Getipptes nach der Admin-Sprache
+ * (en: „dd/MM/yyyy“), „08.12.2026“ landete dann auf einem falschen Tag. Eine Funktion geht nicht: Das Feld formatiert
+ * beim Tippen mit date-fns `format(value, muster)`, das einen Text braucht. vue-datepicker kürzt die Stellen nach der
+ * Eingabe: „08.12.2026“, „8.12.2026“ und „8.12.26“ passen; andere Schreibweisen („2026-12-08“) lassen das Feld leer.
  */
-export function datepickerFormat(value) {
-    if (value instanceof Date) {
-        const pad = (number) => String(number).padStart(2, '0');
-        return `${pad(value.getDate())}.${pad(value.getMonth() + 1)}.${value.getFullYear()}`;
-    }
-    return parseDateInput(value);
-}
+export const DATE_INPUT_FORMAT = 'dd.MM.yyyy';
 
+/** Tag „JJJJ-MM-TT“ als Date um 12 Uhr Ortszeit (Vorbelegung des Datumsfelds); ungültige Tage ergeben null. */
 export function parseDateInput(text) {
     const value = String(text || '').trim();
     let year;
