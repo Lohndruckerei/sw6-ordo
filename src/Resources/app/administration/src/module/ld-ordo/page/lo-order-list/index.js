@@ -28,6 +28,9 @@ export default {
     </template>
     <template #smart-bar-actions>
         <lo-design-switch />
+        <mt-button variant="secondary" :title="$tc('ld-ordo.complaint.list.openHelp')" @click="$router.push({ name: 'ld.ordo.complaints' })">
+            {{ $tc('ld-ordo.complaint.list.title') }}
+        </mt-button>
         <mt-button variant="primary" :title="$tc('ld-ordo.workspace.openWindowHelp')" @click="openWorkspace">
             <mt-icon name="regular-external-link" size="14px" />
             {{ $tc('ld-ordo.workspace.openWindow') }}

@@ -18,6 +18,14 @@ Shopware.Component.register('lo-task-list', () => import('./component/lo-task-li
 // Einstellungsseite des Plugins (config.xml, Karte „Bestellnummern – Stand“), Vertrag 1.9, 5.6
 Shopware.Component.register('lo-order-number-year', () => import('./component/lo-order-number-year'));
 Shopware.Component.register('lo-workspace', () => import('./page/lo-workspace'));
+// Reklamationen (Vertrag 1.10/1.12, 5.7): Liste, Seite, Akte, Modale und Upload
+Shopware.Component.register('lo-complaint-list', () => import('./page/lo-complaint-list'));
+Shopware.Component.register('lo-complaint-detail', () => import('./page/lo-complaint-detail'));
+Shopware.Component.register('lo-complaint-file', () => import('./component/lo-complaint-file'));
+Shopware.Component.register('lo-complaint-action-modal', () => import('./component/lo-complaint-action-modal'));
+Shopware.Component.register('lo-complaint-create-modal', () => import('./component/lo-complaint-create-modal'));
+Shopware.Component.register('lo-complaint-uploader', () => import('./component/lo-complaint-uploader'));
+Shopware.Component.register('lo-order-complaints', () => import('./component/lo-order-complaints'));
 
 const COLOR = '#0B6E79';
 
@@ -47,6 +55,17 @@ Shopware.Module.register('ld-ordo', {
             path: 'detail/:id',
             props: { default: (route) => ({ ordoOrderId: route.params.id }) },
             meta: { parentPath: 'ld.ordo.list', privilege: 'ld_ordo.viewer' },
+        },
+        complaints: {
+            component: 'lo-complaint-list',
+            path: 'complaints',
+            meta: { parentPath: 'ld.ordo.list', privilege: 'ld_ordo.viewer' },
+        },
+        complaint: {
+            component: 'lo-complaint-detail',
+            path: 'complaint/:id',
+            props: { default: (route) => ({ complaintId: route.params.id }) },
+            meta: { parentPath: 'ld.ordo.complaints', privilege: 'ld_ordo.viewer' },
         },
         // Vollbild-Arbeitsplatz (DESIGN.md 7.12): ld.ordo.workspace (/ordo/:area?) und ld.ordo.workspaceOrder
         // (/ordo/:area/akte/:id), beide als coreRoute ohne Shopware-Menü

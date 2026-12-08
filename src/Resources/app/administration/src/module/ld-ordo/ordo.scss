@@ -344,3 +344,254 @@
         }
     }
 }
+
+// ---------- Reklamationen (Vertrag 5.7) ----------
+.lo-order-file__header,
+.lo-complaint-file__header {
+    margin-bottom: 24px;
+}
+
+.lo-order-list__entry,
+.lo-complaint-file__banner {
+    margin-bottom: 16px;
+}
+
+.lo-complaint-file {
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+    &__columns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 0 24px;
+    }
+
+    &__sub {
+        margin: 16px 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    &__text {
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    &__link {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 8px;
+        font-weight: 600;
+    }
+
+    &__suppliers,
+    &__comments,
+    &__milestones {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--color-border-secondary-default);
+        }
+    }
+
+    &__comments li.is--customer {
+        padding-left: 10px;
+        border-left: 3px solid var(--lo-brand);
+    }
+
+    &__comment-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+    }
+
+    &__comment-form,
+    &__add {
+        display: grid;
+        gap: 8px;
+        margin-top: 16px;
+        justify-items: start;
+
+        > .mt-field,
+        > .sw-field,
+        > .mt-banner {
+            width: 100%;
+        }
+    }
+
+    &__milestones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 24px;
+        margin-bottom: 16px;
+
+        li {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 0;
+        }
+    }
+
+    &__photos {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 12px;
+    }
+
+    &__photo {
+        display: grid;
+        width: 100%;
+        aspect-ratio: 1;
+        place-items: center;
+        overflow: hidden;
+        padding: 0;
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: 6px;
+        background: var(--lo-off-bg);
+        cursor: pointer;
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    }
+
+    &__photo-name {
+        overflow: hidden;
+        margin-top: 4px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.lo-complaint-create {
+    &__head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__positions {
+        width: 100%;
+        margin-bottom: 16px;
+        border-collapse: collapse;
+
+        th,
+        td {
+            padding: 8px;
+            border-bottom: 1px solid var(--color-border-secondary-default);
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        tr.is--off {
+            opacity: 0.55;
+        }
+    }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0 16px;
+        align-items: start;
+    }
+
+    &__deadline {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 4px;
+    }
+}
+
+.lo-complaint-list__problem {
+    min-width: 220px;
+    margin: 0 0 0 auto;
+}
+
+.lo-complaint-uploader {
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-primary-default);
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+
+        input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        &:focus-within {
+            outline: 2px solid var(--lo-brand);
+        }
+
+        &.is--disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+
+    &__list {
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 13px;
+        }
+
+        li.is--error {
+            color: var(--lo-err);
+        }
+    }
+
+    &__name {
+        overflow: hidden;
+        max-width: 320px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__remove {
+        padding: 2px;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+}

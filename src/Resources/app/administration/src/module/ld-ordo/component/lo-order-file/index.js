@@ -170,6 +170,9 @@ export default {
 
         <lo-supplier-orders :key="reloadKey" :ordo-order-id="ordoOrderId" :state-names="states" @changed="load" />
 
+        <!-- Reklamationen der Akte (Vertrag 5.7): Liste, Erfassen von Hand, Sprung in die Reklamation -->
+        <lo-order-complaints :ordo-order-id="ordoOrderId" :position-id="focusPositionId" @changed="load" />
+
         <lo-archive-files
             v-if="acl.can('ld_ordo.archive')"
             :key="'archive-' + reloadKey"
