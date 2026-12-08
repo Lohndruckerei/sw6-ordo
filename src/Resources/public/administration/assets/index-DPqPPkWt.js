@@ -1,4 +1,4 @@
-import{r as n,e as a,j as l,P as d,k as r,R as p,S as c}from"./complaint-aEkrIjs1.js";const{Mixin:m}=Shopware,u=["resume","resolve","reopen","decide"],h={template:`
+import{r as n,e as a,j as l,P as d,k as r,R as p,S as c}from"./complaint-CytOlNJS.js";const{Mixin:m}=Shopware,u=["resume","resolve","reopen","decide"],h={template:`
 <sw-modal :title="$tc('ld-ordo.complaint.actions.' + action + '.title')" variant="default" @modal-close="$emit('close')">
     <p class="lo-complaint-action__intro">{{ $tc('ld-ordo.complaint.actions.' + action + '.text', 0, { number: complaint.number }) }}</p>
 
