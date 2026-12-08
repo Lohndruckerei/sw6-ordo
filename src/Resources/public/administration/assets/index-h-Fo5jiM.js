@@ -1,4 +1,4 @@
-import{s as d,d as m,A as l,O as n,F as p,B as u}from"./constants-Bcu8buSt.js";import{o as h}from"./ld-ordo-Cp3rlxvo.js";const{Mixin:c}=Shopware,{Criteria:o}=Shopware.Data,g={template:`
+import{s as d,d as m,A as l,O as n,F as p,B as u}from"./constants-Bcu8buSt.js";import{o as h}from"./ld-ordo-C23DLrIx.js";const{Mixin:c}=Shopware,{Criteria:o}=Shopware.Data,g={template:`
 <sw-page class="lo-order-list" :class="loDesignClass">
     <template #search-bar>
         <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearchTerm" />
@@ -8,6 +8,9 @@ import{s as d,d as m,A as l,O as n,F as p,B as u}from"./constants-Bcu8buSt.js";i
     </template>
     <template #smart-bar-actions>
         <lo-design-switch />
+        <mt-button variant="secondary" :title="$tc('ld-ordo.complaint.list.openHelp')" @click="$router.push({ name: 'ld.ordo.complaints' })">
+            {{ $tc('ld-ordo.complaint.list.title') }}
+        </mt-button>
         <mt-button variant="primary" :title="$tc('ld-ordo.workspace.openWindowHelp')" @click="openWorkspace">
             <mt-icon name="regular-external-link" size="14px" />
             {{ $tc('ld-ordo.workspace.openWindow') }}
