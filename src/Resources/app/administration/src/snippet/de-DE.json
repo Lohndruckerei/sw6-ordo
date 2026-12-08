@@ -18,7 +18,7 @@
             "emptySubline": "Neue Bestellungen erscheinen hier automatisch. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
             "info": {
                 "title": "Leitstand: alle Aufträge auf einen Blick",
-                "text": "Jede Bestellung bekommt automatisch eine Auftragsakte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Aufträge, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Klicken Sie auf die Bestellnummer, um die Akte zu öffnen. Die Suche sucht in allen Aufträgen: Findet sie genau einen, öffnet sich gleich seine Akte, z. B. bei „269453 - 1“ direkt bei Position 1."
+                "text": "Jede Bestellung bekommt automatisch eine Auftragsakte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Aufträge, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Ein Klick auf die Bestellnummer öffnet die Akte. Die Suche sucht in allen Aufträgen: Findet sie genau einen, öffnet sich gleich seine Akte, z. B. bei „269453 - 1“ direkt bei Position 1."
             },
             "filter": {
                 "action": "Braucht Aktion",
@@ -31,7 +31,7 @@
                 "allHelp": "Alle Aufträge ohne Filter."
             },
             "entry": {
-                "active": "Gefiltert auf den Auftrag, den Sie aus einem anderen Arbeitsplatz geöffnet haben (z. B. „In Ordo öffnen“ in Proba).",
+                "active": "Gefiltert auf den Auftrag, den du aus einem anderen Arbeitsplatz geöffnet haben (z. B. „In Ordo öffnen“ in Proba).",
                 "clear": "Alle Aufträge zeigen",
                 "emptyTitle": "Kein Auftrag zu dieser Bestellung",
                 "emptySubline": "Zu dieser Bestellung gibt es in Ordo noch keine Auftragsakte. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
@@ -63,7 +63,7 @@
             "errorNote": "Die Notiz konnte nicht gespeichert werden.",
             "info": {
                 "title": "Auftragsakte",
-                "text": "Hier sehen Sie jede Position mit ihrem Status. Über „Status ändern“ schieben Sie eine Position weiter, z. B. von „In Datenprüfung“ zu „Für Produktion frei“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit Ihrem Namen im Protokoll. In der Spalte „Ziel“ sehen Sie, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
+                "text": "Hier siehst du jede Position mit ihrem Status. Über „Status ändern“ schiebst du eine Position weiter, z. B. von „In Datenprüfung“ zu „Für Produktion frei“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit deinem Namen im Protokoll. Die Spalte „Ziel“ zeigt, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
             }
         },
         "actions": {
@@ -166,7 +166,7 @@
             "emptyTitle": "Nichts zu tun",
             "emptyText": "In diesem Bereich wartet gerade keine Position. Neue Aufträge erscheinen hier automatisch.",
             "noAreaTitle": "Kein Arbeitsbereich freigegeben",
-            "noAreaText": "Ihrer Rolle ist noch kein Ordo-Bereich zugeordnet. Bitte den Administrator, z. B. die Rolle „Ordo – Produktion“ zuzuweisen.",
+            "noAreaText": "Deiner Rolle ist noch kein Ordo-Bereich zugeordnet. Bitte den Administrator, z. B. die Rolle „Ordo – Produktion“ zuzuweisen.",
             "areas": {
                 "chef": {
                     "title": "Leitstand",
@@ -176,7 +176,7 @@
                 "service": {
                     "title": "Kundenservice",
                     "tab": "Kundenservice",
-                    "info": "Neue Aufträge, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Über die Akte sehen Sie den ganzen Auftrag; „Weiterleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
+                    "info": "Neue Aufträge, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Die Akte zeigt den ganzen Auftrag; „Weiterleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
                 },
                 "artwork": {
                     "title": "Datenprüfung",
@@ -222,9 +222,9 @@
                 "manual": "von Hand"
             },
             "targetHelpMaterial": "Zur Wahl stehen die Lieferanten, die im LieferLotse für das Material hinterlegt sind, der Standard zuerst; „Interne Produktion“ ist immer möglich. Beispiel: Alu-Verbund 3 mm – Comdatek (Standard) oder Druckerei B.",
-            "explain": "Standard ist der Lieferant aus der Mensura-Kalkulation, sonst der Standard des Materials im LieferLotse, sonst der LieferLotse-Lieferant mit der höchsten Priorität. Wählen Sie etwas anderes, gilt die Position als „umgeleitet“. Umleiten geht nur bis zur Bestellung beim Lieferanten.",
+            "explain": "Standard ist der Lieferant aus der Mensura-Kalkulation, sonst der Standard des Materials im LieferLotse, sonst der LieferLotse-Lieferant mit der höchsten Priorität. Wählst du etwas anderes, gilt die Position als „umgeleitet“. Umleiten geht nur bis zur Bestellung beim Lieferanten.",
             "standardIs": "Standard für diese Position: {supplier}",
-            "redirectWarning": "Sie weichen vom Standard ab. Die Position wird als „umgeleitet“ gekennzeichnet; Proba und Opus übernehmen das neue Ziel.",
+            "redirectWarning": "Du weichst vom Standard ab. Die Position wird als „umgeleitet“ gekennzeichnet; Proba und Opus übernehmen das neue Ziel.",
             "reasonLabel": "Grund der Umleitung",
             "reasonHelp": "Pflicht: Warum geht die Position woanders hin? Steht im Protokoll und im Ereignis an Proba/Opus. Beispiel: Comdatek hat Lieferengpass bis KW 49.",
             "standard": "Standard",
@@ -451,7 +451,7 @@
             "nextNoneFinal": "keine (letzte Erinnerung gesendet, Aufgabe „Zahlung klären“ beim Kundenservice)",
             "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (für Produktion frei oder weiter):",
             "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
-            "noRight": "Für die Knöpfe fehlt Ihnen das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es Ihrer Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
+            "noRight": "Für die Knöpfe fehlt dir das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es deiner Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
             "reasonRequired": "Grund (Pflicht)",
             "reasonOptional": "Grund (optional)",
             "states": {
@@ -558,7 +558,7 @@
             "submit": "Zurücksetzen",
             "done": "„{position}“ steht wieder auf „Teilweise versendet“.",
             "error": "Zurücksetzen fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
-            "error403": "Keine Berechtigung: Zum Zurücksetzen braucht Ihre Rolle das Recht „Ordo – Bearbeiten“. Bitte den Administrator fragen.",
+            "error403": "Keine Berechtigung: Zum Zurücksetzen braucht deine Rolle das Recht „Ordo – Bearbeiten“. Bitte den Administrator fragen.",
             "error404": "Die Position gibt es nicht mehr. Bitte die Akte neu laden.",
             "error409": "Die Position wurde inzwischen geändert. Bitte die Akte neu laden und erneut versuchen."
         },
@@ -591,7 +591,7 @@
             "saved": "Auftragsnummer des Lieferanten für „{position}“ gespeichert.",
             "removed": "Auftragsnummer des Lieferanten für „{position}“ entfernt.",
             "error": "Speichern fehlgeschlagen. Bitte die Akte neu laden und erneut versuchen.",
-            "error403": "Keine Berechtigung: Dafür braucht Ihre Rolle das Recht „Ordo – Bearbeiten“. Bitte den Administrator fragen."
+            "error403": "Keine Berechtigung: Dafür braucht deine Rolle das Recht „Ordo – Bearbeiten“. Bitte den Administrator fragen."
         },
         "search": {
             "label": "Suche",
@@ -667,7 +667,7 @@
             "noProposal": "kein Vorschlag",
             "noDecision": "Noch nicht entschieden.",
             "notFound": "Reklamation nicht gefunden",
-            "notFoundSubline": "Die Reklamation gibt es nicht (mehr) oder Ihnen fehlt das Recht, sie zu sehen.",
+            "notFoundSubline": "Die Reklamation gibt es nicht (mehr) oder dir fehlt das Recht, sie zu sehen.",
             "errorLoad": "Die Reklamation konnte nicht geladen werden.",
             "errorAction": "Das hat nicht geklappt. Bitte neu laden und erneut versuchen.",
             "waitingBanner": "Wartet auf den Kunden: Er hat eine Rückfrage per Mail bekommen. Antwortet er im Konto oder Portal, geht die Reklamation automatisch zurück in die Prüfung.",
@@ -745,7 +745,7 @@
                 "supplier": "Lieferant",
                 "supplierHelp": "Lieferant, der die reklamierte Position gefertigt hat. Beispiel: Druckerei für die Flyer.",
                 "mode": "Weg",
-                "modeHelp": "„Senden“ schickt die Mängelrüge über LieferLotse (Mail bzw. Schnittstelle). „Von Hand“, wenn Sie telefonisch oder im Portal des Lieferanten gemeldet haben.",
+                "modeHelp": "„Senden“ schickt die Mängelrüge über LieferLotse (Mail bzw. Schnittstelle). „Von Hand“, wenn du telefonisch oder im Portal des Lieferanten gemeldet hast.",
                 "note": "Hinweis an den Lieferanten",
                 "noteHelp": "Wird an die Beschreibung des Kunden angehängt. Beispiel: „Bitte bis Freitag Rückmeldung“.",
                 "notePlaceholder": "z. B. Bitte Nachdruck bis Freitag bestätigen",
@@ -895,7 +895,7 @@
                 "placeholder": "z. B. Muster kommt per Post",
                 "save": "Kommentar speichern",
                 "done": "Kommentar gespeichert.",
-                "customerHint": "Diesen Kommentar sieht der Kunde (ohne Ihren Namen, als „Lohndruckerei“)."
+                "customerHint": "Diesen Kommentar sieht der Kunde (ohne deinen Namen, als „Lohndruckerei“)."
             },
             "upload": {
                 "button": "Dateien wählen",
@@ -939,7 +939,7 @@
                 "emptySubline": "Reklamationen kommen aus Kundenkonto und Partnerportal oder werden in der Auftragsakte von Hand erfasst.",
                 "info": {
                     "title": "Reklamationen auf einen Blick",
-                    "text": "Hier stehen alle Reklamationen, verspätete zuerst. „Prüfen“ zeigt, was auf uns wartet, „Beim Lieferanten“ offene Mängelrügen, „Nach Frist“ Reklamationen nach der Meldefrist. Die Suche findet z. B. „REKLA_270001 - 1“ oder „270001“. Neue Reklamationen von Hand legen Sie in der Auftragsakte an."
+                    "text": "Hier stehen alle Reklamationen, verspätete zuerst. „Prüfen“ zeigt, was auf uns wartet, „Beim Lieferanten“ offene Mängelrügen, „Nach Frist“ Reklamationen nach der Meldefrist. Die Suche findet z. B. „REKLA_270001 - 1“ oder „270001“. Neue Reklamationen von Hand legst du in der Auftragsakte an."
                 },
                 "filter": {
                     "open": "Offen",
@@ -964,7 +964,7 @@
                 "notify_supplier": {
                     "button": "Mängelrüge senden",
                     "title": "Mängelrüge an den Lieferanten",
-                    "text": "Die Reklamation {number} geht zuerst an den Lieferanten, der die Position gefertigt hat. „Senden“ schickt Beschreibung und Fotos über LieferLotse; „von Hand“ vermerkt, dass Sie telefonisch oder im Lieferantenportal gemeldet haben.",
+                    "text": "Die Reklamation {number} geht zuerst an den Lieferanten, der die Position gefertigt hat. „Senden“ schickt Beschreibung und Fotos über LieferLotse; „von Hand“ vermerkt, dass du telefonisch oder im Lieferantenportal gemeldet hast.",
                     "submit": "Mängelrüge vermerken",
                     "done": "Mängelrüge gesendet bzw. vermerkt.",
                     "help": "Reklamation an den Lieferanten melden, z. B. Fehldruck bei Flyern von Lieferant X.",
@@ -974,7 +974,7 @@
                 "supplier_decision": {
                     "button": "Antwort des Lieferanten",
                     "title": "Antwort des Lieferanten eintragen",
-                    "text": "Tragen Sie ein, wie der Lieferant auf die Mängelrüge zu {number} geantwortet hat. Danach prüfen und entscheiden Sie in Ordo.",
+                    "text": "Trag ein, wie der Lieferant auf die Mängelrüge zu {number} geantwortet hat. Danach prüfst und entscheidest du in Ordo.",
                     "submit": "Antwort speichern",
                     "done": "Antwort des Lieferanten gespeichert.",
                     "help": "Antwort des Lieferanten eintragen, z. B. „Lieferant druckt kostenlos nach“.",
@@ -988,7 +988,7 @@
                     "submit": "Prüfung beginnen",
                     "done": "Die Reklamation ist in Prüfung.",
                     "help": "Reklamation selbst prüfen, z. B. nachdem die Fotos angesehen sind.",
-                    "reasonHelp": "Steht in der Historie. Pflicht, wenn Sie die Mängelrüge an den Lieferanten überspringen. Beispiel: „Lieferant meldet sich nicht, wir regulieren selbst“.",
+                    "reasonHelp": "Steht in der Historie. Pflicht, wenn du die Mängelrüge an den Lieferanten überspringen. Beispiel: „Lieferant meldet sich nicht, wir regulieren selbst“.",
                     "reasonPlaceholder": "z. B. Fehler liegt bei uns, ohne Mängelrüge"
                 },
                 "request_info": {
@@ -1014,7 +1014,7 @@
                 "decide": {
                     "button": "Entscheiden",
                     "title": "Reklamation entscheiden",
-                    "text": "Legen Sie fest, wie die Reklamation {number} erledigt wird. Neuproduktion stößt den Ersatz an, Preisnachlass und volle Gutschrift gehen an Pecunia, Ablehnung schließt die Reklamation sofort ab. Der Kunde bekommt eine Mail mit dem Ergebnis.",
+                    "text": "Leg fest, wie die Reklamation {number} erledigt wird. Neuproduktion stößt den Ersatz an, Preisnachlass und volle Gutschrift gehen an Pecunia, Ablehnung schließt die Reklamation sofort ab. Der Kunde bekommt eine Mail mit dem Ergebnis.",
                     "submit": "Entscheidung speichern",
                     "done": "Entscheidung gespeichert.",
                     "help": "Über die Reklamation entscheiden (Recht „Reklamationen entscheiden“).",
@@ -1054,7 +1054,7 @@
                 "reopen": {
                     "button": "Wieder öffnen",
                     "title": "Reklamation wieder öffnen",
-                    "text": "Die erledigte Reklamation {number} geht zurück in die Prüfung. Die bisherige Entscheidung bleibt stehen, bis Sie neu entscheiden.",
+                    "text": "Die erledigte Reklamation {number} geht zurück in die Prüfung. Die bisherige Entscheidung bleibt stehen, bis du neu entscheidest.",
                     "submit": "Wieder öffnen",
                     "done": "Reklamation wieder geöffnet.",
                     "help": "Erledigte Reklamation wieder öffnen (Recht „Reklamationen entscheiden“).",
@@ -1064,7 +1064,7 @@
                 "update": {
                     "button": "Angaben ändern",
                     "title": "Angaben ändern",
-                    "text": "Ändern Sie Art des Problems, „erhalten am“, Beschreibung oder Sichtbarkeit von {number}. Ordo rechnet die Frist neu und protokolliert alt → neu.",
+                    "text": "Art des Problems, „erhalten am“, Beschreibung oder Sichtbarkeit von {number} ändern. Ordo rechnet die Frist neu und protokolliert alt → neu.",
                     "submit": "Änderungen speichern",
                     "done": "Angaben gespeichert.",
                     "help": "Angaben der Reklamation korrigieren, z. B. falsches Eingangsdatum.",
