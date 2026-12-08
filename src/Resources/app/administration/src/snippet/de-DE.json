@@ -31,7 +31,7 @@
                 "allHelp": "Alle Aufträge ohne Filter."
             },
             "entry": {
-                "active": "Gefiltert auf den Auftrag, den du aus einem anderen Arbeitsplatz geöffnet haben (z. B. „In Ordo öffnen“ in Proba).",
+                "active": "Gefiltert auf den Auftrag, den du aus einem anderen Arbeitsplatz geöffnet hast (z. B. „In Ordo öffnen“ in Proba).",
                 "clear": "Alle Aufträge zeigen",
                 "emptyTitle": "Kein Auftrag zu dieser Bestellung",
                 "emptySubline": "Zu dieser Bestellung gibt es in Ordo noch keine Auftragsakte. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
@@ -988,7 +988,7 @@
                     "submit": "Prüfung beginnen",
                     "done": "Die Reklamation ist in Prüfung.",
                     "help": "Reklamation selbst prüfen, z. B. nachdem die Fotos angesehen sind.",
-                    "reasonHelp": "Steht in der Historie. Pflicht, wenn du die Mängelrüge an den Lieferanten überspringen. Beispiel: „Lieferant meldet sich nicht, wir regulieren selbst“.",
+                    "reasonHelp": "Steht in der Historie. Pflicht, wenn du die Mängelrüge an den Lieferanten überspringst. Beispiel: „Lieferant meldet sich nicht, wir regulieren selbst“.",
                     "reasonPlaceholder": "z. B. Fehler liegt bei uns, ohne Mängelrüge"
                 },
                 "request_info": {
