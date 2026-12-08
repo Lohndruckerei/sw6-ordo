@@ -220,6 +220,27 @@ final class ComplaintExecutionRules
     }
 
     /**
+     * `pecunia.refund.completed` (5.7.7): Erstattung erledigt. Pecunia schickt danach kein neues `settled`, deshalb kommt
+     * die Art aus `method` (mollie|transfer) nach `refund`; aus „transfer_pending“ wird so „transfer“. Andere Werte
+     * lassen `refund` stehen.
+     *
+     * @param array<string, mixed> $settlement
+     *
+     * @return array<string, mixed>
+     */
+    public static function refundCompleted(array $settlement, ?string $method, string $at): array
+    {
+        $settlement['refundState'] = self::REFUND_DONE;
+        $settlement['refundMethod'] = $method;
+        $settlement['refundedAt'] = $at;
+        if (\in_array($method, ['mollie', 'transfer'], true)) {
+            $settlement['refund'] = $method;
+        }
+
+        return $settlement;
+    }
+
+    /**
      * Link der Aufgabe `complaint_refund_open` auf Pecunias Regulierungsseite (Route `ld.pecunia.settlement`, ab
      * Pecunia 0.8.0; Rechte ld_pecunia.viewer oder ld_pecunia.refund). Die Administration zeigt ihn nur, wenn
      * `$router.resolve()` die Route kennt, sonst bleibt die Aufgabe ohne Link.

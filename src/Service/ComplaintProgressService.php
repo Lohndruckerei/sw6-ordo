@@ -292,9 +292,7 @@ class ComplaintProgressService
                 return;
             }
             $settlement = \is_string($row['settlement']) ? (json_decode($row['settlement'], true) ?: []) : [];
-            $settlement['refundState'] = ComplaintExecutionRules::REFUND_DONE;
-            $settlement['refundMethod'] = $method;
-            $settlement['refundedAt'] = (new \DateTimeImmutable())->format(\DATE_ATOM);
+            $settlement = ComplaintExecutionRules::refundCompleted($settlement, $method, (new \DateTimeImmutable())->format(\DATE_ATOM));
             $this->connection->update('ld_ordo_complaint', [
                 'settlement' => json_encode($settlement, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
                 'updated_at' => self::now(),

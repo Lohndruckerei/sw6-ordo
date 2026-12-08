@@ -88,6 +88,21 @@ class ComplaintExecutionTest extends TestCase
         static::assertSame(null, X::settleArgs(['resolution' => 'rejected'] + $row, []));
     }
 
+    public function testRefundCompletedTakesMethod(): void
+    {
+        $pending = X::settlement(['refund' => 'transfer_pending', 'refundState' => 'pending', 'amountGross' => 11.9], 'vorher');
+        $done = X::refundCompleted($pending, 'transfer', 'jetzt');
+        static::assertSame('transfer', $done['refund'], 'aus transfer_pending wird transfer (Pecunia-Hinweis REKLA2_10006)');
+        static::assertSame('done', $done['refundState']);
+        static::assertSame('transfer', $done['refundMethod']);
+        static::assertSame('jetzt', $done['refundedAt']);
+        static::assertSame(11.9, $done['amountGross'], 'übrige Felder bleiben');
+        static::assertSame('mollie', X::refundCompleted(['refund' => 'mollie', 'refundState' => 'pending'], 'mollie', 'x')['refund']);
+        static::assertSame('transfer_pending', X::refundCompleted(['refund' => 'transfer_pending'], null, 'x')['refund'], 'ohne method bleibt refund');
+        static::assertSame('offset', X::refundCompleted(['refund' => 'offset'], 'fremd', 'x')['refund'], 'unbekannte method ändert refund nicht');
+        static::assertTrue(X::finished('price_reduction', [], X::refundCompleted($pending, 'transfer', 'x')));
+    }
+
     public function testSettlementAndFinished(): void
     {
         $s = X::settlement(['documentId' => 'ABC', 'documentNumber' => 'GS-1', 'amountGross' => '23.8', 'refund' => 'mollie', 'refundState' => 'pending', 'fremd' => 1], 'now');
