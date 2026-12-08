@@ -115,7 +115,7 @@ class ComplaintProgressService
         ), ['complaintId' => $complaintId, 'source' => $source] + $settlement, $context);
         $this->notifier->resolveTask($row, TaskRules::COMPLAINT_EXECUTE, 'Regulierung gebucht');
         if ($row['state'] === ComplaintRules::DECIDED) {
-            $this->complaints->move($complaintId, ComplaintRules::EXECUTE, null, self::AUTOMATIC, $context, $source);
+            $this->complaints->move($complaintId, ComplaintRules::EXECUTE, ComplaintExecutionRules::automaticReason(ComplaintRules::EXECUTE, $source), self::AUTOMATIC, $context, $source);
         }
         if ($settlement['refundState'] === ComplaintExecutionRules::REFUND_DONE) {
             $this->notifier->resolveTask($row, TaskRules::COMPLAINT_REFUND_OPEN, 'Erstattung erledigt');
@@ -145,7 +145,7 @@ class ComplaintProgressService
         if (!ComplaintExecutionRules::finished($row['resolution'], $this->complaints->positions($complaintId), \is_array($settlement) ? $settlement : null)) {
             return false;
         }
-        $this->complaints->move($complaintId, ComplaintRules::FINISH, null, self::AUTOMATIC, $context, $source);
+        $this->complaints->move($complaintId, ComplaintRules::FINISH, ComplaintExecutionRules::automaticReason(ComplaintRules::FINISH, $source), self::AUTOMATIC, $context, $source);
 
         return true;
     }

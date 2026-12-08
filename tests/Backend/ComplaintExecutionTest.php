@@ -103,6 +103,18 @@ class ComplaintExecutionTest extends TestCase
         static::assertTrue(X::finished('price_reduction', [], X::refundCompleted($pending, 'transfer', 'x')));
     }
 
+    public function testAutomaticReason(): void
+    {
+        static::assertSame('Regulierung gebucht (Pecunia)', X::automaticReason('execute', 'settle'));
+        static::assertSame('Regulierung gebucht (Pecunia)', X::automaticReason('execute', 'pecunia.complaint.settled'));
+        static::assertSame('Ausführung gestartet', X::automaticReason('execute', 'irgendwas'));
+        static::assertSame('Erstattung erledigt (Pecunia)', X::automaticReason('finish', 'pecunia.refund.completed'));
+        static::assertSame('Regulierung erledigt (Pecunia)', X::automaticReason('finish', 'settle'));
+        static::assertSame('Ersatz versendet (Vectura)', X::automaticReason('finish', StageEvents::VECTURA_SHIPPED));
+        static::assertSame('Ersatz versendet (Lieferant)', X::automaticReason('finish', 'supplier_reply'));
+        static::assertSame('Alle Ausführungen erledigt', X::automaticReason('finish', 'opus.job.finished'));
+    }
+
     public function testSettlementAndFinished(): void
     {
         $s = X::settlement(['documentId' => 'ABC', 'documentNumber' => 'GS-1', 'amountGross' => '23.8', 'refund' => 'mollie', 'refundState' => 'pending', 'fremd' => 1], 'now');

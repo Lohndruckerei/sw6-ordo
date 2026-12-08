@@ -220,6 +220,26 @@ final class ComplaintExecutionRules
     }
 
     /**
+     * Grund der automatischen Wechsel (`decided → executing`, `executing → resolved`) für die Historie, damit man sieht,
+     * wer sie ausgelöst hat (Befund 5 aus dem gemeinsamen Reklamationstest). `$source` ist das Ereignis bzw. der Aufruf.
+     */
+    public static function automaticReason(string $action, string $source): string
+    {
+        $pecunia = \in_array($source, ['settle', 'pecunia.complaint.settled'], true);
+        if ($action === ComplaintRules::EXECUTE) {
+            return $pecunia ? 'Regulierung gebucht (Pecunia)' : 'Ausführung gestartet';
+        }
+
+        return match (true) {
+            $source === 'pecunia.refund.completed' => 'Erstattung erledigt (Pecunia)',
+            $pecunia => 'Regulierung erledigt (Pecunia)',
+            $source === StageEvents::VECTURA_SHIPPED => 'Ersatz versendet (Vectura)',
+            $source === 'supplier_reply' => 'Ersatz versendet (Lieferant)',
+            default => 'Alle Ausführungen erledigt',
+        };
+    }
+
+    /**
      * `pecunia.refund.completed` (5.7.7): Erstattung erledigt. Pecunia schickt danach kein neues `settled`, deshalb kommt
      * die Art aus `method` (mollie|transfer) nach `refund`; aus „transfer_pending“ wird so „transfer“. Andere Werte
      * lassen `refund` stehen.
