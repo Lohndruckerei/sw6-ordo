@@ -63,17 +63,17 @@
             "errorNote": "Die Notiz konnte nicht gespeichert werden.",
             "info": {
                 "title": "Auftragsakte",
-                "text": "Hier sehen Sie jede Position mit ihrem Status. Über „Status ändern“ schieben Sie eine Position weiter, z. B. von „In Datenprüfung“ zu „Freigegeben“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit Ihrem Namen im Protokoll. In der Spalte „Ziel“ sehen Sie, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
+                "text": "Hier sehen Sie jede Position mit ihrem Status. Über „Status ändern“ schieben Sie eine Position weiter, z. B. von „In Datenprüfung“ zu „Für Produktion frei“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit Ihrem Namen im Protokoll. In der Spalte „Ziel“ sehen Sie, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
             }
         },
         "actions": {
             "request_info": "Rückfrage an Kunden",
             "request_artwork": "Druckdaten anfordern",
             "check_artwork": "Zur Datenprüfung",
-            "reject_artwork": "Daten fehlerhaft",
-            "request_approval": "Freigabe anfordern",
+            "reject_artwork": "Neue Daten nötig",
+            "request_approval": "Kundenfreigabe anfordern",
             "request_payment": "Auf Zahlung warten",
-            "release": "Freigeben",
+            "release": "Für Produktion freigeben",
             "order_supplier": "Beim Lieferanten bestellt",
             "start_production": "In Produktion geben",
             "ready": "Versandbereit",
@@ -157,17 +157,17 @@
                 "service": {
                     "title": "Kundenservice",
                     "tab": "Kundenservice",
-                    "info": "Neue Aufträge, Rückfragen, Zahlung und Freigegebenes. Über die Akte sehen Sie den ganzen Auftrag; „Weiterleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
+                    "info": "Neue Aufträge, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Über die Akte sehen Sie den ganzen Auftrag; „Weiterleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
                 },
                 "artwork": {
                     "title": "Datenprüfung",
                     "tab": "Datenprüfung",
-                    "info": "Positionen, deren Druckdaten fehlen, geprüft werden oder auf Kundenfreigabe warten. „Freigeben“ schließt die Prüfung ab; fehlerhafte Daten über „Weiterleiten“ → „Daten fehlerhaft“ mit Grund."
+                    "info": "Positionen, deren Druckdaten fehlen, geprüft werden oder auf die Freigabe des Kunden warten. „Für Produktion freigeben“ schließt die Prüfung ab; muss der Kunde neue Daten liefern: „Weiterleiten“ → „Neue Daten nötig“ mit Grund."
                 },
                 "production": {
                     "title": "Produktion",
                     "tab": "Produktion",
-                    "info": "Freigegebene Positionen und laufende Arbeit, älteste Bestellung zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab. Eine Station überspringen oder zurückgeben: „Weiterleiten“."
+                    "info": "Positionen, die für die Produktion frei sind, und laufende Arbeit, älteste Bestellung zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab. Eine Station überspringen oder zurückgeben: „Weiterleiten“."
                 },
                 "shipping": {
                     "title": "Versand",
@@ -218,15 +218,15 @@
         "supplierOrders": {
             "title": "Lieferantenbestellungen",
             "unavailable": "LieferLotse ist nicht aktiv – Lieferantenbestellungen können nicht gebaut oder gesendet werden.",
-            "autoSendOn": "Automatisches Senden ist eingeschaltet: Sobald alle Positionen eines Lieferanten freigegeben sind, geht die Bestellung raus.",
-            "released": "{released} von {total} freigegeben",
+            "autoSendOn": "Automatisches Senden ist eingeschaltet: Sobald alle Positionen eines Lieferanten für die Produktion frei sind, geht die Bestellung raus.",
+            "released": "{released} von {total} für Produktion frei",
             "preview": "Vorschau",
             "send": "An Lieferant senden",
             "sendNow": "Jetzt senden",
-            "sendPartial": "Freigegebene vorab senden",
-            "notComplete": "Erst senden, wenn alle Positionen dieses Lieferanten freigegeben sind – oder „Freigegebene vorab senden“.",
+            "sendPartial": "Freie Positionen vorab senden",
+            "notComplete": "Erst senden, wenn alle Positionen dieses Lieferanten für die Produktion frei sind – oder „Freie Positionen vorab senden“.",
             "confirm": "Die Bestellung geht über die hinterlegte Schnittstelle an {supplier}. Danach stehen die Positionen auf „Beim Lieferanten bestellt“.",
-            "confirmPartial": "Teilbestellung: Nur die freigegebenen Positionen gehen jetzt an {supplier}; der Rest folgt als eigene Bestellung mit Zähler (z. B. 10006-COMDATEK-2).",
+            "confirmPartial": "Teilbestellung: Nur die Positionen, die für die Produktion frei sind, gehen jetzt an {supplier}; der Rest folgt als eigene Bestellung mit Zähler (z. B. 10006-COMDATEK-2).",
             "nothingOpen": "Keine offenen Positionen für Lieferanten. Positionen erscheinen hier, sobald sie einem Lieferanten zugeteilt sind.",
             "columnNumber": "Nummer",
             "columnStatus": "Ergebnis",
@@ -260,10 +260,10 @@
             "awaiting_info": "Warten auf Infos",
             "awaiting_artwork": "Daten fehlen",
             "artwork_check": "In Datenprüfung",
-            "artwork_rejected": "Daten fehlerhaft",
-            "awaiting_approval": "Warten auf Freigabe",
+            "artwork_rejected": "Neue Daten nötig",
+            "awaiting_approval": "Warten auf Kundenfreigabe",
             "awaiting_payment": "Warten auf Zahlung",
-            "released": "Freigegeben",
+            "released": "Für Produktion frei",
             "supplier_ordered": "Beim Lieferanten bestellt",
             "in_production": "In Produktion",
             "ready_to_ship": "Versandbereit",
@@ -279,7 +279,7 @@
             "warning": "Beim Absenden geht sofort eine Storno-Mail an {supplier} zur Bestellung {number}.",
             "partial": "Nur diese Position wird storniert; die übrigen {count} bleiben bestellt.",
             "complete": "Es ist die letzte offene Position – damit ist die ganze Bestellung storniert.",
-            "unavailable": "Storno nicht verfügbar: Der LieferLotse fehlt oder kann noch nicht stornieren (ab 0.18.0). Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen; danach „Ändern“.",
+            "unavailable": "Storno nicht verfügbar: Der LieferLotse fehlt oder kann noch nicht stornieren (ab 0.18.0). Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ zurückholen; danach „Ändern“.",
             "preview": "Vorschau der Storno-Mail",
             "recipient": "Empfänger",
             "subject": "Betreff",
@@ -296,7 +296,7 @@
             "phoneLabel": "Telefon:",
             "phoneMissing": "Beim Lieferanten ist keine Telefonnummer hinterlegt – bitte im LieferLotse unter Lieferanten ergänzen.",
             "portalLink": "Lieferantenportal öffnen",
-            "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Freigegeben“ zurückholen und über „Ändern“ neu zuteilen.",
+            "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ zurückholen und über „Ändern“ neu zuteilen.",
             "orderInfo": "Bestellung {number} bei {supplier}.",
             "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
             "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord",
@@ -341,7 +341,7 @@
             "keepOn": "„Nicht löschen“ gesetzt.",
             "keepOff": "„Nicht löschen“ aufgehoben.",
             "emptyTitle": "Noch keine Dateien im Archiv",
-            "emptyText": "Hier erscheinen die freigegebenen Druckdaten und Auftragsblätter, sobald Proba oder Opus sie einliefern.",
+            "emptyText": "Hier erscheinen die fertig geprüften Druckdaten und Auftragsblätter, sobald Proba oder Opus sie einliefern.",
             "columnFile": "Datei",
             "columnSize": "Größe",
             "columnStored": "Eingeliefert",
@@ -430,7 +430,7 @@
             "nextNone": "keine (Bestellung vor dem Start der Erinnerungen oder storniert)",
             "nextNoneCleared": "keine (Zahlung geklärt)",
             "nextNoneFinal": "keine (letzte Erinnerung gesendet, Aufgabe „Zahlung klären“ beim Kundenservice)",
-            "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (freigegeben oder weiter):",
+            "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (für Produktion frei oder weiter):",
             "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
             "noRight": "Für die Knöpfe fehlt Ihnen das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es Ihrer Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
             "reasonRequired": "Grund (Pflicht)",
@@ -461,7 +461,7 @@
                 },
                 "withdraw": {
                     "button": "Freigabe zurücknehmen",
-                    "help": "Nimmt die Freigabe von Hand zurück; die Positionen warten wieder auf die Zahlung. Geht nur, solange noch keine Position freigegeben oder weiter ist. Beispiel: versehentlich die falsche Bestellung freigegeben.",
+                    "help": "Nimmt die Freigabe der Zahlung von Hand zurück; die Positionen warten wieder auf die Zahlung. Geht nur, solange noch keine Position für die Produktion frei oder weiter ist. Beispiel: versehentlich die Zahlung der falschen Bestellung freigegeben.",
                     "confirm": "Die Positionen warten danach wieder auf die Zahlung, Erinnerungen laufen weiter. Wirklich zurücknehmen?",
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Falsche Bestellung freigegeben“.",
                     "reasonPlaceholder": "z. B. Falsche Bestellung freigegeben",

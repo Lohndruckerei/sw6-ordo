@@ -63,17 +63,17 @@
             "errorNote": "The note could not be saved.",
             "info": {
                 "title": "Order file",
-                "text": "Here you see every item with its status. Use “Change status” to move an item on, e.g. from “Artwork check” to “Released”. Only allowed steps are offered. Every change and note is logged with your name. The “Target” column shows where an item goes; “Change” redirects it until it is ordered, with a required reason."
+                "text": "Here you see every item with its status. Use “Change status” to move an item on, e.g. from “Artwork check” to “Released for production”. Only allowed steps are offered. Every change and note is logged with your name. The “Target” column shows where an item goes; “Change” redirects it until it is ordered, with a required reason."
             }
         },
         "actions": {
             "request_info": "Ask customer",
             "request_artwork": "Request artwork",
             "check_artwork": "To artwork check",
-            "reject_artwork": "Artwork rejected",
-            "request_approval": "Request approval",
+            "reject_artwork": "New files needed",
+            "request_approval": "Request customer approval",
             "request_payment": "Await payment",
-            "release": "Release",
+            "release": "Release for production",
             "order_supplier": "Ordered from supplier",
             "start_production": "Send to production",
             "ready": "Ready to ship",
@@ -157,17 +157,17 @@
                 "service": {
                     "title": "Customer service",
                     "tab": "Service",
-                    "info": "New orders, queries, payment and released items. The file shows the whole order; “Forward” sends a position to any station, e.g. back to artwork check."
+                    "info": "New orders, queries, payment and items released for production. The file shows the whole order; “Forward” sends a position to any station, e.g. back to artwork check."
                 },
                 "artwork": {
                     "title": "Artwork check",
                     "tab": "Artwork",
-                    "info": "Positions whose artwork is missing, being checked or awaiting customer approval. “Release” finishes the check; faulty files via “Forward” → “Artwork rejected” with a reason."
+                    "info": "Positions whose artwork is missing, being checked or awaiting the customer’s approval. “Release for production” finishes the check; if the customer has to supply new files: “Forward” → “New files needed” with a reason."
                 },
                 "production": {
                     "title": "Production",
                     "tab": "Production",
-                    "info": "Released positions and work in progress, oldest order first. “Start production” begins, “Ready to ship” finishes. To skip or return a station use “Forward”."
+                    "info": "Positions released for production and work in progress, oldest order first. “Start production” begins, “Ready to ship” finishes. To skip or return a station use “Forward”."
                 },
                 "shipping": {
                     "title": "Shipping",
@@ -218,15 +218,15 @@
         "supplierOrders": {
             "title": "Supplier orders",
             "unavailable": "LieferLotse is not active – supplier orders cannot be built or sent.",
-            "autoSendOn": "Automatic sending is on: as soon as all positions of a supplier are released, the order is sent.",
-            "released": "{released} of {total} released",
+            "autoSendOn": "Automatic sending is on: as soon as all positions of a supplier are released for production, the order is sent.",
+            "released": "{released} of {total} released for production",
             "preview": "Preview",
             "send": "Send to supplier",
             "sendNow": "Send now",
-            "sendPartial": "Send released items now",
-            "notComplete": "Send once all positions of this supplier are released – or use “Send released items now”.",
+            "sendPartial": "Send released positions now",
+            "notComplete": "Send once all positions of this supplier are released for production – or use “Send released positions now”.",
             "confirm": "The order is sent to {supplier} via the configured interface. The positions then show “Ordered from supplier”.",
-            "confirmPartial": "Partial order: only the released positions go to {supplier} now; the rest follows as a separate order with a counter (e.g. 10006-COMDATEK-2).",
+            "confirmPartial": "Partial order: only the positions released for production go to {supplier} now; the rest follows as a separate order with a counter (e.g. 10006-COMDATEK-2).",
             "nothingOpen": "No open positions for suppliers. Positions appear here once assigned to a supplier.",
             "columnNumber": "Number",
             "columnStatus": "Result",
@@ -260,10 +260,10 @@
             "awaiting_info": "Awaiting information",
             "awaiting_artwork": "Artwork missing",
             "artwork_check": "Artwork check",
-            "artwork_rejected": "Artwork rejected",
-            "awaiting_approval": "Awaiting approval",
+            "artwork_rejected": "New files needed",
+            "awaiting_approval": "Awaiting customer approval",
             "awaiting_payment": "Awaiting payment",
-            "released": "Released",
+            "released": "Released for production",
             "supplier_ordered": "Ordered from supplier",
             "in_production": "In production",
             "ready_to_ship": "Ready to ship",
@@ -279,7 +279,7 @@
             "warning": "On submit, a cancellation email goes to {supplier} for order {number} immediately.",
             "partial": "Only this item is cancelled; the other {count} stay ordered.",
             "complete": "This is the last open item – the whole order will be cancelled.",
-            "unavailable": "Cancellation not available: LieferLotse is missing or cannot cancel yet (from 0.18.0). Please cancel with the supplier yourself and bring the item back to “Released” via “Change status → Forward”; then use “Change”.",
+            "unavailable": "Cancellation not available: LieferLotse is missing or cannot cancel yet (from 0.18.0). Please cancel with the supplier yourself and bring the item back to “Released for production” via “Change status → Forward”; then use “Change”.",
             "preview": "Preview cancellation email",
             "recipient": "Recipient",
             "subject": "Subject",
@@ -296,7 +296,7 @@
             "phoneLabel": "Phone:",
             "phoneMissing": "No phone number is stored for this supplier – please add it in LieferLotse under suppliers.",
             "portalLink": "Open supplier portal",
-            "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released” via “Change status → Forward” and reassign it via “Change”.",
+            "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released for production” via “Change status → Forward” and reassign it via “Change”.",
             "orderInfo": "Order {number} at {supplier}.",
             "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
             "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord",
@@ -341,7 +341,7 @@
             "keepOn": "“Do not delete” set.",
             "keepOff": "“Do not delete” removed.",
             "emptyTitle": "No files in the archive yet",
-            "emptyText": "Released artwork and job sheets appear here as soon as Proba or Opus store them.",
+            "emptyText": "Checked artwork and job sheets appear here as soon as Proba or Opus store them.",
             "columnFile": "File",
             "columnSize": "Size",
             "columnStored": "Stored",
@@ -430,7 +430,7 @@
             "nextNone": "none (order predates the start of reminders or is cancelled)",
             "nextNoneCleared": "none (payment cleared)",
             "nextNoneFinal": "none (final reminder sent, task \"Clarify payment\" with customer service)",
-            "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released or further):",
+            "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released for production or further):",
             "withdrawBlocked": "No longer possible: {positions} is already past the gate.",
             "noRight": "You lack the permission \"Release payment, withdraw release, mark as paid, send payment reminder\" (Ordo, additional permissions) for these buttons. Ask the administrator to assign it to your role (e.g. boss or customer service).",
             "reasonRequired": "Reason (required)",
@@ -461,7 +461,7 @@
                 },
                 "withdraw": {
                     "button": "Withdraw release",
-                    "help": "Withdraws the manual release; positions wait for the payment again. Only possible while no position is released or further. Example: the wrong order was released by mistake.",
+                    "help": "Withdraws the manual payment release; positions wait for the payment again. Only possible while no position is released for production or further. Example: the payment of the wrong order was released by mistake.",
                     "confirm": "Positions will wait for the payment again, reminders continue. Withdraw now?",
                     "reasonHelp": "Written to the order log. Example: \"Wrong order released\".",
                     "reasonPlaceholder": "e.g. wrong order released",
