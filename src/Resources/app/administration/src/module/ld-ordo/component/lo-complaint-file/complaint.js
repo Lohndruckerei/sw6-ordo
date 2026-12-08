@@ -161,12 +161,22 @@ export function pecuniaSettlementHref(router, complaint) {
     }
 }
 
+/**
+ * Zeitpunkte der Admin-API ohne Zeitzone („2026-12-08 17:16:06.197“) sind UTC; ohne „Z“ läse der Browser sie als
+ * Ortszeit (eine Stunde zu früh). Werte mit Zeitzone und reine Tage („2026-12-22“) bleiben, wie sie sind.
+ */
+export function utcValue(value) {
+    const text = String(value).trim();
+    const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/.exec(text);
+    return match ? `${match[1]}T${match[2]}Z` : value;
+}
+
 export function formatDate(value) {
-    return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+    return value ? Shopware.Utils.format.date(utcValue(value), { hour: undefined, minute: undefined }) : '–';
 }
 
 export function formatDateTime(value) {
-    return value ? Shopware.Utils.format.date(value) : '–';
+    return value ? Shopware.Utils.format.date(utcValue(value)) : '–';
 }
 
 /** Betrag `{net, gross, currency}` (5.7.1) als „12,00 € netto · 14,28 € brutto“. */
