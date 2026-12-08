@@ -86,6 +86,58 @@ class ComplaintRulesTest extends TestCase
         static::assertSame('resolved', R::customerStatus(R::RESOLVED, null), 'von Hand geschlossen');
     }
 
+    public function testHolidays(): void
+    {
+        $h = \Lohndruckerei\Ordo\Service\HolidayRules::class;
+        static::assertSame('2026-04-05', $h::easter(2026)->format('Y-m-d'));
+        static::assertSame('2025-04-20', $h::easter(2025)->format('Y-m-d'));
+        static::assertSame('2027-03-28', $h::easter(2027)->format('Y-m-d'));
+        static::assertSame('2038-04-25', $h::easter(2038)->format('Y-m-d'), 'spätestes Ostern');
+        static::assertSame([
+            '2026-01-01' => 'new_year', '2026-04-03' => 'good_friday', '2026-04-06' => 'easter_monday', '2026-05-01' => 'labour_day',
+            '2026-05-14' => 'ascension', '2026-05-25' => 'whit_monday', '2026-10-03' => 'german_unity', '2026-12-25' => 'christmas',
+            '2026-12-26' => 'boxing_day',
+        ], $h::holidays(2026), 'bundesweit (F32 a)');
+        $by = $h::holidays(2026, 'BY');
+        static::assertSame('epiphany', $by['2026-01-06'] ?? null);
+        static::assertSame('corpus_christi', $by['2026-06-04'] ?? null, 'Fronleichnam = Ostern + 60');
+        static::assertSame('all_saints', $by['2026-11-01'] ?? null);
+        static::assertSame(false, isset($by['2026-10-31']), 'kein Reformationstag in Bayern');
+        static::assertSame('repentance', $h::holidays(2026, 'SN')['2026-11-18'] ?? null, 'Buß- und Bettag 2026');
+        static::assertSame('repentance', $h::holidays(2028, 'SN')['2028-11-22'] ?? null, 'Buß- und Bettag am 22.11.');
+        static::assertSame('womens_day', $h::holidays(2026, 'BE')['2026-03-08'] ?? null);
+        static::assertSame('childrens_day', $h::holidays(2026, 'TH')['2026-09-20'] ?? null);
+        static::assertSame('assumption', $h::holidays(2026, 'SL')['2026-08-15'] ?? null);
+        static::assertSame(9, \count($h::holidays(2026, 'XX')), 'unbekanntes Land = bundesweit');
+
+        static::assertSame('DE', $h::region(null));
+        static::assertSame('DE', $h::region('xx'));
+        static::assertSame('BY', $h::region(' by '));
+        static::assertSame(['12-24', '12-31', '2026-12-28'], $h::extra("24.12., 31.12.\n2026-12-28; 31.02., quatsch, 2026-13-01"));
+        static::assertSame(['01-02'], $h::extra('2.1'));
+        static::assertSame([], $h::extra(null));
+
+        static::assertTrue($h::isWorkday(new \DateTimeImmutable('2026-04-02')), 'Gründonnerstag');
+        static::assertSame(false, $h::isWorkday(new \DateTimeImmutable('2026-04-03')), 'Karfreitag');
+        static::assertSame(false, $h::isWorkday(new \DateTimeImmutable('2026-12-05')), 'Samstag');
+        static::assertSame(false, $h::isWorkday(new \DateTimeImmutable('2026-12-24'), 'DE', ['12-24']), 'weiterer freier Tag jährlich');
+        static::assertSame(false, $h::isWorkday(new \DateTimeImmutable('2026-12-28'), 'DE', ['2026-12-28']), 'einmalig');
+        static::assertTrue($h::isWorkday(new \DateTimeImmutable('2027-12-28'), 'DE', ['2026-12-28']), 'einmalig nur im Jahr');
+    }
+
+    public function testDeadlineHolidays(): void
+    {
+        // Beispiel aus Runde 27 (F32): Ware Mittwoch vor Ostern, Druckfehler 2 Werktage → nicht Karfreitag, sondern Di 7.4.
+        static::assertSame('2026-04-07', R::deadline('print_error', '2026-04-01'), 'Ostern (Hilfetext)');
+        static::assertSame('2026-04-02', R::deadline('transport_damage', '2026-04-01'));
+        static::assertSame('2026-04-07', R::deadline('transport_damage', '2026-04-02'), 'Do vor Ostern + 1 → Di');
+        static::assertSame('2026-12-28', R::deadline('print_error', '2026-12-23'), 'Weihnachten: Do 24. zählt, 25.–27. nicht, Mo 28.');
+        static::assertSame('2026-12-30', R::deadline('print_error', '2026-12-23', 1, 2, 'DE', ['12-24', '12-31', '2026-12-28']), 'Hilfetext weitere freie Tage');
+        static::assertSame('2026-06-03', R::deadline('print_error', '2026-06-01'), 'Fronleichnam bundesweit Werktag');
+        static::assertSame('2026-06-05', R::deadline('print_error', '2026-06-02', 1, 2, 'BY'), 'Bayern: Fronleichnam 4.6. frei');
+        static::assertSame('2026-05-15', R::deadline('print_error', '2026-05-12'), 'Himmelfahrt 14.5.');
+    }
+
     public function testDeadline(): void
     {
         static::assertSame('2026-12-08', R::deadline('print_error', '2026-12-04'), 'Vertrag: Fr 4.12. + 2 Werktage = Di 8.12.');

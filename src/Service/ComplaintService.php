@@ -24,6 +24,8 @@ class ComplaintService
     public const CONFIG_TRANSPORT_DAYS = 'LdOrdo.config.complaintDeadlineTransportDays';
     public const CONFIG_PRINT_DAYS = 'LdOrdo.config.complaintDeadlinePrintDays';
     public const CONFIG_REPLACEMENT_AUTO = 'LdOrdo.config.complaintReplacementAuto';
+    public const CONFIG_HOLIDAY_REGION = 'LdOrdo.config.complaintHolidayRegion';
+    public const CONFIG_EXTRA_HOLIDAYS = 'LdOrdo.config.complaintExtraHolidays';
 
     /** Anzeigenamen der Schlüssel (5.7.12/5.7.13: `{key, label}` in der Sprache des Context). */
     public const LABELS = [
@@ -114,6 +116,8 @@ class ComplaintService
             $receivedAt,
             $this->days(self::CONFIG_TRANSPORT_DAYS, ComplaintRules::DEFAULT_TRANSPORT_DAYS),
             $this->days(self::CONFIG_PRINT_DAYS, ComplaintRules::DEFAULT_PRINT_DAYS),
+            HolidayRules::region($this->systemConfig->get(self::CONFIG_HOLIDAY_REGION)),
+            HolidayRules::extra($this->systemConfig->get(self::CONFIG_EXTRA_HOLIDAYS)),
         );
 
         return ['until' => $until, 'late' => ComplaintRules::late($until, $submittedAt)];

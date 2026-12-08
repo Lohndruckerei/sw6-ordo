@@ -235,10 +235,13 @@ final class ComplaintRules
     }
 
     /**
-     * Ende der Meldefrist (Datum) oder null (keine Frist). Werktage Mo–Fr ab dem Tag nach `receivedAt`.
-     * Beispiel: erhalten Fr 4.12., 2 Werktage → Di 8.12.
+     * Ende der Meldefrist (Datum) oder null (keine Frist). Werktage ab dem Tag nach `receivedAt`: Mo–Fr ohne gesetzliche
+     * Feiertage (F32 a; bundesweit bzw. mit Bundesland aus der Einstellung, HolidayRules) und ohne weitere freie Tage.
+     * Beispiele: erhalten Fr 4.12., 2 Werktage → Di 8.12.; erhalten Mi 1.4.2026 (vor Ostern), 2 Werktage → Do 2.4., Di 7.4.
+     *
+     * @param list<string> $extraHolidays aus HolidayRules::extra()
      */
-    public static function deadline(string $problemType, string $receivedAt, int $transportDays = self::DEFAULT_TRANSPORT_DAYS, int $printDays = self::DEFAULT_PRINT_DAYS): ?string
+    public static function deadline(string $problemType, string $receivedAt, int $transportDays = self::DEFAULT_TRANSPORT_DAYS, int $printDays = self::DEFAULT_PRINT_DAYS, string $holidayRegion = HolidayRules::NATIONWIDE, array $extraHolidays = []): ?string
     {
         $kind = self::DEADLINE_KIND[$problemType] ?? null;
         if ($kind === null) {
@@ -248,7 +251,7 @@ final class ComplaintRules
         $date = self::date($receivedAt);
         while ($days > 0) {
             $date = $date->modify('+1 day');
-            if ((int) $date->format('N') <= 5) {
+            if (HolidayRules::isWorkday($date, $holidayRegion, $extraHolidays)) {
                 --$days;
             }
         }

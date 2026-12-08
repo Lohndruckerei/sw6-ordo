@@ -163,10 +163,114 @@
             <name>complaintDeadlinePrintDays</name>
             <label>Deadline for print errors, wrong item, configuration or quantity (working days)</label>
             <label lang="de-DE">Meldefrist Druckfehler, falsche Ware, Konfiguration oder Menge (Werktage)</label>
-            <helpText>Working days (Mon–Fri) after „received on“ for print errors, wrong item, wrong configuration and wrong quantity. „Other“ has no deadline. Example: 2 → received Friday 4 Dec, deadline Tuesday 8 Dec, 23:59. Public holidays currently count as working days.</helpText>
-            <helpText lang="de-DE">Werktage (Mo–Fr) nach „erhalten am“ für Druckfehler, falsche Ware, falsche Konfiguration und falsche Menge. „Sonstiges“ hat keine Frist. Beispiel: 2 → erhalten Freitag 4.12., Frist bis Dienstag 8.12., 23:59. Feiertage zählen vorerst als Werktage.</helpText>
+            <helpText>Working days (Mon–Fri) after „received on“ for print errors, wrong item, wrong configuration and wrong quantity. „Other“ has no deadline. Example: 2 → received Friday 4 Dec, deadline Tuesday 8 Dec, 23:59. Public holidays do not count (setting „Public holidays for complaint deadlines“).</helpText>
+            <helpText lang="de-DE">Werktage (Mo–Fr) nach „erhalten am“ für Druckfehler, falsche Ware, falsche Konfiguration und falsche Menge. „Sonstiges“ hat keine Frist. Beispiel: 2 → erhalten Freitag 4.12., Frist bis Dienstag 8.12., 23:59. Gesetzliche Feiertage zählen nicht mit (Einstellung „Feiertage für die Reklamationsfristen“).</helpText>
             <min>0</min>
             <defaultValue>2</defaultValue>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>complaintHolidayRegion</name>
+            <label>Public holidays for complaint deadlines</label>
+            <label lang="de-DE">Feiertage für die Reklamationsfristen</label>
+            <helpText>Public holidays do not count as working days for the deadlines above. Default: only the nationwide holidays (New Year, Good Friday, Easter Monday, 1 May, Ascension Day, Whit Monday, 3 October, Christmas Day and Boxing Day). With a federal state, its state-wide holidays are added (e.g. Bavaria: Epiphany, Corpus Christi, All Saints' Day); local holidays are not. Example: received Wednesday 1 April 2026 (before Easter), print error with 2 working days → Thursday 2 April counts, Good Friday and Easter Monday do not, deadline Tuesday 7 April, 23:59.</helpText>
+            <helpText lang="de-DE">Gesetzliche Feiertage zählen bei den Fristen oben nicht als Werktage. Vorgabe: nur die bundesweiten Feiertage (Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, 1. und 2. Weihnachtstag). Mit einem Bundesland kommen dessen landesweite Feiertage dazu (z. B. Bayern: Heilige Drei Könige, Fronleichnam, Allerheiligen); örtliche Feiertage nicht. Beispiel: erhalten Mittwoch 1.4.2026 (vor Ostern), Druckfehler mit 2 Werktagen → Gründonnerstag 2.4. zählt, Karfreitag und Ostermontag nicht, Frist bis Dienstag 7.4., 23:59.</helpText>
+            <defaultValue>DE</defaultValue>
+            <options>
+                <option>
+                    <id>DE</id>
+                    <name>Nationwide holidays only</name>
+                    <name lang="de-DE">Nur bundesweite Feiertage</name>
+                </option>
+                <option>
+                    <id>BW</id>
+                    <name>Baden-Württemberg (nationwide + state holidays)</name>
+                    <name lang="de-DE">Baden-Württemberg (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>BY</id>
+                    <name>Bavaria (nationwide + state holidays)</name>
+                    <name lang="de-DE">Bayern (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>BE</id>
+                    <name>Berlin (nationwide + state holidays)</name>
+                    <name lang="de-DE">Berlin (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>BB</id>
+                    <name>Brandenburg (nationwide + state holidays)</name>
+                    <name lang="de-DE">Brandenburg (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>HB</id>
+                    <name>Bremen (nationwide + state holidays)</name>
+                    <name lang="de-DE">Bremen (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>HH</id>
+                    <name>Hamburg (nationwide + state holidays)</name>
+                    <name lang="de-DE">Hamburg (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>HE</id>
+                    <name>Hesse (nationwide + state holidays)</name>
+                    <name lang="de-DE">Hessen (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>MV</id>
+                    <name>Mecklenburg-Western Pomerania (nationwide + state holidays)</name>
+                    <name lang="de-DE">Mecklenburg-Vorpommern (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>NI</id>
+                    <name>Lower Saxony (nationwide + state holidays)</name>
+                    <name lang="de-DE">Niedersachsen (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>NW</id>
+                    <name>North Rhine-Westphalia (nationwide + state holidays)</name>
+                    <name lang="de-DE">Nordrhein-Westfalen (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>RP</id>
+                    <name>Rhineland-Palatinate (nationwide + state holidays)</name>
+                    <name lang="de-DE">Rheinland-Pfalz (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>SL</id>
+                    <name>Saarland (nationwide + state holidays)</name>
+                    <name lang="de-DE">Saarland (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>SN</id>
+                    <name>Saxony (nationwide + state holidays)</name>
+                    <name lang="de-DE">Sachsen (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>ST</id>
+                    <name>Saxony-Anhalt (nationwide + state holidays)</name>
+                    <name lang="de-DE">Sachsen-Anhalt (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>SH</id>
+                    <name>Schleswig-Holstein (nationwide + state holidays)</name>
+                    <name lang="de-DE">Schleswig-Holstein (bundesweit + Landesfeiertage)</name>
+                </option>
+                <option>
+                    <id>TH</id>
+                    <name>Thuringia (nationwide + state holidays)</name>
+                    <name lang="de-DE">Thüringen (bundesweit + Landesfeiertage)</name>
+                </option>
+            </options>
+        </input-field>
+
+        <input-field type="textarea">
+            <name>complaintExtraHolidays</name>
+            <label>Further days off for complaint deadlines</label>
+            <label lang="de-DE">Weitere freie Tage für die Reklamationsfristen</label>
+            <helpText>Optional: days that also do not count as working days, e.g. company holidays. Separated by comma or line break; „DD.MM.“ applies every year, „YYYY-MM-DD“ once. Invalid entries are ignored. Example: „24.12., 31.12., 2026-12-28“ → received Wednesday 23 Dec 2026, print error with 2 working days → 24 and 25 Dec, the weekend and 28 Dec do not count, deadline Wednesday 30 Dec, 23:59.</helpText>
+            <helpText lang="de-DE">Optional: Tage, die ebenfalls nicht als Werktage zählen, z. B. Betriebsferien. Getrennt durch Komma oder Zeilenumbruch; „TT.MM.“ gilt jedes Jahr, „JJJJ-MM-TT“ einmal. Ungültige Einträge werden ignoriert. Beispiel: „24.12., 31.12., 2026-12-28“ → erhalten Mittwoch 23.12.2026, Druckfehler mit 2 Werktagen → 24. und 25.12., das Wochenende und 28.12. zählen nicht, Frist bis Mittwoch 30.12., 23:59.</helpText>
         </input-field>
 
         <input-field type="bool">
