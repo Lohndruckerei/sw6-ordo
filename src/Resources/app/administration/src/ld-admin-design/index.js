@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.7.0 (62281af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (Richtung B · Druckbogen) für LdOrdo.
  *
@@ -7,7 +7,7 @@
  * `loDesignClass` an ihr Wurzelelement. `loDesign` ist immer 'b'; die Wahl A/B/C über
  * `LdOrdo.config.adminDesign` und user_config `ld-ordo.admin-design` gibt es nicht mehr.
  * Bausteine: lo-design-switch (nur noch „Markieren“), lo-status, lo-chip, lo-transport-chip,
- * lo-tabs, lo-info-card, lo-tile-board, lo-picker, lo-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
+ * lo-tabs, lo-info-card, lo-tile-board, lo-picker, lo-workplace-jump, lo-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
  */
 import './design.scss';
 import deDE from './snippet/de-DE.json';
@@ -105,5 +105,6 @@ Shopware.Component.register('lo-tabs', () => import('./component/tabs'));
 Shopware.Component.register('lo-info-card', () => import('./component/info-card'));
 Shopware.Component.register('lo-tile-board', () => import('./component/tile-board'));
 Shopware.Component.register('lo-picker', () => import('./component/picker'));
+Shopware.Component.register('lo-workplace-jump', () => import('./component/workplace-jump'));
 // Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
 Shopware.Component.register('lo-workspace-frame', () => import('./component/workspace-frame'));
