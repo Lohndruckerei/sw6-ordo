@@ -18,7 +18,7 @@
             "emptySubline": "New orders appear here automatically. Older orders are added by the command “bin/console ordo:order:sync”.",
             "info": {
                 "title": "Control centre: all orders at a glance",
-                "text": "Every order automatically gets an order file; every item has its own status. “Needs action” shows orders waiting for the customer or on hold – e.g. missing artwork or open prepayment. Click the order number to open the file."
+                "text": "Every order automatically gets an order file; every item has its own status. “Needs action” shows orders waiting for the customer or on hold – e.g. missing artwork or open prepayment. Click the order number to open the file. The search looks through all orders: if it finds exactly one, its file opens right away, e.g. “269453 - 1” opens directly at item 1."
             },
             "filter": {
                 "action": "Needs action",

@@ -18,7 +18,7 @@
             "emptySubline": "Neue Bestellungen erscheinen hier automatisch. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
             "info": {
                 "title": "Leitstand: alle Aufträge auf einen Blick",
-                "text": "Jede Bestellung bekommt automatisch eine Auftragsakte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Aufträge, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Klicken Sie auf die Bestellnummer, um die Akte zu öffnen."
+                "text": "Jede Bestellung bekommt automatisch eine Auftragsakte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Aufträge, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Klicken Sie auf die Bestellnummer, um die Akte zu öffnen. Die Suche sucht in allen Aufträgen: Findet sie genau einen, öffnet sich gleich seine Akte, z. B. bei „269453 - 1“ direkt bei Position 1."
             },
             "filter": {
                 "action": "Braucht Aktion",

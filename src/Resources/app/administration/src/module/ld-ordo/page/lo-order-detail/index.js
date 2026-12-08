@@ -20,7 +20,7 @@ export default {
     </template>
     <template #content>
         <sw-card-view>
-            <lo-order-file :ordo-order-id="ordoOrderId" @loaded="order = $event?.order || null" />
+            <lo-order-file :ordo-order-id="ordoOrderId" :focus-position-id="focusPositionId" @loaded="order = $event?.order || null" />
         </sw-card-view>
     </template>
 </sw-page>`,
@@ -39,5 +39,12 @@ export default {
 
     data() {
         return { order: null };
+    },
+
+    computed: {
+        /** Position, zu der Suche oder Einsprung gesprungen sind (Query `position`, O3/Ü1): hervorgehoben und angescrollt. */
+        focusPositionId() {
+            return this.$route?.query?.position || null;
+        },
     },
 };

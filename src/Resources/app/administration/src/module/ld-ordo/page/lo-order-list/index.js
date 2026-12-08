@@ -7,12 +7,16 @@ const { Criteria } = Shopware.Data;
 /**
  * Leitstand: alle Aufträge mit dem Status ihrer Positionen (KONZEPT 4/7).
  * Filter: Braucht Aktion (wartet auf Kunde oder angehalten), Offen, Abgeschlossen.
+ *
+ * O3 (KOORDINATION-BEDIENUNG): Findet eine Suche genau einen Auftrag, öffnet sich sofort die Akte (bei genau einer
+ * Position mit Sprung auf diese Position); bei mehreren Treffern bleibt die gefilterte Liste. Eine Suche gilt für alle
+ * Aufträge (Filter „Alle“), damit ein Treffer nicht hinter „Braucht Aktion“ verschwindet.
  */
 export default {
     template: `
 <sw-page class="lo-order-list" :class="loDesignClass">
     <template #search-bar>
-        <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearch" />
+        <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearchTerm" />
     </template>
     <template #smart-bar-header>
         <h2>{{ $tc('ld-ordo.list.title') }} <span v-if="total !== null" class="lo-muted">({{ total }})</span></h2>
@@ -97,7 +101,21 @@ export default {
     },
 
     data() {
-        return { items: null, total: null, isLoading: true, filter: 'action', counts: {}, sortBy: 'createdAt', sortDirection: 'DESC' };
+        const query = this.$route?.query || {};
+        const searching = !!query.term;
+
+        return {
+            items: null,
+            total: null,
+            isLoading: true,
+            filter: searching ? 'all' : 'action',
+            counts: {},
+            sortBy: 'createdAt',
+            sortDirection: 'DESC',
+            // O3: nach einer neuen Suche einen eindeutigen Treffer gleich als Akte öffnen (nicht beim Blättern)
+            openSingle: searching,
+            searchPositionIds: [],
+        };
     },
 
     computed: {
@@ -141,18 +159,58 @@ export default {
         async getList() {
             this.isLoading = true;
             const criteria = this.baseCriteria(this.filter);
+            this.searchPositionIds = [];
             await this.applySearch(criteria);
             criteria.addAssociation('order.orderCustomer');
             criteria.getAssociation('positions').addAssociation('stateMachineState');
             criteria.addSorting(Criteria.sort('order.orderDateTime', 'DESC'));
+            const openSingle = this.openSingle;
+            this.openSingle = false;
             try {
                 const result = await this.repository.search(criteria);
+                if (openSingle && result.total === 1 && this.openFile(result.first())) {
+                    return;
+                }
                 this.items = result;
                 this.total = result.total;
             } finally {
                 this.isLoading = false;
             }
             this.loadCounts();
+        },
+
+        /**
+         * O3: eindeutigen Treffer als Akte öffnen. `replace`, damit „Zurück“ nicht wieder in der Liste landet, die
+         * sofort weiterleitet. Gibt false zurück, wenn es nichts zu öffnen gibt.
+         */
+        openFile(item) {
+            if (!item?.id) {
+                return false;
+            }
+            const positionId = this.focusPosition(item);
+            this.$router.replace({
+                name: 'ld.ordo.detail',
+                params: { id: item.id },
+                query: positionId ? { position: positionId } : {},
+            });
+
+            return true;
+        },
+
+        /** Position, auf die die Akte springt: genau eine gefundene Position des Auftrags, sonst keine. */
+        focusPosition(item) {
+            const found = (item.positions || []).filter((position) => this.searchPositionIds.includes(position.id));
+
+            return found.length === 1 ? found[0].id : null;
+        },
+
+        /** Neue Suche aus der Suchleiste: über alle Aufträge, eindeutiger Treffer öffnet die Akte (O3). */
+        onSearchTerm(value) {
+            this.openSingle = !!(value || '').trim();
+            if (this.openSingle) {
+                this.filter = 'all';
+            }
+            this.onSearch(value);
         },
 
         /**
@@ -171,6 +229,7 @@ export default {
                 const { data } = await httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
                 if (data?.ordoOrderIds?.length) {
                     criteria.addFilter(Criteria.equalsAny('id', data.ordoOrderIds));
+                    this.searchPositionIds = data.positionIds || [];
                     return;
                 }
             } catch {
