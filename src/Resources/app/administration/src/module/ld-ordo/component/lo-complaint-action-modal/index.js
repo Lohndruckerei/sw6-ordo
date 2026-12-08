@@ -1,4 +1,4 @@
-import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, keyLabel, runAction } from '../lo-complaint-file/complaint';
+import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, datepickerFormat, errorText, keyLabel, runAction } from '../lo-complaint-file/complaint';
 
 const { Mixin } = Shopware;
 
@@ -119,6 +119,8 @@ export default {
                 v-if="form.startReplacement"
                 v-model="form.dueDate"
                 date-type="date"
+                :format="datepickerFormat"
+                :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
             />
@@ -141,6 +143,8 @@ export default {
         <mt-datepicker
             v-model="form.receivedAt"
             date-type="date"
+            :format="datepickerFormat"
+            :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
             :label="$tc('ld-ordo.complaint.fields.receivedAt')"
             :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
         />
@@ -283,6 +287,8 @@ export default {
     },
 
     methods: {
+        datepickerFormat,
+
         payload() {
             const form = this.form;
             const reason = form.reason.trim() || undefined;

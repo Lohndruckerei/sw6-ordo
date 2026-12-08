@@ -49,7 +49,6 @@ export function complaintStateKind(state, resolution = null) {
     return 'warn';
 }
 
-/** Anzeigename eines Schlüssels aus `ld-ordo.complaint.<group>.<key>`, unbekannte Schlüssel wie im Vertrag: der Schlüssel. */
 /**
  * Text zu einem Schlüssel aus den eigenen Snippets (Sprache der Administration). Ein Label vom Server kommt in der
  * Sprache des Context (im Admin meist en) und dient nur als Rückfall für Schlüssel ohne eigenes Snippet.
@@ -187,6 +186,46 @@ export function formatMoney(vm, money) {
     const currency = money.currency || 'EUR';
     const format = (value) => Shopware.Utils.format.currency(Number(value || 0), currency);
     return vm.$tc('ld-ordo.complaint.money', 0, { net: format(money.net), gross: format(money.gross) });
+}
+
+/**
+ * Format für mt-datepicker (Prop `format`, Funktion). Das Feld ruft sie zum Anzeigen mit einem Date und beim Tippen mit
+ * dem Text auf. Ohne sie liest es Getipptes nach dem Muster der Admin-Sprache (en: „dd/MM/yyyy“), „2026-12-08“ oder
+ * „08.12.2026“ landen dann auf falschen Tagen. Verstanden werden „2026-12-08“, „08.12.2026“, „8.12.26“ und „08/12/2026“
+ * (Tag vor Monat); ergibt der Text keinen gültigen Tag, bleibt das Feld leer.
+ */
+export function datepickerFormat(value) {
+    if (value instanceof Date) {
+        const pad = (number) => String(number).padStart(2, '0');
+        return `${pad(value.getDate())}.${pad(value.getMonth() + 1)}.${value.getFullYear()}`;
+    }
+    return parseDateInput(value);
+}
+
+export function parseDateInput(text) {
+    const value = String(text || '').trim();
+    let year;
+    let month;
+    let day;
+    let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+    if (match) {
+        [, year, month, day] = match.map(Number);
+    } else {
+        match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(value);
+        if (!match) {
+            return null;
+        }
+        [, day, month, year] = match.map(Number);
+        if (year < 100) {
+            year += 2000;
+        }
+    }
+    // Mittag statt Mitternacht: rechnet das Feld in eine andere Zeitzone des Benutzers um, bleibt es derselbe Tag
+    const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+        return null;
+    }
+    return date;
 }
 
 /**

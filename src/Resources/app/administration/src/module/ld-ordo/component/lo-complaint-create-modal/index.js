@@ -1,4 +1,4 @@
-import { PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, errorText, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
+import { PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, datepickerFormat, errorText, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
 
 const { Mixin } = Shopware;
 
@@ -77,6 +77,8 @@ export default {
             <mt-datepicker
                 v-model="form.receivedAt"
                 date-type="date"
+                :format="datepickerFormat"
+                :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.receivedAt')"
                 :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
                 @update:model-value="loadDeadlines"
@@ -254,6 +256,8 @@ export default {
     },
 
     methods: {
+        datepickerFormat,
+
         available(position) {
             return Math.max(0, (position.quantity || 0) - (position.complained || 0));
         },

@@ -1069,7 +1069,8 @@
                     "reasonHelp": "Optional, steht im Protokoll. Beispiel: „Kunde hat Datum am Telefon korrigiert“.",
                     "reasonPlaceholder": "z. B. Datum laut Kunde korrigiert"
                 }
-            }
+            },
+            "datePlaceholder": "TT.MM.JJJJ"
         }
     },
     "global": {

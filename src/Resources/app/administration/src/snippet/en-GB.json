@@ -1069,7 +1069,8 @@
                     "reasonHelp": "Optional, stored in the log. Example: “Customer corrected date by phone”.",
                     "reasonPlaceholder": "e.g. date corrected per customer"
                 }
-            }
+            },
+            "datePlaceholder": "DD.MM.YYYY"
         }
     },
     "global": {
