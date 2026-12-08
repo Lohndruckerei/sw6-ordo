@@ -71,6 +71,13 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   (IDs aus `order` bzw. `order_line_item`) → Akte; unbekannte ID → leerer Zustand „Zur Liste“; als Benutzer nur mit
   Arbeitsplatz-Rechten → Vollbild-Akte `#/ordo/<bereich>/akte/<id>`. Rechts in der Kopfkarte der Akte stehen nur die Links
   der installierten anderen Arbeitsplätze (Proba, Opus, Versand), nie „In Ordo öffnen“.
+- Reklamationen im Admin (Vertrag 5.7) im Shop prüfen: In der Auftragsakte Karte „Reklamationen“ → „Reklamation erfassen“
+  (Recht `ld_ordo.complaint`, Positionen mit Menge, „erhalten am“ zeigt die Frist, Fotos optional) → Seite
+  `#/ld/ordo/complaint/<id>`: Aktionen nur nach `allowedActions` (Entscheiden und Wieder öffnen nur mit
+  `ld_ordo.complaint_decide`), Kommentar intern/an Kunden, Dateien hinzufügen und öffnen, Historie. Liste
+  `#/ld/ordo/complaints` (Knopf „Reklamationen“ in der Auftragsliste) mit Filtern und „Nach Frist“. Der Link „In Pecunia
+  freigeben“ erscheint nur, wenn Pecunia ab 0.8.0 die Route `ld.pecunia.settlement` registriert und `refundState`
+  `pending`/`failed` ist. Im Vollbild-Arbeitsplatz öffnet die Reklamation als Fenster in der Akte.
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.

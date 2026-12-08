@@ -1,0 +1,195 @@
+/**
+ * Reklamationen im Admin (Vertrag admin-api.md 1.10/1.12, 5.7): gemeinsame Helfer für Akte, Liste und Modale.
+ * Alle Aufrufe gehen über die Admin-Routen /_action/ld-ordo/… (5.7.12); Rechte prüft der Server.
+ */
+
+const BASE = '/_action/ld-ordo';
+
+/** Status (5.7.2) in der Reihenfolge des Ablaufs. */
+export const COMPLAINT_STATES = [
+    'submitted', 'supplier_notified', 'supplier_decided', 'in_review', 'waiting_for_customer', 'decided', 'executing', 'resolved',
+];
+
+/** Stabile Schlüssel (5.7.1); Anzeigenamen nur über Snippets, unbekannte wie `other`. */
+export const PROBLEM_TYPES = ['transport_damage', 'print_error', 'wrong_item', 'wrong_quantity', 'wrong_config', 'other'];
+export const PROPOSAL_TYPES = ['reproduction', 'price_reduction', 'credit_full'];
+export const RESOLUTIONS = ['reproduction', 'price_reduction', 'credit_full', 'rejected'];
+export const STAFF_CHANNELS = ['phone', 'mail', 'portal', 'storefront', 'other'];
+export const SUPPLIER_RESULTS = ['accepted', 'partial', 'rejected'];
+
+/** Aktionen mit Statuswechsel bzw. Ausführung in der Reihenfolge der Knöpfe (allowedActions kommt vom Server). */
+export const ACTIONS = ['notify_supplier', 'supplier_decision', 'review', 'request_info', 'resume', 'decide', 'replacement', 'settle', 'resolve', 'reopen'];
+
+/** Recht je Aktion (5.7.12); `decide` und `reopen` brauchen ld_ordo.complaint_decide. */
+export const ACTION_PRIVILEGE = {
+    decide: 'ld_ordo.complaint_decide',
+    reopen: 'ld_ordo.complaint_decide',
+};
+
+/** Route je Aktion. */
+export const ACTION_PATH = {
+    notify_supplier: 'notify-supplier',
+    supplier_decision: 'supplier-decision',
+    review: 'review',
+    request_info: 'request-info',
+    resume: 'resume',
+    decide: 'decide',
+    replacement: 'replacement',
+    settle: 'settle',
+    resolve: 'resolve',
+    reopen: 'reopen',
+    update: 'update',
+};
+
+/** Statusbaustein (DESIGN.md 7.x `lo-status`): warten auf uns = warn, entschieden/erledigt = ok, abgelehnt = off. */
+export function complaintStateKind(state, resolution = null) {
+    if (state === 'resolved' || state === 'decided' || state === 'executing') {
+        return resolution === 'rejected' ? 'off' : 'ok';
+    }
+    return 'warn';
+}
+
+/** Anzeigename eines Schlüssels aus `ld-ordo.complaint.<group>.<key>`, unbekannte Schlüssel wie im Vertrag: der Schlüssel. */
+export function keyLabel(vm, group, key) {
+    if (!key) {
+        return '–';
+    }
+    const path = `ld-ordo.complaint.${group}.${key}`;
+    return vm.$te(path) ? vm.$tc(path) : key;
+}
+
+function http() {
+    return Shopware.Application.getContainer('init').httpClient;
+}
+
+function headers(extra = {}) {
+    return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`, ...extra };
+}
+
+/** Fehlermeldung des Servers (400 LD_ORDO__INVALID mit Text auf Deutsch) oder Rückfall. */
+export function errorText(error, fallback) {
+    return error?.response?.data?.errors?.[0]?.detail || fallback;
+}
+
+export async function getComplaint(complaintId) {
+    return (await http().get(`${BASE}/complaint/${complaintId}`, { headers: headers() })).data;
+}
+
+export async function getOptions(ordoOrderId, receivedAt = null) {
+    const params = receivedAt ? { receivedAt } : {};
+    return (await http().get(`${BASE}/order/${ordoOrderId}/complaint-options`, { headers: headers(), params })).data;
+}
+
+export async function createComplaint(ordoOrderId, payload) {
+    return (await http().post(`${BASE}/order/${ordoOrderId}/complaint`, payload, { headers: headers() })).data;
+}
+
+export async function runAction(complaintId, action, payload = {}) {
+    return (await http().post(`${BASE}/complaint/${complaintId}/${ACTION_PATH[action]}`, payload, { headers: headers() })).data;
+}
+
+export async function addComment(complaintId, payload) {
+    return (await http().post(`${BASE}/complaint/${complaintId}/comment`, payload, { headers: headers() })).data;
+}
+
+export async function addMedia(complaintId, uploadIds) {
+    return (await http().post(`${BASE}/complaint/${complaintId}/media`, { uploadIds }, { headers: headers() })).data;
+}
+
+/** Lieferantennamen je Position aus der Zuteilung der Akte (wie lo-order-file), ohne Code von LieferLotse. */
+export async function supplierCandidates(ordoOrderId) {
+    try {
+        return (await http().get(`${BASE}/order/${ordoOrderId}/supplier-candidates`, { headers: headers() })).data?.positions || {};
+    } catch {
+        return {};
+    }
+}
+
+/** Datei einer Reklamation als Blob (privat, nur über Ordos Route mit Anmeldung, 5.7.4). */
+export async function mediaBlob(complaintId, mediaId) {
+    const response = await http().get(`${BASE}/complaint/${complaintId}/media/${mediaId}`, {
+        headers: headers(),
+        params: { inline: 1 },
+        responseType: 'blob',
+    });
+    return response.data;
+}
+
+/**
+ * Datei in Stücken hochladen (5.7.4): anmelden → Stücke → abschließen. `onProgress(0…1)`.
+ * Gibt `{uploadId, fileName, size, mimeType}` zurück; 413/415 kommen als Fehler mit Text des Servers.
+ */
+export async function uploadFile(file, onProgress = () => {}) {
+    const start = (await http().post(`${BASE}/complaint/upload`, {
+        fileName: file.name,
+        size: file.size,
+        mimeType: file.type || null,
+    }, { headers: headers() })).data;
+    const size = start.chunkSize || 5 * 1024 * 1024;
+    const chunks = start.chunks || Math.max(1, Math.ceil(file.size / size));
+    for (let index = 0; index < chunks; index += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await http().put(`${BASE}/complaint/upload/${start.uploadId}/chunk/${index}`, file.slice(index * size, (index + 1) * size), {
+            headers: headers({ 'Content-Type': 'application/octet-stream' }),
+        });
+        onProgress((index + 1) / chunks);
+    }
+    return (await http().post(`${BASE}/complaint/upload/${start.uploadId}/complete`, {}, { headers: headers() })).data;
+}
+
+/**
+ * Link auf Pecunias Regulierungsseite (5.7.7) – nur, wenn die Route registriert ist (Pecunia ab 0.8.0 installiert).
+ * Lose Kopplung: nur die Admin-Adresse, kein Code von Pecunia.
+ */
+export function pecuniaSettlementHref(router, complaint) {
+    const settlement = complaint?.settlement;
+    if (!router || !settlement || !['pending', 'failed'].includes(settlement.refundState)) {
+        return null;
+    }
+    try {
+        const resolved = router.resolve({
+            name: 'ld.pecunia.settlement',
+            query: { state: settlement.refundState === 'failed' ? 'failed' : 'pending', complaint: complaint.number },
+        });
+        return resolved?.matched?.length ? resolved.href : null;
+    } catch {
+        return null;
+    }
+}
+
+export function formatDate(value) {
+    return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+}
+
+export function formatDateTime(value) {
+    return value ? Shopware.Utils.format.date(value) : '–';
+}
+
+/** Betrag `{net, gross, currency}` (5.7.1) als „12,00 € netto · 14,28 € brutto“. */
+export function formatMoney(vm, money) {
+    if (!money || ((money.net ?? null) === null && (money.gross ?? null) === null)) {
+        return '–';
+    }
+    const currency = money.currency || 'EUR';
+    const format = (value) => Shopware.Utils.format.currency(Number(value || 0), currency);
+    return vm.$tc('ld-ordo.complaint.money', 0, { net: format(money.net), gross: format(money.gross) });
+}
+
+/**
+ * Datum aus dem Datumsfeld als „YYYY-MM-DD“ in deutscher Ortszeit (das Feld liefert je nach Version Mitternacht in UTC
+ * oder in Ortszeit; beides ergibt so den gewählten Tag).
+ */
+export function dateOnly(value) {
+    if (!value) {
+        return null;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+        return String(value);
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return null;
+    }
+    const pad = (number) => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

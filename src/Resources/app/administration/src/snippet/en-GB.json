@@ -121,7 +121,26 @@
             "payment_request_created": "Payment request created",
             "shipment_reported": "Shipment reported (Vectura)",
             "shipping_reset": "Reset to partially shipped",
-            "supplier_reference_set": "Supplier order number changed"
+            "supplier_reference_set": "Supplier order number changed",
+            "complaint_created": "Complaint created",
+            "complaint_state_changed": "Complaint: status changed",
+            "complaint_updated": "Complaint: details changed",
+            "complaint_media_added": "Complaint: files added",
+            "complaint_supplier_notified": "Complaint: supplier complaint sent",
+            "complaint_supplier_manual": "Complaint: supplier complaint recorded manually",
+            "complaint_supplier_failed": "Complaint: supplier complaint failed",
+            "complaint_supplier_decided": "Complaint: supplier answer",
+            "complaint_replacement_requested": "Complaint: reproduction started",
+            "complaint_replacement_cancelled": "Complaint: reproduction cancelled",
+            "complaint_replacement_shipped": "Complaint: replacement shipped",
+            "complaint_replacement_shipment_cancelled": "Complaint: replacement shipment cancelled",
+            "complaint_opus_event": "Complaint: message from Opus",
+            "complaint_settled": "Complaint: settled (Pecunia)",
+            "complaint_settle_failed": "Complaint: settlement failed",
+            "complaint_settle_manual": "Complaint: settle manually",
+            "complaint_refund_released": "Complaint: refund released",
+            "complaint_refund_completed": "Complaint: refund paid out",
+            "complaint_damage_reported": "Complaint: damage reported to carrier"
         },
         "transition": {
             "forward": "Forward",
@@ -633,6 +652,424 @@
             "historyEmpty": "No raise yet.",
             "salesChannels": "{count} sales channel | {count} sales channels",
             "allSalesChannels": "all (default)"
+        },
+        "complaint": {
+            "title": "Complaint {number}",
+            "money": "{net} net · {gross} gross",
+            "late": "After deadline",
+            "lateHelp": "The complaint arrived after the reporting deadline; it is reviewed anyway.",
+            "inTime": "Within deadline",
+            "hidden": "Hidden from customer",
+            "hiddenHelp": "The customer does not see this complaint in their account or portal and receives no emails.",
+            "createdBy": "Entered by",
+            "noDeadline": "no deadline",
+            "deadlineUnknown": "after “received on” and problem type",
+            "noProposal": "no proposal",
+            "noDecision": "Not decided yet.",
+            "notFound": "Complaint not found",
+            "notFoundSubline": "The complaint does not exist (any more) or you lack the permission to see it.",
+            "errorLoad": "The complaint could not be loaded.",
+            "errorAction": "That did not work. Please reload and try again.",
+            "waitingBanner": "Waiting for the customer: they received a question by email. Once they reply in their account or portal, the complaint automatically returns to review.",
+            "lateBanner": "After deadline: the reporting deadline ended on {until}, the customer noticed the defect on {received}. The complaint is reviewed anyway; the customer was informed.",
+            "supplierAnswerOpen": "Answer pending",
+            "supplierNotNotified": "Supplier complaint pending",
+            "damageReport": "Damage report (Vectura)",
+            "info": {
+                "title": "Complaint",
+                "text": "Status and actions are at the top: only the steps allowed in the current status are offered. If the complaint concerns a supplier item, the supplier complaint goes out first. The customer sees questions and decisions with a message, never internal comments. Every change is listed in the history below, e.g. “in review → decided (reproduction)”."
+            },
+            "cards": {
+                "facts": "Details",
+                "decision": "Decision and settlement",
+                "positions": "Affected items",
+                "suppliers": "Suppliers",
+                "comments": "Comments",
+                "history": "History"
+            },
+            "columns": {
+                "number": "Complaint",
+                "order": "Order",
+                "problem": "Problem",
+                "state": "Status",
+                "deadline": "Deadline",
+                "createdAt": "Received",
+                "reference": "Reference",
+                "replacement": "Replacement"
+            },
+            "fields": {
+                "problemType": "Problem type",
+                "problemTypeHelp": "Sets the reporting deadline: transport damage 1 working day, print error, wrong item, quantity or configuration 2 working days. Example: colour deviates → print error.",
+                "channel": "Received via",
+                "channelHelp": "How the complaint came in. Example: customer called → phone.",
+                "receivedAt": "Received on",
+                "receivedAtHelp": "Day the customer received the goods or noticed the defect; the deadline counts working days from here. Example: parcel arrived on Friday 4 Dec.",
+                "deadline": "Reporting deadline",
+                "description": "Description",
+                "descriptionHelp": "What is wrong, how many pieces, how can it be seen? At least 10 characters. Example: “200 of 500 flyers with streaks”.",
+                "descriptionPlaceholder": "e.g. 200 of 500 flyers show a light streak",
+                "proposal": "Customer proposal",
+                "proposalHelp": "What the customer asks for; Ordo decides. Example: “Please reprint” → reproduction.",
+                "amountKind": "Amount as",
+                "amountKindHelp": "Reduction as net or gross amount or as a percentage of the complained items. Ordo converts net and gross using the tax rate.",
+                "amount": "Amount",
+                "amountHelp": "Reduction in the order currency. Example: 25.00.",
+                "percent": "Percent",
+                "percentHelp": "Reduction as a percentage of the complained quantity’s value. Example: 20 for 20 %.",
+                "visibleToCustomer": "Visible to customer",
+                "visibleToCustomerHelp": "Off: the customer does not see the complaint and receives no emails, e.g. for internal errors we noticed ourselves.",
+                "internalComment": "Internal comment",
+                "internalCommentHelp": "Staff only, never shown to the customer. Example: “Customer upset on the phone, resolve quickly”.",
+                "internalCommentPlaceholder": "e.g. call back promised by Wednesday",
+                "customerStatus": "Customer sees",
+                "origin": "Origin",
+                "resolution": "Decision",
+                "resolutionHelp": "Reproduction = print a replacement; price reduction = partial credit; full credit = full value of the quantity; rejected = no compensation. Example: slight colour deviation → price reduction.",
+                "startReplacement": "Start reproduction now",
+                "startReplacementHelp": "On: Opus or the supplier receives the replacement immediately. Off: later via “Start reproduction”, e.g. when new files are needed first.",
+                "dueDate": "Due date for the replacement",
+                "dueDateHelp": "Empty = due date of the original item. Example: customer needs the flyers for the trade fair on 15 Dec.",
+                "decisionMessage": "Message to the customer",
+                "decisionMessageHelp": "Optional, included in the result email and the account. Example: “We reprint, shipping on Monday”.",
+                "decisionMessagePlaceholder": "e.g. We will reprint your flyers free of charge.",
+                "decisionReason": "Reason",
+                "decidedAt": "Decided on",
+                "closeReason": "Closing reason",
+                "reason": "Reason (optional)",
+                "reasonRequired": "Reason",
+                "messageToCustomer": "Message to the customer",
+                "requestInfoHelp": "Sent by email to the customer and shown in the account or portal. Example: “Please send a photo of the back.”",
+                "requestInfoPlaceholder": "e.g. Please send us a photo of the damaged box.",
+                "supplier": "Supplier",
+                "supplierHelp": "Supplier who produced the complained item. Example: print shop for the flyers.",
+                "mode": "Channel",
+                "modeHelp": "“Send” transmits the supplier complaint via LieferLotse (email or interface). “Manually” if you reported it by phone or in the supplier’s portal.",
+                "note": "Note to the supplier",
+                "noteHelp": "Appended to the customer’s description. Example: “Please reply by Friday”.",
+                "notePlaceholder": "e.g. Please confirm reprint by Friday",
+                "supplierResult": "Result",
+                "supplierResultHelp": "What the supplier agrees to. Example: covers only half → partially.",
+                "supplierText": "Answer",
+                "supplierTextHelp": "Short summary of the supplier’s answer. Example: “Reprints 200 pieces free of charge”.",
+                "supplierTextPlaceholder": "e.g. supplier reprints 200 pieces free of charge",
+                "supplierReference": "Supplier complaint number",
+                "supplierReferenceHelp": "Optional, if the supplier assigns its own number. Example: RK-2026-118.",
+                "supplierReferencePlaceholder": "e.g. RK-2026-118"
+            },
+            "states": {
+                "submitted": "Received",
+                "supplier_notified": "Reported to supplier",
+                "supplier_decided": "Supplier answered",
+                "in_review": "In review",
+                "waiting_for_customer": "Waiting for customer",
+                "decided": "Decided",
+                "executing": "In progress",
+                "resolved": "Resolved"
+            },
+            "customerStatus": {
+                "submitted": "Received",
+                "in_review": "In review",
+                "waiting_for_customer": "Waiting for you",
+                "accepted": "Accepted",
+                "rejected": "Rejected",
+                "resolved": "Resolved"
+            },
+            "problemTypes": {
+                "transport_damage": "Transport damage",
+                "print_error": "Print error",
+                "wrong_item": "Wrong item",
+                "wrong_quantity": "Wrong quantity",
+                "wrong_config": "Wrong configuration",
+                "other": "Other"
+            },
+            "proposals": {
+                "reproduction": "Reproduction",
+                "price_reduction": "Price reduction",
+                "credit_full": "Full credit"
+            },
+            "resolutions": {
+                "reproduction": "Reproduction",
+                "price_reduction": "Price reduction",
+                "credit_full": "Full credit",
+                "rejected": "Rejected"
+            },
+            "channels": {
+                "phone": "Phone",
+                "mail": "Email",
+                "portal": "Partner portal",
+                "storefront": "Customer account",
+                "other": "Other"
+            },
+            "origins": {
+                "portal": "Partner portal",
+                "storefront": "Customer account",
+                "staff": "Customer service"
+            },
+            "supplierResults": {
+                "accepted": "Accepted",
+                "partial": "Partially accepted",
+                "rejected": "Rejected"
+            },
+            "modes": {
+                "send": "Sent",
+                "manual": "Reported manually"
+            },
+            "amountKinds": {
+                "net": "Net amount",
+                "gross": "Gross amount",
+                "percent": "Percent"
+            },
+            "refunds": {
+                "none": "No payout",
+                "offset": "Offset",
+                "mollie": "Refund via Mollie",
+                "transfer_pending": "Bank transfer pending"
+            },
+            "refundStates": {
+                "done": "Done",
+                "pending": "Pending",
+                "failed": "Failed"
+            },
+            "sources": {
+                "customer": "from customer",
+                "staff": "from customer service"
+            },
+            "visibility": {
+                "internal": "Internal",
+                "customer": "To customer"
+            },
+            "actors": {
+                "staff": "Customer service",
+                "customer": "Customer",
+                "automatic": "Automatic"
+            },
+            "targets": {
+                "internal": "In-house production",
+                "supplier": "Supplier"
+            },
+            "replacementKinds": {
+                "opus": "Reproduction (Opus)",
+                "supplier": "Replacement order"
+            },
+            "replacementStates": {
+                "requested": "started",
+                "shipped": "shipped on",
+                "cancelled": "cancelled"
+            },
+            "milestones": {
+                "submittedAt": "Received",
+                "supplierNotifiedAt": "Supplier complaint",
+                "supplierDecidedAt": "Supplier answer",
+                "reviewStartedAt": "Review from",
+                "decidedAt": "Decided",
+                "executionStartedAt": "Execution from",
+                "resolvedAt": "Resolved"
+            },
+            "history": {
+                "at": "When",
+                "change": "Change",
+                "by": "Who",
+                "reason": "Reason"
+            },
+            "settlement": {
+                "title": "Settlement (Pecunia)",
+                "document": "Document",
+                "refund": "Payout",
+                "openPecunia": "Release or check in Pecunia"
+            },
+            "photos": {
+                "title": "Photos and files",
+                "empty": "No files yet.",
+                "add": "Add files",
+                "done": "Files added.",
+                "error": "The file could not be opened."
+            },
+            "comments": {
+                "empty": "No comments yet.",
+                "visibility": "Visible to",
+                "visibilityHelp": "“Internal” is staff only; “To customer” appears in the account or portal with sender “Lohndruckerei”. Example: call-back note → internal.",
+                "message": "Comment",
+                "messageHelp": "At most 5000 characters. Example: “Customer sends samples by post”.",
+                "placeholder": "e.g. samples arrive by post",
+                "save": "Save comment",
+                "done": "Comment saved.",
+                "customerHint": "The customer sees this comment (without your name, as “Lohndruckerei”)."
+            },
+            "upload": {
+                "button": "Choose files",
+                "help": "JPG, PNG, HEIC or PDF, up to 20 MB each, at most {max} at once (30 per complaint). Example: photos of the misprint and the box.",
+                "count": "{count} of {max}",
+                "error": "Upload failed.",
+                "remove": "Remove"
+            },
+            "create": {
+                "title": "Enter complaint",
+                "submit": "Create complaint",
+                "done": "Complaint {number} created.",
+                "error": "The complaint could not be created.",
+                "positions": "Affected items",
+                "positionsHelp": "Tick and enter the quantity. Pieces already in open complaints are not counted again. Example: 200 of 500 flyers.",
+                "ordered": "Ordered",
+                "complained": "Already complained",
+                "quantity": "Quantity",
+                "info": {
+                    "title": "Enter a complaint manually",
+                    "text": "For complaints by phone or email. Ordo assigns the number (e.g. REKLA_270001 - 1), calculates the reporting deadline from “received on” and sends the customer a confirmation if the complaint is visible to them. Photos are optional here."
+                }
+            },
+            "order": {
+                "title": "Complaints",
+                "create": "Enter complaint",
+                "createHelp": "Create a complaint manually, e.g. after a customer call.",
+                "empty": "There is no complaint for this order.",
+                "window": "Complaint"
+            },
+            "list": {
+                "title": "Complaints",
+                "search": "REKLA number or order number …",
+                "toOrders": "To the orders",
+                "open": "Open complaint",
+                "openHelp": "All complaints with status and deadline.",
+                "filterLabel": "Filter complaints",
+                "allProblems": "All problems",
+                "problemHelp": "Only show complaints of this type, e.g. all transport damage.",
+                "emptyTitle": "No complaints in this view",
+                "emptySubline": "Complaints come from the customer account and partner portal or are entered manually in the order file.",
+                "info": {
+                    "title": "Complaints at a glance",
+                    "text": "All complaints are listed here, late ones first. “Review” shows what waits for us, “At supplier” open supplier complaints, “After deadline” complaints after the reporting deadline. The search finds e.g. “REKLA_270001 - 1” or “270001”. Create new complaints manually in the order file."
+                },
+                "filter": {
+                    "open": "Open",
+                    "openHelp": "All complaints not yet resolved.",
+                    "review": "Review",
+                    "reviewHelp": "Received, supplier answered or in review: customer service is up.",
+                    "supplier": "At supplier",
+                    "supplierHelp": "Supplier complaint sent, supplier answer still missing.",
+                    "customer": "Waiting for customer",
+                    "customerHelp": "Question asked, the customer has not replied yet.",
+                    "executing": "In progress",
+                    "executingHelp": "Decided; replacement or credit still running.",
+                    "late": "After deadline",
+                    "lateHelp": "Received after the reporting deadline (e.g. print error later than 2 working days after receipt).",
+                    "resolved": "Resolved",
+                    "resolvedHelp": "Closed, including rejected ones.",
+                    "all": "All",
+                    "allHelp": "All complaints without filter."
+                }
+            },
+            "actions": {
+                "notify_supplier": {
+                    "button": "Send supplier complaint",
+                    "title": "Complaint to the supplier",
+                    "text": "Complaint {number} goes to the supplier who produced the item first. “Send” transmits description and photos via LieferLotse; “manually” records that you reported it by phone or in the supplier portal.",
+                    "submit": "Record supplier complaint",
+                    "done": "Supplier complaint sent or recorded.",
+                    "help": "Report the complaint to the supplier, e.g. misprinted flyers from supplier X.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "supplier_decision": {
+                    "button": "Supplier answer",
+                    "title": "Enter the supplier’s answer",
+                    "text": "Enter how the supplier answered the complaint {number}. Afterwards you review and decide in Ordo.",
+                    "submit": "Save answer",
+                    "done": "Supplier answer saved.",
+                    "help": "Enter the supplier’s answer, e.g. “supplier reprints free of charge”.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "review": {
+                    "button": "Start review",
+                    "title": "Review complaint",
+                    "text": "Complaint {number} goes into review. If it concerns a supplier item and no supplier complaint was sent yet, a reason is required.",
+                    "submit": "Start review",
+                    "done": "The complaint is in review.",
+                    "help": "Review the complaint yourself, e.g. after looking at the photos.",
+                    "reasonHelp": "Stored in the history. Required if you skip the supplier complaint. Example: “Supplier does not respond, we settle ourselves”.",
+                    "reasonPlaceholder": "e.g. our fault, no supplier complaint"
+                },
+                "request_info": {
+                    "button": "Ask customer",
+                    "title": "Question to the customer",
+                    "text": "The customer receives an email and sees the question about {number} in the account or portal. Until they answer, the complaint is “Waiting for customer”.",
+                    "submit": "Send question",
+                    "done": "Question sent.",
+                    "help": "Ask the customer for more photos or details, e.g. a photo of the packaging.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "resume": {
+                    "button": "Continue without answer",
+                    "title": "Continue without customer answer",
+                    "text": "Complaint {number} returns to review without an answer from the customer, e.g. because they called.",
+                    "submit": "Continue review",
+                    "done": "The complaint is in review again.",
+                    "help": "Continue the review even though the customer did not reply in their account.",
+                    "reasonHelp": "Stored in the history. Example: “Customer answered by phone”.",
+                    "reasonPlaceholder": "e.g. customer called"
+                },
+                "decide": {
+                    "button": "Decide",
+                    "title": "Decide complaint",
+                    "text": "Set how complaint {number} is settled. Reproduction starts the replacement, price reduction and full credit go to Pecunia, rejection closes the complaint immediately. The customer receives an email with the result.",
+                    "submit": "Save decision",
+                    "done": "Decision saved.",
+                    "help": "Decide on the complaint (permission “Decide complaints”).",
+                    "reasonHelp": "Internal reason, stored in history and log. Example: “Colour deviation clearly visible on photos”.",
+                    "reasonPlaceholder": "e.g. misprint visible on all photos"
+                },
+                "replacement": {
+                    "button": "Start reproduction",
+                    "title": "Start reproduction",
+                    "text": "The replacement for {number} is started: internally as a REKLA job in Opus, at the supplier as a replacement order or task.",
+                    "submit": "Start reproduction",
+                    "done": "Reproduction started.",
+                    "help": "Have the replacement produced if this did not happen with the decision.",
+                    "reasonHelp": "Optional, stored in the history. Example: “Date agreed with customer”.",
+                    "reasonPlaceholder": "e.g. date agreed with customer"
+                },
+                "settle": {
+                    "button": "Start settlement",
+                    "title": "Start settlement",
+                    "text": "Credit note or refund for {number} is sent (again) to Pecunia. This is safe: Pecunia books only once per complaint.",
+                    "submit": "Start settlement",
+                    "done": "Settlement started.",
+                    "help": "Start the credit note again, e.g. after an error.",
+                    "reasonHelp": "Optional. Example: “Pecunia was not reachable”.",
+                    "reasonPlaceholder": "e.g. retry after error"
+                },
+                "resolve": {
+                    "button": "Close",
+                    "title": "Close complaint",
+                    "text": "Complaint {number} is closed manually, e.g. because the customer withdraws it or everything was settled outside Ordo.",
+                    "submit": "Close",
+                    "done": "Complaint closed.",
+                    "help": "Close the complaint manually as resolved.",
+                    "reasonHelp": "Required, stored as closing reason. Example: “Customer withdraws”.",
+                    "reasonPlaceholder": "e.g. customer withdraws"
+                },
+                "reopen": {
+                    "button": "Reopen",
+                    "title": "Reopen complaint",
+                    "text": "The resolved complaint {number} returns to review. The previous decision remains until you decide again.",
+                    "submit": "Reopen",
+                    "done": "Complaint reopened.",
+                    "help": "Reopen a resolved complaint (permission “Decide complaints”).",
+                    "reasonHelp": "Required, stored in the history. Example: “Replacement also arrived damaged”.",
+                    "reasonPlaceholder": "e.g. replacement also faulty"
+                },
+                "update": {
+                    "button": "Edit details",
+                    "title": "Edit details",
+                    "text": "Change problem type, “received on”, description or visibility of {number}. Ordo recalculates the deadline and logs old → new.",
+                    "submit": "Save changes",
+                    "done": "Details saved.",
+                    "help": "Correct the complaint’s details, e.g. a wrong date of receipt.",
+                    "reasonHelp": "Optional, stored in the log. Example: “Customer corrected date by phone”.",
+                    "reasonPlaceholder": "e.g. date corrected per customer"
+                }
+            }
         }
     },
     "global": {

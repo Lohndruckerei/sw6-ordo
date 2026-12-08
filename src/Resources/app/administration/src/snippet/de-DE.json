@@ -121,7 +121,26 @@
             "payment_request_created": "Zahlungsaufforderung erzeugt",
             "shipment_reported": "Versand gemeldet (Vectura)",
             "shipping_reset": "Auf Teilweise versendet zurückgesetzt",
-            "supplier_reference_set": "Auftragsnummer des Lieferanten geändert"
+            "supplier_reference_set": "Auftragsnummer des Lieferanten geändert",
+            "complaint_created": "Reklamation angelegt",
+            "complaint_state_changed": "Reklamation: Status geändert",
+            "complaint_updated": "Reklamation: Angaben geändert",
+            "complaint_media_added": "Reklamation: Dateien hinzugefügt",
+            "complaint_supplier_notified": "Reklamation: Mängelrüge gesendet",
+            "complaint_supplier_manual": "Reklamation: Mängelrüge von Hand vermerkt",
+            "complaint_supplier_failed": "Reklamation: Mängelrüge fehlgeschlagen",
+            "complaint_supplier_decided": "Reklamation: Antwort des Lieferanten",
+            "complaint_replacement_requested": "Reklamation: Neuproduktion angestoßen",
+            "complaint_replacement_cancelled": "Reklamation: Neuproduktion storniert",
+            "complaint_replacement_shipped": "Reklamation: Ersatz versendet",
+            "complaint_replacement_shipment_cancelled": "Reklamation: Ersatzsendung storniert",
+            "complaint_opus_event": "Reklamation: Meldung aus Opus",
+            "complaint_settled": "Reklamation: reguliert (Pecunia)",
+            "complaint_settle_failed": "Reklamation: Regulierung fehlgeschlagen",
+            "complaint_settle_manual": "Reklamation: von Hand regulieren",
+            "complaint_refund_released": "Reklamation: Erstattung freigegeben",
+            "complaint_refund_completed": "Reklamation: Erstattung ausgezahlt",
+            "complaint_damage_reported": "Reklamation: Schaden beim Versanddienstleister gemeldet"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -633,6 +652,424 @@
             "historyEmpty": "Noch keine Anhebung.",
             "salesChannels": "{count} Verkaufskanal | {count} Verkaufskanäle",
             "allSalesChannels": "alle (Standard)"
+        },
+        "complaint": {
+            "title": "Reklamation {number}",
+            "money": "{net} netto · {gross} brutto",
+            "late": "Nach Frist",
+            "lateHelp": "Die Reklamation kam nach der Meldefrist; sie wird trotzdem geprüft.",
+            "inTime": "In der Frist",
+            "hidden": "Für Kunden unsichtbar",
+            "hiddenHelp": "Der Kunde sieht diese Reklamation nicht im Konto bzw. Portal und bekommt keine Mails.",
+            "createdBy": "Erfasst von",
+            "noDeadline": "keine Frist",
+            "deadlineUnknown": "erst nach „erhalten am“ und Art des Problems",
+            "noProposal": "kein Vorschlag",
+            "noDecision": "Noch nicht entschieden.",
+            "notFound": "Reklamation nicht gefunden",
+            "notFoundSubline": "Die Reklamation gibt es nicht (mehr) oder Ihnen fehlt das Recht, sie zu sehen.",
+            "errorLoad": "Die Reklamation konnte nicht geladen werden.",
+            "errorAction": "Das hat nicht geklappt. Bitte neu laden und erneut versuchen.",
+            "waitingBanner": "Wartet auf den Kunden: Er hat eine Rückfrage per Mail bekommen. Antwortet er im Konto oder Portal, geht die Reklamation automatisch zurück in die Prüfung.",
+            "lateBanner": "Nach Frist: Die Meldefrist endete am {until}, der Kunde hat den Mangel am {received} bemerkt. Die Reklamation wird trotzdem geprüft; der Kunde hat den Hinweis bekommen.",
+            "supplierAnswerOpen": "Antwort offen",
+            "supplierNotNotified": "Mängelrüge offen",
+            "damageReport": "Schadensmeldung (Vectura)",
+            "info": {
+                "title": "Reklamation",
+                "text": "Oben stehen Status und Aktionen: Es werden nur die Schritte angeboten, die im aktuellen Status erlaubt sind. Betrifft die Reklamation eine Lieferanten-Position, geht zuerst die Mängelrüge an den Lieferanten. Rückfragen und Entscheidungen mit Nachricht sieht der Kunde, interne Kommentare nie. Jeder Wechsel steht unten in der Historie, z. B. „in Prüfung → entschieden (Neuproduktion)“."
+            },
+            "cards": {
+                "facts": "Angaben",
+                "decision": "Entscheidung und Regulierung",
+                "positions": "Betroffene Positionen",
+                "suppliers": "Lieferanten",
+                "comments": "Kommentare",
+                "history": "Historie"
+            },
+            "columns": {
+                "number": "Reklamation",
+                "order": "Auftrag",
+                "problem": "Problem",
+                "state": "Status",
+                "deadline": "Frist",
+                "createdAt": "Eingegangen",
+                "reference": "Referenz",
+                "replacement": "Ersatz"
+            },
+            "fields": {
+                "problemType": "Art des Problems",
+                "problemTypeHelp": "Bestimmt die Meldefrist: Transportschaden 1 Werktag, Druckfehler, falsche Ware, Menge oder Konfiguration 2 Werktage. Beispiel: Farbe weicht ab → Druckfehler.",
+                "channel": "Eingang über",
+                "channelHelp": "Wie die Reklamation hereinkam. Beispiel: Kunde hat angerufen → Telefon.",
+                "receivedAt": "Erhalten am",
+                "receivedAtHelp": "Tag, an dem der Kunde die Ware erhalten bzw. den Mangel bemerkt hat; ab hier zählt die Frist in Werktagen. Beispiel: Paket kam am Freitag 4.12.",
+                "deadline": "Meldefrist bis",
+                "description": "Beschreibung",
+                "descriptionHelp": "Was ist falsch, wie viele Stück, woran sieht man es? Mindestens 10 Zeichen. Beispiel: „200 von 500 Flyern mit Streifen im Bild“.",
+                "descriptionPlaceholder": "z. B. 200 von 500 Flyern haben einen hellen Streifen",
+                "proposal": "Vorschlag des Kunden",
+                "proposalHelp": "Was der Kunde sich wünscht; die Entscheidung trifft Ordo. Beispiel: „Bitte neu drucken“ → Neuproduktion.",
+                "amountKind": "Betrag als",
+                "amountKindHelp": "Nachlass als Betrag netto, brutto oder in Prozent der reklamierten Positionen. Ordo rechnet netto und brutto mit dem Steuersatz um.",
+                "amount": "Betrag",
+                "amountHelp": "Nachlass in der Währung der Bestellung. Beispiel: 25,00.",
+                "percent": "Prozent",
+                "percentHelp": "Nachlass in Prozent vom Wert der reklamierten Menge. Beispiel: 20 für 20 %.",
+                "visibleToCustomer": "Für den Kunden sichtbar",
+                "visibleToCustomerHelp": "Aus: Der Kunde sieht die Reklamation nicht und bekommt keine Mails, z. B. für interne Fehler, die wir selbst bemerkt haben.",
+                "internalComment": "Interner Kommentar",
+                "internalCommentHelp": "Nur für Mitarbeiter, nie für den Kunden. Beispiel: „Kunde war am Telefon verärgert, schnell klären“.",
+                "internalCommentPlaceholder": "z. B. Rückruf zugesagt bis Mittwoch",
+                "customerStatus": "Kunde sieht",
+                "origin": "Herkunft",
+                "resolution": "Entscheidung",
+                "resolutionHelp": "Neuproduktion = Ersatz drucken; Preisnachlass = Teilgutschrift; volle Gutschrift = ganzer Wert der Menge; Ablehnung = keine Leistung. Beispiel: leichte Farbabweichung → Preisnachlass.",
+                "startReplacement": "Neuproduktion gleich anstoßen",
+                "startReplacementHelp": "An: Opus bzw. Lieferant bekommt den Ersatz sofort. Aus: später über „Neuproduktion anstoßen“, z. B. wenn erst neue Daten kommen.",
+                "dueDate": "Termin für den Ersatz",
+                "dueDateHelp": "Leer = Termin der ursprünglichen Position. Beispiel: Kunde braucht die Flyer bis zur Messe am 15.12.",
+                "decisionMessage": "Nachricht an den Kunden",
+                "decisionMessageHelp": "Optional, steht in der Mail mit dem Ergebnis und im Konto. Beispiel: „Wir drucken neu, Versand am Montag“.",
+                "decisionMessagePlaceholder": "z. B. Wir drucken Ihre Flyer kostenlos neu.",
+                "decisionReason": "Grund",
+                "decidedAt": "Entschieden am",
+                "closeReason": "Abschlussgrund",
+                "reason": "Grund (optional)",
+                "reasonRequired": "Grund",
+                "messageToCustomer": "Nachricht an den Kunden",
+                "requestInfoHelp": "Geht per Mail an den Kunden und steht im Konto bzw. Portal. Beispiel: „Bitte senden Sie ein Foto der Rückseite.“",
+                "requestInfoPlaceholder": "z. B. Bitte senden Sie uns ein Foto des beschädigten Kartons.",
+                "supplier": "Lieferant",
+                "supplierHelp": "Lieferant, der die reklamierte Position gefertigt hat. Beispiel: Druckerei für die Flyer.",
+                "mode": "Weg",
+                "modeHelp": "„Senden“ schickt die Mängelrüge über LieferLotse (Mail bzw. Schnittstelle). „Von Hand“, wenn Sie telefonisch oder im Portal des Lieferanten gemeldet haben.",
+                "note": "Hinweis an den Lieferanten",
+                "noteHelp": "Wird an die Beschreibung des Kunden angehängt. Beispiel: „Bitte bis Freitag Rückmeldung“.",
+                "notePlaceholder": "z. B. Bitte Nachdruck bis Freitag bestätigen",
+                "supplierResult": "Ergebnis",
+                "supplierResultHelp": "Was der Lieferant zusagt. Beispiel: übernimmt nur die Hälfte → teilweise.",
+                "supplierText": "Antwort",
+                "supplierTextHelp": "Kurz die Antwort des Lieferanten. Beispiel: „Druckt 200 Stück kostenlos nach“.",
+                "supplierTextPlaceholder": "z. B. Lieferant druckt 200 Stück kostenlos nach",
+                "supplierReference": "Reklamationsnummer des Lieferanten",
+                "supplierReferenceHelp": "Optional, wenn der Lieferant eine eigene Nummer vergibt. Beispiel: RK-2026-118.",
+                "supplierReferencePlaceholder": "z. B. RK-2026-118"
+            },
+            "states": {
+                "submitted": "Eingegangen",
+                "supplier_notified": "Beim Lieferanten gemeldet",
+                "supplier_decided": "Antwort des Lieferanten da",
+                "in_review": "In Prüfung",
+                "waiting_for_customer": "Wartet auf Kunden",
+                "decided": "Entschieden",
+                "executing": "In Ausführung",
+                "resolved": "Erledigt"
+            },
+            "customerStatus": {
+                "submitted": "Eingegangen",
+                "in_review": "In Prüfung",
+                "waiting_for_customer": "Wartet auf Sie",
+                "accepted": "Anerkannt",
+                "rejected": "Abgelehnt",
+                "resolved": "Erledigt"
+            },
+            "problemTypes": {
+                "transport_damage": "Transportschaden",
+                "print_error": "Druckfehler",
+                "wrong_item": "Falsche Ware",
+                "wrong_quantity": "Falsche Menge",
+                "wrong_config": "Falsche Konfiguration",
+                "other": "Sonstiges"
+            },
+            "proposals": {
+                "reproduction": "Neuproduktion",
+                "price_reduction": "Preisnachlass",
+                "credit_full": "Volle Gutschrift"
+            },
+            "resolutions": {
+                "reproduction": "Neuproduktion",
+                "price_reduction": "Preisnachlass",
+                "credit_full": "Volle Gutschrift",
+                "rejected": "Abgelehnt"
+            },
+            "channels": {
+                "phone": "Telefon",
+                "mail": "Mail",
+                "portal": "Partnerportal",
+                "storefront": "Kundenkonto",
+                "other": "Sonstiges"
+            },
+            "origins": {
+                "portal": "Partnerportal",
+                "storefront": "Kundenkonto",
+                "staff": "Kundenservice"
+            },
+            "supplierResults": {
+                "accepted": "Anerkannt",
+                "partial": "Teilweise anerkannt",
+                "rejected": "Abgelehnt"
+            },
+            "modes": {
+                "send": "Gesendet",
+                "manual": "Von Hand gemeldet"
+            },
+            "amountKinds": {
+                "net": "Betrag netto",
+                "gross": "Betrag brutto",
+                "percent": "Prozent"
+            },
+            "refunds": {
+                "none": "Keine Auszahlung",
+                "offset": "Verrechnet",
+                "mollie": "Erstattung über Mollie",
+                "transfer_pending": "Überweisung offen"
+            },
+            "refundStates": {
+                "done": "Erledigt",
+                "pending": "Offen",
+                "failed": "Fehlgeschlagen"
+            },
+            "sources": {
+                "customer": "vom Kunden",
+                "staff": "vom Kundenservice"
+            },
+            "visibility": {
+                "internal": "Intern",
+                "customer": "An den Kunden"
+            },
+            "actors": {
+                "staff": "Kundenservice",
+                "customer": "Kunde",
+                "automatic": "Automatik"
+            },
+            "targets": {
+                "internal": "Interne Produktion",
+                "supplier": "Lieferant"
+            },
+            "replacementKinds": {
+                "opus": "Neuproduktion (Opus)",
+                "supplier": "Ersatzbestellung"
+            },
+            "replacementStates": {
+                "requested": "angestoßen",
+                "shipped": "versendet am",
+                "cancelled": "storniert"
+            },
+            "milestones": {
+                "submittedAt": "Eingegangen",
+                "supplierNotifiedAt": "Mängelrüge",
+                "supplierDecidedAt": "Antwort Lieferant",
+                "reviewStartedAt": "Prüfung ab",
+                "decidedAt": "Entschieden",
+                "executionStartedAt": "Ausführung ab",
+                "resolvedAt": "Erledigt"
+            },
+            "history": {
+                "at": "Wann",
+                "change": "Wechsel",
+                "by": "Wer",
+                "reason": "Grund"
+            },
+            "settlement": {
+                "title": "Regulierung (Pecunia)",
+                "document": "Beleg",
+                "refund": "Auszahlung",
+                "openPecunia": "In Pecunia freigeben bzw. prüfen"
+            },
+            "photos": {
+                "title": "Fotos und Dateien",
+                "empty": "Noch keine Dateien.",
+                "add": "Dateien hinzufügen",
+                "done": "Dateien hinzugefügt.",
+                "error": "Die Datei konnte nicht geöffnet werden."
+            },
+            "comments": {
+                "empty": "Noch keine Kommentare.",
+                "visibility": "Sichtbar für",
+                "visibilityHelp": "„Intern“ sehen nur Mitarbeiter; „An den Kunden“ steht im Konto bzw. Portal mit Absender „Lohndruckerei“. Beispiel: Rückruf-Notiz → intern.",
+                "message": "Kommentar",
+                "messageHelp": "Höchstens 5000 Zeichen. Beispiel: „Kunde schickt Muster per Post“.",
+                "placeholder": "z. B. Muster kommt per Post",
+                "save": "Kommentar speichern",
+                "done": "Kommentar gespeichert.",
+                "customerHint": "Diesen Kommentar sieht der Kunde (ohne Ihren Namen, als „Lohndruckerei“)."
+            },
+            "upload": {
+                "button": "Dateien wählen",
+                "help": "JPG, PNG, HEIC oder PDF, je Datei bis 20 MB, höchstens {max} auf einmal (30 je Reklamation). Beispiel: Fotos vom Fehldruck und vom Karton.",
+                "count": "{count} von {max}",
+                "error": "Hochladen fehlgeschlagen.",
+                "remove": "Entfernen"
+            },
+            "create": {
+                "title": "Reklamation erfassen",
+                "submit": "Reklamation anlegen",
+                "done": "Reklamation {number} angelegt.",
+                "error": "Die Reklamation konnte nicht angelegt werden.",
+                "positions": "Betroffene Positionen",
+                "positionsHelp": "Haken setzen und Menge eintragen. Bereits in offenen Reklamationen stehende Stück zählen nicht noch einmal. Beispiel: 200 von 500 Flyern.",
+                "ordered": "Bestellt",
+                "complained": "Schon reklamiert",
+                "quantity": "Menge",
+                "info": {
+                    "title": "Reklamation von Hand erfassen",
+                    "text": "Für Reklamationen per Telefon oder Mail. Ordo vergibt die Nummer (z. B. REKLA_270001 - 1), rechnet die Meldefrist aus „erhalten am“ und schickt dem Kunden eine Bestätigung, wenn die Reklamation für ihn sichtbar ist. Fotos sind hier freiwillig."
+                }
+            },
+            "order": {
+                "title": "Reklamationen",
+                "create": "Reklamation erfassen",
+                "createHelp": "Reklamation von Hand anlegen, z. B. nach einem Anruf des Kunden.",
+                "empty": "Zu diesem Auftrag gibt es keine Reklamation.",
+                "window": "Reklamation"
+            },
+            "list": {
+                "title": "Reklamationen",
+                "search": "REKLA-Nummer oder Bestellnummer …",
+                "toOrders": "Zu den Aufträgen",
+                "open": "Reklamation öffnen",
+                "openHelp": "Alle Reklamationen mit Status und Frist.",
+                "filterLabel": "Reklamationen filtern",
+                "allProblems": "Alle Probleme",
+                "problemHelp": "Nur Reklamationen dieser Art zeigen, z. B. alle Transportschäden.",
+                "emptyTitle": "Keine Reklamationen in dieser Ansicht",
+                "emptySubline": "Reklamationen kommen aus Kundenkonto und Partnerportal oder werden in der Auftragsakte von Hand erfasst.",
+                "info": {
+                    "title": "Reklamationen auf einen Blick",
+                    "text": "Hier stehen alle Reklamationen, verspätete zuerst. „Prüfen“ zeigt, was auf uns wartet, „Beim Lieferanten“ offene Mängelrügen, „Nach Frist“ Reklamationen nach der Meldefrist. Die Suche findet z. B. „REKLA_270001 - 1“ oder „270001“. Neue Reklamationen von Hand legen Sie in der Auftragsakte an."
+                },
+                "filter": {
+                    "open": "Offen",
+                    "openHelp": "Alle noch nicht erledigten Reklamationen.",
+                    "review": "Prüfen",
+                    "reviewHelp": "Eingegangen, Antwort des Lieferanten da oder in Prüfung: Hier ist der Kundenservice dran.",
+                    "supplier": "Beim Lieferanten",
+                    "supplierHelp": "Mängelrüge gesendet, Antwort des Lieferanten fehlt noch.",
+                    "customer": "Wartet auf Kunden",
+                    "customerHelp": "Rückfrage gestellt, der Kunde hat noch nicht geantwortet.",
+                    "executing": "In Ausführung",
+                    "executingHelp": "Entschieden; Ersatz oder Gutschrift laufen noch.",
+                    "late": "Nach Frist",
+                    "lateHelp": "Nach der Meldefrist eingegangen (z. B. Druckfehler später als 2 Werktage nach Erhalt).",
+                    "resolved": "Erledigt",
+                    "resolvedHelp": "Abgeschlossen, auch abgelehnte.",
+                    "all": "Alle",
+                    "allHelp": "Alle Reklamationen ohne Filter."
+                }
+            },
+            "actions": {
+                "notify_supplier": {
+                    "button": "Mängelrüge senden",
+                    "title": "Mängelrüge an den Lieferanten",
+                    "text": "Die Reklamation {number} geht zuerst an den Lieferanten, der die Position gefertigt hat. „Senden“ schickt Beschreibung und Fotos über LieferLotse; „von Hand“ vermerkt, dass Sie telefonisch oder im Lieferantenportal gemeldet haben.",
+                    "submit": "Mängelrüge vermerken",
+                    "done": "Mängelrüge gesendet bzw. vermerkt.",
+                    "help": "Reklamation an den Lieferanten melden, z. B. Fehldruck bei Flyern von Lieferant X.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "supplier_decision": {
+                    "button": "Antwort des Lieferanten",
+                    "title": "Antwort des Lieferanten eintragen",
+                    "text": "Tragen Sie ein, wie der Lieferant auf die Mängelrüge zu {number} geantwortet hat. Danach prüfen und entscheiden Sie in Ordo.",
+                    "submit": "Antwort speichern",
+                    "done": "Antwort des Lieferanten gespeichert.",
+                    "help": "Antwort des Lieferanten eintragen, z. B. „Lieferant druckt kostenlos nach“.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "review": {
+                    "button": "Prüfung beginnen",
+                    "title": "Reklamation prüfen",
+                    "text": "Die Reklamation {number} geht in die Prüfung. Betrifft sie eine Lieferanten-Position und es gab noch keine Mängelrüge, braucht es einen Grund.",
+                    "submit": "Prüfung beginnen",
+                    "done": "Die Reklamation ist in Prüfung.",
+                    "help": "Reklamation selbst prüfen, z. B. nachdem die Fotos angesehen sind.",
+                    "reasonHelp": "Steht in der Historie. Pflicht, wenn Sie die Mängelrüge an den Lieferanten überspringen. Beispiel: „Lieferant meldet sich nicht, wir regulieren selbst“.",
+                    "reasonPlaceholder": "z. B. Fehler liegt bei uns, ohne Mängelrüge"
+                },
+                "request_info": {
+                    "button": "Rückfrage an Kunden",
+                    "title": "Rückfrage an den Kunden",
+                    "text": "Der Kunde bekommt eine Mail und sieht die Rückfrage zu {number} im Kundenkonto bzw. Portal. Bis er antwortet, steht die Reklamation auf „Wartet auf Kunden“.",
+                    "submit": "Rückfrage senden",
+                    "done": "Rückfrage gesendet.",
+                    "help": "Weitere Fotos oder Angaben beim Kunden anfordern, z. B. ein Foto der Verpackung.",
+                    "reasonHelp": "",
+                    "reasonPlaceholder": ""
+                },
+                "resume": {
+                    "button": "Ohne Antwort weiter",
+                    "title": "Ohne Antwort des Kunden weiter",
+                    "text": "Die Reklamation {number} geht ohne Antwort des Kunden zurück in die Prüfung, z. B. weil er angerufen hat.",
+                    "submit": "Weiter prüfen",
+                    "done": "Die Reklamation ist wieder in Prüfung.",
+                    "help": "Weiter prüfen, obwohl der Kunde nicht im Konto geantwortet hat.",
+                    "reasonHelp": "Steht in der Historie. Beispiel: „Kunde hat am Telefon geantwortet“.",
+                    "reasonPlaceholder": "z. B. Kunde hat angerufen"
+                },
+                "decide": {
+                    "button": "Entscheiden",
+                    "title": "Reklamation entscheiden",
+                    "text": "Legen Sie fest, wie die Reklamation {number} erledigt wird. Neuproduktion stößt den Ersatz an, Preisnachlass und volle Gutschrift gehen an Pecunia, Ablehnung schließt die Reklamation sofort ab. Der Kunde bekommt eine Mail mit dem Ergebnis.",
+                    "submit": "Entscheidung speichern",
+                    "done": "Entscheidung gespeichert.",
+                    "help": "Über die Reklamation entscheiden (Recht „Reklamationen entscheiden“).",
+                    "reasonHelp": "Interner Grund, steht in Historie und Protokoll. Beispiel: „Farbabweichung auf Fotos klar erkennbar“.",
+                    "reasonPlaceholder": "z. B. Fehldruck auf allen Fotos sichtbar"
+                },
+                "replacement": {
+                    "button": "Neuproduktion anstoßen",
+                    "title": "Neuproduktion anstoßen",
+                    "text": "Für {number} wird der Ersatz angestoßen: intern als REKLA-Auftrag in Opus, beim Lieferanten als Ersatzbestellung bzw. Aufgabe.",
+                    "submit": "Neuproduktion anstoßen",
+                    "done": "Neuproduktion angestoßen.",
+                    "help": "Ersatz produzieren lassen, wenn das nicht schon bei der Entscheidung geschehen ist.",
+                    "reasonHelp": "Optional, steht in der Historie. Beispiel: „Termin mit Kunde abgestimmt“.",
+                    "reasonPlaceholder": "z. B. Termin mit Kunde abgestimmt"
+                },
+                "settle": {
+                    "button": "Regulierung anstoßen",
+                    "title": "Regulierung anstoßen",
+                    "text": "Gutschrift bzw. Erstattung für {number} geht (erneut) an Pecunia. Das ist gefahrlos: Pecunia bucht je Reklamation nur einmal.",
+                    "submit": "Regulierung anstoßen",
+                    "done": "Regulierung angestoßen.",
+                    "help": "Gutschrift erneut anstoßen, z. B. nach einem Fehler.",
+                    "reasonHelp": "Optional. Beispiel: „Pecunia war nicht erreichbar“.",
+                    "reasonPlaceholder": "z. B. erneuter Versuch nach Fehler"
+                },
+                "resolve": {
+                    "button": "Abschließen",
+                    "title": "Reklamation abschließen",
+                    "text": "Die Reklamation {number} wird von Hand erledigt, z. B. weil der Kunde sie zurückzieht oder alles außerhalb von Ordo geklärt ist.",
+                    "submit": "Abschließen",
+                    "done": "Reklamation abgeschlossen.",
+                    "help": "Reklamation von Hand als erledigt abschließen.",
+                    "reasonHelp": "Pflicht, steht als Abschlussgrund an der Reklamation. Beispiel: „Kunde zieht zurück“.",
+                    "reasonPlaceholder": "z. B. Kunde zieht zurück"
+                },
+                "reopen": {
+                    "button": "Wieder öffnen",
+                    "title": "Reklamation wieder öffnen",
+                    "text": "Die erledigte Reklamation {number} geht zurück in die Prüfung. Die bisherige Entscheidung bleibt stehen, bis Sie neu entscheiden.",
+                    "submit": "Wieder öffnen",
+                    "done": "Reklamation wieder geöffnet.",
+                    "help": "Erledigte Reklamation wieder öffnen (Recht „Reklamationen entscheiden“).",
+                    "reasonHelp": "Pflicht, steht in der Historie. Beispiel: „Ersatz kam ebenfalls fehlerhaft an“.",
+                    "reasonPlaceholder": "z. B. Ersatz ebenfalls fehlerhaft"
+                },
+                "update": {
+                    "button": "Angaben ändern",
+                    "title": "Angaben ändern",
+                    "text": "Ändern Sie Art des Problems, „erhalten am“, Beschreibung oder Sichtbarkeit von {number}. Ordo rechnet die Frist neu und protokolliert alt → neu.",
+                    "submit": "Änderungen speichern",
+                    "done": "Angaben gespeichert.",
+                    "help": "Angaben der Reklamation korrigieren, z. B. falsches Eingangsdatum.",
+                    "reasonHelp": "Optional, steht im Protokoll. Beispiel: „Kunde hat Datum am Telefon korrigiert“.",
+                    "reasonPlaceholder": "z. B. Datum laut Kunde korrigiert"
+                }
+            }
         }
     },
     "global": {
