@@ -59,6 +59,157 @@ class InternalShipmentTest extends TestCase
         static::assertSame($expected, InternalShipmentRules::decide($state, $total, $quantity));
     }
 
+    /** V3: Lieferanten-Positionen in einer Vectura-Sendung schalten aus „Beim Lieferanten bestellt“ und „Versandbereit“. */
+    public function testSupplierDecide(): void
+    {
+        $d = static fn (string $state, int $total = 2): string => InternalShipmentRules::decide($state, $total, 2, false, true);
+        static::assertSame(InternalShipmentRules::SHIP, $d(PositionState::SUPPLIER_ORDERED));
+        static::assertSame(InternalShipmentRules::SHIP, $d(PositionState::READY_TO_SHIP));
+        static::assertSame(InternalShipmentRules::PARTIAL, $d(PositionState::SUPPLIER_ORDERED, 1), 'Teilmenge bleibt');
+        static::assertSame(InternalShipmentRules::FINISHED, $d(PositionState::SHIPPED), 'LieferLotse war schneller: nur Protokoll');
+        static::assertSame(InternalShipmentRules::FINISHED, $d(PositionState::DELIVERED));
+        static::assertSame(InternalShipmentRules::NOT_SWITCHABLE, $d(PositionState::ON_HOLD));
+        static::assertSame(InternalShipmentRules::NOT_SWITCHABLE, $d(PositionState::IN_PRODUCTION), 'nicht wie intern');
+        static::assertSame(InternalShipmentRules::NOT_INTERNAL, InternalShipmentRules::decide(PositionState::SUPPLIER_ORDERED, 2, 2, false, false), 'ohne Lieferantenbestellung');
+        static::assertSame('ship', InternalShipmentRules::action(PositionState::SUPPLIER_ORDERED));
+        static::assertSame('ship', InternalShipmentRules::action(PositionState::READY_TO_SHIP));
+        static::assertSame('move_shipped', InternalShipmentRules::action(PositionState::IN_PRODUCTION));
+        static::assertTrue(InternalShipmentRules::isSupplier(true));
+        static::assertSame(false, InternalShipmentRules::isSupplier(false));
+    }
+
+    /** V3 mit dem Dienst (Datenbank und Akte als Attrappen): Umschalten, Ausnahmen, Wiederholung, Kreuzen mit LieferLotse. */
+    public function testSupplierService(): void
+    {
+        if (!class_exists(\Doctrine\DBAL\Connection::class) || !class_exists(\Shopware\Core\Framework\Context::class)) {
+            static::markTestSkipped('braucht Shopware (DBAL, Context)');
+        }
+        $line = 'aa000000000000000000000000000001';
+        $db = new class() extends \Doctrine\DBAL\Connection {
+            /** @var list<array<string, mixed>> */
+            public array $positions = [];
+            /** @var list<string> */
+            public array $events = [];
+            public ?string $state = null;
+
+            public function __construct()
+            {
+            }
+
+            public function fetchAllAssociative(string $query, array $params = [], array $types = []): array
+            {
+                return $this->positions;
+            }
+
+            public function fetchFirstColumn(string $query, array $params = [], array $types = []): array
+            {
+                return $this->events;
+            }
+
+            public function fetchOne(string $query, array $params = [], array $types = []): mixed
+            {
+                return $this->state ?? false;
+            }
+        };
+        $files = new class() extends \Lohndruckerei\Ordo\Service\OrderFileService {
+            /** @var list<array<string, mixed>> */
+            public array $logs = [];
+            /** @var list<array{0: string, 1: string, 2: ?string}> */
+            public array $transitions = [];
+            public ?\Throwable $fail = null;
+
+            public function __construct()
+            {
+            }
+
+            public function log(string $ordoOrderId, string $type, ?string $message, ?array $payload, \Shopware\Core\Framework\Context $context, ?string $positionId = null): void
+            {
+                $this->logs[] = ['type' => $type, 'message' => $message, 'payload' => $payload, 'positionId' => $positionId];
+            }
+
+            public function transition(string $positionId, string $action, ?string $reason, \Shopware\Core\Framework\Context $context): \Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity
+            {
+                if ($this->fail !== null) {
+                    throw $this->fail;
+                }
+                $this->transitions[] = [$positionId, $action, $reason];
+
+                return new \Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity();
+            }
+        };
+        $logger = new class() extends \Psr\Log\AbstractLogger {
+            /** @var list<string> */
+            public array $lines = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->lines[] = $level . ': ' . $message;
+            }
+        };
+        $service = new \Lohndruckerei\Ordo\Service\InternalShipmentService($db, $files, $logger);
+        $supplierPosition = ['id' => 'bb000000000000000000000000000001', 'ordoOrderId' => 'cc000000000000000000000000000001',
+            'target' => 'supplier', 'hasSupplierOrder' => 1, 'state' => PositionState::SUPPLIER_ORDERED, 'quantity' => 2];
+        $db->positions = [$supplierPosition];
+        $payload = static fn (array $extra = []): array => $extra + ['eventId' => 'ev1', 'shipmentId' => 's1', 'origin' => 'manual',
+            'externalId' => null, 'trackingCodes' => ['00340434'], 'lineItems' => [['orderLineItemId' => $line, 'quantity' => 2]]];
+
+        // Umschalten: Lieferanten-Position in der Sendung → „Komplett versendet“, mit Protokoll
+        $result = $service->onShipped('ld_vectura.shipment.shipped', $payload());
+        static::assertSame(['switched' => 1, 'logged' => 1, 'staged' => 0], $result);
+        static::assertSame([['bb000000000000000000000000000001', 'ship', 'Vectura: versendet (manual), 2 von 2 Stück']], $files->transitions);
+        static::assertSame(InternalShipmentRules::TYPE, $files->logs[0]['type']);
+        static::assertSame(true, $files->logs[0]['payload']['supplier']);
+        static::assertSame(InternalShipmentRules::SHIP, $files->logs[0]['payload']['decision']);
+
+        // Wiederholung derselben Meldung (eventId schon im Protokoll): nichts
+        $db->events = [json_encode(['eventId' => 'ev1', 'quantity' => 2])];
+        static::assertSame(['switched' => 0, 'logged' => 0, 'staged' => 0], $service->onShipped('ld_vectura.shipment.shipped', $payload()));
+        $db->events = [];
+
+        // Ausnahmen: eigene Übergabe `ordo:…` und Ersatzsendung einer Reklamation
+        static::assertSame(['switched' => 0, 'logged' => 0, 'staged' => 0], $service->onShipped('ld_vectura.shipment.shipped', $payload(['externalId' => 'ordo:0196:1'])));
+        static::assertSame(['switched' => 0, 'logged' => 0, 'staged' => 0], $service->onShipped('ld_vectura.shipment.shipped', $payload(['complaintId' => '0196000000007000800000000000c0c0'])), 'Ersatzlieferung');
+
+        // LieferLotse war schon da: Position fertig → nur Protokoll
+        $db->positions = [['state' => PositionState::SHIPPED] + $supplierPosition];
+        $files->transitions = [];
+        $result = $service->onShipped('ld_vectura.shipment.shipped', $payload(['eventId' => 'ev2']));
+        static::assertSame(['switched' => 0, 'logged' => 1, 'staged' => 0], $result);
+        static::assertSame([], $files->transitions);
+        static::assertSame(InternalShipmentRules::FINISHED, end($files->logs)['payload']['decision']);
+
+        // Kreuzen: Statuswechsel scheitert, weil LieferLotse gerade umgeschaltet hat → kein Fehler, nur Log info
+        $db->positions = [$supplierPosition];
+        $db->state = PositionState::SHIPPED;
+        $files->fail = new \RuntimeException('Illegal transition');
+        $logger->lines = [];
+        $result = $service->onShipped('ld_vectura.shipment.shipped', $payload(['eventId' => 'ev3']));
+        static::assertSame(0, $result['switched']);
+        static::assertTrue(str_starts_with($logger->lines[0] ?? '', 'info: Ordo: Position schon versendet'), 'info statt error');
+
+        // Anderer Fehler (Position nicht fertig) bleibt ein Fehler im Log
+        $db->state = PositionState::SUPPLIER_ORDERED;
+        $logger->lines = [];
+        $service->onShipped('ld_vectura.shipment.shipped', $payload(['eventId' => 'ev4']));
+        static::assertTrue(str_starts_with($logger->lines[0] ?? '', 'error: '), 'echter Fehler');
+        $files->fail = null;
+
+        // Position ohne Lieferantenbestellung und ohne Ziel „intern“: Status bleibt
+        $db->positions = [['target' => 'supplier', 'hasSupplierOrder' => 0] + $supplierPosition];
+        $files->transitions = [];
+        $service->onShipped('ld_vectura.shipment.shipped', $payload(['eventId' => 'ev5']));
+        static::assertSame([], $files->transitions);
+        static::assertSame(InternalShipmentRules::NOT_INTERNAL, end($files->logs)['payload']['decision']);
+    }
+
+    public function testLooseVectura(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        foreach (['src/Service/InternalShipmentService.php', 'src/Service/InternalShipmentRules.php', 'src/Subscriber/InternalShipmentSubscriber.php'] as $file) {
+            static::assertSame(0, preg_match('/^use Lohndruckerei\\\\Vectura/m', (string) file_get_contents($root . '/' . $file)), $file . ': keine Vectura-Klasse');
+        }
+    }
+
     /** Teilversand (E34): alle Positionen, Mehrmenge begrenzt, Stand-Schlüssel. */
     public function testPartialShipping(): void
     {
@@ -76,7 +227,7 @@ class InternalShipmentTest extends TestCase
 
         static::assertSame('Versand gemeldet (opus:4711): 2 Stück, insgesamt 1 von 1 – Position auf „Komplett versendet“; Mehrmenge gemeldet (2 statt 1)',
             InternalShipmentRules::message(InternalShipmentRules::SHIP, 2, 2, 1, PositionState::IN_PRODUCTION, 'opus:4711'));
-        static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – keine interne Position, Status bleibt „Beim Lieferanten bestellt“',
+        static::assertSame('Versand gemeldet (manual): 1 Stück, insgesamt 1 von 1 – weder interne Position noch Lieferantenbestellung, Status bleibt „Beim Lieferanten bestellt“',
             InternalShipmentRules::message(InternalShipmentRules::NOT_INTERNAL, 1, 1, 1, PositionState::SUPPLIER_ORDERED, 'manual'));
         static::assertSame('Vectura: versendet (opus:4711), 1 von 1 Stück', InternalShipmentRules::reason('opus:4711', 3, 1));
         static::assertSame('Teilmenge versendet (opus:4711): 1 von 3 Stück', InternalShipmentRules::partialReason('opus:4711', 1, 3));

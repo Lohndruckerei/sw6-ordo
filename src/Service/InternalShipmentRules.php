@@ -15,6 +15,12 @@ namespace Lohndruckerei\Ordo\Service;
  * Teilversand (KONZEPT E34, Vertrag 1.5): Die Summe gilt für jede gemeldete Position (auch Lieferant), umgeschaltet werden
  * nur interne. Angezeigt wird sie höchstens bis zur Positionsmenge, eine Mehrmenge steht als Hinweis im Text. Den Stand
  * setzt Ordo je Position: unter der Menge „Teilweise versendet“ (Schlüssel `partial`), sonst „Komplett versendet“.
+ *
+ * V3 (2026-12-08): Auch **Lieferanten-Positionen** (mit Lieferantenbestellung), die in einer Vectura-Sendung stecken, gehen
+ * auf „Komplett versendet“ – z. B. Ware kam vom Lieferanten in die Lohndruckerei und geht mit eigener Sendung zum Kunden.
+ * Nur aus `supplier_ordered` und `ready_to_ship` (wie Versandmeldungen der Lieferanten), Aktion `ship`. Ausgenommen bleiben
+ * die eigenen Übergaben (`ordo:…`) und Ersatzsendungen von Reklamationen (schon vorher aussortiert). Hat LieferLotse die
+ * Position schon versendet (`supplier_order_shipped`), ist sie fertig (FINISHED) und wird nur protokolliert – und umgekehrt.
  */
 final class InternalShipmentRules
 {
@@ -29,10 +35,19 @@ final class InternalShipmentRules
     /** Aus diesen Status schaltet Ordo automatisch auf „Komplett versendet“ (nach der Freigabe, intern unterwegs). */
     public const SWITCHABLE = [PositionState::RELEASED, PositionState::IN_PRODUCTION, PositionState::READY_TO_SHIP];
 
+    /** V3: Lieferanten-Positionen in einer Vectura-Sendung (wie SupplierReplyRules::SHIPPABLE). */
+    public const SUPPLIER_SWITCHABLE = [PositionState::SUPPLIER_ORDERED, PositionState::READY_TO_SHIP];
+
     /** Intern = Ziel `internal` und keine Lieferantenbestellung. */
     public static function isInternal(?string $target, bool $hasSupplierOrder): bool
     {
         return $target === AssignmentService::TARGET_INTERNAL && !$hasSupplierOrder;
+    }
+
+    /** V3: Lieferanten-Position = es gibt eine Lieferantenbestellung (Ziel egal). */
+    public static function isSupplier(bool $hasSupplierOrder): bool
+    {
+        return $hasSupplierOrder;
     }
 
     /** Gemeldete Menge dieser Meldung; null = ganze offene Menge (nie negativ). */
@@ -75,10 +90,10 @@ final class InternalShipmentRules
 
     /**
      * Entscheidung je Position: SHIP (umschalten), PARTIAL (Teilmenge, nur Protokoll), FINISHED (schon versendet,
-     * zugestellt oder storniert, nur Protokoll), NOT_INTERNAL (ganze Menge, aber keine interne Position: Status bleibt,
-     * ab 1.5) oder NOT_SWITCHABLE (z. B. angehalten oder noch vor der Freigabe, nur Protokoll – ein Mitarbeiter entscheidet).
+     * zugestellt oder storniert, nur Protokoll), NOT_INTERNAL (ganze Menge, aber weder interne Position noch
+     * Lieferantenbestellung: Status bleibt, ab 1.5; Lieferanten-Positionen seit V3 wie interne) oder NOT_SWITCHABLE (z. B. angehalten oder noch vor der Freigabe, nur Protokoll – ein Mitarbeiter entscheidet).
      */
-    public static function decide(string $state, int $total, int $positionQuantity, bool $internal = true): string
+    public static function decide(string $state, int $total, int $positionQuantity, bool $internal = true, bool $supplier = false): string
     {
         if (\in_array($state, PositionState::FINISHED, true)) {
             return self::FINISHED;
@@ -86,11 +101,14 @@ final class InternalShipmentRules
         if ($total < max(1, $positionQuantity)) {
             return self::PARTIAL;
         }
-        if (!$internal) {
-            return self::NOT_INTERNAL;
+        if ($internal) {
+            return \in_array($state, self::SWITCHABLE, true) ? self::SHIP : self::NOT_SWITCHABLE;
+        }
+        if ($supplier) {
+            return \in_array($state, self::SUPPLIER_SWITCHABLE, true) ? self::SHIP : self::NOT_SWITCHABLE;
         }
 
-        return \in_array($state, self::SWITCHABLE, true) ? self::SHIP : self::NOT_SWITCHABLE;
+        return self::NOT_INTERNAL;
     }
 
     /** Angezeigte Summe: höchstens die Positionsmenge (keine „2 von 1“). */
@@ -114,7 +132,7 @@ final class InternalShipmentRules
     /** Aktion der Status-Maschine für SHIP: aus „Versandbereit“ der normale Schritt, sonst Weiterleiten. */
     public static function action(string $state): string
     {
-        return $state === PositionState::READY_TO_SHIP ? 'ship' : PositionState::MOVE_PREFIX . PositionState::SHIPPED;
+        return \in_array($state, [PositionState::READY_TO_SHIP, PositionState::SUPPLIER_ORDERED], true) ? 'ship' : PositionState::MOVE_PREFIX . PositionState::SHIPPED;
     }
 
     public static function message(string $decision, int $quantity, int $total, int $positionQuantity, string $state, ?string $source, ?int $excess = null, bool $quantityUnknown = false): string
@@ -128,7 +146,7 @@ final class InternalShipmentRules
             self::SHIP => \sprintf('Versand gemeldet%s: %s – Position auf „%s“', $from, $amount, PositionState::STATES[PositionState::SHIPPED][0]),
             self::PARTIAL => \sprintf('Teilmenge versendet%s: %s – Position bleibt, bis die ganze Menge versendet ist', $from, $amount),
             self::FINISHED => \sprintf('Versand gemeldet%s: %s – Position ist schon „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
-            self::NOT_INTERNAL => \sprintf('Versand gemeldet%s: %s – keine interne Position, Status bleibt „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
+            self::NOT_INTERNAL => \sprintf('Versand gemeldet%s: %s – weder interne Position noch Lieferantenbestellung, Status bleibt „%s“', $from, $amount, PositionState::STATES[$state][0] ?? $state),
             default => \sprintf('Versand gemeldet%s: %s – Position steht auf „%s“, nicht automatisch umgeschaltet', $from, $amount, PositionState::STATES[$state][0] ?? $state),
         } . $note;
     }

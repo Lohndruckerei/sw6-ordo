@@ -25,6 +25,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * werden nur interne). Den Stand zu `ld_vectura.shipment.shipped` setzt dieser Dienst je Position über StageService::apply –
  * unter der Menge mit Schlüssel `partial` („Teilweise versendet“), sonst ohne („Komplett versendet“); StageSubscriber lässt das
  * Ereignis dafür aus.
+ *
+ * V3: Lieferanten-Positionen (mit Lieferantenbestellung) in der Sendung schalten ebenso (aus `supplier_ordered` oder
+ * `ready_to_ship`, Aktion `ship`). Doppelt mit LieferLotse `supplier_order_shipped` (SupplierReplyService) wird nichts:
+ * Wer zuerst kommt, schaltet; der andere findet die Position fertig und protokolliert nur. Kreuzen sich beide, scheitert der
+ * zweite Statuswechsel an der Status-Maschine – das zählt hier als „schon versendet“ (nur Log info, `shipment_reported` steht schon), nicht
+ * als Fehler. Vectura bleibt lose: nur Ereignisname und Methoden, keine Vectura-Klasse.
  */
 class InternalShipmentService
 {
@@ -64,6 +70,7 @@ class InternalShipmentService
             try {
                 foreach ($this->positions($lineItemId) as $position) {
                     $internal = InternalShipmentRules::isInternal($position['target'], $position['hasSupplierOrder']);
+                    $supplier = !$internal && InternalShipmentRules::isSupplier($position['hasSupplierOrder']);
                     $reported = $this->reported($position['id']);
                     if ($eventId !== null && isset($reported['events'][$eventId])) {
                         continue; // dieselbe Meldung noch einmal (Wiederholung)
@@ -73,7 +80,7 @@ class InternalShipmentService
                     $count = InternalShipmentRules::count($item['quantity'] ?? null, $position['quantity'], $reported['total'], $position['state']);
                     $quantity = $count['quantity'];
                     $total = $count['sum'];
-                    $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity'], $internal);
+                    $decision = InternalShipmentRules::decide($position['state'], $total, $position['quantity'], $internal, $supplier);
                     $trackingCodes = \is_array($payload['trackingCodes'] ?? null) ? array_values($payload['trackingCodes']) : [];
                     // Vectura vec-22-1 b: weiteres Paket ohne Menge kommt mit `quantityUnknown: true` (gezählt wie ohne Menge)
                     $unknown = ($item['quantityUnknown'] ?? false) === true;
@@ -92,6 +99,7 @@ class InternalShipmentService
                             'excess' => $count['excess'],
                             'positionQuantity' => $position['quantity'],
                             'internal' => $internal,
+                            'supplier' => $supplier,
                             'decision' => $decision,
                             'state' => $position['state'],
                             'parcel' => $count['parcel'],
@@ -101,9 +109,19 @@ class InternalShipmentService
                     ++$result['logged'];
 
                     if ($decision === InternalShipmentRules::SHIP) {
-                        $this->orderFileService->transition($position['id'], InternalShipmentRules::action($position['state']),
-                            InternalShipmentRules::reason($source, $count['total'], $position['quantity']), $context);
-                        ++$result['switched'];
+                        try {
+                            $this->orderFileService->transition($position['id'], InternalShipmentRules::action($position['state']),
+                                InternalShipmentRules::reason($source, $count['total'], $position['quantity']), $context);
+                            ++$result['switched'];
+                        } catch (\Throwable $e) {
+                            // V3: LieferLotse (oder ein anderer Lauf) war gerade schneller – Position ist schon fertig
+                            if (!\in_array($this->state($position['id']), PositionState::FINISHED, true)) {
+                                throw $e;
+                            }
+                            $this->logger->info('Ordo: Position schon versendet, Vectura-Meldung nur protokolliert', [
+                                'positionId' => $position['id'], 'eventId' => $eventId,
+                            ]);
+                        }
                     }
 
                     // Stand je Position: Teilmenge „Teilweise versendet“, sonst „Komplett versendet“ (Regel 7 gilt wie immer)
@@ -150,6 +168,16 @@ class InternalShipmentService
             'state' => (string) $row['state'],
             'quantity' => max(1, (int) ($row['quantity'] ?? 1)),
         ], $rows);
+    }
+
+    private function state(string $positionId): ?string
+    {
+        $state = $this->connection->fetchOne(
+            'SELECT s.technical_name FROM ld_ordo_position p JOIN state_machine_state s ON s.id = p.state_id WHERE p.id = :id',
+            ['id' => Uuid::fromHexToBytes($positionId)]
+        );
+
+        return \is_string($state) ? $state : null;
     }
 
     /**

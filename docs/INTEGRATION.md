@@ -443,6 +443,16 @@ sendungen.md §6; KONZEPT E33, Admin-API 1.3, Branch kern/versendet-intern):**
   `released`, `in_production`, `ready_to_ship` (`ship` bzw. `move_shipped`). Jede Meldung protokolliert
   (`shipment_reported`, Automatik), Teilmengen und nicht umschaltbare Status nur dort. Gilt für jede Sendung außer der
   eigenen Übergabe (`ordo:…`), also auch Paketschein oder manuell. Fehler nur ins Log, Vectura läuft weiter.
+  **Lieferanten-Positionen in einer Vectura-Sendung (V3, 2026-12-08, Branch `kern/tempo`):** Positionen mit
+  Lieferantenbestellung, die in der Sendung stecken (z. B. Ware kam vom Lieferanten in die Lohndruckerei und geht mit eigener
+  Sendung zum Kunden), schalten ebenso auf „Komplett versendet“ – aus `supplier_ordered` oder `ready_to_ship`, Aktion `ship`,
+  Grund „Vectura: versendet (…), 2 von 2 Stück“; Protokoll `shipment_reported` mit `supplier` true. Ausgenommen: eigene
+  Übergaben `ordo:…` und Ersatzsendungen von Reklamationen. Mit LieferLotse `supplier_order_shipped` doppelt nichts: wer
+  zuerst kommt, schaltet, der andere findet die Position fertig (`finished` bzw. `SHIP_ALREADY`) und protokolliert nur;
+  scheitert der Wechsel, weil sie sich kreuzen, nur Log (info). `not_internal` bleibt für Positionen ohne Lieferantenbestellung
+  und ohne Ziel „intern“. Vectura bleibt lose (Ereignis nur über den Klassennamen als String, keine Vectura-Klasse; ohne
+  Vectura wird es nie ausgelöst). **Weicht vom Vertrag admin-api.md 3. (1.3/1.5: „umgeschaltet werden weiter nur interne“)
+  ab** – Nachtrag im Vertrag durch die Hauptsitzung.
 - **Teilversand (KONZEPT E34, Admin-API 1.5, Branch kern/teilversand):** Protokoll und Mengen gelten für jede gemeldete
   Position mit Akte (`decision` `not_internal` für Lieferanten-Positionen und solche ohne Ziel, Status bleibt); `total` höchstens
   die Positionsmenge, `reported`/`excess` mit Hinweis „Mehrmenge gemeldet“. Den Stand zu `ld_vectura.shipment.shipped` setzt
