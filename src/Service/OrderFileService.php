@@ -347,11 +347,41 @@ class OrderFileService
      */
     public function availableTransitions(string $positionId, Context $context): array
     {
+        return $this->transitionsOf($this->position($positionId, $context), $context);
+    }
+
+    /**
+     * Erlaubte Wechsel aller Positionen einer Akte in einer Anfrage (F31 a, Vertrag 1.11): gleiche Regeln wie je Position,
+     * Positionen ohne Wechsel mit []. Null, wenn die Akte fehlt.
+     *
+     * @return array<string, list<array{action: string, to: string}>>|null
+     */
+    public function availableTransitionsForOrder(string $ordoOrderId, Context $context): ?array
+    {
+        $exists = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->ordoOrderRepository->searchIds(new Criteria([$ordoOrderId]), $c)->getTotal());
+        if ($exists === 0) {
+            return null;
+        }
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('ordoOrderId', $ordoOrderId))->addAssociation('stateMachineState');
+        $positions = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->positionRepository->search($criteria, $c));
         $result = [];
-        if (!OrdoAcl::mayHandle($this->position($positionId, $context)->getStateMachineState()?->getTechnicalName(), $context)) {
+        foreach ($positions as $position) {
+            if ($position instanceof OrdoPositionEntity) {
+                $result[$position->getId()] = $this->transitionsOf($position, $context);
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return list<array{action: string, to: string}> */
+    private function transitionsOf(OrdoPositionEntity $position, Context $context): array
+    {
+        $result = [];
+        if (!OrdoAcl::mayHandle($position->getStateMachineState()?->getTechnicalName(), $context)) {
             return $result;
         }
-        foreach ($this->stateMachineRegistry->getAvailableTransitions(PositionState::ENTITY, $positionId, PositionState::FIELD, $context) as $transition) {
+        foreach ($this->stateMachineRegistry->getAvailableTransitions(PositionState::ENTITY, $position->getId(), PositionState::FIELD, $context) as $transition) {
             $result[] = [
                 'action' => $transition->getActionName(),
                 'to' => $transition->getToStateMachineState()?->getTechnicalName() ?? '',

@@ -179,6 +179,23 @@ class OrdoController extends AbstractController
     }
 
     #[Route(
+        path: '/api/_action/ld-ordo/order/{ordoOrderId}/transitions',
+        name: 'api.action.ld-ordo.order.transitions',
+        defaults: ['_acl' => ['ld_ordo_position:read']],
+        methods: ['GET'],
+    )]
+    public function orderTransitions(string $ordoOrderId, Context $context): Response
+    {
+        $positions = Uuid::isValid($ordoOrderId) ? $this->orderFileService->availableTransitionsForOrder(strtolower($ordoOrderId), $context) : null;
+        if ($positions === null) {
+            return new JsonResponse(null, Response::HTTP_NOT_FOUND);
+        }
+
+        // Vertrag 1.11: immer ein Objekt, auch ohne Positionen
+        return new JsonResponse(['positions' => $positions === [] ? new \stdClass() : $positions]);
+    }
+
+    #[Route(
         path: '/api/_action/ld-ordo/position/{positionId}/transition/{action}',
         name: 'api.action.ld-ordo.position.transition',
         defaults: ['_acl' => ['ld_ordo_position:update']],

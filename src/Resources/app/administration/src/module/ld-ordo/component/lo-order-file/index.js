@@ -305,12 +305,13 @@ export default {
         },
 
         async loadTransitions() {
-            const result = {};
-            await Promise.all((this.file?.positions || []).map(async (position) => {
-                const { data } = await this.httpClient.get(`/_action/ld-ordo/position/${position.id}/transitions`, { headers: this.headers });
-                result[position.id] = data.transitions;
-            }));
-            this.transitions = result;
+            // F31 a (Vertrag 1.11): eine Anfrage für alle Positionen der Akte statt einer je Position
+            if (!this.file?.id) {
+                this.transitions = {};
+                return;
+            }
+            const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${this.file.id}/transitions`, { headers: this.headers });
+            this.transitions = data?.positions || {};
         },
 
         async loadStateNames() {
