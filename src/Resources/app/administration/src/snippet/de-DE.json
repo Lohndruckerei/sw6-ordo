@@ -1070,7 +1070,20 @@
                     "reasonPlaceholder": "z. B. Datum laut Kunde korrigiert"
                 }
             },
-            "datePlaceholder": "TT.MM.JJJJ"
+            "datePlaceholder": "TT.MM.JJJJ",
+            "missing": {
+                "text": "Zum Speichern fehlt noch: {items}.",
+                "reasonHint": "Pflichtfeld: Der Grund steht in der Historie und im Protokoll. Ohne Grund lässt sich nicht speichern.",
+                "reason": "ein Grund",
+                "supplier": "der Lieferant",
+                "mode": "der Weg",
+                "result": "das Ergebnis",
+                "answer": "die Antwort des Lieferanten",
+                "message": "die Nachricht",
+                "resolution": "die Entscheidung",
+                "amount": "der Betrag",
+                "percent": "der Prozentsatz"
+            }
         }
     },
     "global": {

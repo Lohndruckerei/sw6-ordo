@@ -167,14 +167,17 @@ export default {
         :help-text="$tc('ld-ordo.complaint.actions.' + action + '.reasonHelp')"
         :placeholder="$tc('ld-ordo.complaint.actions.' + action + '.reasonPlaceholder')"
         :required="reasonRequired"
+        :hint="reasonRequired ? $tc('ld-ordo.complaint.missing.reasonHint') : null"
     />
 
     <template #modal-footer>
+        <span v-if="missingText" class="lo-complaint-action__missing" role="status">{{ missingText }}</span>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
         <mt-button
             :variant="critical ? 'critical' : 'primary'"
             size="small"
             :disabled="!canSubmit"
+            :title="missingText || undefined"
             :is-loading="isSaving"
             @click="submit"
         >
@@ -254,29 +257,64 @@ export default {
         amountKindOptions() {
             return ['net', 'gross', 'percent'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.amountKinds.${value}`) }));
         },
-        canSubmit() {
+        /**
+         * Was zum Speichern noch fehlt (Schlüssel unter ld-ordo.complaint.missing). Der Knopf bleibt gesperrt, solange die
+         * Liste nicht leer ist, und der Dialog sagt, warum.
+         */
+        missing() {
             const form = this.form;
-            if (this.isSaving || (this.reasonRequired && !form.reason.trim())) {
-                return false;
-            }
+            const missing = [];
             switch (this.action) {
                 case 'notify_supplier':
-                    return !!form.supplierId && !!form.mode;
+                    if (!form.supplierId) {
+                        missing.push('supplier');
+                    }
+                    if (!form.mode) {
+                        missing.push('mode');
+                    }
+                    break;
                 case 'supplier_decision':
-                    return !!form.supplierId && !!form.result && !!form.text.trim();
+                    if (!form.supplierId) {
+                        missing.push('supplier');
+                    }
+                    if (!form.result) {
+                        missing.push('result');
+                    }
+                    if (!form.text.trim()) {
+                        missing.push('answer');
+                    }
+                    break;
                 case 'request_info':
-                    return !!form.message.trim();
+                    if (!form.message.trim()) {
+                        missing.push('message');
+                    }
+                    break;
                 case 'decide':
                     if (!form.resolution) {
-                        return false;
+                        missing.push('resolution');
+                    } else if (form.resolution === 'price_reduction') {
+                        if (form.amountKind === 'percent' ? !(form.percent > 0) : !(form.amount > 0)) {
+                            missing.push(form.amountKind === 'percent' ? 'percent' : 'amount');
+                        }
                     }
-                    if (form.resolution === 'price_reduction') {
-                        return form.amountKind === 'percent' ? form.percent > 0 : form.amount > 0;
-                    }
-                    return true;
+                    break;
                 default:
-                    return true;
+                    break;
             }
+            if (this.reasonRequired && !form.reason.trim()) {
+                missing.push('reason');
+            }
+            return missing;
+        },
+        missingText() {
+            if (!this.missing.length) {
+                return '';
+            }
+            const items = this.missing.map((key) => this.$tc(`ld-ordo.complaint.missing.${key}`)).join(', ');
+            return this.$tc('ld-ordo.complaint.missing.text', 0, { items });
+        },
+        canSubmit() {
+            return !this.isSaving && !this.missing.length;
         },
     },
 

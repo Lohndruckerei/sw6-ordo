@@ -1070,7 +1070,20 @@
                     "reasonPlaceholder": "e.g. date corrected per customer"
                 }
             },
-            "datePlaceholder": "DD.MM.YYYY"
+            "datePlaceholder": "DD.MM.YYYY",
+            "missing": {
+                "text": "Still missing before saving: {items}.",
+                "reasonHint": "Required: the reason is stored in the history and the log. You can’t save without it.",
+                "reason": "a reason",
+                "supplier": "the supplier",
+                "mode": "the channel",
+                "result": "the result",
+                "answer": "the supplier’s answer",
+                "message": "the message",
+                "resolution": "the decision",
+                "amount": "the amount",
+                "percent": "the percentage"
+            }
         }
     },
     "global": {

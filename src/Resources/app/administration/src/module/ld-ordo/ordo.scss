@@ -522,6 +522,13 @@
     }
 }
 
+.lo-complaint-action__missing {
+    // sw-modal hängt am body, außerhalb von .lo-design: hier Meteor-Tokens statt --lo-*
+    margin-right: auto;
+    color: var(--color-text-secondary-default);
+    font-size: var(--font-size-xs, 13px);
+}
+
 .lo-complaint-list__problem {
     min-width: 220px;
     margin: 0 0 0 auto;
