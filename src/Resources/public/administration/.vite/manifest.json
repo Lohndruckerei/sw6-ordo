@@ -4,7 +4,7 @@
     "name": "constants"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-Dv1TXqKs.js",
+    "file": "assets/index-6EiNdZqX.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -31,7 +31,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-gB5NG-3C.js",
+    "file": "assets/index-B5FMgEFZ.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -52,7 +52,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DxRu4SCX.js",
+    "file": "assets/index-DOFsLDlr.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -60,8 +60,17 @@
       "main.js"
     ]
   },
+  "ld-admin-design/component/workplace-jump/index.js": {
+    "file": "assets/index-CNjA23-r.js",
+    "name": "index",
+    "src": "ld-admin-design/component/workplace-jump/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "main.js"
+    ]
+  },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-DwJwaWeH.js",
+    "file": "assets/index-uOmJV2D9.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -79,7 +88,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-ordo-DhFBe7i7.js",
+    "file": "assets/ld-ordo-DfH5329v.js",
     "name": "ld-ordo",
     "src": "main.js",
     "isEntry": true,
@@ -93,6 +102,7 @@
       "ld-admin-design/component/info-card/index.js",
       "ld-admin-design/component/tile-board/index.js",
       "ld-admin-design/component/picker/index.js",
+      "ld-admin-design/component/workplace-jump/index.js",
       "ld-admin-design/component/workspace-frame/index.js",
       "module/ld-ordo/component/lo-position-state/index.js",
       "module/ld-ordo/page/lo-order-list/index.js",
@@ -110,7 +120,7 @@
       "module/ld-ordo/page/lo-workspace/index.js"
     ],
     "css": [
-      "assets/ld-ordo-BDFSnrOM.css"
+      "assets/ld-ordo-kQgBJfHl.css"
     ]
   },
   "module/ld-ordo/component/lo-archive-files/index.js": {
@@ -207,7 +217,7 @@
     "isDynamicEntry": true
   },
   "module/ld-ordo/page/lo-order-list/index.js": {
-    "file": "assets/index-CFfgRkYT.js",
+    "file": "assets/index-tBjcBGkF.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-order-list/index.js",
     "isDynamicEntry": true,
