@@ -66,6 +66,11 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   läuft mit dem Admin-Worker (Administration offen) oder von Hand mit `$SW bin/console messenger:consume async --limit=5
   --time-limit=60`. Danach Beleg „ZA-…“ an der Bestellung, Protokoll `payment_request_created` und `payment_info_sent` (je
   einmal, mit `key`) und eine Mail „Zahlungsinformation“ im MailCatcher.
+- Suche und Einsprung (O3, Ü1, DESIGN.md 7.15) im Shop prüfen: In `#/ld/ordo/list` „269453 - 1“ suchen → Akte öffnet
+  sofort mit hervorgehobener Position; „26“ (mehrere Treffer) → Liste. `#/ld/ordo/list?order=<orderId>&lineItem=<lineItemId>`
+  (IDs aus `order` bzw. `order_line_item`) → Akte; unbekannte ID → leerer Zustand „Zur Liste“; als Benutzer nur mit
+  Arbeitsplatz-Rechten → Vollbild-Akte `#/ordo/<bereich>/akte/<id>`. Rechts in der Kopfkarte der Akte stehen nur die Links
+  der installierten anderen Arbeitsplätze (Proba, Opus, Versand), nie „In Ordo öffnen“.
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
