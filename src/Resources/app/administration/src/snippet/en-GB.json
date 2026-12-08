@@ -728,7 +728,9 @@
                 "startReplacement": "Start reproduction now",
                 "startReplacementHelp": "On: Opus or the supplier receives the replacement immediately. Off: later via “Start reproduction”, e.g. when new files are needed first.",
                 "dueDate": "Due date for the replacement",
-                "dueDateHelp": "Empty = due date of the original item. Example: customer needs the flyers for the trade fair on 15 Dec.",
+                "dueDateHelp": "Prefilled with today plus the original lead time. Empty = due date of the original item, only while that has not passed. Example: customer needs the flyers for the trade fair on 15 Dec.",
+                "dueDateSuggested": "Suggested: today plus the original lead time of {days} days, at least 3 working days.",
+                "dueDatePast": "The original due date {original} has passed. Without a new date the replacement would be overdue at once, so this field is required.",
                 "decisionMessage": "Message to the customer",
                 "decisionMessageHelp": "Optional, included in the result email and the account. Example: “We reprint, shipping on Monday”.",
                 "decisionMessagePlaceholder": "e.g. We will reprint your flyers free of charge.",
@@ -1082,7 +1084,8 @@
                 "message": "the message",
                 "resolution": "the decision",
                 "amount": "the amount",
-                "percent": "the percentage"
+                "percent": "the percentage",
+                "dueDate": "the replacement due date"
             }
         }
     },

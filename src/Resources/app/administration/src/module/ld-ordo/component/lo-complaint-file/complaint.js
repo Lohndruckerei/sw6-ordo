@@ -228,6 +228,65 @@ export function parseDateInput(text) {
     return date;
 }
 
+function isoDay(date) {
+    const pad = (number) => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Tag „JJJJ-MM-TT“ aus einem Datum, Zeitpunkt (UTC ohne Zone wie utcValue) oder Tagestext; sonst null. */
+export function localDay(value) {
+    if (!value) {
+        return null;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+        return String(value);
+    }
+    const date = value instanceof Date ? value : new Date(utcValue(value));
+    return Number.isNaN(date.getTime()) ? null : isoDay(date);
+}
+
+/** `days` Werktage (Mo–Fr, ohne Feiertage) nach `date`. */
+export function addWorkingDays(date, days) {
+    const result = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    let left = days;
+    while (left > 0) {
+        result.setDate(result.getDate() + 1);
+        if (result.getDay() !== 0 && result.getDay() !== 6) {
+            left -= 1;
+        }
+    }
+    return result;
+}
+
+/**
+ * Vorschlag für den Termin der Neuproduktion (decide, `dueDate`): heute plus die ursprüngliche Laufzeit
+ * (Originaltermin minus Bestelldatum, längste der Positionen), mindestens 3 Werktage. Ohne Termin übernimmt Opus den
+ * Originaltermin; liegt der in der Vergangenheit, wäre der Ersatz sofort überfällig, dann ist das Feld Pflicht.
+ * `sources` = [{due, ordered}] je Position („JJJJ-MM-TT“). Gibt null, wenn keine Position einen Termin hat.
+ */
+export function replacementDueSuggestion(sources, today = new Date()) {
+    const known = sources.filter((source) => source.due);
+    if (!known.length) {
+        return null;
+    }
+    const day = 24 * 60 * 60 * 1000;
+    const noon = (iso) => new Date(`${iso}T12:00:00`);
+    const runtime = Math.max(0, ...known.map((source) => (source.ordered
+        ? Math.round((noon(source.due) - noon(source.ordered)) / day)
+        : 0)));
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+    const byRuntime = new Date(start.getTime());
+    byRuntime.setDate(byRuntime.getDate() + runtime);
+    const minimum = addWorkingDays(start, 3);
+    const originalDue = known.map((source) => source.due).sort()[0];
+    return {
+        date: isoDay(byRuntime > minimum ? byRuntime : minimum),
+        originalDue,
+        runtime,
+        past: originalDue < isoDay(start),
+    };
+}
+
 /**
  * Datum aus dem Datumsfeld als „YYYY-MM-DD“ in deutscher Ortszeit (das Feld liefert je nach Version Mitternacht in UTC
  * oder in Ortszeit; beides ergibt so den gewählten Tag).

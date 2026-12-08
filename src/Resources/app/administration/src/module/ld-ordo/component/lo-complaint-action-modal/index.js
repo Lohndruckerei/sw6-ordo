@@ -1,6 +1,7 @@
-import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, datepickerFormat, errorText, keyLabel, runAction } from '../lo-complaint-file/complaint';
+import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, datepickerFormat, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 
 const { Mixin } = Shopware;
+const { Criteria } = Shopware.Data;
 
 /** Pflichtangaben je Aktion (Vertrag 5.7.12); `reason` Pflicht bei resume, resolve, reopen und decide. */
 const REASON_REQUIRED = ['resume', 'resolve', 'reopen', 'decide'];
@@ -123,6 +124,8 @@ export default {
                 :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
+                :required="dueRequired"
+                :hint="dueHint"
             />
         </template>
         <mt-textarea
@@ -186,6 +189,8 @@ export default {
     </template>
 </sw-modal>`,
 
+    inject: ['repositoryFactory'],
+
     mixins: [Mixin.getByName('notification')],
 
     emits: ['close', 'done'],
@@ -201,6 +206,8 @@ export default {
         const complaint = this.complaint;
         return {
             isSaving: false,
+            /** Vorschlag für den Ersatz-Termin (replacementDueSuggestion), nur bei decide. */
+            dueInfo: null,
             form: {
                 supplierId: null,
                 mode: 'send',
@@ -301,10 +308,26 @@ export default {
                 default:
                     break;
             }
+            if (this.dueRequired && !dateOnly(form.dueDate)) {
+                missing.push('dueDate');
+            }
             if (this.reasonRequired && !form.reason.trim()) {
                 missing.push('reason');
             }
             return missing;
+        },
+        /** Originaltermin vorbei: ohne neuen Termin wäre der Ersatzjob in Opus sofort überfällig. */
+        dueRequired() {
+            return this.action === 'decide' && this.form.resolution === 'reproduction' && this.form.startReplacement && !!this.dueInfo?.past;
+        },
+        dueHint() {
+            const info = this.dueInfo;
+            if (!info) {
+                return null;
+            }
+            const values = { original: formatDate(info.originalDue), days: info.runtime };
+            const suggested = this.$tc('ld-ordo.complaint.fields.dueDateSuggested', 0, values);
+            return info.past ? `${this.$tc('ld-ordo.complaint.fields.dueDatePast', 0, values)} ${suggested}` : suggested;
         },
         missingText() {
             if (!this.missing.length) {
@@ -319,6 +342,9 @@ export default {
     },
 
     created() {
+        if (this.action === 'decide') {
+            this.loadDueInfo();
+        }
         if (this.supplierOptions.length === 1) {
             this.form.supplierId = this.supplierOptions[0].value;
         }
@@ -326,6 +352,37 @@ export default {
 
     methods: {
         datepickerFormat,
+
+        /**
+         * Originaltermin und Bestelldatum der reklamierten Positionen (wie Opus: `ldDeliveryDate` der Position, sonst
+         * `ld_delivery_date` der Bestellung) und daraus den Ersatz-Termin vorbelegen.
+         */
+        async loadDueInfo() {
+            const ids = (this.complaint.positions || []).map((position) => position.positionId).filter(Boolean);
+            if (!ids.length) {
+                return;
+            }
+            const criteria = new Criteria(1, ids.length);
+            criteria.setIds(ids);
+            criteria.addAssociation('orderLineItem');
+            criteria.addAssociation('ordoOrder.order');
+            try {
+                const positions = await this.repositoryFactory.create('ld_ordo_position').search(criteria);
+                const sources = Array.from(positions).map((position) => {
+                    const order = position.ordoOrder?.order;
+                    return {
+                        due: localDay(position.orderLineItem?.payload?.ldDeliveryDate) || localDay(order?.customFields?.ld_delivery_date),
+                        ordered: localDay(order?.orderDateTime || order?.orderDate),
+                    };
+                });
+                this.dueInfo = replacementDueSuggestion(sources);
+            } catch {
+                this.dueInfo = null;
+            }
+            if (this.dueInfo && !this.form.dueDate) {
+                this.form.dueDate = parseDateInput(this.dueInfo.date);
+            }
+        },
 
         payload() {
             const form = this.form;

@@ -728,7 +728,9 @@
                 "startReplacement": "Neuproduktion gleich anstoßen",
                 "startReplacementHelp": "An: Opus bzw. Lieferant bekommt den Ersatz sofort. Aus: später über „Neuproduktion anstoßen“, z. B. wenn erst neue Daten kommen.",
                 "dueDate": "Termin für den Ersatz",
-                "dueDateHelp": "Leer = Termin der ursprünglichen Position. Beispiel: Kunde braucht die Flyer bis zur Messe am 15.12.",
+                "dueDateHelp": "Vorbelegt mit heute plus der ursprünglichen Laufzeit. Leer = Termin der ursprünglichen Position, nur möglich, solange der nicht vorbei ist. Beispiel: Kunde braucht die Flyer bis zur Messe am 15.12.",
+                "dueDateSuggested": "Vorgeschlagen: heute plus die ursprüngliche Laufzeit von {days} Tagen, mindestens 3 Werktage.",
+                "dueDatePast": "Der Originaltermin {original} ist vorbei. Ohne neuen Termin wäre der Ersatz sofort überfällig, deshalb ist das Feld Pflicht.",
                 "decisionMessage": "Nachricht an den Kunden",
                 "decisionMessageHelp": "Optional, steht in der Mail mit dem Ergebnis und im Konto. Beispiel: „Wir drucken neu, Versand am Montag“.",
                 "decisionMessagePlaceholder": "z. B. Wir drucken Ihre Flyer kostenlos neu.",
@@ -1082,7 +1084,8 @@
                 "message": "die Nachricht",
                 "resolution": "die Entscheidung",
                 "amount": "der Betrag",
-                "percent": "der Prozentsatz"
+                "percent": "der Prozentsatz",
+                "dueDate": "der Ersatz-Termin"
             }
         }
     },
