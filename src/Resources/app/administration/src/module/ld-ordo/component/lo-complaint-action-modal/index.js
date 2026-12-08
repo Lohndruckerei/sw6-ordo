@@ -1,6 +1,7 @@
-import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, keyLabel, runAction } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 
 const { Mixin } = Shopware;
+const { Criteria } = Shopware.Data;
 
 /** Pflichtangaben je Aktion (Vertrag 5.7.12); `reason` Pflicht bei resume, resolve, reopen und decide. */
 const REASON_REQUIRED = ['resume', 'resolve', 'reopen', 'decide'];
@@ -119,8 +120,12 @@ export default {
                 v-if="form.startReplacement"
                 v-model="form.dueDate"
                 date-type="date"
+                :format="dateInputFormat"
+                :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
+                :required="dueRequired"
+                :hint="dueHint"
             />
         </template>
         <mt-textarea
@@ -141,6 +146,8 @@ export default {
         <mt-datepicker
             v-model="form.receivedAt"
             date-type="date"
+            :format="dateInputFormat"
+            :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
             :label="$tc('ld-ordo.complaint.fields.receivedAt')"
             :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
         />
@@ -163,14 +170,17 @@ export default {
         :help-text="$tc('ld-ordo.complaint.actions.' + action + '.reasonHelp')"
         :placeholder="$tc('ld-ordo.complaint.actions.' + action + '.reasonPlaceholder')"
         :required="reasonRequired"
+        :hint="reasonRequired ? $tc('ld-ordo.complaint.missing.reasonHint') : null"
     />
 
     <template #modal-footer>
+        <span v-if="missingText" class="lo-complaint-action__missing" role="status">{{ missingText }}</span>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
         <mt-button
             :variant="critical ? 'critical' : 'primary'"
             size="small"
             :disabled="!canSubmit"
+            :title="missingText || undefined"
             :is-loading="isSaving"
             @click="submit"
         >
@@ -178,6 +188,8 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    inject: ['repositoryFactory'],
 
     mixins: [Mixin.getByName('notification')],
 
@@ -194,6 +206,8 @@ export default {
         const complaint = this.complaint;
         return {
             isSaving: false,
+            /** Vorschlag für den Ersatz-Termin (replacementDueSuggestion), nur bei decide. */
+            dueInfo: null,
             form: {
                 supplierId: null,
                 mode: 'send',
@@ -219,6 +233,9 @@ export default {
     },
 
     computed: {
+        dateInputFormat() {
+            return DATE_INPUT_FORMAT;
+        },
         /** Prüfung ohne Mängelrüge (submitted mit Lieferanten-Position): Grund Pflicht (5.7.2). */
         reasonRequired() {
             if (this.action === 'review') {
@@ -250,39 +267,124 @@ export default {
         amountKindOptions() {
             return ['net', 'gross', 'percent'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.amountKinds.${value}`) }));
         },
-        canSubmit() {
+        /**
+         * Was zum Speichern noch fehlt (Schlüssel unter ld-ordo.complaint.missing). Der Knopf bleibt gesperrt, solange die
+         * Liste nicht leer ist, und der Dialog sagt, warum.
+         */
+        missing() {
             const form = this.form;
-            if (this.isSaving || (this.reasonRequired && !form.reason.trim())) {
-                return false;
-            }
+            const missing = [];
             switch (this.action) {
                 case 'notify_supplier':
-                    return !!form.supplierId && !!form.mode;
+                    if (!form.supplierId) {
+                        missing.push('supplier');
+                    }
+                    if (!form.mode) {
+                        missing.push('mode');
+                    }
+                    break;
                 case 'supplier_decision':
-                    return !!form.supplierId && !!form.result && !!form.text.trim();
+                    if (!form.supplierId) {
+                        missing.push('supplier');
+                    }
+                    if (!form.result) {
+                        missing.push('result');
+                    }
+                    if (!form.text.trim()) {
+                        missing.push('answer');
+                    }
+                    break;
                 case 'request_info':
-                    return !!form.message.trim();
+                    if (!form.message.trim()) {
+                        missing.push('message');
+                    }
+                    break;
                 case 'decide':
                     if (!form.resolution) {
-                        return false;
+                        missing.push('resolution');
+                    } else if (form.resolution === 'price_reduction') {
+                        if (form.amountKind === 'percent' ? !(form.percent > 0) : !(form.amount > 0)) {
+                            missing.push(form.amountKind === 'percent' ? 'percent' : 'amount');
+                        }
                     }
-                    if (form.resolution === 'price_reduction') {
-                        return form.amountKind === 'percent' ? form.percent > 0 : form.amount > 0;
-                    }
-                    return true;
+                    break;
                 default:
-                    return true;
+                    break;
             }
+            if (this.dueRequired && !dateOnly(form.dueDate)) {
+                missing.push('dueDate');
+            }
+            if (this.reasonRequired && !form.reason.trim()) {
+                missing.push('reason');
+            }
+            return missing;
+        },
+        /** Originaltermin vorbei: ohne neuen Termin wäre der Ersatzjob in Opus sofort überfällig. */
+        dueRequired() {
+            return this.action === 'decide' && this.form.resolution === 'reproduction' && this.form.startReplacement && !!this.dueInfo?.past;
+        },
+        dueHint() {
+            const info = this.dueInfo;
+            if (!info) {
+                return null;
+            }
+            const values = { original: formatDate(info.originalDue), days: info.runtime };
+            const suggested = this.$tc('ld-ordo.complaint.fields.dueDateSuggested', 0, values);
+            return info.past ? `${this.$tc('ld-ordo.complaint.fields.dueDatePast', 0, values)} ${suggested}` : suggested;
+        },
+        missingText() {
+            if (!this.missing.length) {
+                return '';
+            }
+            const items = this.missing.map((key) => this.$tc(`ld-ordo.complaint.missing.${key}`)).join(', ');
+            return this.$tc('ld-ordo.complaint.missing.text', 0, { items });
+        },
+        canSubmit() {
+            return !this.isSaving && !this.missing.length;
         },
     },
 
     created() {
+        if (this.action === 'decide') {
+            this.loadDueInfo();
+        }
         if (this.supplierOptions.length === 1) {
             this.form.supplierId = this.supplierOptions[0].value;
         }
     },
 
     methods: {
+        /**
+         * Originaltermin und Bestelldatum der reklamierten Positionen (wie Opus: `ldDeliveryDate` der Position, sonst
+         * `ld_delivery_date` der Bestellung) und daraus den Ersatz-Termin vorbelegen.
+         */
+        async loadDueInfo() {
+            const ids = (this.complaint.positions || []).map((position) => position.positionId).filter(Boolean);
+            if (!ids.length) {
+                return;
+            }
+            const criteria = new Criteria(1, ids.length);
+            criteria.setIds(ids);
+            criteria.addAssociation('orderLineItem');
+            criteria.addAssociation('ordoOrder.order');
+            try {
+                const positions = await this.repositoryFactory.create('ld_ordo_position').search(criteria);
+                const sources = Array.from(positions).map((position) => {
+                    const order = position.ordoOrder?.order;
+                    return {
+                        due: localDay(position.orderLineItem?.payload?.ldDeliveryDate) || localDay(order?.customFields?.ld_delivery_date),
+                        ordered: localDay(order?.orderDateTime || order?.orderDate),
+                    };
+                });
+                this.dueInfo = replacementDueSuggestion(sources);
+            } catch {
+                this.dueInfo = null;
+            }
+            if (this.dueInfo && !this.form.dueDate) {
+                this.form.dueDate = parseDateInput(this.dueInfo.date);
+            }
+        },
+
         payload() {
             const form = this.form;
             const reason = form.reason.trim() || undefined;

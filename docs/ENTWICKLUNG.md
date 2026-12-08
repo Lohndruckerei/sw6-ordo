@@ -78,6 +78,13 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   `#/ld/ordo/complaints` (Knopf „Reklamationen“ in der Auftragsliste) mit Filtern und „Nach Frist“. Der Link „In Pecunia
   freigeben“ erscheint nur, wenn Pecunia ab 0.8.0 die Route `ld.pecunia.settlement` registriert und `refundState`
   `pending`/`failed` ist. Im Vollbild-Arbeitsplatz öffnet die Reklamation als Fenster in der Akte.
+- Reklamationen, Nachbesserung aus dem gemeinsamen Test: „erhalten am“ und „Ersatz-Termin“ eintippen als „08.12.2026“
+  und „8.12.26“ → jeweils der 08.12. (Anzeige TT.MM.JJJJ, auch mit Admin-Sprache Englisch), Frist erscheint;
+  „31.02.2026“ und „2026-12-08“ lassen das Feld leer; Kalenderauswahl ebenso; Konsole jeweils ohne Fehler. Jeder Aktionsdialog zeigt unten „Zum Speichern fehlt noch: …“, solange der Knopf gesperrt ist; das
+  Grund-Feld hat bei Pflicht einen Stern und einen Hinweis. „Entscheiden“ → Neuproduktion: „Ersatz-Termin“ ist mit heute
+  plus der ursprünglichen Laufzeit (mindestens 3 Werktage) vorbelegt; bei einem Originaltermin in der Vergangenheit
+  (z. B. 10004) ist das Feld Pflicht. Suchleiste über `#/ld/ordo/complaints` zeigt „Reklamation“ statt
+  `ld_ordo_complaint`. Admin-Texte duzen (DESIGN.md 7.9); Texte an Kunden bleiben beim Sie.
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
