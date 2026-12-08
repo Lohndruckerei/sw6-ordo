@@ -53,7 +53,7 @@ export default {
                         <router-link v-if="showOrderLink" :to="{ name: 'ld.ordo.detail', params: { id: complaint.ordoOrderId } }">{{ complaint.orderNumber || '–' }}</router-link>
                         <b v-else>{{ complaint.orderNumber || '–' }}</b>
                     </span>
-                    <span>{{ $tc('ld-ordo.complaint.fields.problemType') }}: <b>{{ complaint.problemTypeLabel || problemLabel(complaint.problemType) }}</b></span>
+                    <span>{{ $tc('ld-ordo.complaint.fields.problemType') }}: <b>{{ problemLabel(complaint.problemType, complaint.problemTypeLabel) }}</b></span>
                     <span>{{ $tc('ld-ordo.complaint.fields.channel') }}: <b>{{ channelLabel }}</b></span>
                     <span v-if="complaint.createdByName">{{ $tc('ld-ordo.complaint.createdBy') }}: <b>{{ complaint.createdByName }}</b></span>
                 </div>
@@ -410,8 +410,8 @@ export default {
             return keyLabel(this, 'states', state);
         },
 
-        problemLabel(key) {
-            return keyLabel(this, 'problemTypes', key);
+        problemLabel(key, fallback = null) {
+            return keyLabel(this, 'problemTypes', key, fallback);
         },
 
         can(action) {

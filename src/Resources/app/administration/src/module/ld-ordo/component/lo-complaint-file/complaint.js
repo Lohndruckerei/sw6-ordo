@@ -50,12 +50,16 @@ export function complaintStateKind(state, resolution = null) {
 }
 
 /** Anzeigename eines Schlüssels aus `ld-ordo.complaint.<group>.<key>`, unbekannte Schlüssel wie im Vertrag: der Schlüssel. */
-export function keyLabel(vm, group, key) {
+/**
+ * Text zu einem Schlüssel aus den eigenen Snippets (Sprache der Administration). Ein Label vom Server kommt in der
+ * Sprache des Context (im Admin meist en) und dient nur als Rückfall für Schlüssel ohne eigenes Snippet.
+ */
+export function keyLabel(vm, group, key, fallback = null) {
     if (!key) {
         return '–';
     }
     const path = `ld-ordo.complaint.${group}.${key}`;
-    return vm.$te(path) ? vm.$tc(path) : key;
+    return vm.$te(path) ? vm.$tc(path) : (fallback || key);
 }
 
 function http() {

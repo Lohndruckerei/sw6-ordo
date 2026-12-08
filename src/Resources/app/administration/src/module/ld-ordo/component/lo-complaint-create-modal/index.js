@@ -193,13 +193,13 @@ export default {
 
     computed: {
         problemOptions() {
-            return (this.options?.problemTypes || []).map((type) => ({ value: type.key, label: type.label || keyLabel(this, 'problemTypes', type.key) }));
+            return (this.options?.problemTypes || []).map((type) => ({ value: type.key, label: keyLabel(this, 'problemTypes', type.key, type.label) }));
         },
         proposalOptions() {
             const types = this.options?.proposalTypes?.length ? this.options.proposalTypes : PROPOSAL_TYPES.map((key) => ({ key }));
             return [
                 { value: null, label: this.$tc('ld-ordo.complaint.noProposal') },
-                ...types.map((type) => ({ value: type.key, label: type.label || keyLabel(this, 'proposals', type.key) })),
+                ...types.map((type) => ({ value: type.key, label: keyLabel(this, 'proposals', type.key, type.label) })),
             ];
         },
         channelOptions() {
