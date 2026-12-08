@@ -153,6 +153,47 @@ class PaymentReminderService
     }
 
     /**
+     * Zahlungsinformation einmal automatisch nach der Zahlungsaufforderung im Hintergrund (F30 a): Der Beleg entsteht nicht
+     * mehr vor den Flows von `checkout.order.placed`, die Bestellbestätigung hat ihn daher nicht; die Mail
+     * „Ordo: Zahlungsinformation“ bringt ihn nach. Höchstens einmal je Schlüssel (Protokoll `payment_info_sent` mit `key`);
+     * Protokoll vor dem Ereignis wie F16. Wirft nie.
+     */
+    public function sendInfoAutomatic(string $ordoOrderId, string $key, ?string $documentId = null): bool
+    {
+        try {
+            $file = $this->file($ordoOrderId);
+            if ($file === null || $file['cancelled']) {
+                return false;
+            }
+            $sent = $this->connection->fetchOne(
+                'SELECT 1 FROM `ld_ordo_event` WHERE `ordo_order_id` = :id AND `type` = :type AND JSON_UNQUOTE(JSON_EXTRACT(`payload`, \'$.key\')) = :key LIMIT 1',
+                ['id' => Uuid::fromHexToBytes($file['ordoOrderId']), 'type' => PaymentReminderRules::TYPE_INFO_SENT, 'key' => $key]
+            );
+            if ($sent !== false) {
+                return false;
+            }
+            $context = Context::createDefaultContext();
+            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $eventId = Uuid::randomHex();
+            $this->orderFileService->log($file['ordoOrderId'], PaymentReminderRules::TYPE_INFO_SENT, PaymentReminderRules::infoAutomaticMessage(), [
+                'eventId' => $eventId, 'reason' => null, 'automatic' => true, 'key' => $key, 'documentId' => $documentId,
+            ], $context);
+            $this->dispatch(new PaymentInfoRequestedEvent(
+                array_replace($this->payload($file, $eventId, 0, false, $now, $context), ['automatic' => true]),
+                $file['recipients'],
+                $file['salesChannelId'],
+                self::orderContext($file, $context)
+            ), $file['ordoOrderId']);
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Zahlungsinformation nach der Zahlungsaufforderung nicht gesendet', ['ordoOrderId' => $ordoOrderId, 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
      * Teil `reminder` von `GET …/payment`.
      *
      * @param array{cleared: bool, payment: mixed} $clearance

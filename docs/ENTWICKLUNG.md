@@ -62,6 +62,13 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   Bestellungen ab der Einstellung „Automatische Erinnerungen nur für Bestellungen ab“; für ältere Testbestellungen das
   Datum dort zurückstellen), Mails im MailCatcher (http://ld-dev.lan:1080), Protokoll der Akte und Aufgabe
   „Zahlung klären“ nach Stufe 2.
+- Zahlungsaufforderung im Hintergrund (F30 a): Nach einer Vorkasse-Bestellung steht die Nachricht in der Warteschlange; sie
+  läuft mit dem Admin-Worker (Administration offen) oder von Hand mit `$SW bin/console messenger:consume async --limit=5
+  --time-limit=60`. Danach Beleg „ZA-…“ an der Bestellung, Protokoll `payment_request_created` und `payment_info_sent` (je
+  einmal, mit `key`) und eine Mail „Zahlungsinformation“ im MailCatcher.
+- Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
+  Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
+  `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
 
 ## Installieren und bauen
 Befehle, die Cache oder Build anfassen, **nur über `docker/sw`** (gemeinsame Sperre für alle Plugin-Sitzungen, siehe

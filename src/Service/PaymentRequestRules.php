@@ -19,6 +19,40 @@ final class PaymentRequestRules
     public const SOURCE_AUTOMATIC = 'automatic';
     public const SOURCE_MANUAL = 'manual';
 
+    /** Anlässe der Automatik (F30 a, Nachricht PaymentRequestMessage). */
+    public const OCCASION_ORDER_PLACED = 'order_placed';
+    public const OCCASION_AMOUNT_CHANGED = 'amount_changed';
+
+    /**
+     * Idempotenz-Schlüssel einer automatischen Aufforderung (F30 a): Bestellung und Anlass, bei geändertem Betrag dazu der
+     * neue Betrag (Cent) und die Währung. Wird dieselbe Nachricht doppelt zugestellt, steht der Schlüssel schon an der Akte
+     * (`paymentRequest.key`) und es entsteht kein zweiter Beleg und keine zweite Mail.
+     */
+    public static function key(string $orderId, string $occasion, int $amountCents = 0, ?string $currencyIsoCode = null): string
+    {
+        $key = 'payment_request:' . strtolower($orderId) . ':' . $occasion;
+        if ($occasion === self::OCCASION_AMOUNT_CHANGED) {
+            $key .= ':' . $amountCents . ':' . strtoupper((string) $currencyIsoCode);
+        }
+
+        return $key;
+    }
+
+    /**
+     * Wurde diese Nachricht schon verarbeitet? Nach Bestelleingang reicht jede vorhandene Aufforderung (auch von Hand), sonst
+     * zählt der gleiche Schlüssel an der Akte.
+     *
+     * @param array<string, mixed>|null $stored `paymentRequest` der Akte
+     */
+    public static function alreadyHandled(?array $stored, string $occasion, string $key): bool
+    {
+        if ($stored === null) {
+            return false;
+        }
+
+        return $occasion === self::OCCASION_ORDER_PLACED || ($stored['key'] ?? null) === $key;
+    }
+
     /**
      * Wartet die Zahlung am Tor auf den Zahlungseingang? Zahlung vorhanden, keine Zahlart aus E29, weder bezahlt noch
      * gescheitert/storniert/erstattet, nicht als bezahlt markiert. Eine Freigabe von Hand zählt nicht (Zahlung bleibt offen).
@@ -97,11 +131,11 @@ final class PaymentRequestRules
      *
      * @param array<string, mixed>|null $stored
      *
-     * @return array{documentId: string, documentNumber: ?string, amount: float, currencyIsoCode: ?string, createdAt: string, source: string, count: int}
+     * @return array{documentId: string, documentNumber: ?string, amount: float, currencyIsoCode: ?string, createdAt: string, source: string, count: int, key?: string}
      */
-    public static function stored(?array $stored, string $documentId, ?string $documentNumber, float|int|string|null $amount, ?string $currencyIsoCode, bool $manual, \DateTimeInterface $now): array
+    public static function stored(?array $stored, string $documentId, ?string $documentNumber, float|int|string|null $amount, ?string $currencyIsoCode, bool $manual, \DateTimeInterface $now, ?string $key = null): array
     {
-        return [
+        return array_filter([
             'documentId' => $documentId,
             'documentNumber' => $documentNumber,
             'amount' => self::cents($amount) / 100,
@@ -109,7 +143,8 @@ final class PaymentRequestRules
             'createdAt' => $now->format(\DATE_ATOM),
             'source' => $manual ? self::SOURCE_MANUAL : self::SOURCE_AUTOMATIC,
             'count' => (int) ($stored['count'] ?? 0) + 1,
-        ];
+            'key' => $key,
+        ], static fn (mixed $value, string $name): bool => $name !== 'key' || $value !== null, \ARRAY_FILTER_USE_BOTH);
     }
 
     /**

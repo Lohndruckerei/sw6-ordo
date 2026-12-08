@@ -14,7 +14,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Auftragsannahme: Zu jeder neuen Bestellung entsteht die Auftragsakte mit Positionen im Status „Neu“.
  * Ein Fehler hier darf die Bestellung des Kunden nie verhindern – er wird nur protokolliert;
  * fehlende Akten legt `bin/console ordo:order:sync` nachträglich an.
- * Danach bei Vorkasse die Zahlungsaufforderung (F26, Vertrag 1.8, 5.5) – vor den Flows von `checkout.order.placed`.
+ * Danach bei Vorkasse die Zahlungsaufforderung (F26, Vertrag 1.8, 5.5): seit F30 a nur eingereiht (Warteschlange), der Beleg
+ * entsteht im Hintergrund und kommt mit der Mail „Ordo: Zahlungsinformation“ zum Kunden, nicht mehr mit der Bestellbestätigung.
  */
 class OrderPlacedSubscriber implements EventSubscriberInterface
 {

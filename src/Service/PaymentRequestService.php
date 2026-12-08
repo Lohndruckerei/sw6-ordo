@@ -12,14 +12,17 @@ use Shopware\Core\Content\Flow\Indexing\FlowPayloadUpdater;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag admin-api.md 1.8, 5.5): erzeugt den Pecunia-Beleg
  * `ld_pecunia_payment_request` über Shopwares DocumentGenerator (nur der technische Name, keine Pecunia-Klasse), merkt ihn
  * an der Akte (`paymentRequest`) und protokolliert `payment_request_created`.
  *
- * - nach Bestelleingang, wenn die Zahlung am Tor wartet (PaymentRequestRules::awaitsPayment);
+ * - nach Bestelleingang, wenn die Zahlung am Tor wartet (PaymentRequestRules::awaitsPayment), danach einmal die
+ *   Zahlungsinformation an den Kunden;
  * - neu, wenn sich der Betrag einer Bestellung mit Aufforderung ändert;
+ * beide Automatiken über die Nachrichtenwarteschlange (F30 a, PaymentRequestMessage, idempotent über den Schlüssel);
  * - von Hand über `POST …/payment/request`.
  * Fehlt der Belegtyp oder der DocumentGenerator, wird still ausgelassen (Log info). Automatik wirft nie.
  */
@@ -34,61 +37,130 @@ class PaymentRequestService
         private readonly LoggerInterface $logger,
         private readonly ?DocumentGenerator $documentGenerator = null,
         private readonly ?FlowPayloadUpdater $flowPayloadUpdater = null,
+        private readonly ?MessageBusInterface $bus = null,
+        private readonly ?PaymentReminderService $reminders = null,
     ) {
     }
 
-    /** Nach Bestelleingang (nach dem Anlegen der Akte). Gibt die Beleg-ID zurück oder null; wirft nie. */
-    public function afterOrderPlaced(string $orderId): ?string
+    /**
+     * Nach Bestelleingang (nach dem Anlegen der Akte): stellt die Aufforderung in die Warteschlange (F30 a), damit der Kunde
+     * nicht auf das PDF wartet. Ohne Message-Bus (z. B. Tests) sofort. Gibt true zurück, wenn eingereiht bzw. verarbeitet; wirft nie.
+     */
+    public function afterOrderPlaced(string $orderId): bool
     {
-        return $this->automatic(function () use ($orderId): ?string {
-            $file = $this->file($orderId);
-            if ($file === null || $file['paymentRequest'] !== null) {
-                return null;
-            }
-            $state = $this->clearance->evaluate($file['orderId']);
-            if (!PaymentRequestRules::awaitsPayment($state['payment'], $state['markedPaid'])) {
-                return null;
-            }
+        if (!Uuid::isValid($orderId)) {
+            return false;
+        }
+        try {
+            if (!$this->available()) {
+                $this->logger->info('Ordo: Zahlungsaufforderung ausgelassen – Belegtyp ld_pecunia_payment_request fehlt (Pecunia nicht installiert).', ['orderId' => $orderId]);
 
-            return $this->generate($file, false, null, Context::createDefaultContext());
-        }, $orderId);
+                return false;
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Zahlungsaufforderung nicht eingereiht', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+
+        return $this->queue(new PaymentRequestMessage(strtolower($orderId), PaymentRequestRules::OCCASION_ORDER_PLACED));
     }
 
     /**
-     * Nach dem Schreiben von Bestellungen (Live-Version): neu erzeugen, wenn es schon eine Aufforderung gibt und Betrag oder
-     * Währung sich geändert haben und die Zahlung noch wartet. Gibt die Zahl neuer Belege zurück; wirft nie.
+     * Nach dem Schreiben von Bestellungen (Live-Version): reiht eine neue Aufforderung ein, wenn es schon eine gibt und Betrag
+     * oder Währung sich geändert haben. Ob die Zahlung noch wartet, prüft erst der Handler. Gibt die Zahl der Nachrichten
+     * zurück; wirft nie.
      *
      * @param list<string> $orderIds
      */
     public function afterOrdersWritten(array $orderIds): int
     {
-        $created = 0;
+        $queued = 0;
         $orderIds = array_values(array_filter(array_unique(array_map('strtolower', $orderIds)), [Uuid::class, 'isValid']));
         if ($orderIds === [] || $this->running) {
             return 0;
         }
-        // nur Bestellungen, zu denen es schon eine Aufforderung gibt (ohne Pecunia nie: kein Log bei jedem Schreiben)
-        $withRequest = $this->connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(`order_id`)) FROM `ld_ordo_order` WHERE `order_id` IN (:ids) AND `payment_request` IS NOT NULL',
-            ['ids' => array_map([Uuid::class, 'fromHexToBytes'], $orderIds)],
-            ['ids' => \Doctrine\DBAL\ArrayParameterType::BINARY]
-        );
-        foreach ($withRequest as $orderId) {
-            $created += $this->automatic(function () use ($orderId): ?string {
-                $file = $this->file($orderId);
+        try {
+            // nur Bestellungen, zu denen es schon eine Aufforderung gibt (ohne Pecunia nie: kein Log bei jedem Schreiben)
+            $withRequest = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(`order_id`)) FROM `ld_ordo_order` WHERE `order_id` IN (:ids) AND `payment_request` IS NOT NULL',
+                ['ids' => array_map([Uuid::class, 'fromHexToBytes'], $orderIds)],
+                ['ids' => \Doctrine\DBAL\ArrayParameterType::BINARY]
+            );
+            foreach ($withRequest as $orderId) {
+                $file = $this->file((string) $orderId);
                 if ($file === null || !PaymentRequestRules::amountChanged($file['paymentRequest'], $file['amount'], $file['currencyIsoCode'])) {
+                    continue;
+                }
+                $queued += $this->queue(new PaymentRequestMessage($file['orderId'], PaymentRequestRules::OCCASION_AMOUNT_CHANGED,
+                    PaymentRequestRules::cents($file['amount']), $file['currencyIsoCode'])) ? 1 : 0;
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Zahlungsaufforderung nicht eingereiht', ['orderIds' => $orderIds, 'exception' => $e->getMessage()]);
+        }
+
+        return $queued;
+    }
+
+    /**
+     * Verarbeitet eine Nachricht aus der Warteschlange (F30 a). Idempotent: Sperre je Bestellung (gleichzeitige Worker),
+     * dann zählt der Schlüssel an der Akte – eine doppelt zugestellte Nachricht erzeugt keinen zweiten Beleg und keine zweite
+     * Mail. Nach Bestelleingang geht danach einmal die Zahlungsinformation mit dem Beleg an den Kunden. Gibt die Beleg-ID
+     * zurück oder null; wirft nie.
+     */
+    public function handle(PaymentRequestMessage $message): ?string
+    {
+        $key = $message->key();
+        $lock = 'ld_ordo_payreq_' . substr(md5($message->orderId), 0, 32);
+
+        return $this->automatic(function () use ($message, $key, $lock): ?string {
+            if ((int) $this->connection->fetchOne('SELECT GET_LOCK(:name, 30)', ['name' => $lock]) !== 1) {
+                throw new \RuntimeException('Sperre der Zahlungsaufforderung nicht erhalten');
+            }
+            try {
+                $file = $this->file($message->orderId);
+                if ($file === null) {
+                    return null;
+                }
+                if (PaymentRequestRules::alreadyHandled($file['paymentRequest'], $message->occasion, $key)) {
+                    $this->logger->info('Ordo: Zahlungsaufforderung schon erzeugt – Nachricht ohne Wirkung (doppelt zugestellt)', ['key' => $key]);
+
+                    return null;
+                }
+                if ($message->occasion === PaymentRequestRules::OCCASION_AMOUNT_CHANGED
+                    && !PaymentRequestRules::amountChanged($file['paymentRequest'], $file['amount'], $file['currencyIsoCode'])) {
                     return null;
                 }
                 $state = $this->clearance->evaluate($file['orderId']);
                 if (!PaymentRequestRules::awaitsPayment($state['payment'], $state['markedPaid'])) {
                     return null;
                 }
+                $documentId = $this->generate($file, false, null, Context::createDefaultContext(), $key);
+                if ($documentId !== null && $message->occasion === PaymentRequestRules::OCCASION_ORDER_PLACED) {
+                    $this->reminders?->sendInfoAutomatic($file['ordoOrderId'], $key, $documentId);
+                }
 
-                return $this->generate($file, false, null, Context::createDefaultContext());
-            }, $orderId) !== null ? 1 : 0;
+                return $documentId;
+            } finally {
+                $this->connection->fetchOne('SELECT RELEASE_LOCK(:name)', ['name' => $lock]);
+            }
+        }, $message->orderId);
+    }
+
+    private function queue(PaymentRequestMessage $message): bool
+    {
+        if ($this->bus === null) {
+            return $this->handle($message) !== null;
         }
+        try {
+            $this->bus->dispatch($message);
 
-        return $created;
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Zahlungsaufforderung nicht eingereiht', ['key' => $message->key(), 'exception' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     /**
@@ -157,7 +229,7 @@ class PaymentRequestService
     /**
      * @param array<string, mixed> $file
      */
-    private function generate(array $file, bool $manual, ?string $reason, Context $context): ?string
+    private function generate(array $file, bool $manual, ?string $reason, Context $context, ?string $key = null): ?string
     {
         if ($this->documentGenerator === null) {
             return null;
@@ -189,7 +261,7 @@ class PaymentRequestService
 
         $previous = $file['paymentRequest'];
         $stored = PaymentRequestRules::stored($previous, $documentId, $number, $file['amount'], $file['currencyIsoCode'], $manual,
-            new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+            new \DateTimeImmutable('now', new \DateTimeZone('UTC')), $key);
         $this->connection->update('ld_ordo_order', ['payment_request' => json_encode($stored, \JSON_THROW_ON_ERROR)],
             ['id' => Uuid::fromHexToBytes($file['ordoOrderId'])]);
 
@@ -203,6 +275,8 @@ class PaymentRequestService
                 'previousAmount' => $previousAmount,
                 'reason' => $reason,
                 'manual' => $manual,
+                'key' => $key,
+                'queued' => $key !== null,
             ], $context);
 
         $this->attachToFlows();

@@ -128,6 +128,12 @@ final class PaymentReminderRules
         return $reason !== null && $reason !== '' ? $text . ': ' . $reason : $text;
     }
 
+    /** Protokolltext der automatischen Zahlungsinformation nach der Zahlungsaufforderung (F30 a). */
+    public static function infoAutomaticMessage(): string
+    {
+        return 'Zahlungsinformation mit Zahlungsaufforderung gesendet (Automatik, nach Bestelleingang)';
+    }
+
     /** Ganze Tage seit der Bestellung (abgerundet, nie negativ). */
     public static function daysSince(\DateTimeImmutable $orderDate, \DateTimeImmutable $now): int
     {

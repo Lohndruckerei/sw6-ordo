@@ -104,6 +104,43 @@ class PaymentRequestTest extends TestCase
         static::assertSame(false, PaymentRequestSubscriber::relevant(['id' => 'x', 'versionId' => '0196000000007000800000000000beef', 'price' => []]), 'Entwurfsversion');
     }
 
+    public function testQueueKey(): void
+    {
+        $order = '0196000000007000800000000000AAAA';
+        static::assertSame('payment_request:0196000000007000800000000000aaaa:order_placed', PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_ORDER_PLACED, 12345, 'EUR'), 'nach Bestelleingang ohne Betrag');
+        static::assertSame('payment_request:0196000000007000800000000000aaaa:amount_changed:12345:EUR', PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 12345, 'eur'));
+        static::assertTrue(PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 12345, 'EUR') !== PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 12346, 'EUR'), 'anderer Betrag = neuer Schlüssel');
+
+        // doppelt zugestellt: Bestelleingang mit jeder vorhandenen Aufforderung, Betrag nur mit gleichem Schlüssel
+        $placedKey = PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_ORDER_PLACED);
+        static::assertSame(false, PaymentRequestRules::alreadyHandled(null, PaymentRequestRules::OCCASION_ORDER_PLACED, $placedKey), 'noch keine Aufforderung');
+        static::assertTrue(PaymentRequestRules::alreadyHandled(['documentId' => 'd', 'key' => $placedKey], PaymentRequestRules::OCCASION_ORDER_PLACED, $placedKey), 'zweite Zustellung');
+        static::assertTrue(PaymentRequestRules::alreadyHandled(['documentId' => 'd', 'source' => 'manual'], PaymentRequestRules::OCCASION_ORDER_PLACED, $placedKey), 'von Hand schon erzeugt');
+        $amountKey = PaymentRequestRules::key($order, PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 500, 'EUR');
+        static::assertTrue(PaymentRequestRules::alreadyHandled(['key' => $amountKey], PaymentRequestRules::OCCASION_AMOUNT_CHANGED, $amountKey));
+        static::assertSame(false, PaymentRequestRules::alreadyHandled(['key' => $placedKey], PaymentRequestRules::OCCASION_AMOUNT_CHANGED, $amountKey), 'Betrag geändert nach Bestelleingang');
+
+        $now = new \DateTimeImmutable('2026-12-08T10:00:00+00:00');
+        static::assertSame($amountKey, PaymentRequestRules::stored(null, 'd', 'ZA-1', 5, 'EUR', false, $now, $amountKey)['key']);
+        static::assertSame(false, \array_key_exists('key', PaymentRequestRules::stored(null, 'd', null, 5, 'EUR', true, $now)), 'von Hand ohne Schlüssel');
+        static::assertSame(null, PaymentRequestRules::stored(null, 'd', null, 5, 'EUR', true, $now)['documentNumber'], 'leere Nummer bleibt');
+    }
+
+    public function testQueueMessageAndHandler(): void
+    {
+        if (!interface_exists(\Shopware\Core\Framework\MessageQueue\AsyncMessageInterface::class)) {
+            static::markTestSkipped('braucht Shopware (AsyncMessageInterface)');
+        }
+        $message = new \Lohndruckerei\Ordo\Service\PaymentRequestMessage('0196000000007000800000000000aaaa', PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 700, 'EUR');
+        static::assertTrue($message instanceof \Shopware\Core\Framework\MessageQueue\AsyncMessageInterface, 'Transport async');
+        static::assertSame('payment_request:0196000000007000800000000000aaaa:amount_changed:700:EUR', $message->key());
+        // Nachricht muss serialisierbar sein (Doctrine-Transport)
+        static::assertSame($message->key(), unserialize(serialize($message))->key());
+        $attributes = (new \ReflectionClass(\Lohndruckerei\Ordo\Service\PaymentRequestHandler::class))->getAttributes(\Symfony\Component\Messenger\Attribute\AsMessageHandler::class);
+        static::assertSame(1, \count($attributes), 'AsMessageHandler');
+        static::assertSame(\Lohndruckerei\Ordo\Service\PaymentRequestMessage::class, $attributes[0]->getArguments()['handles'] ?? null);
+    }
+
     public function testWiring(): void
     {
         $root = \dirname(__DIR__, 2);
@@ -123,5 +160,12 @@ class PaymentRequestTest extends TestCase
         // Erst Akte, dann Aufforderung
         $placed = (string) file_get_contents($root . '/src/Subscriber/OrderPlacedSubscriber.php');
         static::assertTrue(strpos($placed, '->afterOrderPlaced(') > strpos($placed, '->ensure('), 'nach dem Anlegen der Akte');
+        // F30 a: Automatik über die Warteschlange, Handler nur über das Attribut (kein zweiter Tag)
+        static::assertTrue(str_contains($services, '<argument type="service" id="messenger.default_bus" on-invalid="null"/>'), 'Message-Bus');
+        static::assertTrue(str_contains($services, '<service id="Lohndruckerei\\Ordo\\Service\\PaymentRequestHandler">'), 'Handler');
+        static::assertSame(false, str_contains($services, 'messenger.message_handler'), 'kein doppelter Handler-Tag');
+        $service = (string) file_get_contents($root . '/src/Service/PaymentRequestService.php');
+        static::assertTrue(str_contains($service, 'GET_LOCK'), 'Sperre je Bestellung');
+        static::assertTrue(strpos($service, '->sendInfoAutomatic(') > strpos($service, '$documentId = $this->generate($file, false, null, Context::createDefaultContext(), $key)'), 'Mail erst nach dem Beleg');
     }
 }

@@ -126,6 +126,14 @@ protokolliert mit Proba-Status als Grund):
   `ld_pecunia_payment_request` über Shopwares `DocumentGenerator` (technischer Name als String, keine Pecunia-Klasse,
   `DocumentGenerator` und `FlowPayloadUpdater` mit `on-invalid="null"`) und hängt ihn per `documentTypeIds` an die
   Ordo-Zahlungsmails. Fehlt der Belegtyp, lässt Ordo still aus (Log). Inhalt, „Zahlbar bis“ und GiroCode sind Pecunias Sache.
+  **Im Hintergrund (F30 a, Runde 26):** Die Automatik (nach Bestelleingang, bei geändertem Betrag) erzeugt den Beleg nicht mehr
+  im Request, sondern über die Shopware-Nachrichtenwarteschlange (`PaymentRequestMessage`, `AsyncMessageInterface`, Transport
+  `async`, Handler `PaymentRequestHandler`; Bus `messenger.default_bus` mit `on-invalid="null"`, ohne Bus sofort). Idempotent:
+  Sperre je Bestellung (`GET_LOCK`), Schlüssel `payment_request:<orderId>:<Anlass>[:<Cent>:<Währung>]` in
+  `paymentRequest.key` und im Protokoll; eine doppelt zugestellte Nachricht erzeugt weder Beleg noch Mail. Nach Bestelleingang
+  geht danach **einmal** die Mail „Ordo: Zahlungsinformation“ (`ordo.payment.info_requested`, `automatic` true) mit dem Beleg
+  an den Kunden, Protokoll `payment_info_sent` mit `key` und `documentId`. Die Bestellbestätigung kann den Beleg nicht mehr
+  über „Dokumente anhängen“ bekommen (er entsteht erst Sekunden später). Bei geändertem Betrag nur neuer Beleg, keine Mail.
   Leer gespeichert = keine Zahlart. Protokollgrund z. B. „Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei
   Fälligkeit (Zahlung „open“) – Freigabe-Tor offen“ (Name der Zahlart in der Systemsprache). Positionen in „Warten auf
   Zahlung“ gehen mit `ordo:order:sync --artwork` oder beim nächsten Proba-Ereignis weiter.

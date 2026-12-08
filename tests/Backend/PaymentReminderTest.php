@@ -88,6 +88,7 @@ class PaymentReminderTest extends TestCase
         static::assertSame('Letzte Zahlungserinnerung (Stufe 2) gesendet – mit Frage nach Stornierung (von Hand): Kunde angerufen',
             PaymentReminderRules::reminderMessage(2, true, 'Kunde angerufen'));
         static::assertSame('Zahlungsinformation erneut gesendet', PaymentReminderRules::infoMessage(null));
+        static::assertSame('Zahlungsinformation mit Zahlungsaufforderung gesendet (Automatik, nach Bestelleingang)', PaymentReminderRules::infoAutomaticMessage());
         static::assertSame('Zahlungsinformation erneut gesendet: Kunde fand Bankverbindung nicht', PaymentReminderRules::infoMessage('Kunde fand Bankverbindung nicht'));
         static::assertSame(0, PaymentReminderRules::daysSince(new \DateTimeImmutable(self::ORDER), new \DateTimeImmutable('2026-11-30')));
         static::assertSame(7, PaymentReminderRules::daysSince(new \DateTimeImmutable(self::ORDER), new \DateTimeImmutable('2026-12-08T10:00:00+00:00')));
