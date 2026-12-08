@@ -1,4 +1,4 @@
-import{u as i,e as o}from"./complaint-CytOlNJS.js";const p={template:`
+import{w as i,e as o}from"./complaint-DHOwGgn2.js";const p={template:`
 <div class="lo-complaint-uploader">
     <div class="lo-complaint-uploader__head">
         <label class="lo-complaint-uploader__button" :class="{ 'is--disabled': disabled || full }">

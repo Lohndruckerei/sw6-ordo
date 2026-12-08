@@ -1,4 +1,4 @@
-import{a as r,f as s,b as m,e as a,d as p,m as d,k as l,g as u,s as h,A as f,h as b,p as v,c as y,i as $}from"./complaint-CytOlNJS.js";const{Mixin:g}=Shopware,_=["submittedAt","supplierNotifiedAt","supplierDecidedAt","reviewStartedAt","decidedAt","executionStartedAt","resolvedAt"],A={template:`
+import{a as r,f as s,b as m,e as a,d as p,m as d,k as l,g as u,s as h,A as f,h as b,p as v,c as y,i as $}from"./complaint-DHOwGgn2.js";const{Mixin:g}=Shopware,_=["submittedAt","supplierNotifiedAt","supplierDecidedAt","reviewStartedAt","decidedAt","executionStartedAt","resolvedAt"],A={template:`
 <div class="lo-complaint-file">
     <sw-skeleton v-if="!complaint && isLoading" />
     <sw-empty-state
