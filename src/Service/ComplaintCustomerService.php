@@ -237,7 +237,7 @@ class ComplaintCustomerService
             'id' => $r['id'], 'number' => $r['number'], 'orderId' => $r['orderId'], 'orderNumber' => $r['orderNumber'],
             'customerStatus' => $r['customerStatus'], 'late' => (bool) $r['late'],
             'nextAction' => $r['customerStatus'] === 'waiting_for_customer' ? 'reply' : null,
-            'positions' => $positions[$r['id']] ?? [], 'createdAt' => $r['createdAt'], 'updatedAt' => $r['updatedAt'],
+            'positions' => $positions[$r['id']] ?? [], 'createdAt' => self::iso($r['createdAt']), 'updatedAt' => self::iso($r['updatedAt']),
         ], $rows);
 
         return ['items' => $items, 'total' => $total, 'page' => $page, 'limit' => $limit];
@@ -296,17 +296,17 @@ class ComplaintCustomerService
                 'label' => $p['label'], 'quantity' => $p['quantity'],
             ], $v['positions']),
             'comments' => array_map(static fn (array $c): array => [
-                'id' => $c['id'], 'message' => $c['message'], 'createdAt' => $c['createdAt'],
+                'id' => $c['id'], 'message' => $c['message'], 'createdAt' => self::iso($c['createdAt']),
                 'author' => $c['authorType'] === 'customer' ? ($c['authorName'] ?? '') : 'Lohndruckerei',
                 'authorType' => $c['authorType'] === 'customer' ? 'customer' : 'staff',
             ], $this->complaints->comments($v['id'], true)),
             'media' => array_map(static fn (array $m): array => [
-                'id' => $m['id'], 'fileName' => $m['fileName'], 'mimeType' => $m['mimeType'], 'size' => $m['size'], 'uploadedAt' => $m['uploadedAt'],
+                'id' => $m['id'], 'fileName' => $m['fileName'], 'mimeType' => $m['mimeType'], 'size' => $m['size'], 'uploadedAt' => self::iso($m['uploadedAt']),
             ], $this->customerMedia($v['id'])),
             'createdBy' => $v['origin'] === 'staff' ? (str_starts_with(strtolower($locale), 'de') ? 'Kundenservice' : 'Customer service') : $v['createdByName'],
             'origin' => $v['origin'],
-            'createdAt' => $v['createdAt'],
-            'updatedAt' => $v['updatedAt'],
+            'createdAt' => self::iso($v['createdAt']),
+            'updatedAt' => self::iso($v['updatedAt']),
             'nextAction' => $v['state'] === ComplaintRules::WAITING_FOR_CUSTOMER ? 'reply' : null,
         ];
     }
@@ -421,5 +421,24 @@ class ComplaintCustomerService
     private function ids(array $customerIds): array
     {
         return array_values(array_unique(array_filter(array_map(static fn ($id) => \is_string($id) ? strtolower($id) : '', $customerIds), [Uuid::class, 'isValid'])));
+    }
+
+    /**
+     * Zeitpunkt aus der Datenbank (UTC, „2026-12-09 13:04:48.381“) als ISO 8601 mit Zeitzone („2026-12-09T13:04:48+00:00“),
+     * wie die übrigen Zeitfelder des Kundendienstes (5.7.13). Schon formatierte Werte bleiben, wie sie sind.
+     */
+    public static function iso(mixed $value): ?string
+    {
+        if (!\is_string($value) || trim($value) === '') {
+            return null;
+        }
+        if (str_contains($value, 'T')) {
+            return $value;
+        }
+        try {
+            return (new \DateTimeImmutable($value, new \DateTimeZone('UTC')))->format(\DATE_ATOM);
+        } catch (\Exception) {
+            return $value;
+        }
     }
 }

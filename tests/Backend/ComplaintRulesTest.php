@@ -242,4 +242,16 @@ class ComplaintRulesTest extends TestCase
         }
         static::assertSame($class, 'keine Ausnahme');
     }
+
+    public function testCustomerIsoDates(): void
+    {
+        if (!class_exists(\Doctrine\DBAL\Connection::class)) {
+            static::markTestSkipped('braucht Shopware (Doctrine)');
+        }
+        $iso = [\Lohndruckerei\Ordo\Service\ComplaintCustomerService::class, 'iso'];
+        static::assertSame('2026-12-09T13:04:48+00:00', $iso('2026-12-09 13:04:48.381'));
+        static::assertSame('2026-12-09T13:04:48+00:00', $iso('2026-12-09T13:04:48+00:00'));
+        static::assertSame(null, $iso(null));
+        static::assertSame(null, $iso(''));
+    }
 }
