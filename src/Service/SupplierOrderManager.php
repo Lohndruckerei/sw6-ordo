@@ -641,7 +641,7 @@ class SupplierOrderManager
                 'step' => 'transition',
             ], $context, $position->getId());
 
-            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Freigegeben“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
+            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
         }
 
         return ['success' => true, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];

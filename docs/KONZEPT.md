@@ -81,10 +81,10 @@ Shopware-Status. Neue Shopware-Status nur, wenn der Kunde sie wirklich sehen mus
 | `awaiting_info` Warten auf Infos | Rückfrage an den Kunden (z. B. unklare Bestellung, fehlende Kundennummer) | ja | Kunde, Kundenservice |
 | `awaiting_artwork` Daten fehlen | Kunde hat noch keine Druckdaten geliefert | ja („Auftrag verzögert sich“) | Kunde, Erinnerung |
 | `artwork_check` In Datenprüfung | Proba prüft automatisch oder ein Mitarbeiter prüft | – | Datenprüfung |
-| `artwork_rejected` Daten fehlerhaft | Fehlermeldung an Kunden versendet | ja | Kunde |
-| `awaiting_approval` Warten auf Freigabe | Korrekturabzug versendet | ja | Kunde |
+| `artwork_rejected` Neue Daten nötig (bis 1.13 „Daten fehlerhaft“) | Fehlermeldung an Kunden versendet | ja | Kunde |
+| `awaiting_approval` Warten auf Kundenfreigabe (bis 1.13 „Warten auf Freigabe“) | Korrekturabzug versendet | ja | Kunde |
 | `awaiting_payment` Warten auf Zahlung | Vorkasse bzw. Nachforderung offen | ja | Kunde, Buchhaltung |
-| `released` Freigegeben | Daten **und** Zahlung in Ordnung – darf produziert/bestellt werden | – | Automatik oder Kundenservice |
+| `released` Für Produktion frei (bis 1.13 „Freigegeben“) | Daten **und** Zahlung in Ordnung – darf produziert/bestellt werden | – | Automatik oder Kundenservice |
 | `supplier_ordered` Beim Lieferanten bestellt | Lieferantenbestellung übertragen | – | Automatik/Kundenservice |
 | `in_production` In Produktion | interner Job in Opus läuft (Station sichtbar) | – | Produktion |
 | `ready_to_ship` Versandbereit | intern fertig bzw. Lieferant meldet fertig | – | Versand |

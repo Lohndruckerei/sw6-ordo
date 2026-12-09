@@ -35,7 +35,7 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 |---|---|---|---|---|
 | `processing` | In Bearbeitung | `new`, `on_hold` | `none` | false |
 | `question` | Rückfrage | `awaiting_info` | `none` (Antwort per Mail) | true |
-| `artwork_missing` | Daten fehlen / Daten fehlerhaft | `awaiting_artwork` (`reason: missing`), `artwork_rejected` (`reason: rejected`) | `upload` | true |
+| `artwork_missing` | Daten fehlen / Neue Daten nötig | `awaiting_artwork` (`reason: missing`), `artwork_rejected` (`reason: rejected`) | `upload` | true |
 | `in_review` | In Prüfung | `artwork_check` | `none` | false |
 | `approval_needed` | Freigabe nötig | `awaiting_approval` | `approve` | true |
 | `payment_open` | Zahlung offen | `awaiting_payment` | `pay` | true |
