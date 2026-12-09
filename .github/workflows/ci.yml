@@ -26,5 +26,7 @@ jobs:
           exit $status
       - name: Snippets de-DE/en-GB vollständig
         run: node .github/scripts/check-snippets.mjs
+      - name: Arbeitsplatz-Regeln (node --test)
+        run: TZ=Europe/Berlin node --no-warnings --test tests/Arbeitsplatz/
       - name: Dienste (services.xml gegen Konstruktoren, ohne Shopware übersprungen)
         run: php .github/scripts/check-services.php

@@ -1,4 +1,5 @@
-import { AREAS, COMPLETE, designState, positionNumber, stateLabel } from '../../constants';
+import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
+import { commonActions, dueDay, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
 import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
@@ -8,8 +9,9 @@ const { Criteria } = Shopware.Data;
  * Vollbild-Arbeitsplatz (KONZEPT 7, Fahrplan Schritt 4): eigene Route ohne Shopware-Menü, auch als eigenes Fenster.
  * Rahmen (Kopfleiste, Reiter, Umschalter, Erklärkarte, Scroll-Bereich) kommt aus ld-admin-design
  * (`lo-workspace-frame`, DESIGN.md 7.12); hier nur das Fachliche: je Bereich eine Warteschlange der Positionen
- * (älteste Bestellung zuerst), „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station
- * (überspringen, zurückschieben), dazu die Akte. Termin und Ampel folgen mit den Terminen (Fahrplan Schritt 7).
+ * (nach Dringlichkeit, O1), „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station
+ * (überspringen, zurückschieben), dazu die Akte. Häkchen je Zeile und Sammelleiste (O2): gemeinsame Aktionen der
+ * Auswahl, nacheinander über die Übergangs-Route; die Rechte prüft der Server je Position.
  */
 export default {
     template: `
@@ -67,19 +69,83 @@ export default {
                 </button>
             </div>
 
+            <mt-banner
+                v-if="bulkResult"
+                :variant="bulkResult.rejected.length ? 'attention' : 'positive'"
+                class="lo-workspace__bulk-result"
+                closable
+                @close="bulkResult = null"
+            >
+                <strong>{{ $tc('ld-ordo.workspace.bulk.result', 0, { done: bulkResult.done, rejected: bulkResult.rejected.length }) }}</strong>
+                <ul v-if="bulkResult.rejected.length">
+                    <li v-for="entry in bulkResult.rejected" :key="entry.id">{{ entry.title }}: {{ entry.reason }}</li>
+                </ul>
+            </mt-banner>
+
+            <div
+                v-if="canWork && selectedIds.length"
+                class="lo-workspace__bulk"
+                role="region"
+                :aria-label="$tc('ld-ordo.workspace.bulk.label')"
+            >
+                <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
+                <span v-if="bulkLoading" class="lo-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
+                <template v-else>
+                    <mt-button
+                        v-for="item in bulkActions.actions"
+                        :key="item.action"
+                        :variant="bulkVariant(item.action)"
+                        size="large"
+                        :disabled="bulkRunning"
+                        @click="startBulk(item.action)"
+                    >
+                        {{ $tc('ld-ordo.actions.' + item.action) }}
+                    </mt-button>
+                    <mt-button v-if="bulkActions.moves.length" variant="secondary" size="large" :disabled="bulkRunning" @click="startBulk(null)">
+                        {{ $tc('ld-ordo.transition.forward') }}…
+                    </mt-button>
+                    <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="lo-muted">
+                        {{ $tc('ld-ordo.workspace.bulk.none') }}
+                    </span>
+                </template>
+                <mt-button variant="secondary" size="large" :disabled="bulkRunning" @click="clearSelection">
+                    {{ $tc('ld-ordo.workspace.bulk.clear') }}
+                </mt-button>
+            </div>
+
             <div v-if="positions.length" class="lo-workspace__queue-scroll">
             <table class="lo-workspace__queue">
                 <thead>
                     <tr>
+                        <th v-if="canWork" class="lo-workspace__select">
+                            <mt-checkbox
+                                :checked="allSelected"
+                                :partial="someSelected"
+                                :aria-label="$tc('ld-ordo.workspace.bulk.selectAll')"
+                                :title="$tc('ld-ordo.workspace.bulk.selectAll')"
+                                @update:checked="toggleAll"
+                            />
+                        </th>
                         <th>{{ $tc('ld-ordo.workspace.columnOrder') }}</th>
                         <th>{{ $tc('ld-ordo.detail.columnPosition') }}</th>
                         <th class="lo-num">{{ $tc('ld-ordo.detail.columnQuantity') }}</th>
+                        <th class="lo-workspace__due-head">
+                            {{ $tc('ld-ordo.workspace.columnDue') }}
+                            <sw-help-text :text="$tc('ld-ordo.workspace.dueHelp')" />
+                        </th>
                         <th>{{ $tc('ld-ordo.detail.columnState') }}</th>
                         <th>{{ $tc('ld-ordo.workspace.columnActions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="position in positions" :key="position.id">
+                    <tr v-for="position in positions" :key="position.id" :class="{ 'is--selected': isSelected(position) }">
+                        <td v-if="canWork" class="lo-workspace__select">
+                            <mt-checkbox
+                                :checked="isSelected(position)"
+                                :aria-label="$tc('ld-ordo.workspace.bulk.selectOne', 0, { position: title(position) })"
+                                @update:checked="toggle(position, $event)"
+                            />
+                        </td>
                         <td>
                             <a href="#" class="lo-workspace__order" @click.prevent="openFile(position)">{{ number(position) }}</a>
                             <div class="lo-muted">{{ customerName(position) }} · {{ formatDate(order(position)?.orderDateTime) }}</div>
@@ -92,6 +158,14 @@ export default {
                             </div>
                         </td>
                         <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
+                        <td class="lo-workspace__due">
+                            <template v-if="due(position).day">
+                                <div>{{ formatDay(due(position).day) }}</div>
+                                <lo-status v-if="due(position).state" :state="due(position).state" :label="due(position).label" />
+                                <div v-else class="lo-muted">{{ due(position).label }}</div>
+                            </template>
+                            <span v-else class="lo-muted">{{ $tc('ld-ordo.workspace.due.none') }}</span>
+                        </td>
                         <td>
                             <lo-position-state :state="position.stateMachineState" />
                             <div v-if="position.holdReason" class="lo-muted">{{ position.holdReason }}</div>
@@ -134,6 +208,48 @@ export default {
             />
         </template>
 
+    <sw-modal
+        v-if="bulk && bulk.confirm"
+        class="lo-workspace__bulk-modal"
+        :title="bulk.action ? $tc('ld-ordo.actions.' + bulk.action) : $tc('ld-ordo.transition.forward')"
+        variant="small"
+        @modal-close="closeBulk"
+    >
+        <p>{{ $tc(bulk.action ? 'ld-ordo.workspace.bulk.confirmText' : 'ld-ordo.workspace.bulk.forwardText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' }) }}</p>
+        <ul class="lo-workspace__bulk-list">
+            <li v-for="position in bulk.positions.slice(0, 8)" :key="position.id">{{ title(position) }}</li>
+            <li v-if="bulk.positions.length > 8" class="lo-muted">{{ $tc('ld-ordo.workspace.bulk.more', 0, { count: bulk.positions.length - 8 }) }}</li>
+        </ul>
+        <mt-select
+            v-if="!bulk.action"
+            v-model="bulk.target"
+            :label="$tc('ld-ordo.transition.target')"
+            :help-text="$tc('ld-ordo.workspace.bulk.targetHelp')"
+            :options="bulkTargetOptions"
+            required
+        />
+        <mt-textarea
+            v-model="bulk.reason"
+            :label="$tc(bulkReasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
+            :help-text="$tc('ld-ordo.workspace.bulk.reasonHelp')"
+            :placeholder="$tc(bulk.action ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.transition.reasonPlaceholder')"
+            :required="bulkReasonRequired"
+        />
+        <p v-if="bulkRunning" class="lo-muted" role="status">{{ $tc('ld-ordo.workspace.bulk.progress', 0, { done: bulkProgress, count: bulk.positions.length }) }}</p>
+        <template #modal-footer>
+            <mt-button variant="secondary" size="small" :disabled="bulkRunning" @click="closeBulk">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button
+                :variant="bulk.action === 'cancel' ? 'critical' : 'primary'"
+                size="small"
+                :disabled="!bulkCanSubmit"
+                :is-loading="bulkRunning"
+                @click="runBulk"
+            >
+                {{ $tc('ld-ordo.workspace.bulk.run', bulk.positions.length, { count: bulk.positions.length }) }}
+            </mt-button>
+        </template>
+    </sw-modal>
+
     <lo-transition-modal
         v-if="pending && pending.transitions"
         :position="pending.position"
@@ -171,6 +287,14 @@ export default {
             searchIds: null,
             isSearching: false,
             taskKey: 0,
+            selectedIds: [],
+            transitionsById: {},
+            bulkLoading: false,
+            bulk: null,
+            bulkRunning: false,
+            bulkProgress: 0,
+            bulkResult: null,
+            today: new Date(),
         };
     },
 
@@ -214,6 +338,39 @@ export default {
         },
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
+        },
+        selectedPositions() {
+            return this.positions.filter((position) => this.selectedIds.includes(position.id));
+        },
+        allSelected() {
+            return this.positions.length > 0 && this.selectedPositions.length === this.positions.length;
+        },
+        someSelected() {
+            return this.selectedPositions.length > 0 && !this.allSelected;
+        },
+        /** Aktionen, die alle ausgewählten Positionen gemeinsam haben (O2); Rechte und Status liefert der Server je Position. */
+        bulkActions() {
+            return commonActions(this.selectedPositions, this.transitionsById, {
+                complete: Object.values(COMPLETE),
+                allow: (position, action) => action !== 'start_production' || position.target === 'internal',
+            });
+        },
+        bulkTargetOptions() {
+            return this.bulkActions.moves.map((move) => ({ value: move.action, label: this.stateNames[move.to] || move.to }));
+        },
+        bulkAction() {
+            return this.bulk ? (this.bulk.action || this.bulk.target) : null;
+        },
+        bulkTo() {
+            const all = [...this.bulkActions.actions, ...this.bulkActions.moves];
+            return all.find((item) => item.action === this.bulkAction)?.to || null;
+        },
+        bulkReasonRequired() {
+            return !this.bulk?.action || reasonRequired(this.bulk.action);
+        },
+        bulkCanSubmit() {
+            return !!this.bulk && !this.bulkRunning && !!this.bulkAction
+                && (!this.bulkReasonRequired || this.bulk.reason.trim() !== '');
         },
     },
 
@@ -263,8 +420,14 @@ export default {
             criteria.setTotalCountMode(1);
             try {
                 const result = await this.repository.search(criteria);
-                this.positions = [...result];
+                // Dringlichkeit (O1) innerhalb der geladenen Seite: Die DAL kann nicht nach Termin der Position mit
+                // Ersatz aus der Bestellung und „ohne Termin zuletzt“ sortieren; der Server liefert älteste Bestellung zuerst.
+                this.today = new Date();
+                this.positions = sortByUrgency([...result], this.today);
                 this.total = result.total;
+                this.selectedIds = this.selectedIds.filter((id) => this.positions.some((position) => position.id === id));
+                this.transitionsById = {};
+                this.loadSelectedTransitions();
             } finally {
                 this.isLoading = false;
             }
@@ -399,6 +562,139 @@ export default {
         onTransitionDone() {
             this.pending = null;
             this.load();
+        },
+
+        title(position) {
+            return positionTitle(position);
+        },
+
+        /** Termin der Position mit Hinweis (O1): überfällig/heute als Status, morgen und später als Text. */
+        due(position) {
+            const day = dueDay(position);
+            const { kind, days } = urgency(day, this.today);
+            if (kind === 'overdue') {
+                return { day, state: 'err', label: this.$tc('ld-ordo.workspace.due.overdue', -days, { days: -days }) };
+            }
+            if (kind === 'today') {
+                return { day, state: 'warn', label: this.$tc('ld-ordo.workspace.due.today') };
+            }
+            if (kind === 'tomorrow') {
+                return { day, state: 'warn', label: this.$tc('ld-ordo.workspace.due.tomorrow') };
+            }
+            return { day, state: null, label: day ? this.$tc('ld-ordo.workspace.due.later', days, { days }) : '' };
+        },
+
+        formatDay(day) {
+            // Mittag: bleibt in jeder Zeitzone derselbe Tag
+            return Shopware.Utils.format.date(`${day}T12:00:00`, { hour: undefined, minute: undefined });
+        },
+
+        isSelected(position) {
+            return this.selectedIds.includes(position.id);
+        },
+
+        toggle(position, checked) {
+            this.selectedIds = checked
+                ? [...new Set([...this.selectedIds, position.id])]
+                : this.selectedIds.filter((id) => id !== position.id);
+            this.loadSelectedTransitions();
+        },
+
+        toggleAll(checked) {
+            this.selectedIds = checked ? this.positions.map((position) => position.id) : [];
+            this.loadSelectedTransitions();
+        },
+
+        clearSelection() {
+            this.selectedIds = [];
+        },
+
+        /** Erlaubte Wechsel der ausgewählten Positionen (je Position einmal, bis zum nächsten Laden). */
+        async loadSelectedTransitions() {
+            const missing = this.selectedIds.filter((id) => !this.transitionsById[id]);
+            if (!missing.length) {
+                return;
+            }
+            this.bulkLoading = true;
+            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            try {
+                const loaded = await Promise.all(missing.map((id) => this.httpClient
+                    .get(`/_action/ld-ordo/position/${id}/transitions`, { headers })
+                    .then(({ data }) => [id, data?.transitions || []])
+                    .catch(() => [id, []])));
+                this.transitionsById = { ...this.transitionsById, ...Object.fromEntries(loaded) };
+            } finally {
+                this.bulkLoading = this.selectedIds.some((id) => !this.transitionsById[id]);
+            }
+        },
+
+        bulkVariant(action) {
+            if (action === 'cancel') {
+                return 'critical';
+            }
+            return Object.values(COMPLETE).includes(action) ? 'primary' : 'secondary';
+        },
+
+        /** Sammelaktion starten: Bestätigung nur bei Pflichtgrund, Stornieren oder mehr als einer Position. */
+        startBulk(action) {
+            const positions = [...this.selectedPositions];
+            const confirm = !action || needsConfirm(action, positions.length);
+            this.bulk = { action, target: null, reason: '', positions, confirm };
+            if (!confirm) {
+                this.runBulk();
+            }
+        },
+
+        closeBulk() {
+            if (!this.bulkRunning) {
+                this.bulk = null;
+            }
+        },
+
+        async runBulk() {
+            const action = this.bulkAction;
+            if (!action || this.bulkRunning) {
+                return;
+            }
+            const { positions, reason } = this.bulk;
+            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            this.bulkRunning = true;
+            this.bulkProgress = 0;
+            try {
+                const { done, rejected } = await runSequential(
+                    positions,
+                    (position) => this.httpClient.post(
+                        `/_action/ld-ordo/position/${position.id}/transition/${action}`,
+                        { reason: reason.trim() },
+                        { headers },
+                    ),
+                    (count) => { this.bulkProgress = count; },
+                );
+                this.bulkResult = {
+                    done: done.length,
+                    rejected: rejected.map((entry) => ({
+                        id: entry.position.id,
+                        title: this.title(entry.position),
+                        reason: this.rejectionText(entry),
+                    })),
+                };
+                this.selectedIds = rejected.map((entry) => entry.position.id);
+            } finally {
+                this.bulkRunning = false;
+                this.bulk = null;
+            }
+            this.load();
+        },
+
+        /** Grund einer Ablehnung: 403 = nicht dein Bereich (Server-Text ist dort technisch), sonst Text des Servers. */
+        rejectionText({ status, detail }) {
+            if (status === 403) {
+                return this.$tc('ld-ordo.workspace.bulk.denied');
+            }
+            if (status === 404) {
+                return this.$tc('ld-ordo.workspace.bulk.notFound');
+            }
+            return detail || this.$tc('ld-ordo.workspace.bulk.failed', 0, { status: status || '–' });
         },
 
         order(position) {
