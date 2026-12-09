@@ -71,8 +71,9 @@ class OfferTest extends TestCase
         static::assertSame(50, $p['quantity']);
         static::assertSame(353.0, $p['total']);
         static::assertSame('3-4 J glanz, permanenter transparenter Kleber', $p['material']['name']);
-        static::assertSame(['width' => 500, 'height' => 500, 'name' => null], $p['format']);
-        static::assertSame(12.5, $p['area']);
+        static::assertSame(['width' => 500, 'height' => 500, 'rotated' => false], $p['format']);
+        static::assertSame('emblem', $p['material']['key']);
+        static::assertSame(['piece' => 0.25, 'total' => 12.5, 'billed' => 12.5], $p['area']);
         static::assertSame(2, $p['motifs']);
         static::assertSame(25, $p['perMotif']);
         static::assertSame('Muster GmbH', $p['options'][2]['input']);
@@ -91,6 +92,18 @@ class OfferTest extends TestCase
         static::assertSame(431.95, $offer['totals']['gross']);
         static::assertSame(['offer.plus_tax', 'offer.plus_costs', 'offer.non_binding'], array_column($offer['notices'], 'code'));
         static::assertSame('Freibleibend, gültig bis 23.12.2026.', $offer['notices'][2]['message']);
+    }
+
+    public function testDeliveryNameFromOptions(): void
+    {
+        $line = self::mensuraLine();
+        $line['mensura']['options'][] = ['group' => 'lieferzeit', 'value' => 'at-5', 'groupName' => 'Lieferzeit', 'valueName' => 'Standard (5 Arbeitstage)'];
+        $offer = OfferRules::build([$line], self::meta());
+        static::assertSame(['value' => 'at-5', 'name' => 'Standard (5 Arbeitstage)', 'date' => '2026-12-17'], $offer['positions'][0]['delivery'], 'Name aus options[] der Liefergruppe');
+        $rows = array_column(OfferRules::view($offer)['positions'][0]['rows'], 1, 0);
+        static::assertSame('Standard (5 Arbeitstage), voraussichtlich 17.12.2026', $rows['Lieferzeit']);
+        static::assertSame(false, isset($rows['Lieferzeit ']) || \in_array('Standard (5 Arbeitstage)', array_values($rows), true), 'nicht doppelt als Option');
+        static::assertSame(null, OfferRules::build([self::mensuraLine()], self::meta())['positions'][0]['delivery']['name'], 'ohne Eintrag null');
     }
 
     public function testNeverPurchasePrices(): void

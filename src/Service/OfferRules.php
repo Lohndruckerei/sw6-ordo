@@ -335,25 +335,36 @@ final class OfferRules
         if ($comment !== '') {
             $notes[] = ['type' => 'panelization', 'label' => self::text('offer.note.panelization', $lang), 'text' => $comment];
         }
-        $delivery = $mensura['delivery'] ?? null;
+        $delivery = \is_string($mensura['delivery'] ?? null) ? $mensura['delivery'] : null;
+        // Anzeigename der Lieferzeit: aus options[] der Liefergruppe (Eintrag mit dem Wert aus `delivery`), sonst null
+        $deliveryName = null;
+        foreach ($options as $option) {
+            if ($delivery !== null && $option['value'] === $delivery) {
+                $deliveryName = $option['valueName'];
+                break;
+            }
+        }
+        $area = \is_array($mensura['area'] ?? null) ? $mensura['area'] : [];
+        $number = static fn (mixed $v): ?float => is_numeric($v) ? round((float) $v, 4) : null;
 
         return array_merge($position, [
             'material' => [
                 'id' => (string) ($mensura['material']['id'] ?? ''),
+                'key' => isset($mensura['material']['key']) && \is_string($mensura['material']['key']) ? $mensura['material']['key'] : null,
                 'name' => (string) ($mensura['material']['name'] ?? ''),
             ],
             'format' => [
                 'width' => (int) ($mensura['format']['width'] ?? 0),
                 'height' => (int) ($mensura['format']['height'] ?? 0),
-                'name' => isset($mensura['format']['name']) && \is_string($mensura['format']['name']) ? $mensura['format']['name'] : null,
+                'rotated' => (bool) ($mensura['format']['rotated'] ?? false),
             ],
             'motifs' => max(1, (int) ($mensura['motifs'] ?? 1)),
             'perMotif' => max(1, (int) ($mensura['perMotif'] ?? 1)),
-            'area' => isset($mensura['area']['total']) ? round((float) $mensura['area']['total'], 4) : null,
+            'area' => $area !== [] ? ['piece' => $number($area['piece'] ?? null), 'total' => $number($area['total'] ?? null), 'billed' => $number($area['billed'] ?? null)] : null,
             'options' => $options,
-            'delivery' => \is_string($delivery) || isset($line['deliveryDate']) ? [
-                'value' => \is_string($delivery) ? $delivery : '',
-                'name' => isset($mensura['deliveryName']) && \is_string($mensura['deliveryName']) ? $mensura['deliveryName'] : null,
+            'delivery' => $delivery !== null || isset($line['deliveryDate']) ? [
+                'value' => $delivery ?? '',
+                'name' => $deliveryName,
                 'date' => isset($line['deliveryDate']) && \is_string($line['deliveryDate']) ? substr($line['deliveryDate'], 0, 10) : null,
             ] : null,
             'notes' => $notes,
@@ -418,18 +429,18 @@ final class OfferRules
             }
             if ($position['format'] !== null && $position['format']['width'] > 0) {
                 $format = self::number($position['format']['width'], $lang) . ' × ' . self::number($position['format']['height'], $lang) . ' mm';
-                if ($position['format']['name'] !== null) {
-                    $format = $position['format']['name'] . ' (' . $format . ')';
-                }
                 $rows[] = [self::text('offer.format', $lang), $format];
             }
             $rows[] = [self::text('offer.quantity', $lang), ($position['motifs'] ?? 1) > 1
                 ? self::text('offer.quantity_motifs', $lang, ['motifs' => $position['motifs'], 'perMotif' => $position['perMotif'], 'quantity' => self::number($position['quantity'], $lang)])
                 : self::number($position['quantity'], $lang) . ' ' . self::text('offer.piece', $lang)];
-            if ($position['area'] !== null) {
-                $rows[] = [self::text('offer.area', $lang), self::number((float) $position['area'], $lang, 2) . ' m²'];
+            if (($position['area']['total'] ?? null) !== null) {
+                $rows[] = [self::text('offer.area', $lang), self::number((float) $position['area']['total'], $lang, 2) . ' m²'];
             }
             foreach ($position['options'] as $option) {
+                if ($position['delivery'] !== null && $option['value'] === $position['delivery']['value']) {
+                    continue; // steht unter „Lieferzeit“
+                }
                 $rows[] = [$option['groupName'], $option['valueName'] . (isset($option['input']) ? ': ' . $option['input'] : '')];
             }
             if ($position['delivery'] !== null) {

@@ -35,7 +35,7 @@ class OfferService
     public const PDF_DIR = 'plugins/ld_ordo/offer/';
     public const OPEN_PATH = '/ld-ordo/offer/';
     /** Felder aus `ldMensura`, die ins Angebot dürfen (nie purchasePrices o. Ä.) */
-    private const MENSURA_KEYS = ['material', 'format', 'area', 'motifs', 'perMotif', 'options', 'delivery', 'deliveryName', 'reference', 'configuration'];
+    private const MENSURA_KEYS = ['material', 'format', 'area', 'motifs', 'perMotif', 'options', 'delivery', 'reference', 'configuration'];
 
     public function __construct(
         private readonly Connection $connection,
