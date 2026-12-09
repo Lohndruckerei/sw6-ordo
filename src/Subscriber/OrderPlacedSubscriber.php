@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Subscriber;
 
+use Lohndruckerei\Ordo\Service\ArtworkSync;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\PaymentRequestService;
 use Psr\Log\LoggerInterface;
@@ -23,6 +24,7 @@ class OrderPlacedSubscriber implements EventSubscriberInterface
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
         private readonly ?PaymentRequestService $paymentRequests = null,
+        private readonly ?ArtworkSync $artworkSync = null,
     ) {
     }
 
@@ -42,6 +44,12 @@ class OrderPlacedSubscriber implements EventSubscriberInterface
             ]);
 
             return;
+        }
+        // Positionen ohne Druck kommt kein Proba-Ereignis: gleich abgleichen (Zahlungstor bzw. „Für Produktion frei“)
+        try {
+            $this->artworkSync?->syncOrder($event->getOrderId(), 'order_placed');
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Abgleich nach Bestelleingang fehlgeschlagen', ['orderId' => $event->getOrderId(), 'exception' => $e->getMessage()]);
         }
         $this->paymentRequests?->afterOrderPlaced($event->getOrderId()); // wirft nie
     }
