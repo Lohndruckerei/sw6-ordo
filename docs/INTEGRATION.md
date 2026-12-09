@@ -104,9 +104,9 @@ protokolliert mit Proba-Status als Grund):
 |---|---|
 | `missing`, `external_pending` | `awaiting_artwork` Daten fehlen |
 | `in_work`, `checking`, `manual_review` | `artwork_check` In Datenprüfung |
-| `customer_action` | `artwork_rejected` Daten fehlerhaft |
+| `customer_action` | `artwork_rejected` Neue Daten nötig |
 | `question` | `awaiting_info` Warten auf Infos |
-| `awaiting_approval` | `awaiting_approval` Warten auf Freigabe |
+| `awaiting_approval` | `awaiting_approval` Warten auf Kundenfreigabe |
 | `approved`, `released` | Druckdaten in Ordnung → Zahlung prüfen: bezahlt/autorisiert (bei Zahlarten ohne Zahlungseingang, E29: nicht gescheitert/storniert/erstattet) → `released`, sonst `awaiting_payment` |
 | `exchange_requested` | keine Änderung (Datentausch nach dem Tor regelt Proba/Opus) |
 

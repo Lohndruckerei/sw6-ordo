@@ -54,7 +54,7 @@
         "reason": {
           "type": ["string", "null"],
           "enum": ["missing", "rejected", null],
-          "description": "Nur bei artwork_missing: missing = noch keine Daten, rejected = Daten fehlerhaft (Fehlermeldung per Mail). Sonst null."
+          "description": "Nur bei artwork_missing: missing = noch keine Daten, rejected = neue Daten nötig (Fehlermeldung per Mail). Sonst null."
         },
         "blocking": {
           "type": "boolean",
