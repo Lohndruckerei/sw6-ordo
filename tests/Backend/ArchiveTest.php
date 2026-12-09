@@ -153,4 +153,20 @@ class ArchiveTest extends TestCase
         }
         static::assertContains('ld_ordo_archive_file:read', OrdoAcl::expand([OrdoAcl::VIEWER, OrdoAcl::ARCHIVE]));
     }
+
+    /** Benutzer 2026-12-09 (Testplan): Kundenservice darf Zahlungstor und Reklamationen entscheiden. */
+    public function testServiceRoleRights(): void
+    {
+        // wie Migration1795002300ServiceRoleRights (die Klasse braucht Shopware)
+        [, $service] = OrdoAcl::ROLES['Ordo – Kundenservice'];
+        foreach ([OrdoAcl::PAYMENT_RELEASE, OrdoAcl::COMPLAINT_DECIDE] as $key) {
+            static::assertContains($key, $service, $key);
+            static::assertContains($key, OrdoAcl::ROLES['Ordo – Chef'][1], 'Chef ' . $key);
+        }
+        static::assertContains(OrdoAcl::COMPLAINT, $service, 'decide setzt complaint voraus');
+        foreach (['Ordo – Datenprüfung', 'Ordo – Produktion', 'Ordo – Versand'] as $name) {
+            static::assertSame(false, \in_array(OrdoAcl::PAYMENT_RELEASE, OrdoAcl::ROLES[$name][1], true), $name);
+            static::assertSame(false, \in_array(OrdoAcl::COMPLAINT_DECIDE, OrdoAcl::ROLES[$name][1], true), $name);
+        }
+    }
 }

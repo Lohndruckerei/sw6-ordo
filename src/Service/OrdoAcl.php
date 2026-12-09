@@ -83,8 +83,8 @@ final class OrdoAcl
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
             [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
-        'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Notizen.',
-            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT]],
+        'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Zahlungstor, Reklamationen bearbeiten und entscheiden, Notizen.',
+            [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
             [self::VIEWER, self::ARTWORK, self::ARCHIVE, self::STAGE]],
         'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',
