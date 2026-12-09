@@ -7,8 +7,12 @@
     "file": "assets/constants-Bcu8buSt.js",
     "name": "constants"
   },
+  "_scan-BIlm7BLf.js": {
+    "file": "assets/scan-BIlm7BLf.js",
+    "name": "scan"
+  },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-YSru7mud.js",
+    "file": "assets/index-w2ekT_Xq.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -35,7 +39,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-DMWRyoJj.js",
+    "file": "assets/index-B1BksQzW.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -56,7 +60,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DKu0Q4YH.js",
+    "file": "assets/index-S5ZIis0Z.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -65,7 +69,7 @@
     ]
   },
   "ld-admin-design/component/workplace-jump/index.js": {
-    "file": "assets/index-Cd1qRQ8A.js",
+    "file": "assets/index-BVjO-Adu.js",
     "name": "index",
     "src": "ld-admin-design/component/workplace-jump/index.js",
     "isDynamicEntry": true,
@@ -74,7 +78,7 @@
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-DPhnQPHa.js",
+    "file": "assets/index-Bx22i5eJ.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -92,7 +96,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-ordo-DW2BCWUC.js",
+    "file": "assets/ld-ordo-noWc5Gxn.js",
     "name": "ld-ordo",
     "src": "main.js",
     "isEntry": true,
@@ -186,7 +190,7 @@
     ]
   },
   "module/ld-ordo/component/lo-order-complaints/index.js": {
-    "file": "assets/index-D5k4Vnh8.js",
+    "file": "assets/index-BuwMMetx.js",
     "name": "index",
     "src": "module/ld-ordo/component/lo-order-complaints/index.js",
     "isDynamicEntry": true,
@@ -289,26 +293,28 @@
     "isDynamicEntry": true
   },
   "module/ld-ordo/page/lo-order-list/index.js": {
-    "file": "assets/index-JO8OF56T.js",
+    "file": "assets/index-HL_UetDG.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-order-list/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_constants-Bcu8buSt.js",
-      "main.js"
+      "main.js",
+      "_scan-BIlm7BLf.js"
     ]
   },
   "module/ld-ordo/page/lo-workspace/index.js": {
-    "file": "assets/index-FnMRXGwL.js",
+    "file": "assets/index-D7yQi60j.js",
     "name": "index",
     "src": "module/ld-ordo/page/lo-workspace/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_constants-Bcu8buSt.js",
-      "_complaint-DHOwGgn2.js"
+      "_complaint-DHOwGgn2.js",
+      "_scan-BIlm7BLf.js"
     ],
     "css": [
-      "assets/index-Dr0UsuhV.css"
+      "assets/index-CYb3d705.css"
     ]
   }
 }
