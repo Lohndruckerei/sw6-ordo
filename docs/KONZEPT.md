@@ -99,6 +99,12 @@ gehen beim ersten gestarteten oder beendeten Opus-Schritt von „Für Produktion
 `opus.shipment.pickup_ready`) auf „Versandbereit“; Grund „Automatik: Opus …“ im Protokoll. Nur vorwärts, andere Status
 bleiben (`ProductionStateRules`). „Komplett versendet“ setzt weiter die Versandmeldung von Vectura (E33).
 
+**Positionen ohne Druck (2026-12-09, Probedurchlauf, Benutzer „Ordo behebt bis 14.12.“):** Braucht eine Position keine
+Druckdaten (keine Mensura-Konfiguration, kein `ldProba.required`; dieselbe Regel wie Proba `requiresArtwork`), gilt die
+Druckdaten-Hälfte des Tors als offen (`not_required`). Ordo gleicht schon beim Bestelleingang ab: Vorkasse offen → „Warten auf
+Zahlung“, Zahlung geklärt → „Für Produktion frei“; Grund „Keine Druckdaten nötig (…)“. Einen Opus-Job legt Opus weiter nur
+bei `proba.artwork.released` an.
+
 **Freigabe-Tor:** Eine Position geht erst an Lieferant oder Produktion, wenn Druckdaten freigegeben sind
 **und** die Zahlung erfüllt ist (bezahlt, Rechnungskauf oder SEPA erlaubt). Das Tor öffnet automatisch
 oder per Knopf „Freigeben“ mit Grund.

@@ -162,6 +162,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
         </service>
 
         <!-- Freigabe-Tor, Druckdaten aus Proba: Proba ist optional (on-invalid="null"), Ordo läuft auch ohne -->

@@ -29,8 +29,15 @@ final class ArtworkGate
         'awaiting_approval' => PositionState::AWAITING_APPROVAL,
     ];
 
+    /**
+     * Position ohne Druck (Zubehör, z. B. Abstandshalter SW10501; Probedurchlauf 09.12., Benutzer „Ordo behebt bis 14.12.“):
+     * keine Druckdaten nötig, die Druckdaten-Hälfte des Tors ist offen, nur die Zahlung zählt. Begriff wie Proba
+     * (`state: not_required`).
+     */
+    public const NOT_REQUIRED = 'not_required';
+
     /** Proba-Status, in denen die Druckdaten druckfertig sind (Druckdaten-Hälfte des Tors offen). */
-    public const ARTWORK_READY = ['approved', 'released'];
+    public const ARTWORK_READY = ['approved', 'released', self::NOT_REQUIRED];
 
     /** Shopware-Zahlungsstatus (`order_transaction.state`), die als erfüllt gelten. */
     public const PAYMENT_DONE = ['paid', 'authorized'];
@@ -69,6 +76,36 @@ final class ArtworkGate
 
     private function __construct()
     {
+    }
+
+    /**
+     * Braucht die Bestellposition Druckdaten? Dieselbe Regel wie Proba (`OrderArtworkService::requiresArtwork`), nur über
+     * den Payload: Mensura-Konfiguration (`ldMensura.configuration`) oder Proba-Kennzeichen `ldProba.required`.
+     *
+     * @param array<string, mixed>|null $payload
+     */
+    public static function requiresArtwork(?array $payload): bool
+    {
+        if (\is_array($payload['ldMensura']['configuration'] ?? null)) {
+            return true;
+        }
+
+        return ($payload['ldProba']['required'] ?? false) === true;
+    }
+
+    /**
+     * Druckdaten-Status einer Position: der von Proba, sonst `not_required` bei Positionen ohne Druck, sonst null
+     * (Proba hat die Position noch nicht angelegt – nichts tun).
+     *
+     * @param array<string, mixed>|null $payload
+     */
+    public static function statusFor(?string $probaStatus, ?array $payload): ?string
+    {
+        if ($probaStatus !== null) {
+            return $probaStatus;
+        }
+
+        return self::requiresArtwork($payload) ? null : self::NOT_REQUIRED;
     }
 
     public static function artworkReady(?string $artworkStatus): bool

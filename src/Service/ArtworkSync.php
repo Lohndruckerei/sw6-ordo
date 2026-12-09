@@ -50,10 +50,6 @@ class ArtworkSync
      */
     public function syncOrder(string $orderId, string $trigger): int
     {
-        if ($this->artworkStatusProvider === null) {
-            return 0;
-        }
-
         $context = Context::createDefaultContext();
         $positions = $this->positions($orderId);
         if ($positions === []) {
@@ -64,7 +60,8 @@ class ArtworkSync
             return 0;
         }
 
-        $artwork = $this->artworkStatusProvider->forOrder($orderId, $context);
+        // ohne Proba: nur Positionen ohne Druck schalten (not_required), die übrigen bleiben wie bisher stehen
+        $artwork = $this->artworkStatusProvider !== null ? $this->artworkStatusProvider->forOrder($orderId, $context) : [];
         try {
             $clearance = $this->paymentClearance->evaluate($orderId);
         } catch (\Throwable $e) {
@@ -76,7 +73,7 @@ class ArtworkSync
         $changed = 0;
 
         foreach ($positions as $position) {
-            $artworkStatus = $artwork[$position['lineItemId']]['status'] ?? null;
+            $artworkStatus = ArtworkGate::statusFor($artwork[$position['lineItemId']]['status'] ?? null, $position['payload']);
             $target = ArtworkGate::target($position['state'], $artworkStatus, $clearance['cleared']);
             if ($target === null) {
                 continue;
@@ -105,24 +102,30 @@ class ArtworkSync
     }
 
     /**
-     * @return list<array{id: string, lineItemId: string, state: string}>
+     * @return list<array{id: string, lineItemId: string, state: string, payload: ?array<string, mixed>}>
      */
     private function positions(string $orderId): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(p.id)) AS id, LOWER(HEX(p.order_line_item_id)) AS lineItemId, s.technical_name AS state
+            'SELECT LOWER(HEX(p.id)) AS id, LOWER(HEX(p.order_line_item_id)) AS lineItemId, s.technical_name AS state, li.payload AS payload
              FROM ld_ordo_position p
              JOIN ld_ordo_order o ON o.id = p.ordo_order_id
              JOIN state_machine_state s ON s.id = p.state_id
+             LEFT JOIN order_line_item li ON li.id = p.order_line_item_id AND li.version_id = p.order_line_item_version_id
              WHERE o.order_id = :orderId',
             ['orderId' => Uuid::fromHexToBytes($orderId)]
         );
 
-        return array_map(static fn (array $row): array => [
-            'id' => (string) $row['id'],
-            'lineItemId' => (string) $row['lineItemId'],
-            'state' => (string) $row['state'],
-        ], $rows);
+        return array_map(static function (array $row): array {
+            $payload = \is_string($row['payload'] ?? null) ? json_decode($row['payload'], true) : null;
+
+            return [
+                'id' => (string) $row['id'],
+                'lineItemId' => (string) $row['lineItemId'],
+                'state' => (string) $row['state'],
+                'payload' => \is_array($payload) ? $payload : null,
+            ];
+        }, $rows);
     }
 
     /**
@@ -133,7 +136,9 @@ class ArtworkSync
      */
     public static function reason(?string $artworkStatus, ?string $from, string $target, string $trigger, array $clearance): string
     {
-        $text = \sprintf('Proba: Druckdaten „%s“ (%s)', (string) $artworkStatus, $trigger);
+        $text = $artworkStatus === ArtworkGate::NOT_REQUIRED
+            ? \sprintf('Keine Druckdaten nötig (%s)', $trigger)
+            : \sprintf('Proba: Druckdaten „%s“ (%s)', (string) $artworkStatus, $trigger);
         $payment = $clearance['payment'] ?? null;
         if ($target === PositionState::AWAITING_PAYMENT) {
             return $text . \sprintf('; Zahlung nicht geklärt (%s)', PaymentClearance::openText($payment));
