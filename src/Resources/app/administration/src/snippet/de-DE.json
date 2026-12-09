@@ -222,6 +222,15 @@
                     "tab": "Versand",
                     "info": "Versandbereite Positionen. „Komplett versendet“ schließt ab; Label und Lieferschein folgen mit dem Versandarbeitsplatz (Fahrplan Schritt 9)."
                 }
+            },
+            "search": {
+                "label": "Suche oder Scan",
+                "placeholder": "Best.-Nr., Best.-Nr. - Pos. oder Auftragsnr. Lieferant …",
+                "help": "Findet Aufträge und Positionen in allen Bereichen, auch wenn gerade eine Akte offen ist. Ein Scanner funktioniert ohne Einrichtung und ohne Klick ins Feld: Code scannen, ein eindeutiger Treffer öffnet sofort die Akte, mehrere zeigen die Liste. Beispiele: „269453 - 1“ oder „269453-1“ öffnet Position 1, „269453“ den Auftrag, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
+                "button": "Suchen",
+                "opusTitle": "Laufzettel aus Opus?",
+                "opusText": "„{term}“ ist keine Ordo-Nummer, sondern eine ID, wie sie im QR-Code des Opus-Laufzettels steht. Öffne sie in Opus oder suche hier nach der Bestellnummer, die auf dem Laufzettel steht.",
+                "opusButton": "In Opus öffnen"
             }
         },
         "assignment": {

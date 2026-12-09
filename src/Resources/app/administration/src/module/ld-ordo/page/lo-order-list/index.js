@@ -1,5 +1,6 @@
 import { AREAS, BLOCKING, OPEN, FINISHED, designState, stateLabel } from '../../constants';
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
+import { createScanReader } from '../lo-workspace/scan';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -16,6 +17,9 @@ const { Criteria } = Shopware.Data;
  * (Shopware-IDs). Gefiltert wird auf den Auftrag der Bestellung; eindeutig → Akte (mit Position), sonst gefilterte
  * Liste, ohne Treffer ein leerer Zustand mit „Zur Liste“. Wer nur Arbeitsplatz-Rechte hat, landet im Vollbild
  * (`ld.ordo.workspaceOrder`, ohne Treffer `ld.ordo.workspace`); dafür lässt der Workspace-Guard diese Route offen.
+ *
+ * Ü3: Ein Scanner wirkt auch ohne Klick in die Suchleiste (wie im Vollbild-Arbeitsplatz, lo-workspace/scan.js) und
+ * sucht wie die Suchleiste; Eingaben in Felder und offene Dialoge bleiben unberührt.
  */
 export default {
     template: `
@@ -175,7 +179,28 @@ export default {
         },
     },
 
+    mounted() {
+        this.scanReader = createScanReader({ onScan: (term) => this.onSearchTerm(term) });
+        document.addEventListener('keydown', this.onScanKeydown, true);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('keydown', this.onScanKeydown, true);
+    },
+
     methods: {
+        /** Ü3: Tastendruck an den Scan-Leser, nicht bei offenem Dialog. */
+        onScanKeydown(event) {
+            if (document.querySelector('.sw-modal, .mt-modal')) {
+                this.scanReader?.reset();
+                return;
+            }
+            if (this.scanReader?.handle(event)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        },
+
         stateFilter(name) {
             const states = { action: BLOCKING, open: OPEN, finished: FINISHED }[name];
             return states ? [Criteria.equalsAny('positions.stateMachineState.technicalName', states)] : [];

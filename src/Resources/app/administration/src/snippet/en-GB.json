@@ -222,6 +222,15 @@
                     "tab": "Shipping",
                     "info": "Positions ready to ship. “Fully shipped” finishes; label and delivery note follow with the shipping workspace (roadmap step 9)."
                 }
+            },
+            "search": {
+                "label": "Search or scan",
+                "placeholder": "Order no., order no. - item or supplier order no. …",
+                "help": "Finds orders and items in all areas, even while a file is open. A scanner works without setup and without clicking into the field: scan the code, a unique match opens the file right away, several show the list. Examples: \"269453 - 1\" or \"269453-1\" opens item 1, \"269453\" the order, \"com-409914\" the items with this supplier order number.",
+                "button": "Search",
+                "opusTitle": "Job ticket from Opus?",
+                "opusText": "\"{term}\" is not an Ordo number but an ID, as found in the QR code of the Opus job ticket. Open it in Opus or search here for the order number printed on the job ticket.",
+                "opusButton": "Open in Opus"
             }
         },
         "assignment": {

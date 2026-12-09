@@ -80,6 +80,14 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   (IDs aus `order` bzw. `order_line_item`) → Akte; unbekannte ID → leerer Zustand „Zur Liste“; als Benutzer nur mit
   Arbeitsplatz-Rechten → Vollbild-Akte `#/ordo/<bereich>/akte/<id>`. Rechts in der Kopfkarte der Akte stehen nur die Links
   der installierten anderen Arbeitsplätze (Proba, Opus, Versand), nie „In Ordo öffnen“.
+- Suche mit Scanner (Ü3) im Shop prüfen: Im Vollbild-Arbeitsplatz `#/ordo/<bereich>` steht „Suche oder Scan“ rechts in der
+  Kopfleiste, in jedem Bereich und bei offener Akte. Ein Scan ist Tippen in schneller Folge mit Enter; ohne Scanner im
+  Browser per Konsole nachstellen oder den Begriff ins Feld kopieren. Ohne Klick ins Feld (z. B. nach Klick auf die
+  Tabelle) „269453-1“ scannen → Akte mit Position öffnet; bei offener Akte den nächsten Laufzettel scannen → diese Akte
+  wechselt; „26“ bzw. mehrere Treffer → Warteschlange mit Treffern; „269453ß1“ (US-Leser) wird zu „269453-1“. Eine ID
+  (32 Hex: Position, Ordo-Auftrag, Bestellung, Bestellposition) öffnet die Akte; eine unbekannte ID zeigt bei
+  installiertem Opus „Laufzettel aus Opus?“ mit „In Opus öffnen“ (`#/opus?term=<id>`). Langsames Tippen außerhalb des
+  Feldes und Eingaben in Dialogen lösen nichts aus. In `#/ld/ordo/list` sucht ein Scan ohne Klick wie die Suchleiste.
 - Reklamationen im Admin (Vertrag 5.7) im Shop prüfen: In der Auftragsakte Karte „Reklamationen“ → „Reklamation erfassen“
   (Recht `ld_ordo.complaint`, Positionen mit Menge, „erhalten am“ zeigt die Frist, Fotos optional) → Seite
   `#/ld/ordo/complaint/<id>`: Aktionen nur nach `allowedActions` (Entscheiden und Wieder öffnen nur mit
