@@ -1,0 +1,25 @@
+{% sw_extends '@Storefront/storefront/base.html.twig' %}
+
+{# Rückfrage beim Öffnen eines Angebots-Links, wenn der Warenkorb nicht leer ist (Vertrag 5.9.2). Schlicht vom Kern;
+   Gestaltung und Snippets übernimmt Ordo-Frontend bzw. das Theme (Blöcke ld_ordo_offer_confirm_*). #}
+{% block base_content %}
+    {% set ldEn = ldOrdoOffer.language starts with 'en' %}
+    <div class="container ld-ordo-offer-confirm my-5">
+        {% block ld_ordo_offer_confirm_text %}
+            <h1>{{ ldEn ? 'Quotation' : 'Angebot' }} {{ ldOrdoOffer.number }}</h1>
+            <p>{{ ldEn
+                ? 'Your cart already contains items. Should the quotation replace the current cart?'
+                : 'Ihr Warenkorb enthält schon Artikel. Soll das Angebot den aktuellen Warenkorb ersetzen?' }}</p>
+            {% if ldOrdoOffer.expired %}
+                <p class="text-warning">{{ ldEn ? 'This quotation has expired; the cart uses the current prices.' : 'Dieses Angebot ist abgelaufen; der Warenkorb rechnet mit den aktuellen Preisen.' }}</p>
+            {% endif %}
+        {% endblock %}
+        {% block ld_ordo_offer_confirm_actions %}
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="{{ path('frontend.ld-ordo.offer.open', {code: ldOrdoOfferCode, replace: 1}) }}">{{ ldEn ? 'Replace cart with quotation' : 'Warenkorb durch Angebot ersetzen' }}</a>
+                <a class="btn btn-outline-secondary" href="{{ path('frontend.checkout.cart.page') }}">{{ ldEn ? 'Keep current cart' : 'Aktuellen Warenkorb behalten' }}</a>
+                <a class="btn btn-link" href="{{ path('frontend.ld-ordo.offer.pdf', {code: ldOrdoOfferCode}) }}">{{ ldEn ? 'Download PDF' : 'PDF herunterladen' }}</a>
+            </div>
+        {% endblock %}
+    </div>
+{% endblock %}

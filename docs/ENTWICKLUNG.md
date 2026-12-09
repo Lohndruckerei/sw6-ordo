@@ -64,6 +64,13 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   Bestellungen ab der Einstellung „Automatische Erinnerungen nur für Bestellungen ab“; für ältere Testbestellungen das
   Datum dort zurückstellen), Mails im MailCatcher (http://ld-dev.lan:1080), Protokoll der Akte und Aufgabe
   „Zahlung klären“ nach Stufe 2.
+- Angebote (Vertrag 1.15, 5.9, KONZEPT E23) im Shop prüfen: nach `plugin:update LdOrdo` (Migration 1795002500)
+  `docker exec -i shopware php < tests/Backend/Shop/offer.php` – Gast-Warenkorb mit Mensura-Position, Angebot mit Mail
+  (MailCatcher, PDF im Anhang, Link), PDF, Lesen und Wiederherstellen über den Code (Rückfrage bei vollem Warenkorb,
+  `replace`), Angebot aus einer Konfiguration, Fehlerfälle, Bestellung aus dem Angebot (Status `ordered`, Protokoll
+  „Aus Angebot …“; übersprungen, wenn der Warenkorb nicht bestellbar ist, z. B. Proba „Druckdaten fehlen“). Räumt auf.
+  Im Browser: Link aus der Mail öffnen → Warenkorb mit Hinweis; PDF-Kopf und -Fuß kommen aus den Dokumenteinstellungen
+  der Rechnung.
 - Zahlungsaufforderung im Hintergrund (F30 a): Nach einer Vorkasse-Bestellung steht die Nachricht in der Warteschlange; sie
   läuft mit dem Admin-Worker (Administration offen) oder von Hand mit `$SW bin/console messenger:consume async --limit=5
   --time-limit=60`. Danach Beleg „ZA-…“ an der Bestellung, Protokoll `payment_request_created` und `payment_info_sent` (je
