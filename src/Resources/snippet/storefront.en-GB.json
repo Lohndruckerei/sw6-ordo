@@ -177,6 +177,23 @@
                 "invalid": "Your details are incomplete or invalid. Please check the form.",
                 "notFound": "Not found."
             }
+        },
+        "offer": {
+            "button": "Quotation as PDF",
+            "hintCart": "We will email you a non-binding quotation for this cart as a PDF, with a link to reopen the cart later.",
+            "hintConfigurator": "We will email you a non-binding quotation for this configuration as a PDF. Your cart stays unchanged.",
+            "hintCustomer": "The quotation will be sent to %email%.",
+            "waitConfiguration": "Please wait until the price has been calculated.",
+            "emailLabel": "Your email address",
+            "emailPlaceholder": "name@example.com",
+            "submit": "Send quotation",
+            "privacy": "We only use your email address for this quotation.",
+            "busy": "Creating your quotation …",
+            "success": "Your quotation %number% is on its way to %email%.",
+            "notSent": "Your quotation %number% has been created, but the email could not be sent right now. Please download the PDF here.",
+            "download": "Download PDF",
+            "emailInvalid": "Please enter a valid email address, e.g. name@example.com.",
+            "error": "The quotation could not be created right now. Please try again in a moment."
         }
     }
 }

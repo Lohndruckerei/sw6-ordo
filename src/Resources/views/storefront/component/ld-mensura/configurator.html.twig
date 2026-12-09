@@ -1,0 +1,13 @@
+{% sw_extends '@LdMensura/storefront/component/ld-mensura/configurator.html.twig' %}
+
+{#
+    Ordo: Knopf „Angebot als PDF“ im Mensura-Konfigurator (Vertrag 5.9.2, source configuration), Konfiguration aus dem
+    Ereignis ldMensura:configurationChange (sw6-mensura INTEGRATION.md 8).
+    Bewusst nicht im Block ld_mensura_configurator_artwork: LdProba liegt in der Vorlagen-Reihenfolge über Ordo und füllt
+    ihn ohne parent(), der Knopf wäre dann weg. Deshalb am Anfang des folgenden Blocks ld_mensura_configurator_seo, also
+    direkt nach dem Druckdaten-Upload; parent() behält die SEO-Zusammenfassung. Ohne Mensura wird diese Vorlage nie geladen.
+#}
+{% block ld_mensura_configurator_seo %}
+    {% sw_include '@LdOrdo/storefront/component/ld-ordo/offer-button.html.twig' with { ldOrdoOfferPlace: 'configurator', ldOrdoOfferProductId: product.id } %}
+    {{ parent() }}
+{% endblock %}

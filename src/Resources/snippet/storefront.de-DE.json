@@ -177,6 +177,23 @@
                 "invalid": "Ihre Angaben sind unvollständig oder ungültig. Bitte prüfen Sie das Formular.",
                 "notFound": "Nicht gefunden."
             }
+        },
+        "offer": {
+            "button": "Angebot als PDF",
+            "hintCart": "Wir senden Ihnen ein unverbindliches Angebot über diesen Warenkorb als PDF per E-Mail – mit Link, über den Sie den Warenkorb später wieder öffnen können.",
+            "hintConfigurator": "Wir senden Ihnen ein unverbindliches Angebot für diese Konfiguration als PDF per E-Mail. Ihr Warenkorb bleibt unverändert.",
+            "hintCustomer": "Das Angebot geht an %email%.",
+            "waitConfiguration": "Bitte warten Sie, bis der Preis berechnet ist.",
+            "emailLabel": "Ihre E-Mail-Adresse",
+            "emailPlaceholder": "name@beispiel.de",
+            "submit": "Angebot senden",
+            "privacy": "Wir verwenden Ihre E-Mail-Adresse nur für dieses Angebot.",
+            "busy": "Ihr Angebot wird erstellt …",
+            "success": "Ihr Angebot %number% ist unterwegs an %email%.",
+            "notSent": "Ihr Angebot %number% ist erstellt, die E-Mail konnte aber gerade nicht versendet werden. Bitte laden Sie das PDF hier herunter.",
+            "download": "PDF herunterladen",
+            "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse an, z. B. name@beispiel.de.",
+            "error": "Das Angebot konnte gerade nicht erstellt werden. Bitte versuchen Sie es in einem Moment noch einmal."
         }
     }
 }

@@ -28,5 +28,7 @@ jobs:
         run: node .github/scripts/check-snippets.mjs
       - name: Arbeitsplatz-Regeln (node --test)
         run: TZ=Europe/Berlin node --no-warnings --test tests/Arbeitsplatz/
+      - name: Frontend-Regeln (node --test)
+        run: node --no-warnings --test tests/Frontend/
       - name: Dienste (services.xml gegen Konstruktoren, ohne Shopware übersprungen)
         run: php .github/scripts/check-services.php

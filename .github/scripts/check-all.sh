@@ -9,6 +9,8 @@ echo "== Snippets"
 node .github/scripts/check-snippets.mjs
 echo "== Arbeitsplatz-Regeln (node --test)"
 TZ=Europe/Berlin node --no-warnings --test tests/Arbeitsplatz/
+echo "== Frontend-Regeln (node --test)"
+node --no-warnings --test tests/Frontend/
 echo "== Dienste (services.xml gegen Konstruktoren)"
 php .github/scripts/check-services.php
 echo "✓ Alle Prüfungen bestanden."
