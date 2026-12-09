@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-09 · **1.13** (Entwurf, nur Namen, Runde 34 a): Statusnamen der Positionen nach dem Begriffsverzeichnis (Admin-Design 7.16): `released` „Für Produktion frei“/“Released for production” (bisher „Freigegeben“), `artwork_rejected` „Neue Daten nötig“/“New files needed” (bisher „Daten fehlerhaft“), `awaiting_approval` „Warten auf Kundenfreigabe“/“Awaiting customer approval” (bisher „Warten auf Freigabe“); technische Schlüssel unverändert, Migration 1795002400 ändert nur unveränderte Vorgaben; wer Namen fest eingebaut hat (Flow, Texte), zieht nach; **1.12** (Entwurf, nur ergänzt, Benutzer 08.12.2026): Zahlungsaufforderung über die Nachrichtenwarteschlange, idempotent mit `paymentRequest.key`, danach einmal die Mail „Zahlungsinformation“ (F30 a, 5.5); Lieferanten-Positionen in einer Vectura-Sendung auf „Komplett versendet“ (V3, 3.); Reklamationsfristen ohne gesetzliche Feiertage, Einstellungen `complaintHolidayRegion` und `complaintExtraHolidays` (F32 a, 5.7.3); **1.11** (Entwurf, nur ergänzt): Statuswechsel aller Positionen einer Akte in einer Anfrage (Runde 26, F31 a): Route `GET /order/{ordoOrderId}/transitions` (2.); die Route je Position bleibt; **1.10** (Entwurf, mit allen Plugins abgestimmt): Reklamationen (Runde 25, F29 a, 5.7): Entität `ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>` (Zähler im Präfix), Beträge netto und brutto, Status von `submitted` bis `resolved` mit Historie, Fristen, Fotos (Upload in Stücken, privat), Kommentare, Mängelrüge und Ersatzbestellung über LieferLotse, Neuproduktion über Opus, Regulierung über Pecunia, Ersatzsendung und Schadensmeldung mit Vectura, Ereignisse `ordo.complaint.*`, Rechte `ld_ordo.complaint`/`ld_ordo.complaint_decide`, Kundendienst `ordo.complaint_customer`; **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-09 · **1.14** (Entwurf zum Gegenlesen, Bau nach der Testphase): Kommunikation in der Akte (KONZEPT E26, LieferLotse-E3b/E3c): Entity `ld_ordo_message`, Eingang über `SupplierMailReceivedEvent`, Ausgang über `SupplierMailService::send`, Routen `messages`, `message`, `message/{id}/assign`, Aufgaben `mail_unassigned`/`mail_send_failed`, Protokolltypen `message_*` (5.8); **1.13** (Entwurf, nur Namen, Runde 34 a): Statusnamen der Positionen nach dem Begriffsverzeichnis (Admin-Design 7.16): `released` „Für Produktion frei“/“Released for production” (bisher „Freigegeben“), `artwork_rejected` „Neue Daten nötig“/“New files needed” (bisher „Daten fehlerhaft“), `awaiting_approval` „Warten auf Kundenfreigabe“/“Awaiting customer approval” (bisher „Warten auf Freigabe“); technische Schlüssel unverändert, Migration 1795002400 ändert nur unveränderte Vorgaben; wer Namen fest eingebaut hat (Flow, Texte), zieht nach; **1.12** (Entwurf, nur ergänzt, Benutzer 08.12.2026): Zahlungsaufforderung über die Nachrichtenwarteschlange, idempotent mit `paymentRequest.key`, danach einmal die Mail „Zahlungsinformation“ (F30 a, 5.5); Lieferanten-Positionen in einer Vectura-Sendung auf „Komplett versendet“ (V3, 3.); Reklamationsfristen ohne gesetzliche Feiertage, Einstellungen `complaintHolidayRegion` und `complaintExtraHolidays` (F32 a, 5.7.3); **1.11** (Entwurf, nur ergänzt): Statuswechsel aller Positionen einer Akte in einer Anfrage (Runde 26, F31 a): Route `GET /order/{ordoOrderId}/transitions` (2.); die Route je Position bleibt; **1.10** (Entwurf, mit allen Plugins abgestimmt): Reklamationen (Runde 25, F29 a, 5.7): Entität `ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>` (Zähler im Präfix), Beträge netto und brutto, Status von `submitted` bis `resolved` mit Historie, Fristen, Fotos (Upload in Stücken, privat), Kommentare, Mängelrüge und Ersatzbestellung über LieferLotse, Neuproduktion über Opus, Regulierung über Pecunia, Ersatzsendung und Schadensmeldung mit Vectura, Ereignisse `ordo.complaint.*`, Rechte `ld_ordo.complaint`/`ld_ordo.complaint_decide`, Kundendienst `ordo.complaint_customer`; **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -156,6 +156,7 @@ Stand: 2026-12-09 · **1.13** (Entwurf, nur Namen, Runde 34 a): Statusnamen der 
 | Thema | Bedarf | Kern-Schritt |
 |---|---|---|
 | Aufgabenliste | Aufgaben je Bereich anlegen, erledigen, zurückstellen (5.1) | Kern umgesetzt (kern/aufgabenliste, Routen in 2); Arbeitsplatz-UI offen (arbeitsplatz/aufgabenliste) |
+| Kommunikation | Mails mit Lieferanten in der Akte, zuordnen, schreiben (5.8, ab 1.14) | Kern und Arbeitsplatz nach der Testphase |
 | Termine und Ampel | Liefertermin je Position, Ampel nach Termin | Fahrplan Schritt 7 (Vectura) |
 | Versand-Sicht | Sendungen, Labels | Fahrplan Schritt 9 |
 | Statuskatalog | Pflege-Seite für Stände und Auslöser, Stand-Leiste in Akte, Auftragsliste, Chefansicht (5.2) | Kern 0.4 (kern/statuskatalog); Oberfläche Arbeitsplatz, Muster „Stand-Leiste“ im Admin-Design |
@@ -1066,3 +1067,90 @@ Arbeitsplatz: Liste „Reklamationen“ (Filter, Chip „nach Frist“), Reklama
 Kommentare intern/an Kunden, Aktionen nach `allowedActions`), Einstellungen, Snippets. Gegenlesen: Partnerportal
 (5.7.1–5.7.5, 5.7.13), Opus (5.7.7, 5.7.9, Opus 0.14), Pecunia (5.7.7, Pecunia 1.2), Vectura (5.7.8, a530294) und
 LieferLotse (5.7.6, 0.22.0) haben gegengelesen; ihre Rückmeldungen sind eingearbeitet (2026-12-06).
+
+### 5.8 Kommunikation in der Akte (ab 1.14, Entwurf 2026-12-09, KONZEPT E26, LieferLotse-E3b/E3c; Bau nach der Testphase)
+Benutzer 2026-12-09: „Vertrag jetzt entwerfen (Empf.)“. Gebaut wird erst nach der Testphase. Grundlage:
+LieferLotse `docs/KONZEPT-EINGANG.md`, Abschnitt „Umfang E3“ (freigegeben 2026-12-03, Variante a). Ordo liest kein
+Postfach: LieferLotse holt die Mails ab, ordnet Lieferant und Bestellung zu und meldet jede Mail. Ordo hängt sie an die
+Akte und schreibt aus der Akte an den Lieferanten, verschickt wird über LieferLotse. Kundenmails (Shopware-Mails aus
+Flows) kommen in Teil B dazu. Nichts davon geht in die Store-API, Kunden sehen keine Lieferanten-Mails.
+
+#### 5.8.1 Entity `ld_ordo_message` (nur lesen, Admin-API)
+| Feld | Inhalt |
+|---|---|
+| `id`, `ordoOrderId` | Akte; `null`, solange die Mail nicht zugeordnet ist (`status` `unassigned`) |
+| `positionIds` | Positionen, wenn bekannt (über `supplierOrderId` bzw. Positionsangabe „Best.-Nr. - Pos.“), sonst `[]` |
+| `direction` | `in` \| `out` |
+| `channel` | `mail` (weitere Kanäle später, z. B. `phone` als Notiz von Hand) |
+| `counterpart` | `supplier` \| `customer` |
+| `supplierId`, `supplierOrderId` | Lieferant (LieferLotse) und Ordo-Lieferantenbestellung, IDs ohne Fremdschlüssel |
+| `subject`, `from`, `to[]`, `cc[]` | Kopfzeilen (Adressen als Text) |
+| `occurredAt` | Datum der Mail, ISO 8601 mit Zeitzone |
+| `textExcerpt` | Klartext, höchstens 2.000 Zeichen (von LieferLotse gekürzt bzw. aus dem gesendeten Text) |
+| `attachments[]` | `{index, name, size, mimeType, evaluated}`; `evaluated` = LieferLotse hat den Anhang als AB/Versandmeldung ausgewertet |
+| `source` | `lieferlotse` (Lieferanten-Mail ein und aus) \| `shopware` (Kundenmail, Teil B) \| `manual` (Notiz von Hand) |
+| `externalMessageId` | `messageId` in `ld_supplier_message` (LieferLotse), eindeutig je Quelle, verhindert Doppelte |
+| `mailMessageId`, `inReplyTo` | Mail-Header `Message-ID` bzw. `In-Reply-To`, ordnen Antworten einem Faden zu |
+| `threadId` | gemeinsame ID eines Fadens (erste Mail des Fadens), für die Anzeige |
+| `matchedBy` | wie LieferLotse zugeordnet hat (`number` \| `subject` \| `body` \| `sender_only` \| `none`), bei Ordo zusätzlich `thread` \| `manual` |
+| `supplierMessageId` | bei E3a-Mails die Meldung (`SupplierMessageReceivedEvent`, AB/Versand), damit die Akte beides verbindet |
+| `status` | `received` \| `unassigned` \| `sent` \| `failed` |
+| `error` | Fehlertext beim Senden (`failed`), sonst `null` |
+| `userId`, `userName` | wer gesendet bzw. zugeordnet hat; Eingang ohne Benutzer (Automatik) |
+| `createdAt`, `updatedAt` | ISO 8601 |
+
+#### 5.8.2 Eingang (E3b): `SupplierMailReceivedEvent` von LieferLotse
+Ordo hört auf das Ereignis über seinen Namen (Vorschlag `ld_lieferlotse.supplier_mail.received`, keine Klasse von
+LieferLotse, wie bei Vectura) und liest die Felder aus `getData()` bzw. den Gettern: `messageId`, `supplierId`, `orderId`,
+`orderNumber`, `supplierOrderNumber`, `subject`, `from`, `to`, `date`, `textExcerpt`, `mailMessageId`, `inReplyTo`,
+`matchedBy`, `attachments[]`, bei E3a zusätzlich `supplierMessageId`. Kein Dateipfad.
+
+Zuordnung in dieser Reihenfolge (die erste, die passt, gilt):
+1. **Faden:** `inReplyTo` (oder ein `References`-Eintrag) gehört zu einer Mail in `ld_ordo_message` → deren Akte und Faden (`matchedBy` `thread`).
+2. **Bestellung:** `orderId` von LieferLotse (`matchedBy` `number`, `subject` oder `body`) → Akte dieser Bestellung.
+3. **Lieferantenbestellung:** `supplierOrderNumber` → `ld_ordo_supplier_order` → deren Akte und Positionen.
+4. Sonst `status` `unassigned` und Aufgabe **`mail_unassigned`** „Mail zuordnen“ (Bereich Kundenservice, 5.1), auch bei `matchedBy` `sender_only` bzw. `none`.
+
+Gleiche `messageId` nur einmal (Wiederholung ändert nichts). Jede Mail auch ins Protokoll der Akte (Typ
+`message_received`, mit Betreff, Absender, Anzahl Anhänge). Ein Fehler in Ordo bricht LieferLotse nie ab (nur Log).
+
+#### 5.8.3 Ausgang (E3c): `SupplierMailService::send` von LieferLotse
+Ordo ruft `send(supplierId, ?templateTechnicalName, subject, body, attachments, context, ?orderId, ?supplierOrderNumber, ?inReplyTo)`.
+LieferLotse setzt `<Bestellnr>-<Lieferantennr>` in den Betreff, verschickt über Shopware-Mail, protokolliert im
+Lieferanten-Verlauf und gibt zurück: `{success, messageId, mailMessageId, error}`. Ordo speichert die Mail als
+`direction` `out`, `status` `sent` bzw. `failed`, schreibt ins Protokoll (`message_sent` bzw. `message_failed`) und legt
+bei `failed` die Aufgabe `mail_send_failed` an. Neu gegenüber KONZEPT-EINGANG: `?inReplyTo` (Antwort im selben Faden)
+und `mailMessageId` in der Rückgabe (damit die Antwort des Lieferanten über Schritt 1 zugeordnet wird).
+Anhänge: Shopware-Dokumente der Bestellung (`documentId`) und Dateien aus dem Ordo-Archiv (`archiveFileId`); Ordo
+übergibt sie als Inhalt mit Name und MIME-Typ, höchstens 10 MB zusammen.
+
+Lesend von LieferLotse (Vorschlag `SupplierMailProvider`):
+- `stream(messageId)`: die `.eml` (schon vereinbart),
+- `attachment(messageId, index)`: ein Anhang als Datei (neu, für den Download in der Akte),
+- `contacts(supplierId)`: Ansprechpartner `{id, name, email, role, isDefault}`,
+- `templates(supplierId)`: Mailvorlagen `{technicalName, name, subject, body}` zur Auswahl.
+
+#### 5.8.4 Routen (Präfix `/api/_action/ld-ordo`)
+| Route | Recht | Inhalt |
+|---|---|---|
+| `GET /order/{ordoOrderId}/messages` | `ld_ordo.viewer` | Mails der Akte, neueste zuerst, als Fäden (`threadId`); `available: false` ohne LieferLotse |
+| `GET /message/{id}/eml` | `ld_ordo.viewer` | `.eml` über `SupplierMailProvider::stream` (nur `source` `lieferlotse`) |
+| `GET /message/{id}/attachment/{index}` | `ld_ordo.viewer` | Anhang als Download |
+| `GET /order/{ordoOrderId}/message-options?supplierId=` | `ld_ordo.service` | Empfänger und Vorlagen aus LieferLotse, Dokumente und Archivdateien der Akte |
+| `POST /order/{ordoOrderId}/message` | `ld_ordo.service` | Mail an den Lieferanten: `{supplierId, supplierOrderId?, templateTechnicalName?, subject, body, inReplyTo?, positionIds?, documentIds[], archiveFileIds[]}`; Antwort die gespeicherte Mail |
+| `POST /message/{id}/assign` | `ld_ordo.service` | nicht zugeordnete Mail einer Akte zuordnen: `{ordoOrderId, positionIds?, reason}`; erledigt die Aufgabe `mail_unassigned`, Protokoll `message_assigned` |
+| `GET /messages/unassigned` | `ld_ordo.service` | Liste der nicht zugeordneten Mails (für den Arbeitsplatz Kundenservice) |
+
+Kein eigenes Recht: Lesen wie die Akte, Schreiben wie der Kundenservice (Editor und Admin dürfen immer, OrdoAcl).
+
+#### 5.8.5 Teil B: Kundenmails (später, nach Teil A)
+Mails, die Shopware an den Kunden einer Bestellung schickt (Flows, Ordo-Zahlungsmails, Versandmail), schreibt Ordo als
+`direction` `out`, `counterpart` `customer`, `source` `shopware` mit (über das Mail-Ereignis von Shopware, Betreff,
+Empfänger, Vorlage, Anhänge als Namen). Antworten der Kunden bleiben außen vor, bis es ein Kundenpostfach gibt.
+
+#### 5.8.6 Offen zur Abstimmung mit LieferLotse
+1. Ereignisname `ld_lieferlotse.supplier_mail.received` und Feldnamen aus 5.8.2 bestätigen.
+2. `send()` mit `?inReplyTo` und Rückgabe `mailMessageId` (5.8.3).
+3. `SupplierMailProvider::attachment`, `contacts` und `templates` (5.8.3).
+4. Reihenfolge der Zuordnung (5.8.2): Faden vor der Bestellnummer von LieferLotse.
+5. Größe der Anhänge (10 MB zusammen) und erlaubte Typen.
