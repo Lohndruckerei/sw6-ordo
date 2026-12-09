@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lohndruckerei.eu/ordo/contract/offer.schema.json",
+  "title": "Ordo-Angebot (Inhalt des PDF, Vertrag admin-api.md 1.15, 5.9)",
+  "description": "Antwort von POST /store-api/ld-ordo/offer (dazu deepLink, status, sent, email) und GET /store-api/ld-ordo/offer/{deepLinkCode} (dazu deepLink, status, expired; ohne email). Preise netto aus dem Shopware-Warenkorb der Sitzung (Mensura rechnet je Kundengruppe), dazu MwSt. und Brutto. Nie Einkaufspreise.",
+  "type": "object",
+  "required": ["apiVersion", "number", "date", "validUntil", "language", "currency", "customer", "positions", "totals", "notices"],
+  "properties": {
+    "apiVersion": { "const": 1 },
+    "number": { "type": "string", "pattern": "^AN-", "description": "Nummer aus dem Nummernkreis ld_ordo_offer (AN-{n})" },
+    "date": { "$ref": "#/$defs/date", "description": "Angebotsdatum (Europe/Berlin)" },
+    "validUntil": { "$ref": "#/$defs/date", "description": "freibleibend gültig bis: date + offerValidDays (Standard 14)" },
+    "language": { "type": "string", "pattern": "^[a-z]{2}-[A-Z]{2}$" },
+    "currency": { "type": "string" },
+    "customer": {
+      "description": "nur bei angemeldetem Kunden mit Konto (Gast: null); im Lesen über den Code nur für denselben angemeldeten Kunden",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["customerNumber", "company", "name", "address"],
+          "properties": {
+            "customerNumber": { "type": "string" },
+            "company": { "type": ["string", "null"] },
+            "name": { "type": "string" },
+            "address": {
+              "type": "object",
+              "required": ["street", "zipcode", "city", "country"],
+              "properties": {
+                "street": { "type": "string" },
+                "additionalAddressLine1": { "type": ["string", "null"] },
+                "zipcode": { "type": "string" },
+                "city": { "type": "string" },
+                "country": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "positions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["position", "product", "quantity", "total", "material", "format", "motifs", "perMotif", "area", "options", "delivery", "notes", "configuration"],
+        "properties": {
+          "position": { "type": "integer", "minimum": 1 },
+          "product": {
+            "type": "object",
+            "required": ["id", "productNumber", "name"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "productNumber": { "type": "string" }, "name": { "type": "string" } }
+          },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "total": { "type": "number", "description": "Gesamtpreis netto (lineItem.price), kein Preis je Stück" },
+          "material": {
+            "oneOf": [{ "type": "null" }, { "type": "object", "required": ["id", "key", "name"], "properties": { "id": { "type": "string" }, "key": { "type": ["string", "null"] }, "name": { "type": "string" } } }]
+          },
+          "format": {
+            "oneOf": [{ "type": "null" }, { "type": "object", "required": ["width", "height", "rotated"], "properties": { "width": { "type": "integer" }, "height": { "type": "integer" }, "rotated": { "type": "boolean" } } }]
+          },
+          "motifs": { "type": ["integer", "null"], "minimum": 1 },
+          "perMotif": { "type": ["integer", "null"], "minimum": 1 },
+          "area": {
+            "description": "m² aus ldMensura.area",
+            "oneOf": [{ "type": "null" }, { "type": "object", "required": ["piece", "total", "billed"], "properties": { "piece": { "type": ["number", "null"] }, "total": { "type": ["number", "null"] }, "billed": { "type": ["number", "null"] } } }]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["group", "groupName", "value", "valueName"],
+              "properties": { "group": { "type": "string" }, "groupName": { "type": "string" }, "value": { "type": "string" }, "valueName": { "type": "string" }, "input": { "type": "string" } }
+            }
+          },
+          "delivery": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["value", "name", "date"],
+                "properties": {
+                  "value": { "type": "string", "description": "technischer Name aus ldMensura.delivery" },
+                  "name": { "type": ["string", "null"], "description": "valueName aus options[] der Liefergruppe, sonst null" },
+                  "date": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }], "description": "payload.ldDeliveryDate" }
+                }
+              }
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["type", "label", "text"],
+              "properties": { "type": { "enum": ["reference", "panelization"] }, "label": { "type": "string" }, "text": { "type": "string" } }
+            }
+          },
+          "configuration": { "type": ["object", "null"], "description": "Mensura-Konfiguration (Grundlage zum Wiederherstellen); Artikel ohne Mensura null" }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": ["net", "taxes", "gross"],
+      "properties": {
+        "net": { "type": "number" },
+        "taxes": { "type": "array", "items": { "type": "object", "required": ["rate", "amount"], "properties": { "rate": { "type": "number" }, "amount": { "type": "number" } } } },
+        "gross": { "type": "number" }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": { "type": "object", "required": ["code", "message"], "properties": { "code": { "enum": ["offer.plus_tax", "offer.plus_costs", "offer.non_binding"] }, "message": { "type": "string" } } }
+    },
+    "deepLink": { "type": "string", "description": "absolute Adresse /ld-ordo/offer/{deepLinkCode}" },
+    "status": { "enum": ["created", "sent", "opened", "ordered", "expired"] },
+    "expired": { "type": "boolean" },
+    "sent": { "type": "boolean" },
+    "email": { "type": "string" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+  }
+}

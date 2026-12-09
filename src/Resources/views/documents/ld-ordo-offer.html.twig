@@ -1,0 +1,104 @@
+{#
+    Angebot als PDF (Ordo, Vertrag admin-api.md 5.9.3): Grundlayout, Logo, Fuß und Firmendaten aus dem Shopware-Dokumentenkern
+    (Dokumenteinstellungen der Rechnung, Blöcke „logo“ und „footer“, Basis-CSS). Alle Angebotstexte kommen fertig in `view`
+    (OfferRules::view), die Vorlage rechnet und übersetzt nichts Eigenes. Kein Preis je Stück, keine Teilungsskizze.
+#}
+{% use '@Framework/documents/includes/logo.html.twig' %}
+{% use '@Framework/documents/includes/footer.html.twig' %}
+<!DOCTYPE html>
+<html lang="{{ view.lang }}">
+<head>
+    <meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <title>{{ view.title }} {{ view.number }}</title>
+    {% sw_include '@Framework/documents/style_base_portrait.css.twig' %}
+    <style>
+        .lo-offer-details { width: 100%; margin-top: 4px; font-size: 9px; border-collapse: collapse; border-spacing: 0; }
+        .lo-offer-details tr td { padding: 0 8px 1px 0 !important; line-height: 1.25; vertical-align: top; border: 0; }
+        .line-item-table-header > th.numbers.lo-offer-total { width: 22%; white-space: nowrap; }
+        .lo-offer-details td.lo-offer-key { color: #52667a; width: 36%; }
+        .lo-offer-totals { width: 45%; margin: 12px 0 0 auto; border-collapse: collapse; }
+        .lo-offer-totals td { padding: 2px 4px; }
+        .lo-offer-totals tr:last-child td { font-weight: bold; border-top: 1px solid rgba(0, 0, 0, 0.5); }
+        .lo-offer-notices { margin-top: 18px; font-size: 9px; }
+        .lo-offer-notices p { margin: 0 0 3px; }
+    </style>
+</head>
+<body>
+{{ block('logo') }}
+{{ block('footer') }}
+<main>
+    <div class="letter-header">
+        <div class="recipient-address-container">
+            {% set addressParts = config.getAddressParts %}
+            {% if config.displayReturnAddress and addressParts is not empty %}
+                <span class="company-address-small">{{ addressParts|join(' - ')|sw_sanitize(null, true) }}</span><br><br>
+            {% endif %}
+            {% if view.customer %}
+                {% if view.customer.company %}{{ view.customer.company }}<br>{% endif %}
+                {{ view.customer.name }}<br>
+                {{ view.customer.address.street }}<br>
+                {% if view.customer.address.additionalAddressLine1 %}{{ view.customer.address.additionalAddressLine1 }}<br>{% endif %}
+                {{ view.customer.address.zipcode }} {{ view.customer.address.city }}<br>
+                {{ view.customer.address.country }}
+            {% endif %}
+        </div>
+        <div class="sender-address-container">
+            <table>
+                {% for part in addressParts %}
+                    {% if loop.first and config.companyName %}
+                        <tr><td class="bold">{{ part|sw_sanitize(null, true) }}</td></tr>
+                    {% elseif config.displayCompanyAddress %}
+                        <tr><td>{{ part|sw_sanitize(null, true) }}</td></tr>
+                    {% endif %}
+                {% endfor %}
+                {% if config.companyPhone %}<tr><td>{{ 'document.phoneNumber'|trans({'%phoneNumber%': config.companyPhone})|sw_sanitize(null, true) }}</td></tr>{% endif %}
+                {% if config.companyEmail %}<tr><td>{{ config.companyEmail|sw_sanitize(null, true) }}</td></tr>{% endif %}
+                {% if config.companyUrl %}<tr><td>{{ config.companyUrl|sw_sanitize(null, true) }}</td></tr>{% endif %}
+            </table><br>
+            <table>
+                {% for row in view.meta %}<tr><td>{{ row[0] }}: {{ row[1] }}</td></tr>{% endfor %}
+            </table>
+        </div>
+    </div>
+
+    <div class="letter-body">
+        <div class="document-title-container">
+            <h1 class="headline">{{ view.title }} {{ view.number }}</h1>
+        </div>
+
+        <table class="line-item-table">
+            <thead>
+            <tr class="line-item-table-header">
+                <th class="position">{{ view.head[0] }}</th>
+                <th class="product-label">{{ view.head[1] }}</th>
+                <th class="numbers lo-offer-total">{{ view.head[2] }}</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for position in view.positions %}
+                <tr class="line-item">
+                    <td class="align-right">{{ position.position }}</td>
+                    <td class="line-item-breakable">
+                        <span class="bold">{{ position.title }}</span>{% if position.productNumber %} · {{ position.productNumber }}{% endif %}
+                        <table class="lo-offer-details">
+                            {% for row in position.rows %}<tr><td class="lo-offer-key">{{ row[0] }}</td><td>{{ row[1] }}</td></tr>{% endfor %}
+                        </table>
+                    </td>
+                    <td class="align-right">{{ position.total }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <table class="lo-offer-totals">
+            {% for row in view.totals %}<tr><td>{{ row[0] }}</td><td class="align-right">{{ row[1] }}</td></tr>{% endfor %}
+        </table>
+
+        <div class="lo-offer-notices">
+            {% for notice in view.notices %}<p>{{ notice }}</p>{% endfor %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

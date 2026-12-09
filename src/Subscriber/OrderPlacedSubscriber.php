@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Subscriber;
 
 use Lohndruckerei\Ordo\Service\ArtworkSync;
+use Lohndruckerei\Ordo\Service\OfferService;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\PaymentRequestService;
 use Psr\Log\LoggerInterface;
@@ -17,6 +18,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * fehlende Akten legt `bin/console ordo:order:sync` nachträglich an.
  * Danach bei Vorkasse die Zahlungsaufforderung (F26, Vertrag 1.8, 5.5): seit F30 a nur eingereiht (Warteschlange), der Beleg
  * entsteht im Hintergrund und kommt mit der Mail „Ordo: Zahlungsinformation“ zum Kunden, nicht mehr mit der Bestellbestätigung.
+ * Zuletzt: Positionen aus einem Angebot (Payload `ldOrdoOffer`) verbinden Angebot und Bestellung (Vertrag 1.15, 5.9.2).
  */
 class OrderPlacedSubscriber implements EventSubscriberInterface
 {
@@ -25,6 +27,7 @@ class OrderPlacedSubscriber implements EventSubscriberInterface
         private readonly LoggerInterface $logger,
         private readonly ?PaymentRequestService $paymentRequests = null,
         private readonly ?ArtworkSync $artworkSync = null,
+        private readonly ?OfferService $offers = null,
     ) {
     }
 
@@ -52,5 +55,6 @@ class OrderPlacedSubscriber implements EventSubscriberInterface
             $this->logger->error('Ordo: Abgleich nach Bestelleingang fehlgeschlagen', ['orderId' => $event->getOrderId(), 'exception' => $e->getMessage()]);
         }
         $this->paymentRequests?->afterOrderPlaced($event->getOrderId()); // wirft nie
+        $this->offers?->afterOrderPlaced($event->getOrderId(), $event->getContext()); // wirft nie
     }
 }

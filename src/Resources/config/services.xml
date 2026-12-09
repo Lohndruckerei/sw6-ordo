@@ -40,6 +40,10 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Complaint\OrdoComplaintHistoryDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_complaint_history"/>
         </service>
+        <!-- Angebote (Vertrag 1.15, 5.9.1): lesen über die DAL, schreiben über OfferService -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Offer\OrdoOfferDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_offer"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_stage"/>
         </service>
@@ -163,6 +167,7 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
         </service>
 
         <!-- Freigabe-Tor, Druckdaten aus Proba: Proba ist optional (on-invalid="null"), Ordo läuft auch ohne -->
@@ -567,6 +572,49 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintUploadService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintExecutionService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Angebote (Vertrag 1.15, 5.9, KONZEPT E23): aus dem Warenkorb, PDF mit Kopf/Fuß aus den Dokumenteinstellungen, Mail, Link -->
+        <service id="Lohndruckerei\Ordo\Service\OfferPdfRenderer">
+            <argument type="service" id="Shopware\Core\Checkout\Document\Twig\DocumentTemplateRenderer"/>
+            <argument type="service" id="Shopware\Core\Checkout\Document\Service\DocumentConfigLoader"/>
+            <argument>%shopware.dompdf.options%</argument>
+        </service>
+        <service id="Lohndruckerei\Ordo\Service\OfferMailer">
+            <argument type="service" id="Shopware\Core\Content\Mail\Service\MailService"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="sales_channel.repository"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Service\OfferService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\Checkout\Cart\SalesChannel\CartService"/>
+            <argument type="service" id="Shopware\Core\Checkout\Cart\CartCalculator"/>
+            <argument type="service" id="Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferPdfRenderer"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferMailer"/>
+            <argument type="service" id="shopware.filesystem.private"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Store\OfferStoreController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Api\OfferController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+        <service id="Lohndruckerei\Ordo\Storefront\Controller\OfferStorefrontController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
+            <argument type="service" id="Shopware\Storefront\Page\GenericPageLoader"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

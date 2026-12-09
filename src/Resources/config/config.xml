@@ -17,6 +17,30 @@
     </card>
 
     <card>
+        <title>Quotations</title>
+        <title lang="de-DE">Angebote</title>
+
+        <input-field type="bool">
+            <name>offerActive</name>
+            <label>Quotations active</label>
+            <label lang="de-DE">Angebote aktiv</label>
+            <helpText>On: customers and guests can request a quotation as PDF from the cart or the configurator; it comes by email with a link to the saved cart. Off: button and routes are switched off (404). Example: switch off during a price changeover.</helpText>
+            <helpText lang="de-DE">An: Kunden und Gäste können im Warenkorb bzw. Konfigurator ein Angebot als PDF anfordern; es kommt per Mail mit Link zum gespeicherten Warenkorb. Aus: Knopf und Wege sind abgeschaltet (404). Beispiel: während einer Preisumstellung ausschalten.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>offerValidDays</name>
+            <label>Quotation valid for (days)</label>
+            <label lang="de-DE">Angebot gültig (Tage)</label>
+            <helpText>Quotations are subject to change and valid until quotation date + these days. After that the link still restores the cart, with a notice that the current prices apply. Example: 14 → quotation of 09.12. valid until 23.12.</helpText>
+            <helpText lang="de-DE">Angebote sind freibleibend und gültig bis Angebotsdatum + diese Tage. Danach stellt der Link den Warenkorb trotzdem her, mit dem Hinweis, dass die aktuellen Preise gelten. Beispiel: 14 → Angebot vom 09.12. gültig bis 23.12.</helpText>
+            <defaultValue>14</defaultValue>
+            <min>1</min>
+        </input-field>
+    </card>
+
+    <card>
         <title>Release gate</title>
         <title lang="de-DE">Freigabe-Tor</title>
 
