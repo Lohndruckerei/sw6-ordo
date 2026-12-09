@@ -122,13 +122,25 @@ try {
     $country = $pdo->query("SELECT LOWER(HEX(id)) FROM country WHERE iso = 'DE'")->fetchColumn();
     $salutation = $pdo->query('SELECT LOWER(HEX(id)) FROM salutation LIMIT 1')->fetchColumn();
     $mail = 'ordo-angebot-' . bin2hex(random_bytes(3)) . '@example.test';
-    [$s, $d, , $customerToken] = $store('POST', '/account/register', [
+    $registration = [
         'salutationId' => $salutation, 'firstName' => 'Angebot', 'lastName' => 'Test', 'email' => $mail, 'password' => 'Test1234!Test',
         'storefrontUrl' => 'http://ld-dev.lan', 'acceptedDataProtection' => true,
         'billingAddress' => ['street' => 'Teststraße 1', 'zipcode' => '90441', 'city' => 'Nürnberg', 'countryId' => $country, 'phoneNumber' => '0911 000000'],
-    ], $token());
+    ];
+    // Fehler von register vollständig ausgeben (Code und Feld), damit fehlende Pflichtfelder sofort sichtbar sind
+    $violations = static fn (?array $d) => implode('; ', array_map(static fn (array $e) => ($e['code'] ?? '?') . ' ' . ($e['source']['pointer'] ?? '') . ' ' . ($e['detail'] ?? ''), $d['errors'] ?? []));
+    [$s, $d, , $customerToken] = $store('POST', '/account/register', $registration, $token());
+    if ($s === 400) {
+        // zweiter Versuch als Firmenkunde (Kanal mit Pflicht zu Firma bzw. USt-IdNr.)
+        echo 'INFO register als Privatkunde abgelehnt: ' . $violations($d) . " – zweiter Versuch als Firmenkunde\n";
+        $registration['accountType'] = 'business';
+        $registration['billingAddress']['company'] = 'Ordo Angebot Test GmbH';
+        $registration['vatIds'] = ['DE123456789'];
+        [$s, $d, , $customerToken] = $store('POST', '/account/register', $registration, $token());
+    }
     $customerId = $d['id'] ?? null;
-    check('Testkunde angemeldet', $s === 200 && $customerToken !== null, "HTTP $s " . substr((string) json_encode($d['errors'] ?? ''), 0, 200));
+    check('Testkunde angemeldet', $s === 200 && $customerToken !== null, "HTTP $s " . $violations($d));
+    check('Testkunde ohne Double-Opt-in aktiv', ($d['active'] ?? false) === true && ($d['doubleOptInRegistration'] ?? false) === false);
     [$s, $d] = $store('POST', '/ld-ordo/offer/' . $code . '/restore', ['replace' => true], $customerToken);
     check('Wiederherstellen als Kunde', ($d['restored'] ?? false) === true, 'Preis ' . ($d['cartNet'] ?? '?') . ($d['priceChanged'] ?? false ? ' (abweichend, Kundengruppe)' : ''));
     [$s, $order] = $store('POST', '/checkout/order', [], $customerToken);
