@@ -165,7 +165,7 @@ class SupplierOrderManager
 
         return [
             'available' => $this->isAvailable(),
-            'autoSend' => (bool) $this->systemConfig->get(self::CONFIG_AUTO_SEND),
+            'autoSend' => ConfigFlag::on($this->systemConfig->get(self::CONFIG_AUTO_SEND)),
             'groups' => $result,
             'internal' => $internal,
             'orders' => $orders,
@@ -349,7 +349,7 @@ class SupplierOrderManager
      */
     public function autoSend(string $positionId, Context $context): void
     {
-        if (!$this->isAvailable() || !$this->systemConfig->get(self::CONFIG_AUTO_SEND)) {
+        if (!$this->isAvailable() || !ConfigFlag::on($this->systemConfig->get(self::CONFIG_AUTO_SEND))) {
             return;
         }
         $position = $this->orderFileService->position($positionId, $context);

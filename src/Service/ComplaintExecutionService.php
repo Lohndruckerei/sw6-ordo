@@ -123,7 +123,7 @@ class ComplaintExecutionService
         if ($resolution === 'reproduction') {
             $start = \array_key_exists('startReplacement', $payload) && $payload['startReplacement'] !== null
                 ? (bool) $payload['startReplacement']
-                : (bool) $this->systemConfig->get(ComplaintService::CONFIG_REPLACEMENT_AUTO);
+                : ConfigFlag::on($this->systemConfig->get(ComplaintService::CONFIG_REPLACEMENT_AUTO));
             if ($start) {
                 $this->startReplacement($complaintId, null, \is_string($payload['dueDate'] ?? null) ? substr($payload['dueDate'], 0, 10) : null, $actor, $context);
             }

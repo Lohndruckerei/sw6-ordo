@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Subscriber;
 
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
+use Lohndruckerei\Ordo\Service\ProductionStateService;
 use Lohndruckerei\Ordo\Service\StageEvents;
 use Lohndruckerei\Ordo\Service\StageService;
 use Psr\Log\LoggerInterface;
@@ -22,6 +23,7 @@ class StageSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly StageService $stageService,
         private readonly LoggerInterface $logger,
+        private readonly ?ProductionStateService $productionState = null,
     ) {
     }
 
@@ -90,6 +92,8 @@ class StageSubscriber implements EventSubscriberInterface
                 // `shipped`: Stand je Position (Teil- oder ganze Menge) setzt InternalShipmentService (KONZEPT E34)
                 return;
             }
+            // zuerst der technische Status (In Produktion, Versandbereit), dann der Stand aus Opus, damit er zuletzt steht
+            $this->productionState?->handle($read);
             $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
             $this->stageService->handle($read, $context);
         } catch (\Throwable $e) {

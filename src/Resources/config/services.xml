@@ -441,6 +441,14 @@
         <service id="Lohndruckerei\Ordo\Subscriber\StageSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\StageService"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\ProductionStateService"/>
+        </service>
+
+        <!-- Status interner Positionen aus Opus: In Produktion, Versandbereit (KONZEPT 4.2, Probedurchlauf 09.12.) -->
+        <service id="Lohndruckerei\Ordo\Service\ProductionStateService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\StageCatalogValidator">

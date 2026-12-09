@@ -93,6 +93,12 @@ Shopware-Status. Neue Shopware-Status nur, wenn der Kunde sie wirklich sehen mus
 | `on_hold` Angehalten | manuell gestoppt (Rückfrage, Problem) mit Grund | ja | jeder Berechtigte |
 | `cancelled` Storniert | Position storniert | – | Kundenservice |
 
+**Automatik aus Opus (Probedurchlauf 2026-12-09):** Interne Positionen (Ziel `internal`, ohne Lieferantenbestellung)
+gehen beim ersten gestarteten oder beendeten Opus-Schritt von „Für Produktion frei“ auf „In Produktion“ und bei
+„fertig für den Versand“ (`opus.job.finished`, Schritt `shipping_ready`, `opus.step.collect_waiting`,
+`opus.shipment.pickup_ready`) auf „Versandbereit“; Grund „Automatik: Opus …“ im Protokoll. Nur vorwärts, andere Status
+bleiben (`ProductionStateRules`). „Komplett versendet“ setzt weiter die Versandmeldung von Vectura (E33).
+
 **Freigabe-Tor:** Eine Position geht erst an Lieferant oder Produktion, wenn Druckdaten freigegeben sind
 **und** die Zahlung erfüllt ist (bezahlt, Rechnungskauf oder SEPA erlaubt). Das Tor öffnet automatisch
 oder per Knopf „Freigeben“ mit Grund.
