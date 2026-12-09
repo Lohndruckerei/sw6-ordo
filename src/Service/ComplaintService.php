@@ -82,6 +82,7 @@ class ComplaintService
                 'positionId' => $p['positionId'], 'orderLineItemId' => $p['orderLineItemId'], 'positionNumber' => $p['positionNumber'],
                 'label' => $p['label'], 'quantity' => $p['quantity'], 'target' => $p['target'], 'supplierId' => $p['supplierId'],
                 'complained' => $p['complained'],
+                'complainable' => $p['notComplainableReason'] === null, 'notComplainableReason' => $p['notComplainableReason'],
             ];
         }
         $deadlines = [];
@@ -816,8 +817,11 @@ class ComplaintService
                     LOWER(HEX(p.`supplier_id`)) AS `supplierId`, li.`label`, li.`quantity`, li.`price`, o.`tax_status` AS `taxStatus`,
                     (SELECT COALESCE(SUM(cp.`quantity`), 0) FROM `ld_ordo_complaint_position` cp
                        JOIN `ld_ordo_complaint` c ON c.`id` = cp.`complaint_id` AND c.`state` != :resolved
-                      WHERE cp.`position_id` = p.`id`) AS `complained`
+                      WHERE cp.`position_id` = p.`id`) AS `complained`,
+                    s.`technical_name` AS `state`, st.`technical_name` AS `stage`, st.`area` AS `stageArea`
              FROM `ld_ordo_position` p
+             LEFT JOIN `state_machine_state` s ON s.`id` = p.`state_id`
+             LEFT JOIN `ld_ordo_stage` st ON st.`id` = p.`stage_id`
              JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
              JOIN `order` o ON o.`id` = li.`order_id` AND o.`version_id` = :live
              WHERE p.`ordo_order_id` = :ordo',
@@ -837,6 +841,11 @@ class ComplaintService
                 'supplierId' => $r['supplierId'], 'label' => $r['label'], 'quantity' => (int) $r['quantity'],
                 'complained' => (int) $r['complained'], 'totalNet' => round($net, 2), 'totalGross' => round($gross, 2),
                 'positionNumber' => $number['positionNumber'] ?? null, 'positionIndex' => $number['positionIndex'] ?? null,
+                'state' => $r['state'] !== null ? (string) $r['state'] : null,
+                'notComplainableReason' => ComplaintRules::notComplainableReason(
+                    $r['state'] !== null ? (string) $r['state'] : null, $r['stage'] !== null ? (string) $r['stage'] : null,
+                    $r['stageArea'] !== null ? (string) $r['stageArea'] : null, (int) $r['quantity'], (int) $r['complained']
+                ),
             ];
         }
         usort($result, static fn (array $a, array $b): int => ($a['positionIndex'] ?? \PHP_INT_MAX) <=> ($b['positionIndex'] ?? \PHP_INT_MAX));

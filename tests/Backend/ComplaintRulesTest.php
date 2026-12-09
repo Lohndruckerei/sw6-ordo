@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Tests\Backend;
 
+use Lohndruckerei\Ordo\Service\ComplaintInputException;
 use Lohndruckerei\Ordo\Service\ComplaintRules as R;
 use PHPUnit\Framework\TestCase;
 
@@ -236,11 +237,44 @@ class ComplaintRulesTest extends TestCase
         try {
             $call();
         } catch (\Throwable $e) {
-            static::assertSame($class, $e::class);
+            static::assertSame($class, $e instanceof $class ? $class : $e::class);
 
             return;
         }
         static::assertSame($class, 'keine Ausnahme');
+    }
+
+    /** Vertrag 1.16 (5.7.13a): Code und Feld an Eingabefehlern, Regel „reklamierbar“. */
+    public function testInputCodes(): void
+    {
+        $code = static function (callable $call): array {
+            try {
+                $call();
+            } catch (ComplaintInputException $e) {
+                return [$e->getErrorCode(), $e->getField()];
+            }
+
+            return ['keine Ausnahme', null];
+        };
+        static::assertSame([ComplaintInputException::REQUIRED, 'description'], $code(fn () => R::text('  ', 'description')));
+        static::assertSame([ComplaintInputException::INVALID_VALUE, 'problemType'], $code(fn () => R::key('x', ['a'], 'problemType')));
+        static::assertSame([ComplaintInputException::REQUIRED, 'receivedAt'], $code(fn () => R::date(null, 'receivedAt')));
+        static::assertSame([ComplaintInputException::INVALID_VALUE, 'receivedAt'], $code(fn () => R::date('2026-02-30', 'receivedAt')));
+        $available = ['aa' => ['quantity' => 2, 'complained' => 1]];
+        static::assertSame([ComplaintInputException::POSITION_UNKNOWN, 'positions.1.positionId'], $code(fn () => R::positions([['positionId' => 'aa', 'quantity' => 1], ['positionId' => 'bb', 'quantity' => 1]], $available)));
+        static::assertSame([ComplaintInputException::QUANTITY_INVALID, 'positions.0.quantity'], $code(fn () => R::positions([['positionId' => 'aa', 'quantity' => 2]], $available)));
+        static::assertSame([ComplaintInputException::UPLOAD_MISSING, 'uploadIds'], $code(fn () => R::assertFileCount(0, 0, true)));
+        $e = new ComplaintInputException('x', ComplaintInputException::REQUIRED, 'a');
+        static::assertSame('b', $e->withField('b')->getField());
+        static::assertSame(true, $e instanceof \InvalidArgumentException);
+
+        static::assertSame(null, R::notComplainableReason('shipped', null, null, 2, 1));
+        static::assertSame(null, R::notComplainableReason('in_production', 'shipping_partially_shipped', 'shipping', 2, 0));
+        static::assertSame(null, R::notComplainableReason('ready', 'done_archived', 'done', 1, 0));
+        static::assertSame(R::NOT_SHIPPED, R::notComplainableReason('ready', 'shipping_packing', 'shipping', 1, 0));
+        static::assertSame(R::NOT_SHIPPED, R::notComplainableReason('released', null, null, 1, 0));
+        static::assertSame(R::NOT_COMPLAINABLE_CANCELLED, R::notComplainableReason('cancelled', 'shipping_shipped', 'shipping', 1, 0));
+        static::assertSame(R::FULLY_COMPLAINED, R::notComplainableReason('delivered', null, null, 3, 3));
     }
 
     public function testCustomerIsoDates(): void

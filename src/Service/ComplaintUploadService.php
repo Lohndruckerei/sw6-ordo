@@ -179,14 +179,20 @@ class ComplaintUploadService
     public function claimable(array $uploadIds, string $owner): array
     {
         $result = [];
-        foreach (array_values(array_unique(array_map(static fn ($id) => \is_string($id) ? strtolower($id) : '', $uploadIds))) as $id) {
+        $seen = [];
+        foreach (array_values($uploadIds) as $n => $id) {
+            $id = \is_string($id) ? strtolower($id) : '';
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
             try {
                 $upload = $this->load($id, $owner);
             } catch (\OutOfBoundsException) {
-                throw new \InvalidArgumentException('Upload unbekannt: ' . $id);
+                throw new ComplaintInputException('Upload unbekannt: ' . $id, ComplaintInputException::UPLOAD_UNKNOWN, "uploadIds.$n");
             }
             if ($upload['state'] !== self::STATE_DONE || $upload['media_id'] === null) {
-                throw new \InvalidArgumentException('Upload nicht abgeschlossen bzw. schon verwendet: ' . $id);
+                throw new ComplaintInputException('Upload nicht abgeschlossen bzw. schon verwendet: ' . $id, ComplaintInputException::UPLOAD_UNKNOWN, "uploadIds.$n");
             }
             $result[] = [
                 'uploadId' => $id,
