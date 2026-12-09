@@ -194,6 +194,9 @@ class StageTest extends TestCase
         static::assertSame(null, StageRules::automaticSkip(['stageId' => 'received', 'area' => 'order'] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
         static::assertSame(null, StageRules::automaticSkip(['stageId' => null, 'area' => null, 'setAt' => null] + $position, ['stageId' => 'paid', 'area' => 'order'], null, null));
         static::assertSame(StageRules::SKIP_CANCELLED, StageRules::automaticSkip(['state' => PositionState::CANCELLED] + $position, $prod, null, null));
+        $received = ['stageId' => 'received', 'area' => 'order', 'technicalName' => StageRules::RECEIVED_STAGE];
+        static::assertSame(StageRules::SKIP_ALREADY_STARTED, StageRules::automaticSkip(['stageId' => 'awaiting', 'area' => 'order', 'state' => PositionState::AWAITING_PAYMENT] + $position, $received, null, null), 'Vorkasse: „Wartet auf Zahlung“ bleibt (260106)');
+        static::assertSame(null, StageRules::automaticSkip(['stageId' => null, 'area' => null, 'setAt' => null] + $position, $received, null, null), 'Eingang als erster Stand');
         static::assertSame(null, StageRules::automaticSkip(['stageId' => 'prod', 'area' => 'production'] + $position, ['stageId' => 'error', 'area' => 'prepress'], null, null), 'Datenfehler in der Produktion darf zurück in die Druckvorstufe');
     }
 

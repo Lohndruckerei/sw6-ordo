@@ -17,6 +17,10 @@ final class StageRules
     public const SKIP_BACK_TO_ORDER = 'back_to_order';
     public const SKIP_CANCELLED = 'cancelled';
     public const SKIP_AFTER_SHIPPED = 'after_shipped';
+    public const SKIP_ALREADY_STARTED = 'already_started';
+
+    /** Stand „Eingang Ihrer Bestellung“: nur der erste Stand, nie über einen schon gesetzten (Vorkasse, 260106). */
+    public const RECEIVED_STAGE = 'order_received';
 
     /** Stand „Komplett versendet“: bleibt nach dem Versand für die Automatik erlaubt (Regel 7). */
     public const SHIPPED_STAGE = 'shipping_shipped';
@@ -89,6 +93,10 @@ final class StageRules
         }
         if (self::backAfterShipping($position, $target)) {
             return self::SKIP_AFTER_SHIPPED;
+        }
+        // `checkout.order.placed` läuft nach dem ersten Statuswechsel (Prio -200): „Wartet auf Zahlung“ bleibt stehen
+        if (($target['technicalName'] ?? null) === self::RECEIVED_STAGE && $position['stageId'] !== null) {
+            return self::SKIP_ALREADY_STARTED;
         }
         if ($target['area'] === StageCatalog::AREA_ORDER && $position['stageId'] !== null && $position['area'] !== StageCatalog::AREA_ORDER) {
             return self::SKIP_BACK_TO_ORDER;
