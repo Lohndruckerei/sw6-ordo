@@ -134,3 +134,34 @@
         }
     }
 }
+
+// Suche mit Scanner in der Kopfleiste (Ü3): schmal neben den Reitern, Stile aus ordo.scss (Abstand unten, breites
+// Feld) gelten hier nicht. Unter 1000 px rückt sie wie die Knöpfe in die erste Zeile, unter 600 px über die volle Breite.
+.lo-workspace .lo-workspace-frame__bar .lo-workspace__search {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 0;
+
+    .mt-field,
+    .sw-field {
+        flex: 0 0 240px;
+        margin-bottom: 0;
+    }
+
+    @media (max-width: 599px) {
+        flex: 1 1 100%;
+
+        .mt-field,
+        .sw-field {
+            flex: 1 1 auto;
+        }
+    }
+}
+
+.lo-workspace__opus-hint {
+    margin-bottom: 16px;
+}
+
+.lo-workspace__opus-hint-actions {
+    margin-top: 8px;
+}

@@ -1,5 +1,6 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
 import { commonActions, dueDay, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
+import { createScanReader, isId, normalizeTerm } from './scan';
 import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
@@ -12,6 +13,8 @@ const { Criteria } = Shopware.Data;
  * (nach Dringlichkeit, O1), „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station
  * (überspringen, zurückschieben), dazu die Akte. Häkchen je Zeile und Sammelleiste (O2): gemeinsame Aktionen der
  * Auswahl, nacheinander über die Übergangs-Route; die Rechte prüft der Server je Position.
+ * Suche mit Scanner (Ü3): Suchleiste rechts in der Kopfleiste, auch bei offener Akte. Ein Leser, der wie eine Tastatur
+ * tippt und Enter sendet, wirkt auch ohne Klick ins Feld (scan.js); ein eindeutiger Treffer öffnet die Akte sofort.
  */
 export default {
     template: `
@@ -28,6 +31,41 @@ export default {
     @select="selectArea"
     @close-file="closeOrder"
 >
+        <template #actions>
+            <form v-if="activeArea" class="lo-workspace__search" role="search" @submit.prevent="search">
+                <mt-text-field
+                    ref="searchField"
+                    v-model="term"
+                    class="lo-workspace__search-field"
+                    :label="$tc('ld-ordo.workspace.search.label')"
+                    :help-text="$tc('ld-ordo.workspace.search.help')"
+                    :placeholder="$tc('ld-ordo.workspace.search.placeholder')"
+                    size="small"
+                />
+                <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
+                    <mt-icon name="regular-search" size="14px" />
+                    {{ $tc('ld-ordo.workspace.search.button') }}
+                </mt-button>
+            </form>
+        </template>
+
+        <mt-banner
+            v-if="opusHint"
+            variant="info"
+            class="lo-workspace__opus-hint"
+            :title="$tc('ld-ordo.workspace.search.opusTitle')"
+            closable
+            @close="opusHint = null"
+        >
+            {{ $tc('ld-ordo.workspace.search.opusText', 0, { term: opusHint.term }) }}
+            <div class="lo-workspace__opus-hint-actions">
+                <mt-button variant="secondary" size="small" @click="openOpus">
+                    <mt-icon name="regular-external-link" size="14px" />
+                    {{ $tc('ld-ordo.workspace.search.opusButton') }}
+                </mt-button>
+            </div>
+        </mt-banner>
+
         <lo-order-file
             v-if="ordoOrderId"
             :ordo-order-id="ordoOrderId"
@@ -36,18 +74,6 @@ export default {
         />
 
         <template v-else-if="activeArea">
-            <form class="lo-workspace__search" role="search" @submit.prevent="search">
-                <mt-text-field
-                    v-model="term"
-                    :label="$tc('ld-ordo.search.label')"
-                    :help-text="$tc('ld-ordo.search.help')"
-                    :placeholder="$tc('ld-ordo.search.placeholder')"
-                />
-                <mt-button variant="secondary" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
-                    <mt-icon name="regular-search" size="16px" />
-                    {{ $tc('ld-ordo.search.button') }}
-                </mt-button>
-            </form>
             <mt-banner v-if="searchIds" variant="info" class="lo-workspace__search-result">
                 {{ $tc('ld-ordo.search.result', searchIds.length, { count: searchIds.length, term: searchTerm }) }}
                 <a href="#" @click.prevent="clearSearch">{{ $tc('ld-ordo.search.clear') }}</a>
@@ -286,6 +312,8 @@ export default {
             searchTerm: '',
             searchIds: null,
             isSearching: false,
+            opusHint: null,
+            scanReader: null,
             taskKey: 0,
             selectedIds: [],
             transitionsById: {},
@@ -388,6 +416,16 @@ export default {
         this.load();
     },
 
+    mounted() {
+        // Ü3: Scan ohne Klick ins Feld; Erfassungsphase, damit Enter keinen fokussierten Knopf auslöst
+        this.scanReader = createScanReader({ onScan: (term) => this.onScan(term) });
+        document.addEventListener('keydown', this.onKeydown, true);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('keydown', this.onKeydown, true);
+    },
+
     methods: {
         criteria(states) {
             const criteria = new Criteria(this.page, this.limit);
@@ -436,28 +474,56 @@ export default {
             }
         },
 
+        /** Ü3: Tastendruck an den Scan-Leser; nicht, solange ein Dialog offen ist (Scan soll keine Eingabe verwerfen). */
+        onKeydown(event) {
+            if (!this.activeArea || this.pending || this.bulk || document.querySelector('.sw-modal, .mt-modal')) {
+                this.scanReader?.reset();
+                return;
+            }
+            if (this.scanReader?.handle(event)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        },
+
+        /** Ü3: Scan ohne Fokus im Feld: Begriff ins Feld übernehmen und suchen wie mit „Suchen“. */
+        onScan(term) {
+            this.term = term;
+            this.search();
+        },
+
         /**
-         * Suche über GET /search (Vertrag 1.9, 5.6): „269453 - 1“, „269453-1“, „269453“ oder „com-409914“.
-         * Ein Auftrag → direkt in die Akte (bei genau einer Position dorthin); mehrere → Treffer in der Warteschlange.
+         * Suche über GET /search (Vertrag 1.9, 5.6): „269453 - 1“, „269453-1“, „269453“ oder „com-409914“, aus jedem
+         * Bereich und bei offener Akte (Ü3). Ein Auftrag → direkt in die Akte (bei genau einer Position dorthin);
+         * mehrere → Treffer in der Warteschlange. Eine ID (32 Hex) sucht Ordo-Auftrag, Position, Bestellung und
+         * Bestellposition; findet Ordo nichts und ist Opus installiert, ist es wohl ein Opus-Laufzettel (Hinweis).
          */
         async search() {
-            const term = this.term.trim();
-            if (term.length < 2) {
+            const term = normalizeTerm(this.term);
+            this.term = term;
+            if (term.length < 2 || this.isSearching) {
                 return;
             }
             this.isSearching = true;
+            this.opusHint = null;
             try {
-                const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
-                const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
-                const orders = data?.ordoOrderIds || [];
-                const positions = data?.positionIds || [];
+                const { orders, positions } = isId(term) ? await this.searchId(term) : await this.searchNumber(term);
                 if (!orders.length && !positions.length) {
-                    this.createNotificationInfo({ message: this.$tc('ld-ordo.search.none', 0, { term }) });
+                    if (isId(term) && this.hasOpus()) {
+                        this.opusHint = { term };
+                    } else {
+                        this.createNotificationInfo({ message: this.$tc('ld-ordo.search.none', 0, { term }) });
+                    }
                     return;
                 }
+                this.term = '';
                 if (orders.length === 1) {
                     this.openTask({ ordoOrderId: orders[0], positionId: positions.length === 1 ? positions[0] : null });
                     return;
+                }
+                if (this.ordoOrderId) {
+                    // Akte offen, mehrere Treffer: zurück in die Warteschlange des Bereichs, dort die Treffer
+                    await this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } });
                 }
                 this.searchTerm = term;
                 this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
@@ -467,6 +533,43 @@ export default {
                 this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.search.error') });
             } finally {
                 this.isSearching = false;
+            }
+        },
+
+        async searchNumber(term) {
+            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
+            return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [] };
+        },
+
+        /** ID aus Scan oder Sprung: Position, Ordo-Auftrag, Shopware-Bestellung oder -Bestellposition. */
+        async searchId(term) {
+            const id = term.toLowerCase();
+            const criteria = new Criteria(1, 50);
+            criteria.addFilter(Criteria.multi('OR', [
+                Criteria.equals('id', id),
+                Criteria.equals('ordoOrderId', id),
+                Criteria.equals('orderLineItemId', id),
+                Criteria.equals('ordoOrder.orderId', id),
+            ]));
+            const result = await this.repository.search(criteria);
+            const found = [...result];
+            const orders = [...new Set(found.map((position) => position.ordoOrderId))];
+            // Position direkt getroffen: diese hervorheben; sonst (ganzer Auftrag) alle Positionen
+            const direct = found.filter((position) => position.id === id || position.orderLineItemId === id);
+            return { orders, positions: (direct.length ? direct : found).map((position) => position.id) };
+        },
+
+        hasOpus() {
+            return Shopware.Module.getModuleRegistry().has('ld-opus');
+        },
+
+        /** Hinweis „Laufzettel aus Opus?“: Opus sucht die Job-ID selbst (#/opus?term=…, Ü1); nur Admin-Adresse, kein Opus-Code. */
+        openOpus() {
+            const term = this.opusHint?.term;
+            this.opusHint = null;
+            if (term) {
+                this.$router.push({ path: '/opus', query: { term } });
             }
         },
 
