@@ -162,6 +162,35 @@
             "filterAll": "Alle",
             "columnOrder": "Auftrag",
             "columnActions": "Aktionen",
+            "columnDue": "Fällig",
+            "dueHelp": "Liefertermin der Position, sonst der Bestellung. Sortiert nach Dringlichkeit: zuerst überfällige, dann nach Termin, zuletzt Positionen ohne Termin. Die Sortierung gilt innerhalb der angezeigten Seite (25 Positionen, älteste Bestellung zuerst geladen); bei mehreren Seiten auch die nächste ansehen. Beispiel: „morgen“ vor „in 6 Tagen“.",
+            "due": {
+                "overdue": "überfällig seit {days} Tag | überfällig seit {days} Tagen",
+                "today": "heute fällig",
+                "tomorrow": "morgen fällig",
+                "later": "in {days} Tag | in {days} Tagen",
+                "none": "kein Termin"
+            },
+            "bulk": {
+                "label": "Sammelaktion für ausgewählte Positionen",
+                "selected": "{count} ausgewählt | {count} ausgewählt",
+                "selectAll": "Alle auf dieser Seite auswählen",
+                "selectOne": "„{position}“ auswählen",
+                "loading": "Mögliche Aktionen werden geladen …",
+                "none": "Keine Aktion, die alle ausgewählten Positionen gemeinsam haben. Wähle z. B. nur Positionen im selben Status.",
+                "clear": "Auswahl aufheben",
+                "confirmText": "Diese Position wechselt nach „{state}“: | Diese {count} Positionen wechseln nacheinander nach „{state}“:",
+                "forwardText": "Diese Position an eine andere Station geben: | Diese {count} Positionen an dieselbe Station geben:",
+                "more": "… und {count} weitere",
+                "targetHelp": "Nur Stationen, die alle ausgewählten Positionen erreichen können. Beispiel: „Versandbereit“, wenn die Weiterverarbeitung entfällt.",
+                "reasonHelp": "Gilt für alle ausgewählten Positionen und steht im Protokoll jeder Akte. Beispiel: „Maschine 2 frei, Sammelstart Flyer“.",
+                "progress": "{done} von {count} erledigt …",
+                "run": "Ausführen | Für {count} Positionen ausführen",
+                "result": "{done} erledigt, {rejected} abgelehnt",
+                "denied": "Keine Berechtigung: Die Position gehört nicht zu deinem Bereich.",
+                "notFound": "Position nicht gefunden, z. B. inzwischen gelöscht. Seite neu laden.",
+                "failed": "Statuswechsel fehlgeschlagen (HTTP {status}). Seite neu laden und einzeln versuchen."
+            },
             "openFile": "Akte",
             "emptyTitle": "Nichts zu tun",
             "emptyText": "In diesem Bereich wartet gerade keine Position. Neue Aufträge erscheinen hier automatisch.",
@@ -186,7 +215,7 @@
                 "production": {
                     "title": "Produktion",
                     "tab": "Produktion",
-                    "info": "Positionen, die für die Produktion frei sind, und laufende Arbeit, älteste Bestellung zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab. Eine Station überspringen oder zurückgeben: „Weiterleiten“."
+                    "info": "Positionen, die für die Produktion frei sind, und laufende Arbeit, dringendste zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab; mit den Häkchen geht das für mehrere Positionen auf einmal. Eine Station überspringen oder zurückgeben: „Weiterleiten“."
                 },
                 "shipping": {
                     "title": "Versand",

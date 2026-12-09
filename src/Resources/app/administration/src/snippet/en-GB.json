@@ -162,6 +162,35 @@
             "filterAll": "All",
             "columnOrder": "Order",
             "columnActions": "Actions",
+            "columnDue": "Due",
+            "dueHelp": "Delivery date of the position, otherwise of the order. Sorted by urgency: overdue first, then by date, positions without a date last. Sorting applies within the page shown (25 positions, oldest order loaded first); with several pages, check the next one too. Example: “due tomorrow” before “in 6 days”.",
+            "due": {
+                "overdue": "overdue by {days} day | overdue by {days} days",
+                "today": "due today",
+                "tomorrow": "due tomorrow",
+                "later": "in {days} day | in {days} days",
+                "none": "no date"
+            },
+            "bulk": {
+                "label": "Bulk action for selected positions",
+                "selected": "{count} selected | {count} selected",
+                "selectAll": "Select all on this page",
+                "selectOne": "Select “{position}”",
+                "loading": "Loading possible actions …",
+                "none": "No action is shared by all selected positions. For example, select only positions with the same status.",
+                "clear": "Clear selection",
+                "confirmText": "This position changes to “{state}”: | These {count} positions change to “{state}” one after another:",
+                "forwardText": "Send this position to another station: | Send these {count} positions to the same station:",
+                "more": "… and {count} more",
+                "targetHelp": "Only stations all selected positions can reach. Example: “Ready to ship” if finishing is skipped.",
+                "reasonHelp": "Applies to all selected positions and is stored in the log of each file. Example: “Machine 2 free, starting all flyers”.",
+                "progress": "{done} of {count} done …",
+                "run": "Run | Run for {count} positions",
+                "result": "{done} done, {rejected} rejected",
+                "denied": "No permission: the position does not belong to your area.",
+                "notFound": "Position not found, e.g. deleted in the meantime. Reload the page.",
+                "failed": "Status change failed (HTTP {status}). Reload the page and try individually."
+            },
             "openFile": "File",
             "emptyTitle": "Nothing to do",
             "emptyText": "No position is waiting in this area. New orders appear here automatically.",
@@ -186,7 +215,7 @@
                 "production": {
                     "title": "Production",
                     "tab": "Production",
-                    "info": "Positions released for production and work in progress, oldest order first. “Start production” begins, “Ready to ship” finishes. To skip or return a station use “Forward”."
+                    "info": "Positions released for production and work in progress, most urgent first. “Start production” begins, “Ready to ship” finishes; tick several positions to do this for all at once. To skip or return a station use “Forward”."
                 },
                 "shipping": {
                     "title": "Shipping",
