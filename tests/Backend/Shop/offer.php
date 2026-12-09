@@ -102,7 +102,8 @@ try {
     check('voller Warenkorb ohne replace → Rückfrage', ($d['needsConfirmation'] ?? false) === true && ($d['restored'] ?? true) === false);
     [$s, $d] = $store('POST', '/ld-ordo/offer/' . $code . '/restore', ['replace' => true], $other);
     [$s, $cart] = $store('GET', '/checkout/cart', null, $other);
-    check('replace ersetzt den Warenkorb (keine Doppelung)', ($d['restored'] ?? false) === true && count($cart['lineItems'] ?? []) === 1);
+    $describe = fn (array $c) => implode(' | ', array_map(fn ($li) => ($li['type'] ?? '?') . ':' . ($li['label'] ?? '') . ':' . ($li['payload']['ldOrdoOffer']['number'] ?? '-') . ':' . ($li['id'] ?? ''), $c['lineItems'] ?? []));
+    check('replace ersetzt den Warenkorb (keine Doppelung)', ($d['restored'] ?? false) === true && count($cart['lineItems'] ?? []) === 1, $describe($cart));
     check('Status opened', $pdo->query('SELECT status FROM ld_ordo_offer WHERE number = ' . $pdo->quote($numbers[0]))->fetchColumn() === 'opened');
 
     // 4. Angebot aus einer Konfiguration: aktueller Warenkorb bleibt unverändert
@@ -124,20 +125,40 @@ try {
     [$s, $d, , $customerToken] = $store('POST', '/account/register', [
         'salutationId' => $salutation, 'firstName' => 'Angebot', 'lastName' => 'Test', 'email' => $mail, 'password' => 'Test1234!Test',
         'storefrontUrl' => 'http://ld-dev.lan', 'acceptedDataProtection' => true,
-        'billingAddress' => ['street' => 'Teststraße 1', 'zipcode' => '90441', 'city' => 'Nürnberg', 'countryId' => $country],
+        'billingAddress' => ['street' => 'Teststraße 1', 'zipcode' => '90441', 'city' => 'Nürnberg', 'countryId' => $country, 'phoneNumber' => '0911 000000'],
     ], $token());
     $customerId = $d['id'] ?? null;
-    check('Testkunde angemeldet', $s === 200 && $customerToken !== null, "HTTP $s");
+    check('Testkunde angemeldet', $s === 200 && $customerToken !== null, "HTTP $s " . substr((string) json_encode($d['errors'] ?? ''), 0, 200));
     [$s, $d] = $store('POST', '/ld-ordo/offer/' . $code . '/restore', ['replace' => true], $customerToken);
     check('Wiederherstellen als Kunde', ($d['restored'] ?? false) === true, 'Preis ' . ($d['cartNet'] ?? '?') . ($d['priceChanged'] ?? false ? ' (abweichend, Kundengruppe)' : ''));
     [$s, $order] = $store('POST', '/checkout/order', [], $customerToken);
+    $orderNumber = $numbers[0];
+    if ($s !== 200) {
+        // Mensura-Position nicht bestellbar (z. B. Proba „Druckdaten fehlen“): Angebot mit einem einfachen Artikel ohne Mensura
+        echo 'INFO Bestellung mit Mensura-Position nicht möglich (HTTP ' . $s . ': ' . substr((string) json_encode($order['errors'] ?? ''), 0, 160) . ") – Ersatz mit Artikel ohne Mensura\n";
+        $plain = $pdo->query("SELECT LOWER(HEX(p.id)) FROM product p JOIN product_visibility v ON v.product_id = p.id AND v.product_version_id = p.version_id
+            JOIN sales_channel s ON s.id = v.sales_channel_id AND s.access_key = " . $pdo->quote($key) . "
+            WHERE p.version_id = UNHEX('0FA91CE3E96A4BC2BE4BD9CE752C3425') AND p.active = 1 AND p.parent_id IS NULL AND p.child_count = 0 AND p.price IS NOT NULL AND (p.stock > 0 OR p.is_closeout = 0)
+              AND NOT EXISTS (SELECT 1 FROM ld_mensura_product_profile m WHERE m.product_id = p.id) LIMIT 1")->fetchColumn();
+        if (is_string($plain)) {
+            $store('POST', '/checkout/cart/line-item', ['items' => [['type' => 'product', 'referencedId' => $plain, 'quantity' => 1]]], $customerToken);
+            [, $cartNow] = $store('GET', '/checkout/cart', null, $customerToken);
+            foreach ($cartNow['lineItems'] ?? [] as $li) { if ($li['referencedId'] !== $plain) { $store('DELETE', '/checkout/cart/line-item?ids[]=' . $li['id'], null, $customerToken); } }
+            [$s, $d] = $store('POST', '/ld-ordo/offer', ['send' => false], $customerToken);
+            $numbers[] = $orderNumber = (string) ($d['number'] ?? '');
+            check('Angebot als angemeldeter Kunde mit Anschrift', $s === 200 && ($d['customer']['name'] ?? '') === 'Angebot Test', "HTTP $s");
+            preg_match('#/ld-ordo/offer/([0-9a-f]{32})$#', (string) ($d['deepLink'] ?? ''), $m3);
+            $store('POST', '/ld-ordo/offer/' . ($m3[1] ?? 'x') . '/restore', ['replace' => true], $customerToken);
+            [$s, $order] = $store('POST', '/checkout/order', [], $customerToken);
+        }
+    }
     if ($s !== 200) {
         echo 'INFO Bestellung nicht möglich (HTTP ' . $s . ': ' . substr((string) json_encode($order['errors'] ?? $order), 0, 200) . ') – Schritt übersprungen' . "\n";
     } else {
-        $offer = $pdo->query('SELECT status, LOWER(HEX(order_id)) o FROM ld_ordo_offer WHERE number = ' . $pdo->quote($numbers[0]))->fetch(PDO::FETCH_ASSOC);
+        $offer = $pdo->query('SELECT status, LOWER(HEX(order_id)) o FROM ld_ordo_offer WHERE number = ' . $pdo->quote($orderNumber))->fetch(PDO::FETCH_ASSOC);
         check('Bestellung verbindet das Angebot', $offer['status'] === 'ordered' && $offer['o'] === $order['id'], (string) ($order['orderNumber'] ?? ''));
         $log = $pdo->query("SELECT e.message FROM ld_ordo_event e JOIN ld_ordo_order o ON o.id = e.ordo_order_id WHERE LOWER(HEX(o.order_id)) = " . $pdo->quote($order['id']) . " AND e.type = 'offer_ordered'")->fetchColumn();
-        check('Protokoll „Aus Angebot …“', $log === 'Aus Angebot ' . $numbers[0], (string) $log);
+        check('Protokoll „Aus Angebot …“', $log === 'Aus Angebot ' . $orderNumber, (string) $log);
         echo 'INFO Testbestellung ' . ($order['orderNumber'] ?? '') . " bleibt stehen (bitte bei Bedarf stornieren)\n";
         $customerId = null; // Kunde mit Bestellung nicht löschen
     }

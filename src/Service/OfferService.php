@@ -215,6 +215,19 @@ class OfferService
         }
         try {
             $cart = $items !== [] ? $this->cartService->add($cart, $items, $context) : $cart;
+            if ($replace) {
+                // Ersetzen heißt: danach nur die neuen Positionen (Shop-Test 09.12.: ohne diesen Schritt doppelt)
+                $newIds = array_map(static fn (LineItem $item) => $item->getId(), $items);
+                $foreign = [];
+                foreach ($cart->getLineItems() as $lineItem) {
+                    if (!\in_array($lineItem->getId(), $newIds, true) && $lineItem->isRemovable()) {
+                        $foreign[] = $lineItem->getId();
+                    }
+                }
+                if ($foreign !== []) {
+                    $cart = $this->cartService->removeItems($cart, $foreign, $context);
+                }
+            }
         } catch (CartException $e) {
             $this->logger->warning('Ordo: Angebot konnte nicht in den Warenkorb übernommen werden', ['offer' => $number, 'exception' => $e->getMessage()]);
         }
