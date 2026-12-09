@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/page/checkout/cart/index.html.twig' %}
+
+{# Ordo: Knopf „Angebot als PDF“ unter „Zur Kasse“ (Vertrag 5.9.2), nur bei vollem Warenkorb #}
+{% block page_checkout_cart_action_proceed %}
+    {{ parent() }}
+    {% if page.cart.lineItems.count > 0 %}
+        {% sw_include '@LdOrdo/storefront/component/ld-ordo/offer-button.html.twig' with { ldOrdoOfferPlace: 'cart' } %}
+    {% endif %}
+{% endblock %}

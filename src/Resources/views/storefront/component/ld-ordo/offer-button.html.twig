@@ -1,0 +1,89 @@
+{#
+    Knopf „Angebot als PDF“ (Vertrag 5.9.2, KONZEPT E23) für Warenkorb (Offcanvas, Warenkorbseite) und Mensura-Konfigurator.
+    Ruft POST /ld-ordo/offer (frontend.ld-ordo.offer) per JS (LdOrdoOffer); angemeldete Kunden bekommen das Angebot an
+    ihre Kunden-Mail, Gäste geben eine Mail-Adresse ein. Ohne Einstellung offerActive = aus wird nichts ausgegeben.
+
+    Parameter:
+    - ldOrdoOfferPlace: 'offcanvas' | 'cart' | 'configurator' (Text, Anordnung, eindeutige IDs)
+    - ldOrdoOfferProductId: Produkt-ID, nur beim Konfigurator (source configuration, Konfiguration aus ldMensura:configurationChange)
+#}
+{% if config('LdOrdo.config.offerActive') is not same as(false) %}
+    {% set ldOrdoOfferPlace = ldOrdoOfferPlace ?? 'cart' %}
+    {% set ldOrdoOfferConfigurator = ldOrdoOfferPlace == 'configurator' %}
+    {% set ldOrdoOfferId = 'ld-ordo-offer-' ~ ldOrdoOfferPlace %}
+    {% set ldOrdoOfferCustomer = context.customer ?? null %}
+    {% set ldOrdoOfferOptions = {
+        url: path('frontend.ld-ordo.offer'),
+        pdfUrl: path('frontend.ld-ordo.offer.pdf', { code: '00000000000000000000000000000000' }),
+        source: ldOrdoOfferConfigurator ? 'configuration' : 'cart',
+        productId: ldOrdoOfferConfigurator ? (ldOrdoOfferProductId ?? null) : null,
+        guest: ldOrdoOfferCustomer is null,
+        texts: {
+            busy: 'ldOrdo.offer.busy'|trans,
+            success: 'ldOrdo.offer.success'|trans,
+            notSent: 'ldOrdo.offer.notSent'|trans,
+            download: 'ldOrdo.offer.download'|trans,
+            emailInvalid: 'ldOrdo.offer.emailInvalid'|trans,
+            error: 'ldOrdo.offer.error'|trans,
+        },
+    } %}
+
+    {% block ld_ordo_offer %}
+        <div class="ld-ordo-offer ld-ordo-offer--{{ ldOrdoOfferPlace }}"
+             data-ld-ordo-offer="true"
+             data-ld-ordo-offer-options="{{ ldOrdoOfferOptions|json_encode }}">
+
+            {% block ld_ordo_offer_start %}
+                <div class="d-grid">
+                    <button type="button"
+                            class="btn btn-outline-primary ld-ordo-offer-start"
+                            data-ld-ordo-offer-start="true"
+                            {% if ldOrdoOfferCustomer is null %}aria-expanded="false" aria-controls="{{ ldOrdoOfferId }}-form"{% endif %}
+                            {% if ldOrdoOfferConfigurator %}disabled title="{{ 'ldOrdo.offer.waitConfiguration'|trans|striptags }}"{% endif %}>
+                        {% sw_icon 'file' style { size: 'sm' } %}
+                        <span>{{ 'ldOrdo.offer.button'|trans|sw_sanitize }}</span>
+                    </button>
+                </div>
+            {% endblock %}
+
+            {% block ld_ordo_offer_hint %}
+                <p class="ld-ordo-offer-hint text-muted">
+                    {{ (ldOrdoOfferConfigurator ? 'ldOrdo.offer.hintConfigurator' : 'ldOrdo.offer.hintCart')|trans|sw_sanitize }}
+                    {% if ldOrdoOfferCustomer %}
+                        {{ 'ldOrdo.offer.hintCustomer'|trans({ '%email%': ldOrdoOfferCustomer.email })|sw_sanitize }}
+                    {% endif %}
+                </p>
+            {% endblock %}
+
+            {% block ld_ordo_offer_form %}
+                {% if ldOrdoOfferCustomer is null %}
+                    <form id="{{ ldOrdoOfferId }}-form" class="ld-ordo-offer-form" data-ld-ordo-offer-form="true" novalidate hidden>
+                        <label class="form-label" for="{{ ldOrdoOfferId }}-email">{{ 'ldOrdo.offer.emailLabel'|trans|sw_sanitize }}</label>
+                        <div class="input-group has-validation">
+                            <input type="email"
+                                   id="{{ ldOrdoOfferId }}-email"
+                                   name="email"
+                                   class="form-control"
+                                   autocomplete="email"
+                                   inputmode="email"
+                                   required
+                                   maxlength="254"
+                                   placeholder="{{ 'ldOrdo.offer.emailPlaceholder'|trans|striptags }}"
+                                   aria-describedby="{{ ldOrdoOfferId }}-email-error {{ ldOrdoOfferId }}-privacy"
+                                   data-ld-ordo-offer-email="true">
+                            <button type="submit" class="btn btn-primary" data-ld-ordo-offer-submit="true">
+                                {{ 'ldOrdo.offer.submit'|trans|sw_sanitize }}
+                            </button>
+                            <div id="{{ ldOrdoOfferId }}-email-error" class="invalid-feedback" data-ld-ordo-offer-email-error="true"></div>
+                        </div>
+                        <p id="{{ ldOrdoOfferId }}-privacy" class="ld-ordo-offer-privacy text-muted">{{ 'ldOrdo.offer.privacy'|trans|sw_sanitize }}</p>
+                    </form>
+                {% endif %}
+            {% endblock %}
+
+            {% block ld_ordo_offer_status %}
+                <div class="ld-ordo-offer-status" role="status" aria-live="polite" data-ld-ordo-offer-status="true"></div>
+            {% endblock %}
+        </div>
+    {% endblock %}
+{% endif %}

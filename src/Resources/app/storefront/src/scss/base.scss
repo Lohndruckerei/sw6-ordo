@@ -185,3 +185,48 @@
     font-size: 0.875rem;
     margin-bottom: 0.25rem;
 }
+
+// Ordo: Knopf „Angebot als PDF“ (5.9.2) im Warenkorb und Konfigurator. Nur Anordnung; Knöpfe, Felder und Hinweise
+// kommen aus dem Theme (LdTheme/Bootstrap: btn-outline-primary, form-control, alert).
+.ld-ordo-offer {
+    margin-top: 0.75rem;
+
+    &--configurator {
+        margin-top: 1rem;
+    }
+
+    &.is-loading .ld-ordo-offer-start {
+        cursor: progress;
+    }
+}
+
+.ld-ordo-offer-start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.ld-ordo-offer-hint,
+.ld-ordo-offer-privacy {
+    margin: 0.375rem 0 0;
+    font-size: 0.8125rem;
+}
+
+.ld-ordo-offer-form {
+    margin-top: 0.75rem;
+
+    .form-label {
+        font-size: 0.875rem;
+    }
+}
+
+.ld-ordo-offer-alert {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+}
+
+.ld-ordo-offer-download {
+    font-weight: 600;
+    white-space: nowrap;
+}

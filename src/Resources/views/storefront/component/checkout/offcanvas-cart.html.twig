@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/component/checkout/offcanvas-cart.html.twig' %}
+
+{# Ordo: Knopf „Angebot als PDF“ unter „Warenkorb anzeigen“ (Vertrag 5.9.2), nur bei vollem Warenkorb #}
+{% block component_offcanvas_cart_actions_cart %}
+    {{ parent() }}
+    {% if page.cart.lineItems.count > 0 %}
+        {% sw_include '@LdOrdo/storefront/component/ld-ordo/offer-button.html.twig' with { ldOrdoOfferPlace: 'offcanvas' } %}
+    {% endif %}
+{% endblock %}

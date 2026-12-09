@@ -9,7 +9,7 @@ Shop (der Container lädt nur den Hauptordner). Verbunden sind die Bereiche nur 
 |---|---|---|
 | **Kern** | `src/Core/`, `src/Service/`, `src/Migration/`, `src/Extension/`, `src/Controller/`, `src/Subscriber/`, `src/Command/`, `src/Resources/config/`, `tests/Backend/`; in der Administration alles unter `src/Resources/app/administration/src/` **außer** den Arbeitsplatz-Ordnern unten (u. a. `module/ld-ordo/index.js`, `acl/`, `constants.js`, `component/`, `page/lo-order-list`, `page/lo-order-detail`, `ordo.scss`, Admin-Snippets) | Datenmodell, Status, Services, Schnittstellen zu anderen Plugins, Admin-API, Store-API, Akte und Admin-Seiten |
 | **Arbeitsplatz** | `src/Resources/app/administration/src/module/ld-ordo/page/lo-workspace/`, neue Komponenten `component/lo-workspace-*`, `tests/Arbeitsplatz/`; Snippet-Schlüssel `ld-ordo.workspace.*` | Vollbild-Arbeitsplatz (Rahmen aus ld-admin-design): Warteschlangen je Rolle, Aufgabenliste, Termine und Ampel, Versand-Sicht |
-| **Frontend** | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `src/Storefront/` (Storefront-Controller und Kontoerweiterungen; Einträge in `services.xml`/`routes.xml` mit der Hauptsitzung abstimmen), `tests/Frontend/` | nur was Kunden im Shop sehen: Kundenkonto (Auftragsstand je Position, KONZEPT E9; Reklamationen 5.7.13: Knopf „Reklamieren“, Formular mit Foto-Upload, „Meine Reklamationen“, Detail), später Zahlungsnachforderung, Angebots-Link |
+| **Frontend** | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `src/Storefront/` (Storefront-Controller und Kontoerweiterungen; Einträge in `services.xml`/`routes.xml` mit der Hauptsitzung abstimmen), `tests/Frontend/` | nur was Kunden im Shop sehen: Kundenkonto (Auftragsstand je Position, KONZEPT E9; Reklamationen 5.7.13: Knopf „Reklamieren“, Formular mit Foto-Upload, „Meine Reklamationen“, Detail), Knopf „Angebot als PDF“ im Warenkorb und Konfigurator (5.9.2); später Zahlungsnachforderung |
 | **Verträge** | `docs/contract/` | `store-api.yaml` (Kern → Frontend), `admin-api.md` (Kern → Arbeitsplatz), Schemas, Beispielfälle |
 | gemeinsam | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/` | Doku, Version, Prüfungen (Version und CLAUDE.md nur in der Hauptsitzung ändern) |
 
@@ -55,7 +55,8 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
 - Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und die Argumente in `services.xml` gegen die
   Konstruktoren (`check-services.php`, Anzahl und Diensttyp; ohne Shopware-Baum „übersprungen“). Dazu die JS-Regeln des
   Arbeitsplatzes (`tests/Arbeitsplatz/*.test.mjs`, `node --test` mit `TZ=Europe/Berlin`, z. B. Dringlichkeit und
-  Sammelaktion aus `page/lo-workspace/queue.js`). Tests kommen nach `tests/`.
+  Sammelaktion aus `page/lo-workspace/queue.js`) und die Frontend-Regeln (`tests/Frontend/*.test.mjs`, z. B. Body,
+  PDF-Link und Meldungen des Knopfs „Angebot als PDF“ aus `plugin/ld-ordo-offer.helpers.js`). Tests kommen nach `tests/`.
 - Backend-Tests: `php tests/Backend/run.php` im Container aus dem Plugin-Verzeichnis (nur lesend). Er lädt den
   Shopware-Autoloader, wenn das Plugin unter `custom/plugins/LdOrdo` liegt; Tests, die Symfony/Shopware brauchen, melden
   sich ohne ihn als „übersprungen“.
@@ -71,6 +72,12 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   „Aus Angebot …“; übersprungen, wenn der Warenkorb nicht bestellbar ist, z. B. Proba „Druckdaten fehlen“). Räumt auf.
   Im Browser: Link aus der Mail öffnen → Warenkorb mit Hinweis; PDF-Kopf und -Fuß kommen aus den Dokumenteinstellungen
   der Rechnung.
+- Knopf „Angebot als PDF“ (Frontend, 5.9.2) im Browser: Offcanvas-Warenkorb (unter „Warenkorb anzeigen“), Warenkorbseite
+  (unter „Zur Kasse“) und Mensura-Konfigurator (nach dem Druckdaten-Upload; gesperrt, bis der Preis berechnet ist; der
+  Warenkorb bleibt unverändert). Gast: Klick öffnet das Mail-Feld, ungültige Mail → Hinweis am Feld, gültige → „Ihr
+  Angebot AN-… ist unterwegs an …“ mit „PDF herunterladen“; Mail im MailCatcher mit PDF und Link. Angemeldet: ein Klick,
+  Mail an die Kunden-Mail. Leerer Warenkorb: kein Knopf; `offerActive` aus: kein Knopf. Fehler des Kerns (z. B. 11.
+  Angebot in einer Stunde, 429) stehen als rote Meldung unter dem Knopf. Konsole ohne Fehler.
 - Zahlungsaufforderung im Hintergrund (F30 a): Nach einer Vorkasse-Bestellung steht die Nachricht in der Warteschlange; sie
   läuft mit dem Admin-Worker (Administration offen) oder von Hand mit `$SW bin/console messenger:consume async --limit=5
   --time-limit=60`. Danach Beleg „ZA-…“ an der Bestellung, Protokoll `payment_request_created` und `payment_info_sent` (je
