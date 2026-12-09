@@ -1,4 +1,4 @@
-import{f as i,c as a,k as r}from"./complaint-DHOwGgn2.js";import{i as d}from"./ld-ordo-DiNE0_3J.js";const{Criteria:o}=Shopware.Data,n={template:`
+import{f as i,c as a,k as r}from"./complaint-DHOwGgn2.js";import{i as d}from"./ld-ordo-DW2BCWUC.js";const{Criteria:o}=Shopware.Data,n={template:`
 <mt-card :title="$tc('ld-ordo.complaint.order.title')" position-identifier="lo-order-complaints" class="lo-order-complaints">
     <template #headerRight>
         <mt-button

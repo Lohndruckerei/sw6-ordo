@@ -1,4 +1,4 @@
-import{S as s,a}from"./ld-ordo-DiNE0_3J.js";const n={template:`
+import{S as s,a}from"./ld-ordo-DW2BCWUC.js";const n={template:`
 <span
     class="lo-status"
     :class="'lo-status--' + state"
