@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Controller\Store;
 
 use Lohndruckerei\Ordo\Service\ComplaintCustomerService;
+use Lohndruckerei\Ordo\Service\ComplaintInputException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -142,13 +143,23 @@ class ComplaintStoreController extends AbstractController
             return $this->error(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, 'LD_ORDO__FILE_TOO_LARGE', $e->getMessage());
         } catch (\UnexpectedValueException $e) {
             return $this->error(Response::HTTP_UNSUPPORTED_MEDIA_TYPE, 'LD_ORDO__FORMAT_NOT_ALLOWED', $e->getMessage());
+        } catch (ComplaintInputException $e) {
+            // Vertrag 1.16 (5.7.13a): Code und Feld als JSON-Pointer
+            $field = $e->getField();
+
+            return $this->error(Response::HTTP_BAD_REQUEST, $e->getErrorCode(), $e->getMessage(), $field !== null ? '/' . str_replace('.', '/', $field) : null);
         } catch (\InvalidArgumentException|\DomainException $e) {
             return $this->error(Response::HTTP_BAD_REQUEST, 'LD_ORDO__INVALID', $e->getMessage());
         }
     }
 
-    private function error(int $status, string $code, string $detail): JsonResponse
+    private function error(int $status, string $code, string $detail, ?string $pointer = null): JsonResponse
     {
-        return new JsonResponse(['errors' => [['status' => (string) $status, 'code' => $code, 'detail' => $detail]]], $status);
+        $error = ['status' => (string) $status, 'code' => $code, 'detail' => $detail];
+        if ($pointer !== null) {
+            $error['source'] = ['pointer' => $pointer];
+        }
+
+        return new JsonResponse(['errors' => [$error]], $status);
     }
 }

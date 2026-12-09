@@ -270,15 +270,41 @@ final class ComplaintRules
         return $submittedAt > $end;
     }
 
+    public const NOT_SHIPPED = 'not_shipped';
+    public const NOT_COMPLAINABLE_CANCELLED = 'cancelled';
+    public const FULLY_COMPLAINED = 'fully_complained';
+
+    /** Stände, ab denen (auch nur teilweise) versendet ist (Vertrag 1.16, 5.7.13a). */
+    public const SHIPPED_STAGES = ['shipping_partially_shipped', 'shipping_shipped'];
+
+    /**
+     * Ist eine Position beim Kunden reklamierbar? null = ja, sonst der Grund (Vertrag 1.16, 5.7.13a): versendet (Status
+     * `shipped`/`delivered`, Stand „Teilweise“ bzw. „Komplett versendet“ oder Bereich `done`), nicht storniert, nicht
+     * schon mit der ganzen Menge in offenen Reklamationen.
+     */
+    public static function notComplainableReason(?string $state, ?string $stage, ?string $stageArea, int $quantity, int $complained): ?string
+    {
+        if ($state === PositionState::CANCELLED) {
+            return self::NOT_COMPLAINABLE_CANCELLED;
+        }
+        $shipped = \in_array($state, [PositionState::SHIPPED, PositionState::DELIVERED], true)
+            || \in_array($stage, self::SHIPPED_STAGES, true) || $stageArea === 'done';
+        if (!$shipped) {
+            return self::NOT_SHIPPED;
+        }
+
+        return $complained >= max(1, $quantity) ? self::FULLY_COMPLAINED : null;
+    }
+
     /** Datum `YYYY-MM-DD` prüfen (auch aus einem Zeitstempel), sonst InvalidArgumentException. */
-    public static function date(mixed $value): \DateTimeImmutable
+    public static function date(mixed $value, ?string $field = null): \DateTimeImmutable
     {
         if (!\is_string($value) || preg_match('/^(\d{4}-\d{2}-\d{2})/', $value, $m) !== 1) {
-            throw new \InvalidArgumentException('Datum erwartet (JJJJ-MM-TT).');
+            throw new ComplaintInputException('Datum erwartet (JJJJ-MM-TT).', $value === null || $value === '' ? ComplaintInputException::REQUIRED : ComplaintInputException::INVALID_VALUE, $field);
         }
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $m[1], new \DateTimeZone(self::TIMEZONE));
         if ($date === false || $date->format('Y-m-d') !== $m[1]) {
-            throw new \InvalidArgumentException('Ungültiges Datum.');
+            throw new ComplaintInputException('Ungültiges Datum.', ComplaintInputException::INVALID_VALUE, $field);
         }
 
         return $date;
@@ -348,17 +374,17 @@ final class ComplaintRules
     {
         if ($value === null || (\is_string($value) && trim($value) === '')) {
             if ($required) {
-                throw new \InvalidArgumentException(\sprintf('Feld „%s“ fehlt.', $field));
+                throw new ComplaintInputException(\sprintf('Feld „%s“ fehlt.', $field), ComplaintInputException::REQUIRED, $field);
             }
 
             return null;
         }
         if (!\is_string($value)) {
-            throw new \InvalidArgumentException(\sprintf('Feld „%s“ muss Text sein.', $field));
+            throw new ComplaintInputException(\sprintf('Feld „%s“ muss Text sein.', $field), ComplaintInputException::INVALID_VALUE, $field);
         }
         $value = trim($value);
         if (mb_strlen($value) > $max) {
-            throw new \InvalidArgumentException(\sprintf('Feld „%s“: höchstens %d Zeichen.', $field, $max));
+            throw new ComplaintInputException(\sprintf('Feld „%s“: höchstens %d Zeichen.', $field, $max), ComplaintInputException::INVALID_VALUE, $field);
         }
 
         return $value;
@@ -370,7 +396,7 @@ final class ComplaintRules
             return null;
         }
         if (!\is_string($value) || !\in_array($value, $allowed, true)) {
-            throw new \InvalidArgumentException(\sprintf('Feld „%s“: erlaubt sind %s.', $field, implode(', ', $allowed)));
+            throw new ComplaintInputException(\sprintf('Feld „%s“: erlaubt sind %s.', $field, implode(', ', $allowed)), $value === null || $value === '' ? ComplaintInputException::REQUIRED : ComplaintInputException::INVALID_VALUE, $field);
         }
 
         return $value;
@@ -387,24 +413,24 @@ final class ComplaintRules
     public static function positions(mixed $input, array $available): array
     {
         if (!\is_array($input) || $input === []) {
-            throw new \InvalidArgumentException('Bitte mindestens eine Position wählen.');
+            throw new ComplaintInputException('Bitte mindestens eine Position wählen.', ComplaintInputException::REQUIRED, 'positions');
         }
         $result = [];
-        foreach ($input as $row) {
+        foreach (array_values($input) as $n => $row) {
             $id = \is_array($row) && \is_string($row['positionId'] ?? null) ? strtolower($row['positionId']) : null;
             $quantity = \is_array($row) ? ($row['quantity'] ?? null) : null;
             if ($id === null || !isset($available[$id])) {
-                throw new \InvalidArgumentException('Position gehört nicht zu diesem Auftrag.');
+                throw new ComplaintInputException('Position gehört nicht zu diesem Auftrag.', ComplaintInputException::POSITION_UNKNOWN, "positions.$n.positionId");
             }
             if (isset($result[$id])) {
-                throw new \InvalidArgumentException('Position doppelt angegeben.');
+                throw new ComplaintInputException('Position doppelt angegeben.', ComplaintInputException::INVALID_VALUE, "positions.$n.positionId");
             }
             if (!\is_int($quantity) || $quantity < 1) {
-                throw new \InvalidArgumentException('Menge mindestens 1.');
+                throw new ComplaintInputException('Menge mindestens 1.', ComplaintInputException::QUANTITY_INVALID, "positions.$n.quantity");
             }
             $free = $available[$id]['quantity'] - $available[$id]['complained'];
             if ($quantity > $free) {
-                throw new \InvalidArgumentException(\sprintf('Menge höchstens %d (schon offen reklamiert: %d).', max(0, $free), $available[$id]['complained']));
+                throw new ComplaintInputException(\sprintf('Menge höchstens %d (schon offen reklamiert: %d).', max(0, $free), $available[$id]['complained']), ComplaintInputException::QUANTITY_INVALID, "positions.$n.quantity");
             }
             $result[$id] = $quantity;
         }
@@ -459,13 +485,13 @@ final class ComplaintRules
     public static function assertFileCount(int $new, int $existing, bool $customer): void
     {
         if ($customer && $new < 1 && $existing === 0) {
-            throw new \InvalidArgumentException('Bitte mindestens ein Foto anhängen.');
+            throw new ComplaintInputException('Bitte mindestens ein Foto anhängen.', ComplaintInputException::UPLOAD_MISSING, 'uploadIds');
         }
         if ($new > self::MAX_FILES) {
-            throw new \InvalidArgumentException(\sprintf('Höchstens %d Dateien auf einmal.', self::MAX_FILES));
+            throw new ComplaintInputException(\sprintf('Höchstens %d Dateien auf einmal.', self::MAX_FILES), ComplaintInputException::INVALID_VALUE, 'uploadIds');
         }
         if ($new + $existing > self::MAX_FILES_TOTAL) {
-            throw new \InvalidArgumentException(\sprintf('Höchstens %d Dateien je Reklamation.', self::MAX_FILES_TOTAL));
+            throw new ComplaintInputException(\sprintf('Höchstens %d Dateien je Reklamation.', self::MAX_FILES_TOTAL), ComplaintInputException::INVALID_VALUE, 'uploadIds');
         }
     }
 

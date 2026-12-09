@@ -58,6 +58,7 @@ class ComplaintCustomerService
             'positions' => array_map(static fn (array $p): array => [
                 'orderLineItemId' => $p['orderLineItemId'], 'positionNumber' => $p['positionNumber'], 'label' => $p['label'],
                 'quantity' => $p['quantity'], 'complained' => $p['complained'],
+                'complainable' => $p['complainable'], 'notComplainableReason' => $p['notComplainableReason'],
             ], $options['positions']),
             'problemTypes' => $options['problemTypes'],
             'proposalTypes' => $options['proposalTypes'],
@@ -133,37 +134,42 @@ class ComplaintCustomerService
         $actor = \is_array($input['actor'] ?? null) ? $input['actor'] : [];
         $actorCustomerId = \is_string($actor['customerId'] ?? null) ? strtolower($actor['customerId']) : null;
         if ($actorCustomerId === null || !\in_array($actorCustomerId, $ids, true)) {
-            throw new \InvalidArgumentException('Feld „actor.customerId“ gehört nicht zum Konto.');
+            throw new ComplaintInputException('Feld „actor.customerId“ gehört nicht zum Konto.', ComplaintInputException::ACTOR_FOREIGN, 'actor.customerId');
         }
         $name = ComplaintRules::text($actor['name'] ?? null, 'actor.name', true, 255);
 
         $description = (string) ComplaintRules::text($input['description'] ?? null, 'description');
         if (mb_strlen($description) < self::MIN_DESCRIPTION) {
-            throw new \InvalidArgumentException(\sprintf('Bitte den Fehler mit mindestens %d Zeichen beschreiben.', self::MIN_DESCRIPTION));
+            throw new ComplaintInputException(\sprintf('Bitte den Fehler mit mindestens %d Zeichen beschreiben.', self::MIN_DESCRIPTION), ComplaintInputException::DESCRIPTION_TOO_SHORT, 'description');
         }
-        $received = ComplaintRules::date($input['receivedAt'] ?? null);
+        $received = ComplaintRules::date($input['receivedAt'] ?? null, 'receivedAt');
         $today = new \DateTimeImmutable('today', new \DateTimeZone(ComplaintRules::TIMEZONE));
         if ($received > $today) {
-            throw new \InvalidArgumentException('„Erhalten am“ darf nicht in der Zukunft liegen.');
+            throw new ComplaintInputException('„Erhalten am“ darf nicht in der Zukunft liegen.', ComplaintInputException::RECEIVED_IN_FUTURE, 'receivedAt');
         }
         $orderDate = $this->connection->fetchOne(
             'SELECT `order_date` FROM `order` WHERE `id` = :id AND `version_id` = :live',
             ['id' => Uuid::fromHexToBytes($orderId), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
         );
         if (\is_string($orderDate) && $received->format('Y-m-d') < substr($orderDate, 0, 10)) {
-            throw new \InvalidArgumentException('„Erhalten am“ liegt vor dem Bestelldatum.');
+            throw new ComplaintInputException('„Erhalten am“ liegt vor dem Bestelldatum.', ComplaintInputException::RECEIVED_BEFORE_ORDER, 'receivedAt');
         }
 
         // Positionen kommen als orderLineItemId
         $byLineItem = [];
+        $reasons = [];
         foreach ($this->complaints->orderPositions($ordoOrderId) as $p) {
             $byLineItem[$p['orderLineItemId']] = $p['positionId'];
+            $reasons[$p['orderLineItemId']] = $p['notComplainableReason'] ?? null;
         }
         $positions = [];
-        foreach (\is_array($input['positions'] ?? null) ? $input['positions'] : [] as $row) {
+        foreach (array_values(\is_array($input['positions'] ?? null) ? $input['positions'] : []) as $n => $row) {
             $lineItemId = \is_array($row) && \is_string($row['orderLineItemId'] ?? null) ? strtolower($row['orderLineItemId']) : '';
             if (!isset($byLineItem[$lineItemId])) {
-                throw new \InvalidArgumentException('Position gehört nicht zu dieser Bestellung.');
+                throw new ComplaintInputException('Position gehört nicht zu dieser Bestellung.', ComplaintInputException::POSITION_UNKNOWN, "positions.$n.orderLineItemId");
+            }
+            if ($reasons[$lineItemId] !== null) {
+                throw new ComplaintInputException(self::notComplainableText($reasons[$lineItemId]), ComplaintInputException::POSITION_NOT_COMPLAINABLE, "positions.$n.orderLineItemId");
             }
             $positions[] = ['positionId' => $byLineItem[$lineItemId], 'quantity' => $row['quantity'] ?? null];
         }
@@ -172,7 +178,8 @@ class ComplaintCustomerService
             unset($proposal['amountGross']); // Kunden geben netto ein
         }
 
-        $complaintId = $this->complaints->create($ordoOrderId, [
+        try {
+            $complaintId = $this->complaints->create($ordoOrderId, [
             'positions' => $positions,
             'problemType' => $input['problemType'] ?? null,
             'description' => $description,
@@ -184,8 +191,22 @@ class ComplaintCustomerService
             'type' => 'customer', 'customerId' => $actorCustomerId, 'name' => $name,
             'owner' => ComplaintUploadService::customerOwner($ids),
         ], $context);
+        } catch (ComplaintInputException $e) {
+            // Kundensicht: Positionen heißen orderLineItemId
+            $field = $e->getField();
+            throw $field !== null && str_ends_with($field, '.positionId') ? $e->withField(substr($field, 0, -\strlen('positionId')) . 'orderLineItemId') : $e;
+        }
 
         return $this->view($complaintId, $ids, $context);
+    }
+
+    public static function notComplainableText(string $reason): string
+    {
+        return match ($reason) {
+            ComplaintRules::NOT_COMPLAINABLE_CANCELLED => 'Diese Position ist storniert und kann nicht reklamiert werden.',
+            ComplaintRules::FULLY_COMPLAINED => 'Diese Position ist schon vollständig reklamiert.',
+            default => 'Diese Position ist noch nicht versendet und kann noch nicht reklamiert werden.',
+        };
     }
 
     /**
