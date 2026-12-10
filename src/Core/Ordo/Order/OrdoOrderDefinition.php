@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -69,6 +70,8 @@ class OrdoOrderDefinition extends EntityDefinition
             new DateTimeField('payment_reminder_at', 'paymentReminderAt'),
             // Zahlungsaufforderung F26 (admin-api.md 1.8, 5.5): schreibt nur PaymentRequestService
             new JsonField('payment_request', 'paymentRequest'),
+            // Rechnungskauf gesperrt (admin-api.md 1.17, 5.10.2): beim Lesen aus dem Protokoll, setzt DunningSubscriber
+            (new JsonField('invoice_blocked', 'invoiceBlocked'))->addFlags(new Runtime()),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

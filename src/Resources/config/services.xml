@@ -439,6 +439,16 @@
             <argument type="service" id="logger"/>
         </service>
 
+        <service id="Lohndruckerei\Ordo\Service\DunningLogService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Subscriber\DunningSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\DunningLogService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Subscriber\ReorderSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\ReorderService"/>
             <argument type="service" id="logger"/>

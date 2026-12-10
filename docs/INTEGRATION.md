@@ -129,6 +129,12 @@ protokolliert mit Proba-Status als Grund):
   `ld_pecunia_payment_request` über Shopwares `DocumentGenerator` (technischer Name als String, keine Pecunia-Klasse,
   `DocumentGenerator` und `FlowPayloadUpdater` mit `on-invalid="null"`) und hängt ihn per `documentTypeIds` an die
   Ordo-Zahlungsmails. Fehlt der Belegtyp, lässt Ordo still aus (Log). Inhalt, „Zahlbar bis“ und GiroCode sind Pecunias Sache.
+- **Pecunia – Mahnwesen** (Pecunia 0.9.0 Baustein 10, admin-api.md 1.17, 5.10; Branch `kern/mahnungen`): `DunningSubscriber`
+  hört nur nach den Namen auf `pecunia.dunning.sent`, `pecunia.dunning.collection`, `pecunia.customer.invoice_blocked` und
+  `…invoice_unblocked` und liest `getValues()` (keine Pecunia-Klasse). `DunningLogService` trägt je Ereignis einen
+  Automatik-Eintrag ins Protokoll der Akte zur `orderId` (`dunning_sent`, `dunning_collection`, `invoice_blocked`,
+  `invoice_unblocked`), doppelte über `payload.key` (`dunningId` + Stufe bzw. `blockId`) nicht; ohne Akte nichts.
+  `ld_ordo_order.invoiceBlocked` ist ein Runtime-Feld aus dem letzten Sperr-Eintrag. Ordo greift nicht in Pecunias Ablauf ein.
   **Im Hintergrund (F30 a, Runde 26):** Die Automatik (nach Bestelleingang, bei geändertem Betrag) erzeugt den Beleg nicht mehr
   im Request, sondern über die Shopware-Nachrichtenwarteschlange (`PaymentRequestMessage`, `AsyncMessageInterface`, Transport
   `async`, Handler `PaymentRequestHandler`; Bus `messenger.default_bus` mit `on-invalid="null"`, ohne Bus sofort). Idempotent:

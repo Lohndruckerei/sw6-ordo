@@ -140,7 +140,11 @@
             "complaint_settle_manual": "Complaint: settle manually",
             "complaint_refund_released": "Complaint: refund released",
             "complaint_refund_completed": "Complaint: refund paid out",
-            "complaint_damage_reported": "Complaint: damage reported to carrier"
+            "complaint_damage_reported": "Complaint: damage reported to carrier",
+            "dunning_sent": "Dunning letter sent",
+            "dunning_collection": "Handed over to collection",
+            "invoice_blocked": "Invoice payment blocked",
+            "invoice_unblocked": "Invoice payment unblocked"
         },
         "transition": {
             "forward": "Forward",
