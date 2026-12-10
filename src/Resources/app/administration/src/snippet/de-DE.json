@@ -140,7 +140,11 @@
             "complaint_settle_manual": "Reklamation: von Hand regulieren",
             "complaint_refund_released": "Reklamation: Erstattung freigegeben",
             "complaint_refund_completed": "Reklamation: Erstattung ausgezahlt",
-            "complaint_damage_reported": "Reklamation: Schaden beim Versanddienstleister gemeldet"
+            "complaint_damage_reported": "Reklamation: Schaden beim Versanddienstleister gemeldet",
+            "dunning_sent": "Mahnung versendet",
+            "dunning_collection": "An Inkasso übergeben",
+            "invoice_blocked": "Rechnungskauf gesperrt",
+            "invoice_unblocked": "Rechnungskauf freigegeben"
         },
         "transition": {
             "forward": "Weiterleiten",
