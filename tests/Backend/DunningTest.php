@@ -115,15 +115,15 @@ class DunningTest extends TestCase
 
     public function testInvoiceBlocked(): void
     {
-        $none = ['blocked' => false, 'reason' => null, 'since' => null];
+        $none = ['blocked' => false, 'reason' => null, 'since' => null, 'orderNumber' => null, 'ordoOrderId' => null];
         static::assertSame($none, DunningRules::invoiceBlocked(null));
-        static::assertSame($none, DunningRules::invoiceBlocked(['type' => 'invoice_unblocked', 'payload' => ['reason' => null], 'createdAt' => '2026-12-10 09:00:00.000']));
+        static::assertSame($none, DunningRules::invoiceBlocked(['type' => 'invoice_unblocked', 'payload' => ['reason' => null], 'createdAt' => '2026-12-10 09:00:00.000', 'orderNumber' => '10077', 'ordoOrderId' => self::ORDER]));
         static::assertSame(
-            ['blocked' => true, 'reason' => '2. Mahnung offen', 'since' => '2026-12-10T09:00:00+00:00'],
-            DunningRules::invoiceBlocked(['type' => 'invoice_blocked', 'payload' => ['reason' => '2. Mahnung offen'], 'createdAt' => '2026-12-10 09:00:00.000'])
+            ['blocked' => true, 'reason' => '2. Mahnung offen', 'since' => '2026-12-10T09:00:00+00:00', 'orderNumber' => '10023', 'ordoOrderId' => self::ORDER],
+            DunningRules::invoiceBlocked(['type' => 'invoice_blocked', 'payload' => ['reason' => '2. Mahnung offen'], 'createdAt' => '2026-12-10 09:00:00.000', 'orderNumber' => '10023', 'ordoOrderId' => self::ORDER])
         );
         static::assertSame(
-            ['blocked' => true, 'reason' => null, 'since' => null],
+            ['blocked' => true, 'reason' => null, 'since' => null, 'orderNumber' => null, 'ordoOrderId' => null],
             DunningRules::invoiceBlocked(['type' => 'invoice_blocked', 'payload' => null, 'createdAt' => null])
         );
     }

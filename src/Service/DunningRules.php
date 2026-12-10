@@ -142,22 +142,25 @@ final class DunningRules
     }
 
     /**
-     * `invoiceBlocked` aus dem letzten Eintrag `invoice_blocked` bzw. `invoice_unblocked` der Akte (5.10.2).
+     * `invoiceBlocked` aus dem letzten Eintrag `invoice_blocked` bzw. `invoice_unblocked` des Kunden (5.10.2);
+     * `orderNumber`/`ordoOrderId` = Bestellung bzw. Akte, an der die Sperre steht (nur bei `blocked`).
      *
-     * @param array{type: string, payload: array<string, mixed>|null, createdAt: string|null}|null $last
+     * @param array{type: string, payload: array<string, mixed>|null, createdAt: string|null, orderNumber?: string|null, ordoOrderId?: string|null}|null $last
      *
-     * @return array{blocked: bool, reason: string|null, since: string|null}
+     * @return array{blocked: bool, reason: string|null, since: string|null, orderNumber: string|null, ordoOrderId: string|null}
      */
     public static function invoiceBlocked(?array $last): array
     {
         if ($last === null || $last['type'] !== self::TYPE_BLOCKED) {
-            return ['blocked' => false, 'reason' => null, 'since' => null];
+            return ['blocked' => false, 'reason' => null, 'since' => null, 'orderNumber' => null, 'ordoOrderId' => null];
         }
 
         return [
             'blocked' => true,
             'reason' => self::text($last['payload']['reason'] ?? null),
             'since' => self::iso($last['createdAt'] ?? null),
+            'orderNumber' => self::text($last['orderNumber'] ?? null),
+            'ordoOrderId' => self::text($last['ordoOrderId'] ?? null),
         ];
     }
 

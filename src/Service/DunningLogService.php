@@ -52,11 +52,14 @@ class DunningLogService
     }
 
     /**
-     * `invoiceBlocked` je Akte (5.10.2), eine Abfrage für alle IDs.
+     * `invoiceBlocked` je Akte (5.10.2): Die Sperre gilt bei Pecunia je Kunde. Maßgeblich ist der letzte Eintrag
+     * `invoice_blocked` bzw. `invoice_unblocked` über alle Akten mit demselben Kunden (`order_customer.customer_id`), auch
+     * wenn Sperre und Freigabe an verschiedenen Bestellungen stehen. Ohne Kunden (`customer_id` leer) nicht gesperrt.
+     * Eine Abfrage für alle IDs; Weg über die Indizes order_customer.customer_id und ld_ordo_event (ordo_order_id, type).
      *
      * @param list<string> $ordoOrderIds
      *
-     * @return array<string, array{blocked: bool, reason: string|null, since: string|null}> Schlüssel = ID klein
+     * @return array<string, array{blocked: bool, reason: string|null, since: string|null, orderNumber: string|null, ordoOrderId: string|null}> Schlüssel = ID klein
      */
     public function invoiceBlocked(array $ordoOrderIds): array
     {
@@ -65,19 +68,31 @@ class DunningLogService
             return [];
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(ordo_order_id)) AS ordoOrderId, type, payload, created_at AS createdAt
-               FROM ld_ordo_event
-              WHERE ordo_order_id IN (:ids) AND type IN (:types)
-              ORDER BY created_at DESC',
+            'SELECT LOWER(HEX(t.id)) AS target, LOWER(HEX(e.ordo_order_id)) AS ordoOrderId, e.type, e.payload,
+                    e.created_at AS createdAt, ord.order_number AS orderNumber
+               FROM ld_ordo_order t
+               JOIN order_customer tc ON tc.order_id = t.order_id AND tc.order_version_id = t.order_version_id
+               JOIN order_customer oc ON oc.customer_id = tc.customer_id
+               JOIN ld_ordo_order o ON o.order_id = oc.order_id AND o.order_version_id = oc.order_version_id
+               JOIN ld_ordo_event e ON e.ordo_order_id = o.id AND e.type IN (:types)
+               LEFT JOIN `order` ord ON ord.id = o.order_id AND ord.version_id = o.order_version_id
+              WHERE t.id IN (:ids) AND tc.customer_id IS NOT NULL
+              ORDER BY e.created_at DESC',
             ['ids' => Uuid::fromHexToBytesList($ids), 'types' => [DunningRules::TYPE_BLOCKED, DunningRules::TYPE_UNBLOCKED]],
             ['ids' => ArrayParameterType::BINARY, 'types' => ArrayParameterType::STRING]
         );
         $last = [];
         foreach ($rows as $row) {
-            $id = (string) $row['ordoOrderId'];
+            $id = (string) $row['target'];
             if (!isset($last[$id])) {
                 $payload = \is_string($row['payload']) ? json_decode($row['payload'], true) : null;
-                $last[$id] = ['type' => (string) $row['type'], 'payload' => \is_array($payload) ? $payload : null, 'createdAt' => $row['createdAt']];
+                $last[$id] = [
+                    'type' => (string) $row['type'],
+                    'payload' => \is_array($payload) ? $payload : null,
+                    'createdAt' => $row['createdAt'],
+                    'orderNumber' => $row['orderNumber'] !== null ? (string) $row['orderNumber'] : null,
+                    'ordoOrderId' => (string) $row['ordoOrderId'],
+                ];
             }
         }
         $result = [];

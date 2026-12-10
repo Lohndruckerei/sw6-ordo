@@ -74,7 +74,7 @@ class OrdoOrderEntity extends Entity
     public function getPaymentReminderAt(): ?\DateTimeInterface { return $this->paymentReminderAt; }
     public function setPaymentReminderAt(?\DateTimeInterface $paymentReminderAt): void { $this->paymentReminderAt = $paymentReminderAt; }
     /** @return array<string, mixed>|null */
-    /** @var array{blocked: bool, reason: string|null, since: string|null}|null Runtime (1.17, 5.10.2) */
+    /** @var array{blocked: bool, reason: string|null, since: string|null, orderNumber: string|null, ordoOrderId: string|null}|null Runtime je Kunde (1.17, 5.10.2) */
     protected ?array $invoiceBlocked = null;
 
     public function getInvoiceBlocked(): ?array { return $this->invoiceBlocked; }
