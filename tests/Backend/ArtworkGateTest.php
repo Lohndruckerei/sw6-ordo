@@ -71,6 +71,8 @@ class ArtworkGateTest extends TestCase
         }
         static::assertSame(true, ArtworkGate::paymentDone('paid'));
         static::assertSame(true, ArtworkGate::paymentDone('authorized'));
+        static::assertSame(true, ArtworkGate::paymentDone('refunded_partially'));
+        static::assertSame(false, ArtworkGate::paymentDone('refunded'));
         static::assertSame(true, ArtworkGate::paymentDone('open', true));
         static::assertSame(true, ArtworkGate::paymentDone('reminded', true));
         static::assertSame(false, ArtworkGate::paymentDone(null, true));

@@ -151,7 +151,7 @@ class PaymentClearance
             return ['cleared' => true, 'reason' => null, 'at' => null];
         }
         $state = (string) ($payment['state'] ?? '');
-        if ($state === 'paid' && $markedPaid !== null && strtolower((string) ($markedPaid['transactionId'] ?? '')) === strtolower((string) ($payment['transactionId'] ?? ''))) {
+        if (\in_array($state, ['paid', 'refunded_partially'], true) && $markedPaid !== null && strtolower((string) ($markedPaid['transactionId'] ?? '')) === strtolower((string) ($payment['transactionId'] ?? ''))) {
             return ['cleared' => true, 'reason' => self::REASON_MARKED_PAID, 'at' => self::stringOrNull($markedPaid['at'] ?? null)];
         }
         if (\in_array($state, ArtworkGate::PAYMENT_DONE, true)) {

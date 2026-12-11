@@ -39,14 +39,17 @@ final class ArtworkGate
     /** Proba-Status, in denen die Druckdaten druckfertig sind (Druckdaten-Hälfte des Tors offen). */
     public const ARTWORK_READY = ['approved', 'released', self::NOT_REQUIRED];
 
-    /** Shopware-Zahlungsstatus (`order_transaction.state`), die als erfüllt gelten. */
-    public const PAYMENT_DONE = ['paid', 'authorized'];
+    /**
+     * Shopware-Zahlungsstatus (`order_transaction.state`), die als erfüllt gelten. `refunded_partially` (Vertrag 1.18):
+     * Das Geld ist eingegangen, ein Teil wurde erstattet (z. B. Preisnachlass aus einer Reklamation); das Tor bleibt offen.
+     */
+    public const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
 
     /**
      * Zahlungsstatus, die auch bei Zahlarten ohne Zahlungseingang (E29) das Tor schließen: gescheitert, storniert,
-     * (teil-)erstattet, zurückgebucht (z. B. Rücklastschrift).
+     * voll erstattet, zurückgebucht (z. B. Rücklastschrift). Teilerstattet gilt als bezahlt (PAYMENT_DONE, Vertrag 1.18).
      */
-    public const PAYMENT_BLOCKED = ['failed', 'cancelled', 'refunded', 'refunded_partially', 'chargeback'];
+    public const PAYMENT_BLOCKED = ['failed', 'cancelled', 'refunded', 'chargeback'];
 
     /**
      * Vorgabe der Einstellung `gateDeferredPaymentMethods`, solange sie nie gespeichert wurde (technische Namen): Rechnung,

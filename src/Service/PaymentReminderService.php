@@ -96,7 +96,7 @@ class PaymentReminderService
                     continue;
                 }
                 $state = $this->clearance->evaluate($file['orderId']);
-                if ($state['payment'] === null || $state['cleared']) {
+                if ($state['payment'] === null || $state['cleared'] || !PaymentReminderRules::remindable($state['payment']['state'] ?? null)) {
                     continue;
                 }
                 if ($this->send($file, $level, false, null, $context, $now)) {
@@ -123,6 +123,9 @@ class PaymentReminderService
         }
         if ($state['cleared']) {
             throw new \InvalidArgumentException('Die Zahlung ist geklärt – keine Erinnerung nötig.');
+        }
+        if (!PaymentReminderRules::remindable($state['payment']['state'] ?? null)) {
+            throw new \InvalidArgumentException('Die Zahlung wurde erstattet – keine Erinnerung.');
         }
         $this->send($file, PaymentReminderRules::manualLevel($file['level']), true, self::reason($reason), $context);
     }
@@ -209,7 +212,7 @@ class PaymentReminderService
         }
         $next = null;
         $from = PaymentReminderRules::from($this->systemConfig->get(PaymentReminderRules::CONFIG_FROM));
-        if (!$file['cancelled'] && $clearance['payment'] !== null && !$clearance['cleared'] && ($from === null || $file['orderDate'] >= $from)) {
+        if (!$file['cancelled'] && $clearance['payment'] !== null && !$clearance['cleared'] && PaymentReminderRules::remindable($clearance['payment']['state'] ?? null) && ($from === null || $file['orderDate'] >= $from)) {
             [$days1, $days2] = $this->days();
             $step = PaymentReminderRules::next($file['level'], $file['orderDate'], $file['lastAt'], $days1, $days2);
             $next = $step === null ? null : ['level' => $step['level'], 'dueAt' => $step['dueAt']->format(\DATE_ATOM)];

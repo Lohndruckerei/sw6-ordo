@@ -14,7 +14,7 @@ const ACTIONS = {
 const REQUEST_DOCUMENT_TYPE = 'ld_pecunia_payment_request';
 
 /** Zahlungsstatus, bei denen das Geld da ist (gleich ArtworkGate::PAYMENT_DONE). */
-const PAYMENT_DONE = ['paid', 'authorized'];
+const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
 
 /**
  * Bereich „Zahlung“ der Auftragsakte (KONZEPT E30 Zahlungstor, E32 Zahlungserinnerungen; admin-api.md 5.3, 5.4).
