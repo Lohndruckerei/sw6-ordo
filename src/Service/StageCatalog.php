@@ -59,6 +59,8 @@ final class StageCatalog
             null, null, 'regular-eye', 'neutral'],
         'prepress_approval' => [self::AREA_PREPRESS, self::CUSTOMER, 'Druckfreigabe', 'Print approval',
             'Bitte geben Sie den Korrekturabzug frei.', 'Please approve the proof.', 'regular-check-square', 'warning'],
+        'prepress_approved' => [self::AREA_PREPRESS, self::CUSTOMER, 'Druckdaten freigegeben', 'Print files approved',
+            'Ihre Druckdaten sind freigegeben. Wir bereiten die Produktion vor.', 'Your print files are approved. We are preparing production.', 'regular-check-circle', 'success'],
         'prepress_awaiting_data' => [self::AREA_PREPRESS, self::CUSTOMER, 'Warten auf neue Daten', 'Waiting for new files',
             'Ihre Druckdaten sind leider nicht druckfähig. Bitte laden Sie neue Daten hoch.', 'Unfortunately your print files cannot be printed. Please upload new files.', 'regular-upload', 'warning'],
         'prepress_error' => [self::AREA_PREPRESS, self::CUSTOMER, 'Fehler', 'Error in files',
@@ -127,6 +129,13 @@ final class StageCatalog
     ];
 
     /**
+     * Ab 1.19 (Generalprobe 260163): „Druckdaten freigegeben“ für bestehende Kataloge per Migration 1795002600, direkt nach
+     * dieser Stelle; der Auslöser [`approved`] wird nur umgehängt, wenn er noch auf `prepress_approval` zeigt.
+     */
+    public const APPROVED_STAGE = 'prepress_approved';
+    public const APPROVED_AFTER = 'prepress_approval';
+
+    /**
      * Schlüssel zu `ld_vectura.shipment.shipped`, den Ordo je Position setzt, solange die gemeldete Summe unter der Menge
      * liegt (KONZEPT E34, InternalShipmentService) – Vectura kennt ihn nicht.
      */
@@ -169,7 +178,7 @@ final class StageCatalog
         ['proba.artwork.status_changed', 'checking', 'prepress_check'],
         ['proba.artwork.status_changed', 'manual_review', 'prepress_manual_review'],
         ['proba.artwork.status_changed', 'awaiting_approval', 'prepress_approval'],
-        ['proba.artwork.status_changed', 'approved', 'prepress_approval'],
+        ['proba.artwork.status_changed', 'approved', 'prepress_approved'],
         ['proba.artwork.status_changed', 'customer_action', 'prepress_awaiting_data'],
         ['proba.artwork.status_changed', 'question', 'prepress_question'],
         ['proba.artwork.status_changed', 'exchange_requested', 'prepress_clarification'],

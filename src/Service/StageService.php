@@ -371,10 +371,17 @@ class StageService
     {
         $at = $setAt->format(Defaults::STORAGE_DATE_TIME_FORMAT);
         $customer = StageRules::customerChanged($stage['visibility']);
+        $customerStage = $customer ? $stage : null;
+        // ab 1.19: interner Stand mit Ersatzstand für den Kunden (z. B. Manuelle Prüfung → Prüfung)
+        $standIn = $this->standIn(StageRules::standInName($stage['visibility'], $stage['technicalName'] ?? null));
+        if ($standIn !== null && StageRules::useStandIn($standIn, $this->customerStage($position['id'])['customerStageId'])) {
+            $customer = true;
+            $customerStage = $standIn;
+        }
         $source = PositionStageProvider::source($origin['eventName']);
         $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at, 'stage_source' => $source];
-        if ($customer) {
-            $update['customer_stage_id'] = Uuid::fromHexToBytes($stage['id']);
+        if ($customerStage !== null) {
+            $update['customer_stage_id'] = Uuid::fromHexToBytes($customerStage['id']);
             $update['customer_stage_set_at'] = $at;
             $update['customer_stage_source'] = $source;
         }
@@ -389,11 +396,12 @@ class StageService
             'previousStageId' => $position['stageId'],
             'previousTechnicalName' => $position['technicalName'],
             'customerChanged' => $customer,
+            ...($customerStage !== null && $customerStage['id'] !== $stage['id'] ? ['customerStageTechnicalName' => $customerStage['technicalName']] : []),
             ...$origin,
         ];
         $this->orderFileService->log($position['ordoOrderId'], self::EVENT_TYPE, $stage['name'], $payload, $logContext, $position['id']);
 
-        $customerRow = $customer ? ['customerStageId' => $stage['id'], 'customerStageSetAt' => $setAt->format(\DATE_ATOM)] : $this->customerStage($position['id']);
+        $customerRow = $customerStage !== null ? ['customerStageId' => $customerStage['id'], 'customerStageSetAt' => $setAt->format(\DATE_ATOM)] : $this->customerStage($position['id']);
 
         return [
             'positionId' => $position['id'],
@@ -402,8 +410,26 @@ class StageService
             ...$customerRow,
             ...$payload,
             'key' => $stage['technicalName'],
-            'customerText' => $stage['customerText'] ?? null,
+            'customerText' => ($customerStage ?? $stage)['customerText'] ?? null,
         ];
+    }
+
+    /**
+     * Ersatzstand für den Kunden laden (ab 1.19), Texte deutsch wie beim gesetzten Stand.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function standIn(?string $technicalName): ?array
+    {
+        if ($technicalName === null) {
+            return null;
+        }
+        $id = $this->connection->fetchOne('SELECT LOWER(HEX(id)) FROM ld_ordo_stage WHERE technical_name = :name', ['name' => $technicalName]);
+        if (!\is_string($id)) {
+            return null;
+        }
+
+        return $this->stageProvider->stages([$id], [self::germanLanguage($this->connection)])[$id] ?? null;
     }
 
     /**
