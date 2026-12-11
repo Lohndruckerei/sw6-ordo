@@ -1,4 +1,5 @@
 import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
+import { activeBlock, blockLink } from './invoice-blocked';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -25,6 +26,15 @@ export default {
                     <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
                     <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
                     <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
+                </div>
+                <!-- Rechnungskauf gesperrt (Vertrag 1.17, 5.10.2): nur Anzeige, Sperre und Freigabe liegen bei Pecunia -->
+                <div v-if="invoiceBlocked" class="lo-order-file__invoice-blocked" role="status">
+                    <lo-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
+                    <span>{{ invoiceBlockedText }}</span>
+                    <router-link v-if="invoiceBlockedLink" :to="invoiceBlockedLink">
+                        {{ $tc('ld-ordo.detail.invoiceBlocked.order', 0, { number: invoiceBlocked.orderNumber || '–' }) }}
+                    </router-link>
+                    <sw-help-text :text="$tc('ld-ordo.detail.invoiceBlocked.help')" />
                 </div>
             </div>
             <div class="lo-header__chips">
@@ -283,6 +293,24 @@ export default {
                 return null;
             }
             return position.positionIndex ?? (position.orderLineItem?.parentId ? null : position.orderLineItem?.position ?? null);
+        },
+        /** Sperre des Rechnungskaufs je Kunde aus Pecunias Mahnwesen (5.10.2), sonst null. */
+        invoiceBlocked() {
+            return activeBlock(this.file?.invoiceBlocked);
+        },
+        invoiceBlockedText() {
+            const value = this.invoiceBlocked;
+            if (!value) {
+                return '';
+            }
+            const reason = value.reason || this.$tc('ld-ordo.detail.invoiceBlocked.noReason');
+            return value.since
+                ? this.$tc('ld-ordo.detail.invoiceBlocked.text', 0, { reason, date: this.formatDate(value.since) })
+                : reason;
+        },
+        /** Verweis auf die Akte mit dem Sperr-Eintrag, nur wenn es eine andere ist; im Vollbild-Arbeitsplatz dort bleiben. */
+        invoiceBlockedLink() {
+            return blockLink(this.invoiceBlocked, this.ordoOrderId, this.$route);
         },
         canReset() {
             return this.acl.can('ld_ordo.editor');

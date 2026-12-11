@@ -64,6 +64,13 @@
             "info": {
                 "title": "Order file",
                 "text": "Here you see every item with its status. Use “Change status” to move an item on, e.g. from “Artwork check” to “Released for production”. Only allowed steps are offered. Every change and note is logged with your name. The “Target” column shows where an item goes; “Change” redirects it until it is ordered, with a required reason."
+            },
+            "invoiceBlocked": {
+                "label": "Invoice payment blocked",
+                "text": "{reason} · since {date}",
+                "noReason": "No reason given",
+                "order": "Order {number}",
+                "help": "Pecunia blocks payment by invoice for this customer, e.g. after handing a debt over to collection. The block applies to all orders of this customer. It can only be lifted in Pecunia → Dunning."
             }
         },
         "actions": {
