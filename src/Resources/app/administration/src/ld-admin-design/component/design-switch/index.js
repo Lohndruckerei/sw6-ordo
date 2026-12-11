@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.8.4 (89ec665) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Früher Schalter „Design A | B | C“; seit der Entscheidung für B nur noch der Knopf „Markieren“:
  * Plugin-Markierung (Testmodus) für alle Lohndruckerei-Plugins, siehe marker.js (auch Alt+Umschalt+M).
@@ -6,16 +6,16 @@
  */
 export default {
     template: `
-<div class="lo-design-switch" role="group" :aria-label="$tc('lo-design.marker.title')">
+<div class="ldd-design-switch" role="group" :aria-label="$tc('ldd-design.marker.title')">
     <button
-        v-tooltip.bottom="{ message: $tc('lo-design.marker.toggleTitle'), appearance: 'light' }"
+        v-tooltip.bottom="{ message: $tc('ldd-design.marker.toggleTitle'), appearance: 'light' }"
         type="button"
-        class="lo-design-switch__option lo-design-switch__marker"
+        class="ldd-design-switch__option ldd-design-switch__marker"
         :class="{ 'is--active': markerActive }"
         :aria-pressed="markerActive ? 'true' : 'false'"
         @click="toggleMarker"
     >
-        {{ $tc('lo-design.marker.toggle') }}
+        {{ $tc('ldd-design.marker.toggle') }}
     </button>
 </div>`,
 

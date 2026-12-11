@@ -1,5 +1,5 @@
 // Vollbild-Arbeitsplatz (Bereich Arbeitsplatz, docs/ENTWICKLUNG.md): nur der Inhalt.
-// Rahmen, Kopfleiste, Reiter und Scroll-Bereich kommen aus ld-admin-design (lo-workspace-frame, DESIGN.md 7.12),
+// Rahmen, Kopfleiste, Reiter und Scroll-Bereich kommen aus ld-admin-design (ldd-workspace-frame, DESIGN.md 7.12),
 // gemeinsame Ordo-Klassen wie .lo-num aus ordo.scss (Kern).
 .lo-workspace {
     // Schmale Fenster: nur die Tabelle scrollt waagerecht, nicht die ganze Seite (Rahmen und Kopfleiste bleiben ruhig)
@@ -58,7 +58,7 @@
     &__due {
         white-space: nowrap;
 
-        .lo-status {
+        .ldd-status {
             margin-top: 4px;
         }
     }
@@ -76,7 +76,7 @@
         margin-bottom: 12px;
         padding: 12px;
         background: var(--color-elevation-surface-raised);
-        border: 1px solid var(--lo-brand);
+        border: 1px solid var(--ldd-brand);
         border-radius: 8px;
     }
 
@@ -137,7 +137,7 @@
 
 // Suche mit Scanner in der Kopfleiste (Ü3): schmal neben den Reitern, Stile aus ordo.scss (Abstand unten, breites
 // Feld) gelten hier nicht. Unter 1000 px rückt sie wie die Knöpfe in die erste Zeile, unter 600 px über die volle Breite.
-.lo-workspace .lo-workspace-frame__bar .lo-workspace__search {
+.lo-workspace .ldd-workspace-frame__bar .lo-workspace__search {
     flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 0;

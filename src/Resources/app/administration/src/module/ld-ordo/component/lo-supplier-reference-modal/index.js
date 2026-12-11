@@ -23,7 +23,7 @@ export default {
         :maxlength="maxLength"
         :error="tooLong ? { detail: $tc('ld-ordo.supplierReference.tooLong', 0, { max: maxLength }) } : null"
     />
-    <p class="lo-muted lo-supplier-reference-modal__hint">{{ $tc('ld-ordo.supplierReference.clearHint') }}</p>
+    <p class="ldd-muted lo-supplier-reference-modal__hint">{{ $tc('ld-ordo.supplierReference.clearHint') }}</p>
     <mt-textarea
         v-model="reason"
         :label="$tc('ld-ordo.supplierReference.reason')"

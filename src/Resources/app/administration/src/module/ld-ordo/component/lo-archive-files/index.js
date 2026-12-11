@@ -60,15 +60,15 @@ export default {
                     </td>
                     <td>
                         <strong>{{ file.name }}</strong>
-                        <div class="lo-muted">{{ kindLabel(file.kind) }} · {{ $tc('ld-ordo.archive.version', { version: file.version }) }}</div>
+                        <div class="ldd-muted">{{ kindLabel(file.kind) }} · {{ $tc('ld-ordo.archive.version', { version: file.version }) }}</div>
                     </td>
                     <td class="lo-num">{{ formatSize(file.size) }}</td>
                     <td>
                         {{ formatDate(file.createdAt) }}
-                        <div class="lo-muted">{{ file.source }}</div>
+                        <div class="ldd-muted">{{ file.source }}</div>
                     </td>
                     <td>
-                        <lo-status
+                        <ldd-status
                             v-if="file.deletedAt"
                             state="off"
                             :label="$tc('ld-ordo.archive.deletedAt', { date: formatDate(file.deletedAt) })"
@@ -76,7 +76,7 @@ export default {
                         />
                         <template v-else-if="file.dueAt">{{ $tc('ld-ordo.archive.dueAt', { date: formatDate(file.dueAt) }) }}</template>
                         <template v-else>{{ $tc('ld-ordo.archive.noDue') }}</template>
-                        <div class="lo-muted">{{ file.rule }}</div>
+                        <div class="ldd-muted">{{ file.rule }}</div>
                     </td>
                     <td class="lo-order-detail__action">
                         <mt-button

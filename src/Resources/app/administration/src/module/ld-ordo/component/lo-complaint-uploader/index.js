@@ -22,13 +22,13 @@ export default {
             <span>{{ $tc('ld-ordo.complaint.upload.button') }}</span>
         </label>
         <sw-help-text :text="$tc('ld-ordo.complaint.upload.help', 0, { max: maxFiles })" />
-        <span class="lo-muted">{{ $tc('ld-ordo.complaint.upload.count', 0, { count: files.length, max: maxFiles }) }}</span>
+        <span class="ldd-muted">{{ $tc('ld-ordo.complaint.upload.count', 0, { count: files.length, max: maxFiles }) }}</span>
     </div>
     <ul v-if="files.length" class="lo-complaint-uploader__list">
         <li v-for="(file, index) in files" :key="file.key" :class="{ 'is--error': file.error }">
             <mt-icon :name="file.error ? 'regular-times-circle' : (file.uploadId ? 'regular-checkmark-s' : 'regular-clock')" size="12px" />
             <span class="lo-complaint-uploader__name">{{ file.name }}</span>
-            <span v-if="!file.uploadId && !file.error" class="lo-muted">{{ Math.round(file.progress * 100) }} %</span>
+            <span v-if="!file.uploadId && !file.error" class="ldd-muted">{{ Math.round(file.progress * 100) }} %</span>
             <span v-if="file.error" class="lo-complaint-uploader__error">{{ file.error }}</span>
             <button type="button" class="lo-complaint-uploader__remove" :title="$tc('ld-ordo.complaint.upload.remove')" @click="remove(index)">
                 <mt-icon name="regular-times-s" size="12px" />

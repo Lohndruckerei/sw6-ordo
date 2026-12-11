@@ -41,7 +41,7 @@ export const ACTION_PATH = {
     update: 'update',
 };
 
-/** Statusbaustein (DESIGN.md 7.x `lo-status`): warten auf uns = warn, entschieden/erledigt = ok, abgelehnt = off. */
+/** Statusbaustein (DESIGN.md 7.x `ldd-status`): warten auf uns = warn, entschieden/erledigt = ok, abgelehnt = off. */
 export function complaintStateKind(state, resolution = null) {
     if (state === 'resolved' || state === 'decided' || state === 'executing') {
         return resolution === 'rejected' ? 'off' : 'ok';

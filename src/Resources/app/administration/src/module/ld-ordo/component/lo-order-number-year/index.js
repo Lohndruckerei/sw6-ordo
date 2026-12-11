@@ -8,19 +8,19 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<div class="lo-order-number-year" :class="loDesignClass">
+<div class="lo-order-number-year" :class="lddDesignClass">
     <mt-banner v-if="!canRead" variant="info">{{ $tc('ld-ordo.orderNumberYear.noRight') }}</mt-banner>
     <sw-skeleton v-else-if="isLoading" />
     <mt-banner v-else-if="loadError" variant="critical">{{ $tc('ld-ordo.orderNumberYear.loadError') }}</mt-banner>
     <template v-else-if="view">
         <div class="lo-order-number-year__state">
-            <lo-status
+            <ldd-status
                 :state="view.active ? 'ok' : 'off'"
                 :label="$tc(view.active ? 'ld-ordo.orderNumberYear.active' : 'ld-ordo.orderNumberYear.inactive')"
             />
-            <span class="lo-muted">{{ $tc('ld-ordo.orderNumberYear.target', 0, { year: view.year, target: view.target }) }}</span>
+            <span class="ldd-muted">{{ $tc('ld-ordo.orderNumberYear.target', 0, { year: view.year, target: view.target }) }}</span>
         </div>
-        <p class="lo-muted">{{ $tc('ld-ordo.orderNumberYear.savedHint') }}</p>
+        <p class="ldd-muted">{{ $tc('ld-ordo.orderNumberYear.savedHint') }}</p>
 
         <table v-if="view.ranges?.length" class="lo-order-detail__positions lo-order-number-year__ranges">
             <thead>
@@ -41,29 +41,29 @@ export default {
                     <td class="lo-num">{{ range.lastValue ?? '–' }}</td>
                     <td class="lo-num"><strong>{{ range.next ?? '–' }}</strong></td>
                     <td>
-                        <lo-status v-if="!applies(range)" state="off" :label="$tc('ld-ordo.orderNumberYear.otherPattern')" :title="$tc('ld-ordo.orderNumberYear.otherPatternHelp', 0, { pattern: '{n}' })" />
-                        <lo-status v-else-if="range.raised" state="ok" :label="$tc('ld-ordo.orderNumberYear.raised', 0, { year: view.year })" />
-                        <lo-status v-else state="warn" :label="$tc('ld-ordo.orderNumberYear.notRaised')" :title="$tc('ld-ordo.orderNumberYear.notRaisedHelp')" />
+                        <ldd-status v-if="!applies(range)" state="off" :label="$tc('ld-ordo.orderNumberYear.otherPattern')" :title="$tc('ld-ordo.orderNumberYear.otherPatternHelp', 0, { pattern: '{n}' })" />
+                        <ldd-status v-else-if="range.raised" state="ok" :label="$tc('ld-ordo.orderNumberYear.raised', 0, { year: view.year })" />
+                        <ldd-status v-else state="warn" :label="$tc('ld-ordo.orderNumberYear.notRaised')" :title="$tc('ld-ordo.orderNumberYear.notRaisedHelp')" />
                     </td>
                 </tr>
             </tbody>
         </table>
-        <p v-else class="lo-muted">{{ $tc('ld-ordo.orderNumberYear.noRanges') }}</p>
+        <p v-else class="ldd-muted">{{ $tc('ld-ordo.orderNumberYear.noRanges') }}</p>
 
         <h4 class="lo-order-number-year__subtitle">{{ $tc('ld-ordo.orderNumberYear.history') }}</h4>
         <ol v-if="history.length" class="lo-order-number-year__history">
             <li v-for="(entry, index) in history" :key="index">
-                <span class="lo-muted">{{ formatDateTime(entry.at) }}</span>
+                <span class="ldd-muted">{{ formatDateTime(entry.at) }}</span>
                 {{ $tc('ld-ordo.orderNumberYear.historyEntry', 0, { year: entry.year, from: entry.from ?? '–', to: entry.to ?? '–' }) }}
             </li>
         </ol>
-        <p v-else class="lo-muted">{{ $tc('ld-ordo.orderNumberYear.historyEmpty') }}</p>
+        <p v-else class="ldd-muted">{{ $tc('ld-ordo.orderNumberYear.historyEmpty') }}</p>
     </template>
 </div>`,
 
     inject: ['acl'],
 
-    mixins: [Mixin.getByName('lo-design')],
+    mixins: [Mixin.getByName('ldd-design')],
 
     props: {
         // von sw-system-config übergeben, hier ungenutzt (reine Anzeige)

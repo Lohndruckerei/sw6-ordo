@@ -24,7 +24,7 @@ export default {
         </mt-button>
     </template>
 
-    <p v-if="!isLoading && !items.length" class="lo-muted">{{ $tc('ld-ordo.complaint.order.empty') }}</p>
+    <p v-if="!isLoading && !items.length" class="ldd-muted">{{ $tc('ld-ordo.complaint.order.empty') }}</p>
     <table v-else-if="items.length" class="lo-order-detail__positions">
         <thead>
             <tr>
@@ -40,13 +40,13 @@ export default {
                 <td>
                     <a v-if="inWorkspace" href="#" @click.prevent="openId = item.id">{{ item.number }}</a>
                     <router-link v-else :to="{ name: 'ld.ordo.complaint', params: { id: item.id } }">{{ item.number }}</router-link>
-                    <div v-if="(item.positions?.length || 0) > 1" class="lo-muted">{{ references(item) }}</div>
+                    <div v-if="(item.positions?.length || 0) > 1" class="ldd-muted">{{ references(item) }}</div>
                 </td>
                 <td>{{ keyLabel('problemTypes', item.problemType) }}</td>
-                <td><lo-status :state="kind(item)" :label="keyLabel('states', item.state)" /></td>
+                <td><ldd-status :state="kind(item)" :label="keyLabel('states', item.state)" /></td>
                 <td>
                     {{ item.deadlineAt ? formatDate(item.deadlineAt) : '–' }}
-                    <lo-status v-if="item.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
+                    <ldd-status v-if="item.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
                 </td>
                 <td>{{ formatDate(item.createdAt) }}</td>
             </tr>

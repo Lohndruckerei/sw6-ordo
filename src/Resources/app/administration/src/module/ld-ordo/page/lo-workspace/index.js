@@ -9,7 +9,7 @@ const { Criteria } = Shopware.Data;
 /**
  * Vollbild-Arbeitsplatz (KONZEPT 7, Fahrplan Schritt 4): eigene Route ohne Shopware-Menü, auch als eigenes Fenster.
  * Rahmen (Kopfleiste, Reiter, Umschalter, Erklärkarte, Scroll-Bereich) kommt aus ld-admin-design
- * (`lo-workspace-frame`, DESIGN.md 7.12); hier nur das Fachliche: je Bereich eine Warteschlange der Positionen
+ * (`ldd-workspace-frame`, DESIGN.md 7.12); hier nur das Fachliche: je Bereich eine Warteschlange der Positionen
  * (nach Dringlichkeit, O1), „Abschließen“ schaltet zum nächsten Schritt, „Weiterleiten“ an jede Station
  * (überspringen, zurückschieben), dazu die Akte. Häkchen je Zeile und Sammelleiste (O2): gemeinsame Aktionen der
  * Auswahl, nacheinander über die Übergangs-Route; die Rechte prüft der Server je Position.
@@ -18,7 +18,7 @@ const { Criteria } = Shopware.Data;
  */
 export default {
     template: `
-<lo-workspace-frame
+<ldd-workspace-frame
     class="lo-workspace"
     route="ld.ordo.workspace"
     :title="$tc('ld-ordo.workspace.title')"
@@ -81,12 +81,12 @@ export default {
 
             <lo-task-list v-if="!searchIds" :key="'tasks-' + activeArea + '-' + taskKey" :area="activeArea" @open="openTask" />
 
-            <div v-if="!searchIds" class="lo-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
+            <div v-if="!searchIds" class="ldd-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
                     type="button"
-                    class="lo-filter"
+                    class="ldd-filter"
                     :class="{ 'is--active': stateFilter === item.name }"
                     :aria-pressed="stateFilter === item.name ? 'true' : 'false'"
                     @click="setStateFilter(item.name)"
@@ -115,7 +115,7 @@ export default {
                 :aria-label="$tc('ld-ordo.workspace.bulk.label')"
             >
                 <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
-                <span v-if="bulkLoading" class="lo-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
+                <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
                 <template v-else>
                     <mt-button
                         v-for="item in bulkActions.actions"
@@ -130,7 +130,7 @@ export default {
                     <mt-button v-if="bulkActions.moves.length" variant="secondary" size="large" :disabled="bulkRunning" @click="startBulk(null)">
                         {{ $tc('ld-ordo.transition.forward') }}…
                     </mt-button>
-                    <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="lo-muted">
+                    <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="ldd-muted">
                         {{ $tc('ld-ordo.workspace.bulk.none') }}
                     </span>
                 </template>
@@ -174,12 +174,12 @@ export default {
                         </td>
                         <td>
                             <a href="#" class="lo-workspace__order" @click.prevent="openFile(position)">{{ number(position) }}</a>
-                            <div class="lo-muted">{{ customerName(position) }} · {{ formatDate(order(position)?.orderDateTime) }}</div>
+                            <div class="ldd-muted">{{ customerName(position) }} · {{ formatDate(order(position)?.orderDateTime) }}</div>
                         </td>
                         <td>
                             <strong>{{ position.orderLineItem?.label }}</strong>
-                            <div v-if="position.orderLineItem?.payload?.productNumber" class="lo-muted">{{ position.orderLineItem.payload.productNumber }}</div>
-                            <div v-if="position.supplierReference" class="lo-muted" :title="$tc('ld-ordo.supplierReference.label')">
+                            <div v-if="position.orderLineItem?.payload?.productNumber" class="ldd-muted">{{ position.orderLineItem.payload.productNumber }}</div>
+                            <div v-if="position.supplierReference" class="ldd-muted" :title="$tc('ld-ordo.supplierReference.label')">
                                 {{ $tc('ld-ordo.supplierReference.short', 0, { reference: position.supplierReference }) }}
                             </div>
                         </td>
@@ -187,14 +187,14 @@ export default {
                         <td class="lo-workspace__due">
                             <template v-if="due(position).day">
                                 <div>{{ formatDay(due(position).day) }}</div>
-                                <lo-status v-if="due(position).state" :state="due(position).state" :label="due(position).label" />
-                                <div v-else class="lo-muted">{{ due(position).label }}</div>
+                                <ldd-status v-if="due(position).state" :state="due(position).state" :label="due(position).label" />
+                                <div v-else class="ldd-muted">{{ due(position).label }}</div>
                             </template>
-                            <span v-else class="lo-muted">{{ $tc('ld-ordo.workspace.due.none') }}</span>
+                            <span v-else class="ldd-muted">{{ $tc('ld-ordo.workspace.due.none') }}</span>
                         </td>
                         <td>
                             <lo-position-state :state="position.stateMachineState" />
-                            <div v-if="position.holdReason" class="lo-muted">{{ position.holdReason }}</div>
+                            <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
                         </td>
                         <td class="lo-workspace__actions">
                             <mt-button
@@ -244,7 +244,7 @@ export default {
         <p>{{ $tc(bulk.action ? 'ld-ordo.workspace.bulk.confirmText' : 'ld-ordo.workspace.bulk.forwardText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' }) }}</p>
         <ul class="lo-workspace__bulk-list">
             <li v-for="position in bulk.positions.slice(0, 8)" :key="position.id">{{ title(position) }}</li>
-            <li v-if="bulk.positions.length > 8" class="lo-muted">{{ $tc('ld-ordo.workspace.bulk.more', 0, { count: bulk.positions.length - 8 }) }}</li>
+            <li v-if="bulk.positions.length > 8" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.more', 0, { count: bulk.positions.length - 8 }) }}</li>
         </ul>
         <mt-select
             v-if="!bulk.action"
@@ -261,7 +261,7 @@ export default {
             :placeholder="$tc(bulk.action ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.transition.reasonPlaceholder')"
             :required="bulkReasonRequired"
         />
-        <p v-if="bulkRunning" class="lo-muted" role="status">{{ $tc('ld-ordo.workspace.bulk.progress', 0, { done: bulkProgress, count: bulk.positions.length }) }}</p>
+        <p v-if="bulkRunning" class="ldd-muted" role="status">{{ $tc('ld-ordo.workspace.bulk.progress', 0, { done: bulkProgress, count: bulk.positions.length }) }}</p>
         <template #modal-footer>
             <mt-button variant="secondary" size="small" :disabled="bulkRunning" @click="closeBulk">{{ $tc('global.default.cancel') }}</mt-button>
             <mt-button
@@ -285,7 +285,7 @@ export default {
         @close="pending = null"
         @done="onTransitionDone"
     />
-</lo-workspace-frame>`,
+</ldd-workspace-frame>`,
 
     inject: ['repositoryFactory', 'acl', 'loginService'],
 

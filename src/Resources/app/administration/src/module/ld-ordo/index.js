@@ -2,7 +2,7 @@ import './acl';
 import './ordo.scss';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 
-// lo-info-card und lo-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
+// ldd-info-card und ldd-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
 Shopware.Component.register('lo-position-state', () => import('./component/lo-position-state'));
 Shopware.Component.register('lo-order-list', () => import('./page/lo-order-list'));
 Shopware.Component.register('lo-order-detail', () => import('./page/lo-order-detail'));

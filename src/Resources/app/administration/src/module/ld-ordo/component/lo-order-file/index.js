@@ -15,21 +15,21 @@ export default {
 <div class="lo-order-file">
     <sw-skeleton v-if="isLoading && !file" />
     <template v-else-if="file">
-        <lo-info-card name="detail" :title="$tc('ld-ordo.detail.info.title')">{{ $tc('ld-ordo.detail.info.text') }}</lo-info-card>
+        <ldd-info-card name="detail" :title="$tc('ld-ordo.detail.info.title')">{{ $tc('ld-ordo.detail.info.text') }}</ldd-info-card>
 
         <!-- Kopfkarte (DESIGN.md 7.5), rechts der Sprung in andere Arbeitsplätze (7.15, Ü1) -->
-        <section class="lo-header lo-order-file__header" :aria-label="$tc('ld-ordo.detail.summary')">
-            <div class="lo-header__icon"><mt-icon name="regular-clipboard" size="24px" /></div>
-            <div class="lo-header__main">
-                <h3 class="lo-header__title">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</h3>
-                <div class="lo-header__meta">
+        <section class="ldd-header lo-order-file__header" :aria-label="$tc('ld-ordo.detail.summary')">
+            <div class="ldd-header__icon"><mt-icon name="regular-clipboard" size="24px" /></div>
+            <div class="ldd-header__main">
+                <h3 class="ldd-header__title">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</h3>
+                <div class="ldd-header__meta">
                     <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
                     <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
                     <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
                 </div>
                 <!-- Rechnungskauf gesperrt (Vertrag 1.17, 5.10.2): nur Anzeige, Sperre und Freigabe liegen bei Pecunia -->
                 <div v-if="invoiceBlocked" class="lo-order-file__invoice-blocked" role="status">
-                    <lo-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
+                    <ldd-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
                     <span>{{ invoiceBlockedText }}</span>
                     <router-link v-if="invoiceBlockedLink" :to="invoiceBlockedLink">
                         {{ $tc('ld-ordo.detail.invoiceBlocked.order', 0, { number: invoiceBlocked.orderNumber || '–' }) }}
@@ -37,8 +37,8 @@ export default {
                     <sw-help-text :text="$tc('ld-ordo.detail.invoiceBlocked.help')" />
                 </div>
             </div>
-            <div class="lo-header__chips">
-                <lo-workplace-jump
+            <div class="ldd-header__chips">
+                <ldd-workplace-jump
                     :order-id="order?.id || null"
                     :order-number="order?.orderNumber || null"
                     :line-item-id="jumpPosition?.orderLineItemId || null"
@@ -78,12 +78,12 @@ export default {
                         <td>
                             <div class="lo-posnr">{{ number(position) }}</div>
                             <strong>{{ position.orderLineItem?.label }}</strong>
-                            <div v-if="position.orderLineItem?.payload?.productNumber" class="lo-muted">{{ position.orderLineItem.payload.productNumber }}</div>
+                            <div v-if="position.orderLineItem?.payload?.productNumber" class="ldd-muted">{{ position.orderLineItem.payload.productNumber }}</div>
                         </td>
                         <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
                         <td>
                             <lo-position-state :state="position.stateMachineState" />
-                            <div v-if="position.holdReason" class="lo-muted">{{ position.holdReason }}</div>
+                            <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
                             <div v-if="canResetShipping(position)" class="lo-order-detail__reset">
                                 <mt-button size="x-small" variant="secondary" @click="resetting = position">
                                     {{ $tc('ld-ordo.shippingReset.button') }}
@@ -93,15 +93,15 @@ export default {
                         </td>
                         <td>
                             <template v-if="assignments[position.id]">
-                                <lo-status v-if="!assignments[position.id].target" state="warn" :label="$tc('ld-ordo.assignment.open')" />
+                                <ldd-status v-if="!assignments[position.id].target" state="warn" :label="$tc('ld-ordo.assignment.open')" />
                                 <strong v-else>{{ targetLabel(assignments[position.id]) }}</strong>
-                                <lo-chip
+                                <ldd-chip
                                     v-if="assignments[position.id].redirected"
                                     color="c3"
                                     :label="$tc('ld-ordo.assignment.redirected')"
                                     :title="$tc('ld-ordo.assignment.redirectedHelp', { supplier: assignments[position.id].standardSupplierName || $tc('ld-ordo.assignment.noStandard') })"
                                 />
-                                <div class="lo-muted">
+                                <div class="ldd-muted">
                                     {{ sourceLabel(assignments[position.id]) }}
                                     <template v-if="assignments[position.id].purchaseTotal !== null && assignments[position.id].purchaseTotal !== undefined">
                                         · {{ $tc('ld-ordo.assignment.purchase', { value: currency(assignments[position.id].purchaseTotal) }) }}
@@ -124,15 +124,15 @@ export default {
                                 >
                                     {{ $tc('ld-ordo.cancel.button') }}
                                 </mt-button>
-                                <div v-else-if="assignments[position.id].locked && assignments[position.id].target" class="lo-muted">
+                                <div v-else-if="assignments[position.id].locked && assignments[position.id].target" class="ldd-muted">
                                     {{ $tc('ld-ordo.assignment.locked') }}
                                 </div>
                             </template>
                             <div v-if="position.supplierReference || (canAssign && position.target !== 'internal')" class="lo-order-detail__reference">
-                                <span class="lo-muted">{{ $tc('ld-ordo.supplierReference.label') }}:</span>
+                                <span class="ldd-muted">{{ $tc('ld-ordo.supplierReference.label') }}:</span>
                                 <strong v-if="position.supplierReference">{{ position.supplierReference }}</strong>
-                                <span v-else class="lo-muted">–</span>
-                                <lo-chip
+                                <span v-else class="ldd-muted">–</span>
+                                <ldd-chip
                                     v-if="position.supplierReference && position.supplierReferenceSource"
                                     :color="position.supplierReferenceSource === 'manual' ? 'c3' : 'c1'"
                                     :label="$tc('ld-ordo.supplierReference.source.' + (position.supplierReferenceSource === 'manual' ? 'manual' : 'automatic'))"
@@ -204,7 +204,7 @@ export default {
             </div>
             <ol class="lo-order-detail__events">
                 <li v-for="event in events" :key="event.id">
-                    <span class="lo-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
+                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
                     <div>{{ eventText(event) }}</div>
                     <div v-if="event.message" class="lo-order-detail__message">{{ event.message }}</div>
                 </li>

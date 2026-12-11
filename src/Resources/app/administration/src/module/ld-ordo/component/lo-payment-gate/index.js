@@ -25,14 +25,14 @@ const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
 export default {
     template: `
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
-    <lo-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</lo-info-card>
+    <ldd-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</ldd-info-card>
 
     <sw-skeleton v-if="!gate && !loadError" />
     <mt-banner v-else-if="loadError" variant="critical">{{ $tc('ld-ordo.payment.loadError') }}</mt-banner>
     <template v-else>
         <div class="lo-payment-gate__state">
-            <lo-status :state="statusState" :label="statusLabel" />
-            <lo-chip
+            <ldd-status :state="statusState" :label="statusLabel" />
+            <ldd-chip
                 v-if="gate.payment?.deferred"
                 color="c1"
                 icon="regular-clock"
@@ -40,7 +40,7 @@ export default {
                 :title="$tc('ld-ordo.payment.deferredChipHelp')"
             />
         </div>
-        <p v-if="!gate.payment" class="lo-muted">{{ $tc('ld-ordo.payment.noPayment') }}</p>
+        <p v-if="!gate.payment" class="ldd-muted">{{ $tc('ld-ordo.payment.noPayment') }}</p>
 
         <dl class="lo-order-detail__facts lo-payment-gate__facts">
             <template v-if="gate.payment">
@@ -51,21 +51,21 @@ export default {
             </template>
             <template v-if="gate.release">
                 <dt>{{ $tc('ld-ordo.payment.release') }}</dt>
-                <dd>{{ byLine(gate.release) }}<div v-if="gate.release.reason" class="lo-muted">{{ gate.release.reason }}</div></dd>
+                <dd>{{ byLine(gate.release) }}<div v-if="gate.release.reason" class="ldd-muted">{{ gate.release.reason }}</div></dd>
             </template>
             <template v-if="gate.markedPaid">
                 <dt>{{ $tc('ld-ordo.payment.markedPaid') }}</dt>
-                <dd>{{ byLine(gate.markedPaid) }}<div v-if="gate.markedPaid.reason" class="lo-muted">{{ gate.markedPaid.reason }}</div></dd>
+                <dd>{{ byLine(gate.markedPaid) }}<div v-if="gate.markedPaid.reason" class="ldd-muted">{{ gate.markedPaid.reason }}</div></dd>
             </template>
             <template v-if="gate.withdrawal && !gate.release">
                 <dt>{{ $tc('ld-ordo.payment.withdrawal') }}</dt>
-                <dd>{{ byLine(gate.withdrawal) }}<div v-if="gate.withdrawal.reason" class="lo-muted">{{ gate.withdrawal.reason }}</div></dd>
+                <dd>{{ byLine(gate.withdrawal) }}<div v-if="gate.withdrawal.reason" class="ldd-muted">{{ gate.withdrawal.reason }}</div></dd>
             </template>
             <template v-if="reminder && gate.payment">
                 <dt>{{ $tc('ld-ordo.payment.reminderLevel') }}</dt>
                 <dd>
                     {{ reminderLevelText }}
-                    <div class="lo-muted">{{ $tc(reminder.automatic ? 'ld-ordo.payment.automaticOn' : 'ld-ordo.payment.automaticOff') }}</div>
+                    <div class="ldd-muted">{{ $tc(reminder.automatic ? 'ld-ordo.payment.automaticOn' : 'ld-ordo.payment.automaticOff') }}</div>
                 </dd>
                 <dt>{{ $tc('ld-ordo.payment.reminderNext') }}</dt>
                 <dd>{{ reminderNextText }}</dd>
@@ -86,7 +86,7 @@ export default {
                     <dt>{{ $tc('ld-ordo.payment.request.createdAt') }}</dt>
                     <dd>
                         {{ formatDateTime(paymentRequest.createdAt) }}
-                        <div class="lo-muted">{{ $tc('ld-ordo.payment.request.source.' + (paymentRequest.source === 'manual' ? 'manual' : 'automatic')) }}</div>
+                        <div class="ldd-muted">{{ $tc('ld-ordo.payment.request.source.' + (paymentRequest.source === 'manual' ? 'manual' : 'automatic')) }}</div>
                     </dd>
                     <dt>{{ $tc('ld-ordo.payment.request.count') }}</dt>
                     <dd>{{ $tc('ld-ordo.payment.request.countValue', paymentRequest.count || 1, { count: paymentRequest.count || 1 }) }}</dd>
@@ -106,9 +106,9 @@ export default {
                     </span>
                 </div>
             </template>
-            <p v-else class="lo-muted">{{ $tc('ld-ordo.payment.request.none') }}</p>
+            <p v-else class="ldd-muted">{{ $tc('ld-ordo.payment.request.none') }}</p>
         </div>
-        <p v-else-if="gate.payment && requestTypeAvailable === false" class="lo-muted lo-payment-gate__request-missing">
+        <p v-else-if="gate.payment && requestTypeAvailable === false" class="ldd-muted lo-payment-gate__request-missing">
             {{ $tc('ld-ordo.payment.request.unavailable') }}
         </p>
 

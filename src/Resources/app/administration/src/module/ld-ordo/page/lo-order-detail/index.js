@@ -5,7 +5,7 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<sw-page class="lo-order-detail" :class="loDesignClass">
+<sw-page class="lo-order-detail" :class="lddDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</h2>
     </template>
@@ -27,7 +27,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Mixin.getByName('lo-design')],
+    mixins: [Mixin.getByName('ldd-design')],
 
     props: {
         ordoOrderId: { type: String, required: true },

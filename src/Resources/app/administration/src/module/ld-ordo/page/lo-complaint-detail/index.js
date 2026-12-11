@@ -5,7 +5,7 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<sw-page class="lo-complaint-detail" :class="loDesignClass">
+<sw-page class="lo-complaint-detail" :class="lddDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-ordo.complaint.title', 0, { number: complaint?.number || '…' }) }}</h2>
     </template>
@@ -28,7 +28,7 @@ export default {
     </template>
 </sw-page>`,
 
-    mixins: [Mixin.getByName('lo-design')],
+    mixins: [Mixin.getByName('ldd-design')],
 
     props: {
         complaintId: { type: String, required: true },

@@ -17,7 +17,7 @@ export default {
             <div class="lo-supplier-orders__head">
                 <div>
                     <strong>{{ group.supplierName || group.supplierId }}</strong>
-                    <span class="lo-muted"> · {{ $tc('ld-ordo.supplierOrders.released', { released: group.released, total: group.positions.length }) }}</span>
+                    <span class="ldd-muted"> · {{ $tc('ld-ordo.supplierOrders.released', { released: group.released, total: group.positions.length }) }}</span>
                 </div>
                 <div v-if="canSend && plan.available" class="lo-supplier-orders__buttons">
                     <mt-button variant="secondary" :disabled="isBusy" @click="preview(group)">{{ $tc('ld-ordo.supplierOrders.preview') }}</mt-button>
@@ -41,7 +41,7 @@ export default {
             </div>
             <ul class="lo-supplier-orders__positions">
                 <li v-for="position in group.positions" :key="position.positionId">
-                    <lo-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
+                    <ldd-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
                     {{ position.quantity }} × {{ position.label }}
                 </li>
             </ul>
@@ -50,17 +50,17 @@ export default {
             <div class="lo-supplier-orders__head">
                 <div>
                     <strong>{{ $tc('ld-ordo.supplierOrders.internalTitle') }}</strong>
-                    <span class="lo-muted"> · {{ $tc('ld-ordo.supplierOrders.internalHint') }}</span>
+                    <span class="ldd-muted"> · {{ $tc('ld-ordo.supplierOrders.internalHint') }}</span>
                 </div>
             </div>
             <ul class="lo-supplier-orders__positions">
                 <li v-for="position in plan.internal" :key="position.positionId">
-                    <lo-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
+                    <ldd-status :state="position.released ? 'ok' : 'warn'" :label="stateName(position.state)" />
                     {{ position.quantity }} × {{ position.label }}
                 </li>
             </ul>
         </div>
-        <p v-if="!plan.groups.length && !(plan.internal && plan.internal.length)" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
+        <p v-if="!plan.groups.length && !(plan.internal && plan.internal.length)" class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.nothingOpen') }}</p>
 
         <table v-if="plan.orders.length" class="lo-order-detail__positions lo-supplier-orders__sent">
             <thead>
@@ -76,13 +76,13 @@ export default {
                 <tr v-for="order in plan.orders" :key="order.id">
                     <td>
                         <strong>{{ order.number }}</strong>
-                        <div class="lo-muted">{{ order.supplierName }} · {{ $tc('ld-ordo.supplierOrders.positions', order.positions, { count: order.positions }) }}<template v-if="order.partial"> · {{ $tc('ld-ordo.supplierOrders.partial') }}</template><template v-if="order.cancelledPositions && order.status !== 'cancelled'"> · {{ $tc('ld-ordo.supplierOrders.cancelledPositions', order.cancelledPositions, { count: order.cancelledPositions }) }}</template></div>
+                        <div class="ldd-muted">{{ order.supplierName }} · {{ $tc('ld-ordo.supplierOrders.positions', order.positions, { count: order.positions }) }}<template v-if="order.partial"> · {{ $tc('ld-ordo.supplierOrders.partial') }}</template><template v-if="order.cancelledPositions && order.status !== 'cancelled'"> · {{ $tc('ld-ordo.supplierOrders.cancelledPositions', order.cancelledPositions, { count: order.cancelledPositions }) }}</template></div>
                     </td>
                     <td>
-                        <lo-status :state="['sent', 'confirmed'].includes(order.status) ? 'ok' : 'err'" :label="$tc('ld-ordo.supplierOrders.status.' + order.status)" />
-                        <div class="lo-muted">{{ order.resultMessage }}</div>
-                        <div v-if="order.supplierReference" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.reference', 0, { reference: order.supplierReference }) }}</div>
-                        <div v-for="(reply, index) in (order.replies || []).filter((r) => r.type !== 'confirmation')" :key="index" class="lo-muted">
+                        <ldd-status :state="['sent', 'confirmed'].includes(order.status) ? 'ok' : 'err'" :label="$tc('ld-ordo.supplierOrders.status.' + order.status)" />
+                        <div class="ldd-muted">{{ order.resultMessage }}</div>
+                        <div v-if="order.supplierReference" class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.reference', 0, { reference: order.supplierReference }) }}</div>
+                        <div v-for="(reply, index) in (order.replies || []).filter((r) => r.type !== 'confirmation')" :key="index" class="ldd-muted">
                             {{ reply.type === 'shipment'
                                 ? $tc('ld-ordo.supplierOrders.tracking', 0, { text: [reply.carrier, (reply.trackingCodes || []).join(', ')].filter(Boolean).join(': ') || '–' })
                                 : $tc('ld-ordo.supplierOrders.rejected', 0, { text: reply.errorText || reply.errorCode || '–' }) }}
@@ -91,9 +91,9 @@ export default {
                     <td>{{ order.interfaceName || '–' }}</td>
                     <td>
                         {{ formatDate(order.deliveryDate) }}
-                        <div v-if="order.confirmedDeliveryDate" class="lo-muted">{{ $tc('ld-ordo.supplierOrders.confirmedDelivery', 0, { date: formatDate(order.confirmedDeliveryDate) }) }}</div>
+                        <div v-if="order.confirmedDeliveryDate" class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.confirmedDelivery', 0, { date: formatDate(order.confirmedDeliveryDate) }) }}</div>
                     </td>
-                    <td>{{ formatDateTime(order.sentAt || order.createdAt) }}<div class="lo-muted">{{ order.userName || $tc('ld-ordo.detail.automatic') }}</div></td>
+                    <td>{{ formatDateTime(order.sentAt || order.createdAt) }}<div class="ldd-muted">{{ order.userName || $tc('ld-ordo.detail.automatic') }}</div></td>
                 </tr>
             </tbody>
         </table>
@@ -117,7 +117,7 @@ export default {
                 </tr></thead>
                 <tbody>
                     <tr v-for="item in pending.preview.data?.items || []" :key="item.orderLineItemId">
-                        <td>{{ item.label }}<div v-for="option in item.options || []" :key="option" class="lo-muted">{{ option }}</div></td>
+                        <td>{{ item.label }}<div v-for="option in item.options || []" :key="option" class="ldd-muted">{{ option }}</div></td>
                         <td>{{ item.supplierProductNumber || '–' }}</td>
                         <td class="lo-num">{{ item.quantity }}</td>
                     </tr>

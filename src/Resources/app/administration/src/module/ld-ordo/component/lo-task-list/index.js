@@ -21,7 +21,7 @@ export default {
         <li v-for="task in tasks" :key="task.id" class="lo-task-list__item">
             <div class="lo-task-list__text">
                 <strong>{{ typeLabel(task) }}</strong>
-                <div class="lo-muted">
+                <div class="ldd-muted">
                     <template v-if="reference(task)">
                         <a v-if="task.ordoOrderId" href="#" @click.prevent="$emit('open', { ordoOrderId: task.ordoOrderId, positionId: task.positionId })">{{ reference(task) }}</a>
                         <span v-else>{{ reference(task) }}</span> ·

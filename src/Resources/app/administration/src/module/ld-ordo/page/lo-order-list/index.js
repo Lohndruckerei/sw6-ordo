@@ -23,15 +23,15 @@ const { Criteria } = Shopware.Data;
  */
 export default {
     template: `
-<sw-page class="lo-order-list" :class="loDesignClass">
+<sw-page class="lo-order-list" :class="lddDesignClass">
     <template #search-bar>
         <sw-search-bar initial-search-type="ld_ordo_order" :placeholder="$tc('ld-ordo.search.placeholder')" :initial-search="term" @search="onSearchTerm" />
     </template>
     <template #smart-bar-header>
-        <h2>{{ $tc('ld-ordo.list.title') }} <span v-if="total !== null" class="lo-muted">({{ total }})</span></h2>
+        <h2>{{ $tc('ld-ordo.list.title') }} <span v-if="total !== null" class="ldd-muted">({{ total }})</span></h2>
     </template>
     <template #smart-bar-actions>
-        <lo-design-switch />
+        <ldd-design-switch />
         <mt-button variant="secondary" :title="$tc('ld-ordo.complaint.list.openHelp')" @click="$router.push({ name: 'ld.ordo.complaints' })">
             {{ $tc('ld-ordo.complaint.list.title') }}
         </mt-button>
@@ -41,20 +41,20 @@ export default {
         </mt-button>
     </template>
     <template #content>
-        <div class="lo-content">
-            <lo-info-card name="list" :title="$tc('ld-ordo.list.info.title')">{{ $tc('ld-ordo.list.info.text') }}</lo-info-card>
+        <div class="ldd-content">
+            <ldd-info-card name="list" :title="$tc('ld-ordo.list.info.title')">{{ $tc('ld-ordo.list.info.text') }}</ldd-info-card>
 
             <mt-banner v-if="entry" variant="info" class="lo-order-list__entry">
                 {{ $tc('ld-ordo.list.entry.active') }}
                 <router-link :to="{ name: 'ld.ordo.list' }">{{ $tc('ld-ordo.list.entry.clear') }}</router-link>
             </mt-banner>
 
-            <div v-if="!entry" class="lo-filters" role="group">
+            <div v-if="!entry" class="ldd-filters" role="group">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
                     type="button"
-                    class="lo-filter"
+                    class="ldd-filter"
                     :class="{ 'is--active': filter === item.name }"
                     :aria-pressed="filter === item.name ? 'true' : 'false'"
                     :title="item.help"
@@ -85,7 +85,7 @@ export default {
                 <template #column-customer="{ item }">{{ customerName(item) }}</template>
                 <template #column-positions="{ item }">
                     <span class="lo-order-list__states">
-                        <lo-status v-for="group in stateGroups(item)" :key="group.key" :state="group.kind" :label="group.count + ' × ' + group.label" />
+                        <ldd-status v-for="group in stateGroups(item)" :key="group.key" :state="group.kind" :label="group.count + ' × ' + group.label" />
                     </span>
                 </template>
                 <template #column-order.amountNet="{ item }">
@@ -125,7 +125,7 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
-    mixins: [Mixin.getByName('lo-design'), Mixin.getByName('listing')],
+    mixins: [Mixin.getByName('ldd-design'), Mixin.getByName('listing')],
 
     metaInfo() {
         return { title: this.$createTitle() };

@@ -9,7 +9,7 @@ export const ALL_STATES = [
 ];
 export const OPEN = ALL_STATES.filter((state) => !FINISHED.includes(state));
 
-/** Status des Design-Bausteins lo-status je Positionsstatus. */
+/** Status des Design-Bausteins ldd-status je Positionsstatus. */
 export function designState(technicalName) {
     if (technicalName === 'on_hold') {
         return 'err';

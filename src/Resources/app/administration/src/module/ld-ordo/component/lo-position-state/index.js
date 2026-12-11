@@ -1,10 +1,10 @@
 import { designState, stateLabel } from '../../constants';
 
 /**
- * Positionsstatus als Design-Baustein lo-status; Name in der Sprache der Administration (stateLabel).
+ * Positionsstatus als Design-Baustein ldd-status; Name in der Sprache der Administration (stateLabel).
  */
 export default {
-    template: `<lo-status v-if="state" :state="kind" :label="label" />`,
+    template: `<ldd-status v-if="state" :state="kind" :label="label" />`,
 
     props: {
         state: { type: Object, required: false, default: null },

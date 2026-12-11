@@ -21,12 +21,12 @@ const FILTERS = {
  */
 export default {
     template: `
-<sw-page class="lo-complaint-list" :class="loDesignClass">
+<sw-page class="lo-complaint-list" :class="lddDesignClass">
     <template #search-bar>
         <sw-search-bar initial-search-type="ld_ordo_complaint" :placeholder="$tc('ld-ordo.complaint.list.search')" :initial-search="term" @search="onSearch" />
     </template>
     <template #smart-bar-header>
-        <h2>{{ $tc('ld-ordo.complaint.list.title') }} <span v-if="total !== null" class="lo-muted">({{ total }})</span></h2>
+        <h2>{{ $tc('ld-ordo.complaint.list.title') }} <span v-if="total !== null" class="ldd-muted">({{ total }})</span></h2>
     </template>
     <template #smart-bar-actions>
         <mt-button variant="secondary" @click="$router.push({ name: 'ld.ordo.list' })">
@@ -34,15 +34,15 @@ export default {
         </mt-button>
     </template>
     <template #content>
-        <div class="lo-content">
-            <lo-info-card name="complaint-list" :title="$tc('ld-ordo.complaint.list.info.title')">{{ $tc('ld-ordo.complaint.list.info.text') }}</lo-info-card>
+        <div class="ldd-content">
+            <ldd-info-card name="complaint-list" :title="$tc('ld-ordo.complaint.list.info.title')">{{ $tc('ld-ordo.complaint.list.info.text') }}</ldd-info-card>
 
-            <div class="lo-filters" role="group" :aria-label="$tc('ld-ordo.complaint.list.filterLabel')">
+            <div class="ldd-filters" role="group" :aria-label="$tc('ld-ordo.complaint.list.filterLabel')">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
                     type="button"
-                    class="lo-filter"
+                    class="ldd-filter"
                     :class="{ 'is--active': filter === item.name }"
                     :aria-pressed="filter === item.name ? 'true' : 'false'"
                     :title="item.help"
@@ -77,7 +77,7 @@ export default {
             >
                 <template #column-number="{ item }">
                     <router-link :to="{ name: 'ld.ordo.complaint', params: { id: item.id } }">{{ item.number }}</router-link>
-                    <div v-if="(item.positions?.length || 0) > 1" class="lo-muted">{{ references(item) }}</div>
+                    <div v-if="(item.positions?.length || 0) > 1" class="ldd-muted">{{ references(item) }}</div>
                 </template>
                 <template #column-ordoOrder.order.orderNumber="{ item }">
                     <router-link v-if="item.ordoOrderId" :to="{ name: 'ld.ordo.detail', params: { id: item.ordoOrderId } }">{{ item.ordoOrder?.order?.orderNumber || '–' }}</router-link>
@@ -85,11 +85,11 @@ export default {
                 <template #column-customer="{ item }">{{ customerName(item) }}</template>
                 <template #column-problemType="{ item }">{{ keyLabel('problemTypes', item.problemType) }}</template>
                 <template #column-state="{ item }">
-                    <lo-status :state="kind(item)" :label="keyLabel('states', item.state)" />
+                    <ldd-status :state="kind(item)" :label="keyLabel('states', item.state)" />
                 </template>
                 <template #column-deadlineAt="{ item }">
                     {{ item.deadlineAt ? formatDate(item.deadlineAt) : '–' }}
-                    <lo-status v-if="item.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
+                    <ldd-status v-if="item.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
                 </template>
                 <template #column-origin="{ item }">{{ keyLabel('channels', item.channel || item.origin) }}</template>
                 <template #column-createdAt="{ item }">{{ formatDate(item.createdAt) }}</template>
@@ -120,7 +120,7 @@ export default {
 
     inject: ['repositoryFactory'],
 
-    mixins: [Mixin.getByName('lo-design'), Mixin.getByName('listing')],
+    mixins: [Mixin.getByName('ldd-design'), Mixin.getByName('listing')],
 
     metaInfo() {
         return { title: this.$createTitle() };

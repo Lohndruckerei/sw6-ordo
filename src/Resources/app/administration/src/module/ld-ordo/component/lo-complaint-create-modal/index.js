@@ -12,7 +12,7 @@ export default {
 <sw-modal :title="$tc('ld-ordo.complaint.create.title')" variant="large" @modal-close="$emit('close')">
     <sw-skeleton v-if="!options" />
     <template v-else>
-        <lo-info-card name="complaint-create" :title="$tc('ld-ordo.complaint.create.info.title')">{{ $tc('ld-ordo.complaint.create.info.text') }}</lo-info-card>
+        <ldd-info-card name="complaint-create" :title="$tc('ld-ordo.complaint.create.info.title')">{{ $tc('ld-ordo.complaint.create.info.text') }}</ldd-info-card>
 
         <h4 class="lo-complaint-create__head">{{ $tc('ld-ordo.complaint.create.positions') }}
             <sw-help-text :text="$tc('ld-ordo.complaint.create.positionsHelp')" />
@@ -41,7 +41,7 @@ export default {
                     <td>
                         <div class="lo-posnr">{{ position.positionNumber }}</div>
                         <strong>{{ position.label }}</strong>
-                        <div class="lo-muted">{{ $tc('ld-ordo.complaint.targets.' + (position.target === 'supplier' ? 'supplier' : 'internal')) }}</div>
+                        <div class="ldd-muted">{{ $tc('ld-ordo.complaint.targets.' + (position.target === 'supplier' ? 'supplier' : 'internal')) }}</div>
                     </td>
                     <td class="lo-num">{{ position.quantity }}</td>
                     <td class="lo-num">{{ position.complained || 0 }}</td>
@@ -84,9 +84,9 @@ export default {
                 @update:model-value="loadDeadlines"
             />
             <div class="lo-complaint-create__deadline">
-                <span class="lo-muted">{{ $tc('ld-ordo.complaint.fields.deadline') }}</span>
+                <span class="ldd-muted">{{ $tc('ld-ordo.complaint.fields.deadline') }}</span>
                 <strong>{{ deadlineText }}</strong>
-                <lo-status v-if="deadline?.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
+                <ldd-status v-if="deadline?.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
             </div>
         </div>
 

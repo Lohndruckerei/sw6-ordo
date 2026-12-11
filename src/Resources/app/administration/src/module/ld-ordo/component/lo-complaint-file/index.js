@@ -37,18 +37,18 @@ export default {
         :absolute="false"
     />
     <template v-else>
-        <lo-info-card name="complaint" :title="$tc('ld-ordo.complaint.info.title')">{{ $tc('ld-ordo.complaint.info.text') }}</lo-info-card>
+        <ldd-info-card name="complaint" :title="$tc('ld-ordo.complaint.info.title')">{{ $tc('ld-ordo.complaint.info.text') }}</ldd-info-card>
 
-        <section class="lo-header lo-complaint-file__header" :aria-label="$tc('ld-ordo.complaint.title', 0, { number: complaint.number })">
-            <div class="lo-header__icon"><mt-icon name="regular-exclamation-triangle" size="24px" /></div>
-            <div class="lo-header__main">
-                <h3 class="lo-header__title">
+        <section class="ldd-header lo-complaint-file__header" :aria-label="$tc('ld-ordo.complaint.title', 0, { number: complaint.number })">
+            <div class="ldd-header__icon"><mt-icon name="regular-exclamation-triangle" size="24px" /></div>
+            <div class="ldd-header__main">
+                <h3 class="ldd-header__title">
                     {{ complaint.number }}
-                    <lo-status :state="stateKind" :label="stateLabel(complaint.state)" />
-                    <lo-status v-if="complaint.late" state="err" :label="$tc('ld-ordo.complaint.late')" :title="$tc('ld-ordo.complaint.lateHelp')" />
-                    <lo-chip v-if="!complaint.visibleToCustomer" color="neutral" :label="$tc('ld-ordo.complaint.hidden')" :title="$tc('ld-ordo.complaint.hiddenHelp')" />
+                    <ldd-status :state="stateKind" :label="stateLabel(complaint.state)" />
+                    <ldd-status v-if="complaint.late" state="err" :label="$tc('ld-ordo.complaint.late')" :title="$tc('ld-ordo.complaint.lateHelp')" />
+                    <ldd-chip v-if="!complaint.visibleToCustomer" color="neutral" :label="$tc('ld-ordo.complaint.hidden')" :title="$tc('ld-ordo.complaint.hiddenHelp')" />
                 </h3>
-                <div class="lo-header__meta">
+                <div class="ldd-header__meta">
                     <span>{{ $tc('ld-ordo.complaint.columns.order') }}:
                         <router-link v-if="showOrderLink" :to="{ name: 'ld.ordo.detail', params: { id: complaint.ordoOrderId } }">{{ complaint.orderNumber || '–' }}</router-link>
                         <b v-else>{{ complaint.orderNumber || '–' }}</b>
@@ -58,7 +58,7 @@ export default {
                     <span v-if="complaint.createdByName">{{ $tc('ld-ordo.complaint.createdBy') }}: <b>{{ complaint.createdByName }}</b></span>
                 </div>
             </div>
-            <div class="lo-header__chips lo-complaint-file__actions">
+            <div class="ldd-header__chips lo-complaint-file__actions">
                 <mt-button
                     v-for="action in actions"
                     :key="action"
@@ -97,7 +97,7 @@ export default {
                     <dt>{{ $tc('ld-ordo.complaint.fields.deadline') }}</dt>
                     <dd>
                         {{ complaint.deadlineAt ? formatDate(complaint.deadlineAt) : $tc('ld-ordo.complaint.noDeadline') }}
-                        <lo-status v-if="complaint.deadlineAt" :state="complaint.late ? 'err' : 'ok'" :label="$tc(complaint.late ? 'ld-ordo.complaint.late' : 'ld-ordo.complaint.inTime')" />
+                        <ldd-status v-if="complaint.deadlineAt" :state="complaint.late ? 'err' : 'ok'" :label="$tc(complaint.late ? 'ld-ordo.complaint.late' : 'ld-ordo.complaint.inTime')" />
                     </dd>
                     <dt>{{ $tc('ld-ordo.complaint.fields.proposal') }}</dt><dd>{{ proposalText }}</dd>
                     <dt>{{ $tc('ld-ordo.complaint.fields.customerStatus') }}</dt><dd>{{ keyLabel('customerStatus', complaint.customerStatus) }}</dd>
@@ -108,7 +108,7 @@ export default {
             </mt-card>
 
             <mt-card :title="$tc('ld-ordo.complaint.cards.decision')" position-identifier="lo-complaint-decision">
-                <p v-if="!complaint.resolution" class="lo-muted">{{ $tc('ld-ordo.complaint.noDecision') }}</p>
+                <p v-if="!complaint.resolution" class="ldd-muted">{{ $tc('ld-ordo.complaint.noDecision') }}</p>
                 <dl v-else class="lo-order-detail__facts">
                     <dt>{{ $tc('ld-ordo.complaint.fields.resolution') }}</dt><dd><strong>{{ keyLabel('resolutions', complaint.resolution) }}</strong></dd>
                     <dt v-if="complaint.decisionAmount">{{ $tc('ld-ordo.complaint.fields.amount') }}</dt><dd v-if="complaint.decisionAmount">{{ money(complaint.decisionAmount) }}</dd>
@@ -125,7 +125,7 @@ export default {
                         <dt>{{ $tc('ld-ordo.complaint.settlement.refund') }}</dt>
                         <dd>
                             {{ keyLabel('refunds', complaint.settlement.refund) }}
-                            <lo-status v-if="complaint.settlement.refundState" :state="refundKind" :label="keyLabel('refundStates', complaint.settlement.refundState)" />
+                            <ldd-status v-if="complaint.settlement.refundState" :state="refundKind" :label="keyLabel('refundStates', complaint.settlement.refundState)" />
                         </dd>
                     </dl>
                     <a v-if="pecuniaHref" class="lo-complaint-file__link" :href="pecuniaHref">
@@ -133,7 +133,7 @@ export default {
                     </a>
                 </template>
                 <p v-if="complaint.closeReason" class="lo-complaint-file__text">
-                    <span class="lo-muted">{{ $tc('ld-ordo.complaint.fields.closeReason') }}:</span> {{ complaint.closeReason }}
+                    <span class="ldd-muted">{{ $tc('ld-ordo.complaint.fields.closeReason') }}:</span> {{ complaint.closeReason }}
                 </p>
             </mt-card>
         </div>
@@ -160,11 +160,11 @@ export default {
                         <td>{{ position.target === 'supplier' ? supplierName(position) : $tc('ld-ordo.complaint.targets.internal') }}</td>
                         <td>
                             <template v-if="position.replacement">
-                                <lo-status :state="replacementKind(position.replacement)" :label="replacementLabel(position.replacement)" />
-                                <div v-if="position.replacement.jobNumber" class="lo-muted">{{ position.replacement.jobNumber }}</div>
-                                <div v-if="position.replacement.trackingCodes?.length" class="lo-muted">{{ position.replacement.trackingCodes.join(', ') }}</div>
+                                <ldd-status :state="replacementKind(position.replacement)" :label="replacementLabel(position.replacement)" />
+                                <div v-if="position.replacement.jobNumber" class="ldd-muted">{{ position.replacement.jobNumber }}</div>
+                                <div v-if="position.replacement.trackingCodes?.length" class="ldd-muted">{{ position.replacement.trackingCodes.join(', ') }}</div>
                             </template>
-                            <span v-else class="lo-muted">–</span>
+                            <span v-else class="ldd-muted">–</span>
                         </td>
                     </tr>
                 </tbody>
@@ -176,27 +176,27 @@ export default {
                 <li v-for="supplier in suppliers" :key="supplier.id">
                     <strong>{{ supplier.name }}</strong>
                     <template v-if="supplier.notice?.sentAt">
-                        <span class="lo-muted">· {{ $tc('ld-ordo.complaint.modes.' + (supplier.notice.mode || 'send')) }} {{ formatDateTime(supplier.notice.sentAt) }}</span>
+                        <span class="ldd-muted">· {{ $tc('ld-ordo.complaint.modes.' + (supplier.notice.mode || 'send')) }} {{ formatDateTime(supplier.notice.sentAt) }}</span>
                         <template v-if="supplier.notice.result">
-                            <lo-status :state="supplier.notice.result === 'rejected' ? 'err' : 'ok'" :label="keyLabel('supplierResults', supplier.notice.result)" />
-                            <span v-if="supplier.notice.supplierReference" class="lo-muted">{{ supplier.notice.supplierReference }}</span>
+                            <ldd-status :state="supplier.notice.result === 'rejected' ? 'err' : 'ok'" :label="keyLabel('supplierResults', supplier.notice.result)" />
+                            <span v-if="supplier.notice.supplierReference" class="ldd-muted">{{ supplier.notice.supplierReference }}</span>
                             <div class="lo-complaint-file__text">{{ supplier.notice.text }}</div>
                         </template>
-                        <lo-status v-else state="warn" :label="$tc('ld-ordo.complaint.supplierAnswerOpen')" />
+                        <ldd-status v-else state="warn" :label="$tc('ld-ordo.complaint.supplierAnswerOpen')" />
                     </template>
-                    <lo-status v-else state="warn" :label="$tc('ld-ordo.complaint.supplierNotNotified')" />
+                    <ldd-status v-else state="warn" :label="$tc('ld-ordo.complaint.supplierNotNotified')" />
                 </li>
             </ul>
             <ul v-if="complaint.damageReports?.length" class="lo-complaint-file__suppliers">
                 <li v-for="(report, index) in complaint.damageReports" :key="'damage-' + index">
                     <strong>{{ $tc('ld-ordo.complaint.damageReport') }}</strong>
-                    <span class="lo-muted">· {{ formatDateTime(report.reportedAt) }} {{ report.carrierReference || '' }}</span>
+                    <span class="ldd-muted">· {{ formatDateTime(report.reportedAt) }} {{ report.carrierReference || '' }}</span>
                 </li>
             </ul>
         </mt-card>
 
         <mt-card :title="$tc('ld-ordo.complaint.photos.title') + ' (' + (complaint.media?.length || 0) + ')'" position-identifier="lo-complaint-photos">
-            <p v-if="!complaint.media?.length" class="lo-muted">{{ $tc('ld-ordo.complaint.photos.empty') }}</p>
+            <p v-if="!complaint.media?.length" class="ldd-muted">{{ $tc('ld-ordo.complaint.photos.empty') }}</p>
             <ul v-else class="lo-complaint-file__photos">
                 <li v-for="file in complaint.media" :key="file.id">
                     <button type="button" class="lo-complaint-file__photo" :title="file.fileName" @click="openFile(file)">
@@ -204,7 +204,7 @@ export default {
                         <mt-icon v-else :name="isImage(file) ? 'regular-image' : 'regular-file-text'" size="24px" />
                     </button>
                     <div class="lo-complaint-file__photo-name">{{ file.fileName }}</div>
-                    <div class="lo-muted">{{ keyLabel('sources', file.source) }} · {{ formatDateTime(file.uploadedAt) }}</div>
+                    <div class="ldd-muted">{{ keyLabel('sources', file.source) }} · {{ formatDateTime(file.uploadedAt) }}</div>
                 </li>
             </ul>
             <div v-if="canEdit && complaint.state !== 'resolved'" class="lo-complaint-file__add">
@@ -216,13 +216,13 @@ export default {
         </mt-card>
 
         <mt-card :title="$tc('ld-ordo.complaint.cards.comments')" position-identifier="lo-complaint-comments">
-            <p v-if="!complaint.comments?.length" class="lo-muted">{{ $tc('ld-ordo.complaint.comments.empty') }}</p>
+            <p v-if="!complaint.comments?.length" class="ldd-muted">{{ $tc('ld-ordo.complaint.comments.empty') }}</p>
             <ul v-else class="lo-complaint-file__comments">
                 <li v-for="comment in complaint.comments" :key="comment.id" :class="'is--' + comment.visibility">
                     <div class="lo-complaint-file__comment-head">
-                        <lo-chip :color="comment.visibility === 'customer' ? 'c1' : 'neutral'" :label="keyLabel('visibility', comment.visibility)" />
+                        <ldd-chip :color="comment.visibility === 'customer' ? 'c1' : 'neutral'" :label="keyLabel('visibility', comment.visibility)" />
                         <strong>{{ commentAuthor(comment) }}</strong>
-                        <span class="lo-muted">{{ formatDateTime(comment.createdAt) }}</span>
+                        <span class="ldd-muted">{{ formatDateTime(comment.createdAt) }}</span>
                     </div>
                     <div class="lo-complaint-file__text">{{ comment.message }}</div>
                 </li>
@@ -251,7 +251,7 @@ export default {
         <mt-card :title="$tc('ld-ordo.complaint.cards.history')" position-identifier="lo-complaint-history">
             <ul class="lo-complaint-file__milestones">
                 <li v-for="milestone in milestones" :key="milestone.key">
-                    <span class="lo-muted">{{ $tc('ld-ordo.complaint.milestones.' + milestone.key) }}</span>
+                    <span class="ldd-muted">{{ $tc('ld-ordo.complaint.milestones.' + milestone.key) }}</span>
                     <strong>{{ formatDateTime(milestone.at) }}</strong>
                 </li>
             </ul>
