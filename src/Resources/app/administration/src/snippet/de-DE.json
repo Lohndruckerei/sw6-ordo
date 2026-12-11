@@ -64,6 +64,13 @@
             "info": {
                 "title": "Auftragsakte",
                 "text": "Hier siehst du jede Position mit ihrem Status. Über „Status ändern“ schiebst du eine Position weiter, z. B. von „In Datenprüfung“ zu „Für Produktion frei“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit deinem Namen im Protokoll. Die Spalte „Ziel“ zeigt, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
+            },
+            "invoiceBlocked": {
+                "label": "Rechnungskauf gesperrt",
+                "text": "{reason} · seit {date}",
+                "noReason": "Kein Grund angegeben",
+                "order": "Bestellung {number}",
+                "help": "Pecunia sperrt den Kauf auf Rechnung für diesen Kunden, z. B. nach einer Übergabe an das Inkasso. Die Sperre gilt für alle Bestellungen des Kunden. Aufheben kannst du sie nur in Pecunia → Mahnwesen."
             }
         },
         "actions": {
