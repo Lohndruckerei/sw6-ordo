@@ -31,6 +31,12 @@ final class StageRules
     /** Technische Positionsstatus nach dem Versand (Regel 7). */
     public const SHIPPED_STATES = [PositionState::SHIPPED, PositionState::DELIVERED];
 
+    /**
+     * Ersatzstand für den Kunden (ab 1.19, Generalprobe 260163): interner Stand => kundensichtbarer Stand, den der Kunde
+     * stattdessen sieht. Ohne Eintrag bleibt der letzte sichtbare Stand stehen.
+     */
+    public const CUSTOMER_STAND_IN = ['prepress_manual_review' => 'prepress_check'];
+
     private function __construct()
     {
     }
@@ -189,6 +195,26 @@ final class StageRules
     public static function customerChanged(string $visibility): bool
     {
         return $visibility === StageCatalog::CUSTOMER;
+    }
+
+    /** Technischer Name des Ersatzstands für den Kunden bei einem internen Stand, sonst null (ab 1.19). */
+    public static function standInName(string $visibility, ?string $technicalName): ?string
+    {
+        if (self::customerChanged($visibility) || $technicalName === null) {
+            return null;
+        }
+
+        return self::CUSTOMER_STAND_IN[$technicalName] ?? null;
+    }
+
+    /**
+     * Gilt der Ersatzstand? Nur, wenn er vorhanden, aktiv und kundensichtbar ist und der Kunde ihn nicht schon sieht.
+     *
+     * @param array{id: string, active: bool, visibility: string}|null $standIn
+     */
+    public static function useStandIn(?array $standIn, ?string $customerStageId): bool
+    {
+        return $standIn !== null && $standIn['active'] && self::customerChanged($standIn['visibility']) && $standIn['id'] !== $customerStageId;
     }
 
     /** Schlüssel vereinheitlichen: getrimmt, leer → null, höchstens 64 Zeichen. */

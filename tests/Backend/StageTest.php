@@ -101,7 +101,7 @@ class StageTest extends TestCase
         ));
         // ab 1.1 (E30) „Wartet auf Zahlung“ direkt nach dem Eingang
         static::assertSame(['Eingang Ihrer Bestellung', 'Wartet auf Zahlung', 'Zahlung eingegangen', 'Prüfung Ihrer Bestellung', 'Rückfrage', 'In Klärung', 'Nachbestellung'], $names('order'));
-        static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
+        static::assertSame(['Eingang Druckvorstufe', 'Prüfung', 'Druckfreigabe', 'Druckdaten freigegeben', 'Warten auf neue Daten', 'Fehler', 'Rückfrage', 'In Klärung'], $names('prepress'));
         static::assertSame(['Produktion', 'Rastern/Vorstufe', 'Im Druck', 'Laminieren', 'Zuschnitt'], $names('production'));
         // ab Opus 0.12 „Abholbereit“ nach der Übergabe (kundensichtbar), „Wartet auf andere Positionen“ nur intern
         static::assertSame(['Übergabe an Versand', 'Abholbereit', 'Teilweise versendet', 'Komplett versendet'], $names('shipping'));
@@ -132,9 +132,49 @@ class StageTest extends TestCase
         static::assertSame('prepress_awaiting_data', $map['customer_action']);
         static::assertSame('prepress_question', $map['question']);
         static::assertSame('prepress_approval', $map['awaiting_approval']);
+        static::assertSame('prepress_approved', $map['approved'], 'ab 1.19: nach der Freigabe nicht mehr „Bitte freigeben“');
         static::assertSame('prepress_clarification', $map['exchange_requested']);
         static::assertSame('production', $map['released']);
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES[$map['manual_review']][1], 'manual_review nur intern');
+    }
+
+    /** Vertrag 1.19: Ersatzstand für den Kunden bei internen Ständen. */
+    public function testCustomerStandIn(): void
+    {
+        static::assertSame('prepress_check', StageRules::standInName(StageCatalog::INTERNAL, 'prepress_manual_review'));
+        static::assertSame(null, StageRules::standInName(StageCatalog::CUSTOMER, 'prepress_manual_review'), 'nur interne Stände');
+        static::assertSame(null, StageRules::standInName(StageCatalog::INTERNAL, 'shipping_packing'), 'Verpackung: letzter sichtbarer bleibt');
+        static::assertSame(null, StageRules::standInName(StageCatalog::INTERNAL, null));
+        foreach (StageRules::CUSTOMER_STAND_IN as $internal => $standIn) {
+            static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES[$internal][1], $internal);
+            static::assertSame(StageCatalog::CUSTOMER, StageCatalog::STAGES[$standIn][1], $standIn);
+        }
+        $check = ['id' => 'c', 'active' => true, 'visibility' => StageCatalog::CUSTOMER];
+        static::assertSame(true, StageRules::useStandIn($check, 'a'));
+        static::assertSame(false, StageRules::useStandIn($check, 'c'), 'Kunde sieht ihn schon');
+        static::assertSame(false, StageRules::useStandIn(['active' => false] + $check, 'a'), 'inaktiv');
+        static::assertSame(false, StageRules::useStandIn(['visibility' => StageCatalog::INTERNAL] + $check, 'a'), 'vom Betrieb intern gestellt');
+        static::assertSame(false, StageRules::useStandIn(null, 'a'), 'gelöscht');
+        static::assertSame('success', StageCatalog::STAGES['prepress_approved'][7]);
+        $prepress = array_keys(array_filter(StageCatalog::STAGES, static fn (array $s): bool => $s[0] === StageCatalog::AREA_PREPRESS));
+        static::assertSame(array_search('prepress_approval', $prepress, true) + 1, array_search('prepress_approved', $prepress, true), 'direkt nach Druckfreigabe');
+    }
+
+    /** Generalprobe 260163: Freigabe → neue Datei → neuer Abzug → Freigabe. */
+    public function testRejectAndApproveCustomerStage(): void
+    {
+        $sim = new StageSimulation();
+        $sim->state = PositionState::AWAITING_APPROVAL;
+        $sim->event('proba.artwork.status_changed', 'awaiting_approval');
+        static::assertSame(['prepress_approval', 'prepress_approval'], $sim->now());
+        $sim->event('proba.artwork.status_changed', 'manual_review');
+        static::assertSame(['prepress_manual_review', 'prepress_check'], $sim->now(), 'neue Datei: Kunde sieht „Prüfung“');
+        $sim->event('proba.artwork.status_changed', 'awaiting_approval');
+        static::assertSame(['prepress_approval', 'prepress_approval'], $sim->now());
+        $sim->event('proba.artwork.status_changed', 'approved');
+        static::assertSame(['prepress_approved', 'prepress_approved'], $sim->now(), 'Freigabe erteilt');
+        $sim->event('ordo.position.state_changed', PositionState::SUPPLIER_ORDERED);
+        static::assertSame(['production', 'production'], $sim->now());
     }
 
     public function testNoTriggerThatWouldUndoAStationStage(): void
@@ -984,6 +1024,9 @@ final class StageSimulation
         $this->stage = $target;
         if (StageRules::customerChanged(StageCatalog::STAGES[$target][1])) {
             $this->customer = $target;
+        } elseif (($standIn = StageRules::standInName(StageCatalog::STAGES[$target][1], $target)) !== null
+            && StageRules::useStandIn(['id' => $standIn, 'active' => true, 'visibility' => StageCatalog::STAGES[$standIn][1]], $this->customer)) {
+            $this->customer = $standIn;
         }
         $this->log[] = $target;
     }

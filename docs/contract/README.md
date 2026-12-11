@@ -64,7 +64,7 @@ dem Ordo-Statuskatalog (Admin-API 5.2), oder `null`, solange keiner gesetzt ist.
 | `text` | Kundentext in dieser Sprache oder `null` |
 | `since` | seit wann der Stand gilt (ATOM, UTC) |
 
-- Interne Stände (z. B. „Verpackung“, „Manuelle Prüfung“) erscheinen nie; es bleibt der letzte sichtbare stehen.
+- Interne Stände (z. B. „Verpackung“, „Manuelle Prüfung“) erscheinen nie; es bleibt der letzte sichtbare stehen. Ab Admin-Vertrag 1.19 zeigt „Manuelle Prüfung“ dem Kunden stattdessen „Prüfung“ (`prepress_check`), und nach der Freigabe folgt „Druckdaten freigegeben“ (`prepress_approved`) statt weiter „Druckfreigabe“.
 - `stage`, `action` und `blocking` bleiben maßgeblich für Knöpfe und Zähler; `customerStage` ist nur Anzeige.
 - Bestellungen ohne Akte (`tracked: false`) haben keine Positionen, also auch keinen Stand.
 - Die Seitenerweiterung `ldOrdoProgress` enthält dasselbe Feld.
