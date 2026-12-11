@@ -70,6 +70,14 @@ class PaymentReminderTest extends TestCase
         static::assertSame(null, PaymentReminderRules::next(2, $order, null, 3, 7));
     }
 
+    public function testRemindable(): void
+    {
+        static::assertTrue(PaymentReminderRules::remindable('open'));
+        static::assertTrue(PaymentReminderRules::remindable('failed'));
+        static::assertFalse(PaymentReminderRules::remindable('refunded'));
+        static::assertFalse(PaymentReminderRules::remindable(null));
+    }
+
     public function testManualLevel(): void
     {
         static::assertSame(1, PaymentReminderRules::manualLevel(0));

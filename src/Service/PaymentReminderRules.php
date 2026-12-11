@@ -21,6 +21,17 @@ final class PaymentReminderRules
     /** Letzte Stufe: fragt nach Stornierung, danach Aufgabe „Zahlung klären“. */
     public const FINAL_LEVEL = 2;
 
+    /**
+     * Zahlungsstatus ohne Erinnerung (Vertrag 1.18): voll erstattet. Das Geld ging an den Kunden zurück, eine
+     * Zahlungserinnerung wäre falsch, auch wenn das Tor (5.3) dabei nicht geklärt ist.
+     */
+    public const NO_REMINDER_STATES = ['refunded'];
+
+    public static function remindable(?string $paymentState): bool
+    {
+        return $paymentState !== null && !\in_array($paymentState, self::NO_REMINDER_STATES, true);
+    }
+
     public const TYPE_REMINDER_SENT = 'payment_reminder_sent';
     public const TYPE_INFO_SENT = 'payment_info_sent';
 

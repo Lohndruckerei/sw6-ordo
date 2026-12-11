@@ -45,6 +45,9 @@ class PaymentClearanceTest extends TestCase
         yield 'bezahlt schlägt Freigabe von Hand' => ['paid', false, true, false, true, PaymentClearance::REASON_PAID];
         yield 'E29 schlägt Freigabe von Hand' => ['open', true, true, false, true, PaymentClearance::REASON_DEFERRED];
         yield 'bezahlt, dann erstattet' => ['refunded', false, false, true, false, null];
+        yield 'Vorkasse teilerstattet (Reklamation)' => ['refunded_partially', false, false, false, true, PaymentClearance::REASON_PAID];
+        yield 'markiert, dann teilerstattet' => ['refunded_partially', false, false, true, true, PaymentClearance::REASON_MARKED_PAID];
+        yield 'Rechnung teilerstattet (Gutschrift)' => ['refunded_partially', true, false, false, true, PaymentClearance::REASON_PAID];
     }
 
     /**
