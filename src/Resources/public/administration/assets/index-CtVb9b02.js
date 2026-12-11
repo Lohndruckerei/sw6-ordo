@@ -1,4 +1,4 @@
-const{Mixin:c}=Shopware,l={release:{path:"release",reasonRequired:!0},withdraw:{path:"withdraw",reasonRequired:!0,critical:!0},markPaid:{path:"mark-paid",reasonRequired:!0},remind:{path:"remind",reasonRequired:!1},resendInfo:{path:"resend-info",reasonRequired:!1},request:{path:"request",reasonRequired:!1}},m="ld_pecunia_payment_request",p=["paid","authorized"],u={template:`
+const{Mixin:c}=Shopware,l={release:{path:"release",reasonRequired:!0},withdraw:{path:"withdraw",reasonRequired:!0,critical:!0},markPaid:{path:"mark-paid",reasonRequired:!0},remind:{path:"remind",reasonRequired:!1},resendInfo:{path:"resend-info",reasonRequired:!1},request:{path:"request",reasonRequired:!1}},m="ld_pecunia_payment_request",p=["paid","authorized","refunded_partially"],u={template:`
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
     <lo-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</lo-info-card>
 
