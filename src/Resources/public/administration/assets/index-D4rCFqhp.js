@@ -1,4 +1,4 @@
-import{C as l}from"./ld-ordo-noWc5Gxn.js";const i={template:`
+import{C as l}from"./ld-ordo-fUMNx41b.js";const i={template:`
 <span
     class="lo-chip"
     :style="{ '--lo-t': 'var(--lo-' + color + ')' }"

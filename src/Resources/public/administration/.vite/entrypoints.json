@@ -3,24 +3,24 @@
   "entryPoints": {
     "ld-ordo": {
       "css": [
-        "/bundles/ldordo/administration/assets/ld-ordo-GvRygW7A.css"
+        "/bundles/ldordo/administration/assets/ld-ordo-IkygGZMU.css"
       ],
       "dynamic": [
         "/bundles/ldordo/administration/assets/marker-ui-ZCP0QN8u.js",
         "/bundles/ldordo/administration/assets/index-Dy7Cax9b.js",
-        "/bundles/ldordo/administration/assets/index-B1BksQzW.js",
-        "/bundles/ldordo/administration/assets/index-w2ekT_Xq.js",
-        "/bundles/ldordo/administration/assets/index-S5ZIis0Z.js",
+        "/bundles/ldordo/administration/assets/index-BPw8iEvt.js",
+        "/bundles/ldordo/administration/assets/index-D4rCFqhp.js",
+        "/bundles/ldordo/administration/assets/index-DR7nOnO6.js",
         "/bundles/ldordo/administration/assets/index-CDxl-h47.js",
         "/bundles/ldordo/administration/assets/index-e3oM84Ra.js",
         "/bundles/ldordo/administration/assets/index-B_Q8wsdu.js",
         "/bundles/ldordo/administration/assets/index-DxifXA5S.js",
-        "/bundles/ldordo/administration/assets/index-BVjO-Adu.js",
-        "/bundles/ldordo/administration/assets/index-Bx22i5eJ.js",
+        "/bundles/ldordo/administration/assets/index-Cv2ASmpw.js",
+        "/bundles/ldordo/administration/assets/index-BwktL74e.js",
         "/bundles/ldordo/administration/assets/index-DI3rllEP.js",
-        "/bundles/ldordo/administration/assets/index-HL_UetDG.js",
+        "/bundles/ldordo/administration/assets/index-CYwSxHjf.js",
         "/bundles/ldordo/administration/assets/index-CzRf13Ol.js",
-        "/bundles/ldordo/administration/assets/index-CRxCKRbC.js",
+        "/bundles/ldordo/administration/assets/index-BJt2V2r1.js",
         "/bundles/ldordo/administration/assets/index-BpOLFmKM.js",
         "/bundles/ldordo/administration/assets/index-6cTs0pLJ.js",
         "/bundles/ldordo/administration/assets/index-KPDi_3oO.js",
@@ -37,10 +37,10 @@
         "/bundles/ldordo/administration/assets/index-B8aPB5U9.js",
         "/bundles/ldordo/administration/assets/index-Oks-AoaF.js",
         "/bundles/ldordo/administration/assets/index-DOiPVjjY.js",
-        "/bundles/ldordo/administration/assets/index-BuwMMetx.js"
+        "/bundles/ldordo/administration/assets/index-7y3pmp9y.js"
       ],
       "js": [
-        "/bundles/ldordo/administration/assets/ld-ordo-noWc5Gxn.js"
+        "/bundles/ldordo/administration/assets/ld-ordo-fUMNx41b.js"
       ],
       "legacy": false,
       "preload": []
