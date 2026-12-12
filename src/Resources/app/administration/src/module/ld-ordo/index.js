@@ -26,6 +26,8 @@ Shopware.Component.register('lo-complaint-action-modal', () => import('./compone
 Shopware.Component.register('lo-complaint-create-modal', () => import('./component/lo-complaint-create-modal'));
 Shopware.Component.register('lo-complaint-uploader', () => import('./component/lo-complaint-uploader'));
 Shopware.Component.register('lo-order-complaints', () => import('./component/lo-order-complaints'));
+// Seitenleiste „Auftrag“ für die Akten von Proba, Opus und Vectura (Vertrag 1.20, 5.11; DESIGN.md 7.17): öffentlicher Baustein
+Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
 
 const COLOR = '#0B6E79';
 

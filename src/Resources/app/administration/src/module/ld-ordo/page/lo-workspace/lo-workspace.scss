@@ -165,3 +165,14 @@
 .lo-workspace__opus-hint-actions {
     margin-top: 8px;
 }
+
+// B4: Wahl „Heute fällig“ / „Alle Termine“ über den Status-Filtern, Hinweis auf ausgeblendete spätere Termine
+.lo-workspace__due-filter {
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.lo-workspace__hidden-later {
+    margin: 12px 0;
+    color: var(--color-text-secondary-default);
+}

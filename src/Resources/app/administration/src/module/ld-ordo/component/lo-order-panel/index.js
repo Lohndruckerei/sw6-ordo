@@ -1,0 +1,484 @@
+import { AREAS, positionNumber, positionTitle, stateLabel } from '../../constants';
+import { eventMethods } from '../lo-order-file/events';
+import { visibleAreas } from '../../page/lo-workspace/areas';
+import { workspaces } from '../../../../ld-admin-design/workspace';
+import { ON_HOLD, hasMoves, resumeTransition, splitEvents, stateBeforeHold } from './panel';
+import './lo-order-panel.scss';
+
+const { Mixin } = Shopware;
+const { Criteria } = Shopware.Data;
+
+/**
+ * Seitenleiste „Auftrag“ für die Akten anderer Plugins (Vertrag 1.20, 5.11; DESIGN.md 7.17, Slot `side`).
+ * Proba, Opus und Vectura binden sie ein, wenn sie registriert ist:
+ *   <lo-order-panel :order-id="orderId" :line-item-id="lineItemId" @changed="reload" />
+ * Inhalt: Kundenstand und Status je Position, Notizen (lesen, anlegen), Anhalten/Fortsetzen, die letzten
+ * Protokolleinträge und „In Ordo öffnen“. Gezeigt wird nur, was die Rolle darf; die Rechte prüft der Server
+ * (Routen und Entity-Rechte), hier wird nur ausgeblendet. Keine Kopfleiste, keine Seitennavigation.
+ */
+export default {
+    template: `
+<section class="lo-order-panel" :aria-label="$tc('ld-ordo.panel.label')">
+    <p v-if="!canRead" class="ldd-muted">{{ $tc('ld-ordo.panel.noAccess') }}</p>
+
+    <sw-skeleton v-else-if="isLoading && !loaded" />
+
+    <div v-else-if="loadError" class="lo-order-panel__error" role="alert">
+        <ldd-status state="err" :label="$tc('ld-ordo.panel.errorLoad')" />
+        <mt-button variant="secondary" size="small" @click="load">{{ $tc('ld-ordo.panel.reload') }}</mt-button>
+    </div>
+
+    <mt-empty-state
+        v-else-if="loaded && !file"
+        class="lo-order-panel__empty"
+        :headline="$tc('ld-ordo.panel.emptyTitle')"
+        :description="$tc('ld-ordo.panel.emptyText')"
+        icon="regular-clipboard"
+    />
+
+    <template v-else-if="file">
+        <header class="lo-order-panel__head">
+            <div>
+                <strong class="lo-order-panel__number">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</strong>
+                <div class="ldd-muted">{{ customerName }}</div>
+            </div>
+            <a v-if="ordoLink" class="lo-order-panel__open" :href="ordoLink">
+                <mt-icon name="regular-external-link" size="14px" />
+                {{ $tc('ld-ordo.panel.open') }}
+            </a>
+        </header>
+
+        <ul class="lo-order-panel__positions">
+            <li
+                v-for="position in shownPositions"
+                :key="position.id"
+                class="lo-order-panel__position"
+                :class="{ 'is--focus': position.id === focusId }"
+            >
+                <div class="lo-order-panel__position-title">
+                    <span class="lo-posnr">{{ number(position) }}</span>
+                    <strong>{{ position.orderLineItem?.label }}</strong>
+                </div>
+                <dl class="lo-order-panel__facts">
+                    <dt>{{ $tc('ld-ordo.panel.state') }}</dt>
+                    <dd>
+                        <lo-position-state :state="position.stateMachineState" />
+                        <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
+                    </dd>
+                    <dt>
+                        {{ $tc('ld-ordo.panel.customerStage') }}
+                        <sw-help-text :text="$tc('ld-ordo.panel.customerStageHelp')" />
+                    </dt>
+                    <dd>
+                        <span v-if="customerStage(position)">{{ customerStage(position) }}</span>
+                        <span v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noStage') }}</span>
+                        <div v-if="internalStage(position)" class="ldd-muted">
+                            {{ $tc('ld-ordo.panel.internalStage', 0, { stage: internalStage(position) }) }}
+                        </div>
+                    </dd>
+                </dl>
+
+                <div v-if="mayAct(position) && acting?.position.id !== position.id" class="lo-order-panel__actions">
+                    <mt-button v-if="holdOf(position)" variant="secondary" size="small" @click="startAct(position, 'hold')">
+                        <mt-icon name="regular-pause" size="14px" />
+                        {{ $tc('ld-ordo.panel.hold') }}
+                    </mt-button>
+                    <mt-button v-if="canResume(position)" variant="primary" size="small" @click="startAct(position, 'resume')">
+                        <mt-icon name="regular-play" size="14px" />
+                        {{ $tc('ld-ordo.panel.resume') }}
+                    </mt-button>
+                </div>
+
+                <form v-if="acting?.position.id === position.id" class="lo-order-panel__act" @submit.prevent="submitAct">
+                    <p>{{ actText }}</p>
+                    <mt-textarea
+                        v-model="acting.reason"
+                        :label="$tc('ld-ordo.detail.reasonRequired')"
+                        :help-text="$tc(acting.mode === 'hold' ? 'ld-ordo.panel.holdHelp' : 'ld-ordo.panel.resumeHelp')"
+                        :placeholder="$tc(acting.mode === 'hold' ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.panel.resumePlaceholder')"
+                        required
+                    />
+                    <div class="lo-order-panel__act-buttons">
+                        <mt-button variant="secondary" size="small" :disabled="isSaving" @click="acting = null">
+                            {{ $tc('global.default.cancel') }}
+                        </mt-button>
+                        <mt-button
+                            variant="primary"
+                            size="small"
+                            type="submit"
+                            :disabled="isSaving || !acting.reason.trim()"
+                            :is-loading="isSaving"
+                        >
+                            {{ $tc(acting.mode === 'hold' ? 'ld-ordo.panel.hold' : 'ld-ordo.panel.resume') }}
+                        </mt-button>
+                    </div>
+                </form>
+            </li>
+        </ul>
+        <button
+            v-if="otherPositions.length"
+            type="button"
+            class="lo-order-panel__more"
+            :aria-expanded="showOthers ? 'true' : 'false'"
+            @click="showOthers = !showOthers"
+        >
+            <mt-icon :name="showOthers ? 'regular-chevron-up-s' : 'regular-chevron-down-s'" size="12px" />
+            {{ $tc(showOthers ? 'ld-ordo.panel.lessPositions' : 'ld-ordo.panel.morePositions', otherPositions.length, { count: otherPositions.length }) }}
+        </button>
+
+        <section v-if="canReadEvents" class="lo-order-panel__block">
+            <h4>{{ $tc('ld-ordo.panel.notes') }}</h4>
+            <form v-if="canNote" class="lo-order-panel__note" @submit.prevent="saveNote">
+                <mt-textarea
+                    v-model="noteText"
+                    :label="$tc('ld-ordo.detail.noteLabel')"
+                    :help-text="$tc('ld-ordo.detail.noteHelp')"
+                    :placeholder="$tc('ld-ordo.detail.notePlaceholder')"
+                />
+                <mt-button variant="secondary" size="small" type="submit" :disabled="!noteText.trim() || isSaving" :is-loading="isSavingNote">
+                    {{ $tc('ld-ordo.detail.noteSave') }}
+                </mt-button>
+            </form>
+            <ol v-if="events.notes.length" class="lo-order-panel__events">
+                <li v-for="event in events.notes" :key="event.id">
+                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
+                    <div class="lo-order-panel__note-text">{{ event.message }}</div>
+                </li>
+            </ol>
+            <p v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noNotes') }}</p>
+        </section>
+
+        <section v-if="canReadEvents" class="lo-order-panel__block">
+            <h4>{{ $tc('ld-ordo.panel.log') }}</h4>
+            <ol v-if="events.log.length" class="lo-order-panel__events">
+                <li v-for="event in events.log" :key="event.id">
+                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
+                    <div>{{ eventText(event) }}</div>
+                    <div v-if="event.message" class="ldd-muted">{{ event.message }}</div>
+                </li>
+            </ol>
+            <p v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noLog') }}</p>
+        </section>
+    </template>
+
+    <lo-transition-modal
+        v-if="forwarding"
+        :position="forwarding"
+        :transitions="transitions[forwarding.id] || []"
+        :state-names="states"
+        @close="forwarding = null"
+        @done="onForwarded"
+    />
+</section>`,
+
+    inject: ['repositoryFactory', 'acl'],
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['changed'],
+
+    props: {
+        // Shopware order.id (Vertrag 1.20, 5.11.1)
+        orderId: { type: String, required: true },
+        // Shopware order_line_item.id der Position der Akte (optional)
+        lineItemId: { type: String, default: null },
+    },
+
+    data() {
+        return {
+            file: null,
+            loaded: false,
+            loadError: false,
+            isLoading: false,
+            transitions: {},
+            states: {},
+            acting: null,
+            forwarding: null,
+            isSaving: false,
+            isSavingNote: false,
+            noteText: '',
+            showOthers: false,
+            requestId: 0,
+        };
+    },
+
+    computed: {
+        canRead() {
+            return this.acl.can('ld_ordo_order:read') && this.acl.can('ld_ordo_position:read');
+        },
+        canReadEvents() {
+            return this.acl.can('ld_ordo_event:read');
+        },
+        canNote() {
+            return this.acl.can('ld_ordo_event:create');
+        },
+        canUpdate() {
+            return this.acl.can('ld_ordo_position:update');
+        },
+        order() {
+            return this.file?.order || null;
+        },
+        customerName() {
+            const customer = this.order?.orderCustomer;
+            return customer ? (customer.company || `${customer.firstName || ''} ${customer.lastName || ''}`.trim()) : '–';
+        },
+        positions() {
+            return [...(this.file?.positions || [])]
+                .sort((a, b) => (a.orderLineItem?.position ?? 0) - (b.orderLineItem?.position ?? 0));
+        },
+        focusId() {
+            const lineItemId = this.lineItemId?.toLowerCase();
+            return lineItemId ? (this.positions.find((position) => position.orderLineItemId === lineItemId)?.id || null) : null;
+        },
+        /** Mit `line-item-id`: diese Position oben, die anderen aufklappbar; sonst alle. */
+        focusPositions() {
+            return this.focusId ? this.positions.filter((position) => position.id === this.focusId) : this.positions;
+        },
+        otherPositions() {
+            return this.focusId ? this.positions.filter((position) => position.id !== this.focusId) : [];
+        },
+        shownPositions() {
+            return this.showOthers ? [...this.focusPositions, ...this.otherPositions] : this.focusPositions;
+        },
+        allEvents() {
+            return this.file?.events ? [...this.file.events] : [];
+        },
+        events() {
+            return splitEvents(this.allEvents, this.focusId);
+        },
+        /** „In Ordo öffnen“: Akte im Ordo-Arbeitsplatz, im ersten sichtbaren Bereich der Rolle (wie lo-workspace). */
+        ordoLink() {
+            if (!this.file || !this.acl.can('ld_ordo.viewer') || !this.$router) {
+                return null;
+            }
+            const areas = visibleAreas(Object.keys(AREAS).filter((name) => this.acl.can(AREAS[name].privilege)), workspaces());
+            const query = this.focusId ? { position: this.focusId } : {};
+            try {
+                return this.$router.resolve({
+                    name: 'ld.ordo.workspaceOrder',
+                    params: { area: areas[0] || 'service', id: this.file.id },
+                    query,
+                }).href;
+            } catch {
+                return null;
+            }
+        },
+        actText() {
+            if (!this.acting) {
+                return '';
+            }
+            const position = positionTitle(this.acting.position, this.order?.orderNumber);
+            return this.acting.mode === 'hold'
+                ? this.$tc('ld-ordo.panel.holdText', 0, { position })
+                : this.$tc('ld-ordo.panel.resumeText', 0, { position, state: this.stateName(this.acting.transition?.to) });
+        },
+        httpClient() {
+            return Shopware.Application.getContainer('init').httpClient;
+        },
+        headers() {
+            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+        },
+    },
+
+    watch: {
+        orderId() {
+            this.reset();
+            this.load();
+        },
+        lineItemId() {
+            this.acting = null;
+            this.showOthers = false;
+        },
+    },
+
+    created() {
+        this.load();
+        this.loadStateNames();
+    },
+
+    methods: {
+        reset() {
+            this.file = null;
+            this.loaded = false;
+            this.acting = null;
+            this.forwarding = null;
+            this.transitions = {};
+            this.showOthers = false;
+        },
+
+        async load() {
+            if (!this.canRead || !this.orderId) {
+                return;
+            }
+            const requestId = ++this.requestId;
+            this.isLoading = true;
+            this.loadError = false;
+            const criteria = new Criteria(1, 1);
+            criteria.addFilter(Criteria.equals('orderId', this.orderId.toLowerCase()));
+            criteria.addAssociation('order.orderCustomer');
+            criteria.getAssociation('positions')
+                .addAssociation('stateMachineState')
+                .addAssociation('orderLineItem')
+                .addAssociation('stage')
+                .addAssociation('customerStage');
+            if (this.canReadEvents) {
+                // genug Verlauf für „Fortsetzen“ (Status vor dem Anhalten) wie in der Akte
+                criteria.getAssociation('events').addSorting(Criteria.sort('createdAt', 'DESC')).setLimit(200);
+            }
+            try {
+                const result = await this.repositoryFactory.create('ld_ordo_order').search(criteria);
+                if (requestId !== this.requestId) {
+                    return;
+                }
+                this.file = result.first() || null;
+                this.loaded = true;
+                await this.loadTransitions(requestId);
+            } catch {
+                if (requestId === this.requestId) {
+                    this.loadError = true;
+                }
+            } finally {
+                if (requestId === this.requestId) {
+                    this.isLoading = false;
+                }
+            }
+        },
+
+        /** Erlaubte Wechsel aller Positionen in einer Anfrage (Vertrag 1.11); nur mit Schreibrecht, sonst keine Knöpfe. */
+        async loadTransitions(requestId) {
+            if (!this.file || !this.canUpdate) {
+                this.transitions = {};
+                return;
+            }
+            try {
+                const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${this.file.id}/transitions`, { headers: this.headers });
+                if (requestId === this.requestId) {
+                    this.transitions = data?.positions || {};
+                }
+            } catch {
+                this.transitions = {};
+            }
+        },
+
+        async loadStateNames() {
+            if (!this.acl.can('state_machine_state:read')) {
+                return;
+            }
+            const criteria = new Criteria(1, 50);
+            criteria.addFilter(Criteria.equals('stateMachine.technicalName', 'ld_ordo_position.state'));
+            try {
+                const states = await this.repositoryFactory.create('state_machine_state').search(criteria);
+                this.states = Object.fromEntries(states.map((state) => [state.technicalName, stateLabel(this, state)]));
+            } catch {
+                this.states = {};
+            }
+        },
+
+        number(position) {
+            return positionNumber(position, this.order?.orderNumber);
+        },
+
+        stageName(stage) {
+            return stage?.translated?.name || stage?.name || '';
+        },
+
+        /** Was der Kunde sieht: Text für den Kunden, sonst Name des letzten kundensichtbaren Stands (Vertrag 5.2). */
+        customerStage(position) {
+            const stage = position.customerStage;
+            return stage ? (stage.translated?.customerText || stage.customerText || this.stageName(stage)) : '';
+        },
+
+        /** Interner Stand, nur wenn er vom Kundenstand abweicht. */
+        internalStage(position) {
+            return position.stage && position.stageId !== position.customerStageId ? this.stageName(position.stage) : '';
+        },
+
+        stateName(technicalName) {
+            return this.states[technicalName] || stateLabel(this, technicalName) || '–';
+        },
+
+        positionLabel(positionId) {
+            return this.positions.find((position) => position.id === positionId)?.orderLineItem?.label || '';
+        },
+
+        /** Anhalten/Fortsetzen: mit `line-item-id` nur für diese Position (5.11.1). */
+        mayAct(position) {
+            return this.canUpdate && (!this.focusId || position.id === this.focusId);
+        },
+
+        holdOf(position) {
+            return (this.transitions[position.id] || []).find((transition) => transition.action === 'hold') || null;
+        },
+
+        isOnHold(position) {
+            return position.stateMachineState?.technicalName === ON_HOLD;
+        },
+
+        resumeOf(position) {
+            return resumeTransition(stateBeforeHold(this.allEvents, position.id), this.transitions[position.id]);
+        },
+
+        canResume(position) {
+            return this.isOnHold(position) && (!!this.resumeOf(position) || hasMoves(this.transitions[position.id]));
+        },
+
+        startAct(position, mode) {
+            if (mode === 'resume' && !this.resumeOf(position)) {
+                // Kein Wechsel zurück in den Status vor dem Anhalten: Ziel wählen wie in der Akte („Weiterleiten“)
+                this.forwarding = position;
+                return;
+            }
+            this.acting = { position, mode, transition: mode === 'hold' ? this.holdOf(position) : this.resumeOf(position), reason: '' };
+        },
+
+        async submitAct() {
+            const acting = this.acting;
+            if (!acting?.transition || !acting.reason.trim() || this.isSaving) {
+                return;
+            }
+            this.isSaving = true;
+            try {
+                await this.httpClient.post(
+                    `/_action/ld-ordo/position/${acting.position.id}/transition/${acting.transition.action}`,
+                    { reason: acting.reason.trim() },
+                    { headers: this.headers },
+                );
+                this.acting = null;
+                this.createNotificationSuccess({ message: this.$tc(acting.mode === 'hold' ? 'ld-ordo.panel.holdDone' : 'ld-ordo.panel.resumeDone') });
+                this.$emit('changed', { action: acting.mode, positionId: acting.position.id });
+                await this.load();
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorTransition') });
+            } finally {
+                this.isSaving = false;
+            }
+        },
+
+        async onForwarded() {
+            const position = this.forwarding;
+            this.forwarding = null;
+            this.$emit('changed', { action: 'resume', positionId: position?.id || null });
+            await this.load();
+        },
+
+        async saveNote() {
+            const text = this.noteText.trim();
+            if (!text || !this.file || this.isSavingNote) {
+                return;
+            }
+            this.isSavingNote = true;
+            try {
+                await this.httpClient.post(`/_action/ld-ordo/order/${this.file.id}/note`, { text }, { headers: this.headers });
+                this.noteText = '';
+                this.$emit('changed', { action: 'note', positionId: null });
+                await this.load();
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorNote') });
+            } finally {
+                this.isSavingNote = false;
+            }
+        },
+
+        ...eventMethods,
+    },
+};

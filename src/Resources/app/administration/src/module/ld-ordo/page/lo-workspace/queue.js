@@ -135,3 +135,13 @@ export async function runSequential(positions, run, onProgress = () => {}) {
     }
     return { done, rejected };
 }
+
+/**
+ * Standardfilter „Heute fällig“ (B4): Grenze „vor morgen“ als „JJJJ-MM-TT“ (Ortszeit). Fällig ist eine Position, deren
+ * Termin kleiner als diese Grenze ist; Werte mit Uhrzeit („2026-12-12T…“) vergleichen dabei richtig als Text.
+ */
+export function dueLimit(today = new Date()) {
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12);
+
+    return isoToday(tomorrow);
+}

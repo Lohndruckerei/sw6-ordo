@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    commonActions, dueDay, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
+    commonActions, dueDay, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
 } from '../../src/Resources/app/administration/src/module/ld-ordo/page/lo-workspace/queue.js';
 
 const today = new Date(2026, 11, 9, 9, 30); // Mi 09.12.2026, 09:30 Ortszeit
@@ -118,4 +118,14 @@ test('Sammelaktion: nacheinander, Ablehnungen mit Status und Text des Servers', 
         [4, 400, 'Dieser Statuswechsel ist im aktuellen Status nicht erlaubt.'],
     ]);
     assert.deepEqual(progress, [1, 2, 3, 4]);
+});
+
+test('dueLimit: „Heute fällig“ endet vor morgen, auch am Monats- und Jahresende', () => {
+    assert.equal(dueLimit(today), '2026-12-10');
+    assert.equal(dueLimit(new Date(2026, 11, 31, 23, 59)), '2027-01-01');
+    assert.equal(dueLimit(new Date(2026, 1, 28, 0, 5)), '2026-03-01');
+    // Text-Vergleich wie in der DAL: Datum und Datum mit Uhrzeit von heute liegen davor, morgen nicht
+    assert.ok('2026-12-09' < dueLimit(today));
+    assert.ok('2026-12-09T23:00:00+00:00' < dueLimit(today));
+    assert.ok(!('2026-12-10' < dueLimit(today)));
 });

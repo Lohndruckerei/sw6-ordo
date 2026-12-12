@@ -1,6 +1,8 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
-import { commonActions, dueDay, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
+import { commonActions, dueDay, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
 import { createScanReader, isId, normalizeTerm } from './scan';
+import { visibleAreas } from './areas';
+import { workspaces } from '../../../../ld-admin-design/workspace';
 import './lo-workspace.scss';
 
 const { Mixin } = Shopware;
@@ -80,6 +82,22 @@ export default {
             </mt-banner>
 
             <lo-task-list v-if="!searchIds" :key="'tasks-' + activeArea + '-' + taskKey" :area="activeArea" @open="openTask" />
+
+            <!-- B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin), „Alle Termine“ auf einen Klick -->
+            <div v-if="!searchIds" class="ldd-filters lo-workspace__due-filter" role="group" :aria-label="$tc('ld-ordo.workspace.dueFilter.label')">
+                <button
+                    v-for="item in dueItems"
+                    :key="item.name"
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': dueFilter === item.name }"
+                    :aria-pressed="dueFilter === item.name ? 'true' : 'false'"
+                    @click="setDueFilter(item.name)"
+                >
+                    {{ item.label }} <b v-if="item.count !== null">{{ item.count }}</b>
+                </button>
+                <sw-help-text :text="$tc('ld-ordo.workspace.dueFilter.help')" />
+            </div>
 
             <div v-if="!searchIds" class="ldd-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
                 <button
@@ -226,8 +244,19 @@ export default {
                 @page-change="onPageChange"
             />
 
+            <p v-if="!searchIds && dueFilter === 'today' && hiddenLater > 0" class="lo-workspace__hidden-later">
+                {{ $tc('ld-ordo.workspace.dueFilter.hidden', hiddenLater, { count: hiddenLater }) }}
+                <a href="#" @click.prevent="setDueFilter('all')">{{ $tc('ld-ordo.workspace.dueFilter.showAll') }}</a>
+            </p>
+
             <mt-empty-state
-                v-if="!isLoading && !positions.length"
+                v-if="!isLoading && !positions.length && !searchIds && dueFilter === 'today'"
+                :headline="$tc('ld-ordo.workspace.dueFilter.emptyTitle')"
+                :description="$tc('ld-ordo.workspace.dueFilter.emptyText')"
+                icon="regular-checkmark"
+            />
+            <mt-empty-state
+                v-else-if="!isLoading && !positions.length"
                 :headline="$tc('ld-ordo.workspace.emptyTitle')"
                 :description="$tc('ld-ordo.workspace.emptyText')"
                 icon="regular-checkmark"
@@ -304,6 +333,9 @@ export default {
             limit: 25,
             counts: {},
             stateFilter: 'all',
+            // B4: Warteschlange öffnet mit „Heute fällig“; die Wahl bleibt beim Wechsel des Bereichs
+            dueFilter: 'today',
+            dueTotals: { today: null, all: null },
             stateNames: {},
             isLoading: false,
             pending: null,
@@ -331,7 +363,9 @@ export default {
             return this.repositoryFactory.create('ld_ordo_position');
         },
         allowedAreas() {
-            const areas = Object.keys(AREAS).filter((name) => this.acl.can(AREAS[name].privilege));
+            // A1 (Vertrag 1.20, 5.11.3): Datenprüfung, Produktion und Versand entfallen, wenn Proba, Opus bzw. der
+            // Versand-Arbeitsplatz (Vectura) registriert ist; ohne das Plugin erscheinen sie wieder
+            const areas = visibleAreas(Object.keys(AREAS).filter((name) => this.acl.can(AREAS[name].privilege)), workspaces());
             // Leitstand-Berechtigte ohne eigenen Bereich arbeiten in der Kundenservice-Sicht
             return areas.length || !this.acl.can('ld_ordo.viewer') ? areas : ['service'];
         },
@@ -356,6 +390,17 @@ export default {
                     .filter((state) => this.activeArea !== 'chef' || this.counts[state])
                     .map((state) => ({ name: state, label: this.stateNames[state] || state, count: this.counts[state] || 0 })),
             ];
+        },
+        dueItems() {
+            return [
+                { name: 'today', label: this.$tc('ld-ordo.workspace.dueFilter.today'), count: this.dueTotals.today },
+                { name: 'all', label: this.$tc('ld-ordo.workspace.dueFilter.all'), count: this.dueTotals.all },
+            ];
+        },
+        /** Positionen des Bereichs, die „Heute fällig“ ausblendet (später fällig). */
+        hiddenLater() {
+            const { today, all } = this.dueTotals;
+            return today !== null && all !== null ? Math.max(all - today, 0) : 0;
         },
         /** Position, zu der die Suche springt (Query `position` der Akte-Route). */
         focusPositionId() {
@@ -406,6 +451,7 @@ export default {
         activeArea() {
             this.searchIds = null;
             this.stateFilter = 'all';
+            this.dueTotals = { today: null, all: null };
             this.page = 1;
             this.load();
         },
@@ -427,9 +473,12 @@ export default {
     },
 
     methods: {
-        criteria(states) {
+        criteria(states, due = this.dueFilter) {
             const criteria = new Criteria(this.page, this.limit);
             criteria.addFilter(Criteria.equalsAny('stateMachineState.technicalName', states));
+            if (due === 'today') {
+                criteria.addFilter(this.dueTodayFilter());
+            }
             if (this.activeArea === 'production') {
                 // Produktion: freigegebene Positionen nur, wenn sie intern gefertigt werden (Zuteilung, KONZEPT E18)
                 criteria.addFilter(Criteria.multi('OR', [
@@ -601,9 +650,46 @@ export default {
             const criteria = this.criteria(this.areaStates);
             criteria.setLimit(1);
             criteria.addAggregation(Criteria.terms('states', 'stateMachineState.technicalName', null, null, null));
-            const result = await this.repository.search(criteria);
+            // Gesamtzahl der anderen Wahl für den Zähler am Knopf (nur die Zahl, limit 1)
+            const other = this.dueFilter === 'today' ? 'all' : 'today';
+            const otherCriteria = this.criteria(this.areaStates, other);
+            otherCriteria.setPage(1);
+            otherCriteria.setLimit(1);
+            otherCriteria.setTotalCountMode(1);
+            const [result, otherResult] = await Promise.all([
+                this.repository.search(criteria),
+                this.repository.search(otherCriteria),
+            ]);
             const buckets = result.aggregations?.states?.buckets || [];
             this.counts = Object.fromEntries(buckets.map((bucket) => [bucket.key, bucket.count]));
+            const current = Object.values(this.counts).reduce((sum, count) => sum + count, 0);
+            this.dueTotals = { [this.dueFilter]: current, [other]: otherResult.total };
+        },
+
+        /**
+         * „Heute fällig“ (B4): Termin der Position vor morgen, sonst (ohne Termin an der Position) Termin der Bestellung vor
+         * morgen oder gar kein Termin – gleiche Quelle wie dueDay(). Überfälliges steht durch sortByUrgency oben.
+         */
+        dueTodayFilter() {
+            const limit = dueLimit(new Date());
+            const item = 'orderLineItem.payload.ldDeliveryDate';
+            const order = 'ordoOrder.order.customFields.ld_delivery_date';
+            return Criteria.multi('OR', [
+                Criteria.range(item, { lt: limit }),
+                Criteria.multi('AND', [
+                    Criteria.equals(item, null),
+                    Criteria.multi('OR', [Criteria.range(order, { lt: limit }), Criteria.equals(order, null)]),
+                ]),
+            ]);
+        },
+
+        setDueFilter(name) {
+            if (this.dueFilter === name) {
+                return;
+            }
+            this.dueFilter = name;
+            this.page = 1;
+            this.load();
         },
 
         async loadStateNames() {

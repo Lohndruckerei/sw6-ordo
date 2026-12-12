@@ -242,6 +242,16 @@
                 "opusTitle": "Laufzettel aus Opus?",
                 "opusText": "„{term}“ ist keine Ordo-Nummer, sondern eine ID, wie sie im QR-Code des Opus-Laufzettels steht. Öffne sie in Opus oder suche hier nach der Bestellnummer, die auf dem Laufzettel steht.",
                 "opusButton": "In Opus öffnen"
+            },
+            "dueFilter": {
+                "label": "Fälligkeit",
+                "today": "Heute fällig",
+                "all": "Alle Termine",
+                "help": "„Heute fällig“ zeigt Überfälliges, heute Fälliges und Positionen ohne Termin, Überfälliges zuerst. „Alle Termine“ zeigt auch später Fälliges. Beispiel: Ein Auftrag mit Termin übermorgen erscheint nur unter „Alle Termine“.",
+                "hidden": "Eine Position ist später fällig und ausgeblendet. | {count} Positionen sind später fällig und ausgeblendet.",
+                "showAll": "Alle Termine zeigen",
+                "emptyTitle": "Heute ist nichts fällig",
+                "emptyText": "In diesem Bereich ist nichts überfällig oder heute fällig. Unter „Alle Termine“ siehst du, was später kommt."
             }
         },
         "assignment": {
@@ -1136,6 +1146,35 @@
                 "percent": "der Prozentsatz",
                 "dueDate": "der Ersatz-Termin"
             }
+        },
+        "panel": {
+            "label": "Auftrag in Ordo",
+            "noAccess": "Für Ordo-Aufträge fehlt dir das Leserecht.",
+            "errorLoad": "Der Auftrag konnte nicht geladen werden.",
+            "reload": "Neu laden",
+            "emptyTitle": "Noch kein Ordo-Auftrag",
+            "emptyText": "Zu dieser Bestellung gibt es noch keinen Ordo-Auftrag. Er entsteht, sobald Ordo die Bestellung übernimmt.",
+            "open": "In Ordo öffnen",
+            "state": "Status",
+            "customerStage": "Kunde sieht",
+            "customerStageHelp": "Stand, den der Kunde in seinem Konto und im Partnerportal sieht. Beispiel: „In Produktion“, während intern „Schneiden“ läuft.",
+            "noStage": "noch kein Stand",
+            "internalStage": "intern: {stage}",
+            "hold": "Anhalten",
+            "holdText": "„{position}“ anhalten. Die Position bleibt stehen, bis jemand sie fortsetzt.",
+            "holdHelp": "Warum die Position stehen bleibt; steht im Protokoll und beim Status. Beispiel: „Kunde klärt die Folienfarbe, ruft morgen an“.",
+            "holdDone": "Die Position ist angehalten.",
+            "resume": "Fortsetzen",
+            "resumeText": "„{position}“ fortsetzen. Sie geht zurück nach „{state}“.",
+            "resumeHelp": "Warum es weitergehen kann; steht im Protokoll. Beispiel: „Farbe mit dem Kunden geklärt“.",
+            "resumePlaceholder": "z. B. Farbe mit dem Kunden geklärt",
+            "resumeDone": "Die Position läuft weiter.",
+            "morePositions": "Eine weitere Position | {count} weitere Positionen",
+            "lessPositions": "Weitere Position ausblenden | Weitere Positionen ausblenden",
+            "notes": "Notizen",
+            "noNotes": "Noch keine Notizen.",
+            "log": "Letzte Einträge",
+            "noLog": "Noch keine Einträge im Protokoll."
         }
     },
     "global": {
