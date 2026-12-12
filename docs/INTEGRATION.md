@@ -569,6 +569,24 @@ Schritt zur Aufgabe `complaint_execute` (von Hand), die Reklamation läuft weite
 Originalposition; `StageEvents` und `InternalShipmentService` überspringen sie, die Lieferantenbestellung der Reklamation
 übernimmt keine Referenzen.
 
+## Seitenleiste „Auftrag“ für Proba, Opus und Vectura (Vertrag 1.20, Entwurf 2026-12-12)
+
+Bedienung Runde 2, A2/A3 (`fragenkatalog/KOORDINATION-BEDIENUNG-2.md`): Ordo liefert den global registrierten
+Admin-Baustein `lo-order-panel` (Props `order-id` = Shopware `order.id`, `line-item-id` = Shopware `order_line_item.id`,
+optional; Event `changed`). Er zeigt Kundenstand, Status der Position, Notizen (lesen und anlegen), Anhalten/Fortsetzen,
+die letzten Protokolleinträge und „In Ordo öffnen“, jeweils nur mit dem passenden Recht (Server prüft). Einzelheiten in
+`contract/admin-api.md` 5.11, Muster in `ld-admin-design/DESIGN.md` 7.17.
+
+| Plugin | bindet ein in | mit |
+|---|---|---|
+| Proba | Akte des Prüf-Arbeitsplatzes, Slot `side` | `order-id`, `line-item-id` |
+| Opus | Laufzettel/Job-Akte, Slot `side` | `order-id`, `line-item-id` |
+| Vectura | Versand-Arbeitsplatz, je Bestellung aufklappbar (b93a239) | `order-id` |
+
+Lose Kopplung: Das einbindende Plugin prüft `Shopware.Component.getComponentRegistry().has('lo-order-panel')` und zeigt
+sonst nichts. Ist der Fach-Arbeitsplatz registriert, blendet Ordo seine Bereiche `artwork`, `production` bzw. `shipping`
+aus (5.11.3); ohne das Plugin erscheinen sie wieder.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
