@@ -1369,8 +1369,9 @@ keinen Ordo-Auftrag.“; er legt keinen an. Fehler beim Laden zeigt er im Bauste
 werden.“ mit „Neu laden“), nie als Seitenfehler.
 
 **Rollen (A5):** Für die Seitenleiste genügt `ld_ordo.viewer` (lesen). Anhalten, Fortsetzen und Notizen brauchen
-weiterhin ein Ordo-Recht mit `ld_ordo_position:update` bzw. `ld_ordo_event:create` (`ld_ordo.editor` oder ein Bereich);
-nimmt die Rollen-Datei die Bereichsrechte weg, sieht die Rolle in der Seitenleiste nur lesend. `ld_ordo.viewer` gehört
+weiterhin ein Ordo-Recht mit `ld_ordo_position:update` bzw. `ld_ordo_event:create` (`ld_ordo.editor` oder ein Bereich).
+Entscheidung des Benutzers (12.12.): Datenprüfung, Produktion und Versand behalten ihr Ordo-Bereichsrecht und dürfen in
+der Seitenleiste Notizen schreiben und anhalten/fortsetzen (Rollenvorschlag 5.11.4). `ld_ordo.viewer` gehört
 zum Präfix `ld_ordo.`; für den Workspace-Guard ist ein solcher Benutzer damit auch Ordo-Arbeitsplatz-Benutzer, das
 Startziel bleibt nach DESIGN.md 7.12 trotzdem der Fach-Arbeitsplatz.
 
@@ -1404,12 +1405,15 @@ Vorschlag für die Rollen beim Neuaufbau (A5, Umgebung):
 |---|---|---|
 | Leitstand (Chef) | `ld_ordo.chef` (+ `viewer`, `editor`) | bearbeiten, Bereich Leitstand |
 | Kundenservice | `ld_ordo.service` (+ `viewer`, `editor`), nach Bedarf `complaint`, `payment_release` | bearbeiten, Bereich Kundenservice |
-| Datenprüfung, Produktion, Versand (mit Proba, Opus, Vectura) | nur `ld_ordo.viewer` | nur ansehen; Seitenleiste „Auftrag“ lesend |
+| Datenprüfung, Produktion, Versand (mit Proba, Opus, Vectura) | `ld_ordo.artwork` bzw. `production`, `shipping` (+ `viewer`) | Seitenleiste „Auftrag“: Notizen, Anhalten/Fortsetzen; der eigene Bereich ist im Ordo-Arbeitsplatz ausgeblendet (5.11.3) |
 | Urlaubsvertretung Kundenservice | zusätzlich `ld_ordo.service` | bearbeiten |
 | Datenprüfung usw. ohne Fach-Plugin | `ld_ordo.artwork` bzw. `production`, `shipping` | bearbeiten im eigenen Bereich (wie bisher) |
 
-Sollen Proba, Opus oder Versand aus der Seitenleiste heraus anhalten, fortsetzen oder Notizen schreiben, brauchen sie ein
-Bearbeiten-Recht in Ordo (z. B. ihr Bereichsrecht); ohne es zeigt die Seitenleiste nur.
+Entscheidung des Benutzers (12.12., „Ja, beides“): Datenprüfung, Produktion und Versand behalten ihr Ordo-Bereichsrecht,
+nicht nur `ld_ordo.viewer`, und dürfen aus der Seitenleiste heraus anhalten, fortsetzen und Notizen schreiben. Weil das
+Bereichsrecht `ld_ordo_position:update` enthält, gelten sie im Ordo-Arbeitsplatz als Bearbeiter (kein Chip „Nur
+ansehen“); ihr eigener Bereich bleibt dort ausgeblendet, solange das Fach-Plugin da ist. Eine Rolle nur mit
+`ld_ordo.viewer` sieht die Seitenleiste lesend.
 
 **Zähler (2.2.0):** `count` des Ordo-Arbeitsplatzes = Positionen der für den Benutzer sichtbaren Bereiche, die „heute
 fällig“ sind (überfällig, heute, ohne Termin; wie die Warteschlange, B4), `warn: true`, wenn mindestens eine überfällig

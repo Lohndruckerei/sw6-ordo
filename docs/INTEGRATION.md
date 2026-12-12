@@ -587,6 +587,10 @@ Lose Kopplung: Das einbindende Plugin prüft `Shopware.Component.getComponentReg
 sonst nichts. Ist der Fach-Arbeitsplatz registriert, blendet Ordo seine Bereiche `artwork`, `production` bzw. `shipping`
 aus (5.11.3); ohne das Plugin erscheinen sie wieder.
 
+Rechte (Entscheidung des Benutzers 12.12.): Die Rollen von Datenprüfung, Produktion und Versand behalten ihr
+Ordo-Bereichsrecht (`ld_ordo.artwork`, `production`, `shipping`) und dürfen in der Seitenleiste Notizen schreiben und
+anhalten/fortsetzen; Rollenvorschlag in `contract/admin-api.md` 5.11.4.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
