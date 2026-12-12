@@ -1,4 +1,4 @@
-import{m as i,q as a,t as r,i as d}from"./ld-ordo-B09tLV_t.js";const{Criteria:o}=Shopware.Data,n={template:`
+import{m as i,q as a,t as r,i as d}from"./ld-ordo-0tVA4A1Y.js";const{Criteria:o}=Shopware.Data,n={template:`
 <mt-card :title="$tc('ld-ordo.complaint.order.title')" position-identifier="lo-order-complaints" class="lo-order-complaints">
     <template #headerRight>
         <mt-button
