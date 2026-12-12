@@ -1,7 +1,7 @@
 # ld-admin-design (generiert)
 
-GENERIERT aus ld-admin-design 3.0.1 (7d13d1a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+GENERIERT aus ld-admin-design 3.0.2 (132eba2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 
-Version: 3.0.1 · Stand: 7d13d1a · Plugin-Präfix: `lo-` · Design-Präfix: `ldd-` · Plugin: LdOrdo
+Version: 3.0.2 · Stand: 132eba2 · Plugin-Präfix: `lo-` · Design-Präfix: `ldd-` · Plugin: LdOrdo
 
 Regeln und Bausteine: ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/DESIGN.md
