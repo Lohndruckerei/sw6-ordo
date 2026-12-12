@@ -291,7 +291,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['loaded', 'changed'],
 
@@ -320,7 +320,7 @@ export default {
 
     computed: {
         canEdit() {
-            return this.acl.can('ld_ordo.complaint');
+            return this.loCanEdit && this.acl.can('ld_ordo.complaint');
         },
         actions() {
             const allowed = this.complaint?.allowedActions || [];
@@ -416,7 +416,7 @@ export default {
 
         can(action) {
             const privilege = ACTION_PRIVILEGE[action] || 'ld_ordo.complaint';
-            return this.acl.can(privilege);
+            return this.loCanEdit && this.acl.can(privilege);
         },
 
         async load() {

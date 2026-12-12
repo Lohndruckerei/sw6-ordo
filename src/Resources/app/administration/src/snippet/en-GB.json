@@ -242,6 +242,21 @@
                 "opusTitle": "Job ticket from Opus?",
                 "opusText": "\"{term}\" is not an Ordo number but an ID, as found in the QR code of the Opus job ticket. Open it in Opus or search here for the order number printed on the job ticket.",
                 "opusButton": "Open in Opus"
+            },
+            "dueFilter": {
+                "label": "Due",
+                "today": "Due today",
+                "all": "All dates",
+                "help": "“Due today” shows overdue items, items due today and positions without a date, overdue first. “All dates” also shows items due later. Example: an order due the day after tomorrow only appears under “All dates”.",
+                "hidden": "One position is due later and hidden. | {count} positions are due later and hidden.",
+                "showAll": "Show all dates",
+                "emptyTitle": "Nothing due today",
+                "emptyText": "Nothing in this area is overdue or due today. “All dates” shows what comes later."
+            },
+            "notices": {
+                "overdue": "Overdue positions: please check the dates",
+                "complaints": "New complaints are waiting for review",
+                "paymentLong": "Positions have been waiting for payment for more than a week"
             }
         },
         "assignment": {
@@ -1136,6 +1151,35 @@
                 "percent": "the percentage",
                 "dueDate": "the replacement due date"
             }
+        },
+        "panel": {
+            "label": "Order in Ordo",
+            "noAccess": "You lack the permission to read Ordo orders.",
+            "errorLoad": "The order could not be loaded.",
+            "reload": "Reload",
+            "emptyTitle": "No Ordo order yet",
+            "emptyText": "There is no Ordo order for this order yet. It is created as soon as Ordo takes over the order.",
+            "open": "Open in Ordo",
+            "state": "Status",
+            "customerStage": "Customer sees",
+            "customerStageHelp": "Stage the customer sees in their account and in the partner portal. Example: “In production” while “Cutting” runs internally.",
+            "noStage": "no stage yet",
+            "internalStage": "internal: {stage}",
+            "hold": "Put on hold",
+            "holdText": "Put “{position}” on hold. The position stops until someone resumes it.",
+            "holdHelp": "Why the position stops; shown in the log and with the status. Example: “Customer is checking the foil colour, calls back tomorrow”.",
+            "holdDone": "The position is on hold.",
+            "resume": "Resume",
+            "resumeText": "Resume “{position}”. It goes back to “{state}”.",
+            "resumeHelp": "Why work can continue; shown in the log. Example: “Colour clarified with the customer”.",
+            "resumePlaceholder": "e.g. colour clarified with the customer",
+            "resumeDone": "The position continues.",
+            "morePositions": "One more position | {count} more positions",
+            "lessPositions": "Hide other position | Hide other positions",
+            "notes": "Notes",
+            "noNotes": "No notes yet.",
+            "log": "Latest entries",
+            "noLog": "No log entries yet."
         }
     },
     "global": {

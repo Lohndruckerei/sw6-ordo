@@ -1,3 +1,5 @@
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+
 const { Mixin } = Shopware;
 
 /** Aktionen am Zahlungstor (admin-api.md 2, 5.3, 5.4): Route, Grund Pflicht, Knopfvariante. */
@@ -173,7 +175,7 @@ export default {
 
     inject: ['acl', 'repositoryFactory'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['changed'],
 
@@ -193,7 +195,7 @@ export default {
 
     computed: {
         canRelease() {
-            return this.acl.can('ld_ordo.payment_release');
+            return this.loCanEdit && this.acl.can('ld_ordo.payment_release');
         },
         canReadDocument() {
             return this.acl.can('document:read');
@@ -432,6 +434,7 @@ export default {
                 this.gate = data;
                 this.pending = null;
                 this.createNotificationSuccess({ message: this.$tc(`ld-ordo.payment.actions.${key}.done`) });
+                refreshWorkspaces();
                 this.$emit('changed');
             } catch (error) {
                 this.createNotificationError({

@@ -1,0 +1,157 @@
+// Seitenleiste „Auftrag“ (Vertrag 1.20, 5.11): läuft in der rechten Spalte fremder Akten (DESIGN.md 7.17, Slot `side`,
+// 340 px bzw. eingeklappt unter dem Inhalt), deshalb schmal ab 280 px, ohne eigene Kopfleiste.
+.lo-order-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    font-size: 14px;
+
+    &__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    &__number {
+        font-size: 15px;
+    }
+
+    &__open {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--ldd-brand);
+        white-space: nowrap;
+    }
+
+    &__positions {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    &__position {
+        padding: 10px 12px;
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: 8px;
+        background: var(--color-elevation-surface-raised);
+
+        &.is--focus {
+            border-color: var(--ldd-brand);
+            box-shadow: inset 3px 0 0 var(--ldd-brand);
+        }
+    }
+
+    &__position-title {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: baseline;
+        margin-bottom: 6px;
+        overflow-wrap: anywhere;
+    }
+
+    &__facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 10px;
+        margin: 0;
+
+        dt {
+            color: var(--color-text-secondary-default);
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        dd {
+            margin: 0;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    &__actions,
+    &__act-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    &__act {
+        margin-top: 10px;
+
+        p {
+            margin: 0 0 8px;
+        }
+    }
+
+    &__more {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ldd-brand);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    &__block h4 {
+        margin: 0 0 8px;
+        font-size: 14px;
+    }
+
+    &__note {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        margin-bottom: 10px;
+
+        .mt-field {
+            width: 100%;
+        }
+    }
+
+    &__events {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        li {
+            padding: 6px 0;
+            border-bottom: 1px solid var(--color-border-secondary-default);
+            overflow-wrap: anywhere;
+        }
+
+        li:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    &__note-text {
+        white-space: pre-line;
+    }
+
+    &__error {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    &__empty .mt-empty-state__icon {
+        color: var(--ldd-brand);
+    }
+}

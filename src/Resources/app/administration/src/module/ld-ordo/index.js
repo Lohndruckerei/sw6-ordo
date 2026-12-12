@@ -1,6 +1,9 @@
 import './acl';
+import './mixin/lo-edit';
 import './ordo.scss';
-import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
+import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
+import { AREAS } from './constants';
+import { navAreas, navCriteria, navEntries, navNotices, navSummary } from './page/lo-workspace/nav';
 
 // ldd-info-card und ldd-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
 Shopware.Component.register('lo-position-state', () => import('./component/lo-position-state'));
@@ -26,6 +29,8 @@ Shopware.Component.register('lo-complaint-action-modal', () => import('./compone
 Shopware.Component.register('lo-complaint-create-modal', () => import('./component/lo-complaint-create-modal'));
 Shopware.Component.register('lo-complaint-uploader', () => import('./component/lo-complaint-uploader'));
 Shopware.Component.register('lo-order-complaints', () => import('./component/lo-order-complaints'));
+// Seitenleiste „Auftrag“ für die Akten von Proba, Opus und Vectura (Vertrag 1.20, 5.11; DESIGN.md 7.17): öffentlicher Baustein
+Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
 
 const COLOR = '#0B6E79';
 
@@ -97,6 +102,9 @@ registerWorkspace({
     route: 'ld.ordo.workspace',
     fileRoute: 'ld.ordo.workspaceOrder',
     privilege: 'ld_ordo.viewer',
+    // Nur ansehen (Admin-Design 2.3.0, Vertrag 1.20, 5.11.4): bearbeiten darf, wer Positionen ändern darf; das Recht steckt in
+    // ld_ordo.editor (Leitstand, Kundenservice) und den Bereichsrechten artwork, production, shipping. ld_ordo.viewer allein = ansehen.
+    editPrivilege: 'ld_ordo_position:update',
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
@@ -105,4 +113,81 @@ registerWorkspace({
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
     order: 10,
+    // Linke Leiste (Admin-Design 3.0.0, DESIGN.md 7.18): Einträge = Bereiche (ohne die von Fach-Arbeitsplätzen ersetzten),
+    // Zähler je Eintrag und Summe aus EINER Abfrage, Hinweise für Streifen und Glocke
+    entries: () => navEntries(ownAreas(), AREAS),
+    counts: () => loadNav().then((nav) => nav?.summary.entries || null),
+    count: () => loadNav().then((nav) => nav?.summary.total || null),
+    notices: () => loadNav().then((nav) => nav?.notices || []),
 });
+
+/** Bereiche des Benutzers in der Leiste (eigene Rechte, A1). */
+function ownAreas() {
+    const acl = Shopware.Service('acl');
+
+    return navAreas(AREAS, (key) => !!acl?.can(key), workspaces());
+}
+
+// Leiste, Summe und Hinweise fragen kurz nacheinander: eine Abfrage teilen (gilt 5 s); registry.refresh() verwirft sie sofort
+let navCache = null;
+workspaces()?.onRefresh?.(() => {
+    navCache = null;
+});
+
+function loadNav() {
+    if (!navCache || Date.now() - navCache.at > 5000) {
+        navCache = { at: Date.now(), promise: fetchNav().catch(() => null) };
+    }
+
+    return navCache.promise;
+}
+
+/**
+ * Zähler (heute fällig, Warnton bei Überfälligem; wie „Heute fällig“ der Warteschlange, B4) und Hinweise: eine Suche über
+ * ld_ordo_position mit limit 1 und Filter-Aggregationen, dazu bei Leitstand/Kundenservice eine Zählung neuer Reklamationen.
+ */
+async function fetchNav() {
+    const acl = Shopware.Service('acl');
+    if (!acl?.can('ld_ordo_position:read')) {
+        return null;
+    }
+    const names = ownAreas();
+    if (!names.length) {
+        return null;
+    }
+    const { Criteria } = Shopware.Data;
+    const factory = Shopware.Service('repositoryFactory');
+    const criteria = navCriteria(Criteria, names, AREAS, new Date());
+    criteria.setTotalCountMode(0);
+    const officeArea = names.includes('chef') || names.includes('service');
+    const [result, newComplaints] = await Promise.all([
+        factory.create('ld_ordo_position').search(criteria, Shopware.Context.api),
+        officeArea && acl.can('ld_ordo_complaint:read') ? countNewComplaints(factory) : 0,
+    ]);
+    const summary = navSummary(result.aggregations, names);
+    const registry = workspaces();
+    const tc = (key) => (Shopware.Snippet?.tc ? Shopware.Snippet.tc(key) : key);
+
+    return {
+        summary,
+        notices: navNotices(summary, {
+            names,
+            newComplaints,
+            tc,
+            to: (area) => ({ name: 'ld.ordo.workspace', params: area ? { area } : {} }),
+            // Die Reklamationsliste liegt in der Administration; reine Arbeitsplatz-Benutzer kommen dort nicht hin
+            complaintsTo: registry?.isWorkspaceOnly?.() ? null : { name: 'ld.ordo.complaints' },
+        }),
+    };
+}
+
+/** Neue, noch nicht angesehene Reklamationen (Status „eingereicht“); nur die Zahl. */
+async function countNewComplaints(factory) {
+    const { Criteria } = Shopware.Data;
+    const criteria = new Criteria(1, 1);
+    criteria.addFilter(Criteria.equals('state', 'submitted'));
+    criteria.setTotalCountMode(1);
+    const result = await factory.create('ld_ordo_complaint').search(criteria, Shopware.Context.api);
+
+    return result.total || 0;
+}

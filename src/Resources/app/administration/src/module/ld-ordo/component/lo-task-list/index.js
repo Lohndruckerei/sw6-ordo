@@ -79,7 +79,7 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['open', 'changed'],
 
@@ -140,7 +140,7 @@ export default {
 
         canHandle(task) {
             const privilege = AREAS[task.area]?.privilege;
-            return this.acl.can('ld_ordo.editor') || (!!privilege && this.acl.can(privilege));
+            return this.loCanEdit && (this.acl.can('ld_ordo.editor') || (!!privilege && this.acl.can(privilege)));
         },
 
         typeLabel(task) {

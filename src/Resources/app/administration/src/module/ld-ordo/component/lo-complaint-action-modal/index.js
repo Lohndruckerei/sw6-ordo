@@ -1,4 +1,5 @@
 import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -448,6 +449,7 @@ export default {
             try {
                 const result = await runAction(this.complaint.id, this.action, this.payload());
                 this.createNotificationSuccess({ message: this.$tc(`ld-ordo.complaint.actions.${this.action}.done`) });
+                refreshWorkspaces();
                 this.$emit('done', result);
             } catch (error) {
                 this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorAction')) });

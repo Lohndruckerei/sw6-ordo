@@ -1,4 +1,5 @@
 import { positionTitle } from '../../constants';
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 
 const { Mixin } = Shopware;
 
@@ -68,6 +69,7 @@ export default {
                     { headers },
                 );
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo.shippingReset.done', 0, { position: this.label }) });
+                refreshWorkspaces();
                 this.$emit('done');
             } catch (error) {
                 this.createNotificationError({ message: this.errorText(error) });
