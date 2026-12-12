@@ -1,6 +1,9 @@
 import './acl';
 import './ordo.scss';
-import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
+import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
+import { AREAS } from './constants';
+import { visibleAreas } from './page/lo-workspace/areas';
+import { dueFilter, dueLimit, isoToday } from './page/lo-workspace/queue';
 
 // ldd-info-card und ldd-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
 Shopware.Component.register('lo-position-state', () => import('./component/lo-position-state'));
@@ -107,4 +110,36 @@ registerWorkspace({
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
     order: 10,
+    count: countWorkspace,
 });
+
+/**
+ * Zähler in der linken Leiste „Arbeitsplätze“ (Admin-Design 2.2.0, DESIGN.md 7.12): Positionen der sichtbaren Bereiche
+ * des Benutzers, die heute fällig sind (wie der Standardfilter der Warteschlange, B4), `warn` bei Überfälligem.
+ * Zwei leichte Abfragen, nur Gesamtzahlen (limit 1); läuft beim Öffnen und alle 60 s.
+ */
+async function countWorkspace() {
+    const acl = Shopware.Service('acl');
+    if (!acl?.can('ld_ordo_position:read')) {
+        return null;
+    }
+    const own = Object.keys(AREAS).filter((name) => acl.can(AREAS[name].privilege));
+    const areas = visibleAreas(own, workspaces());
+    const names = areas.length ? areas : ['service'];
+    const states = [...new Set(names.flatMap((name) => AREAS[name].states))];
+    const { Criteria } = Shopware.Data;
+    const repository = Shopware.Service('repositoryFactory').create('ld_ordo_position');
+    const today = new Date();
+    const build = (filter) => {
+        const criteria = new Criteria(1, 1);
+        criteria.addFilter(Criteria.equalsAny('stateMachineState.technicalName', states));
+        criteria.addFilter(filter);
+        criteria.setTotalCountMode(1);
+        return criteria;
+    };
+    const [due, overdue] = await Promise.all([
+        repository.search(build(dueFilter(Criteria, dueLimit(today))), Shopware.Context.api),
+        repository.search(build(dueFilter(Criteria, isoToday(today), { undated: false })), Shopware.Context.api),
+    ]);
+    return { count: due.total, warn: overdue.total > 0 };
+}

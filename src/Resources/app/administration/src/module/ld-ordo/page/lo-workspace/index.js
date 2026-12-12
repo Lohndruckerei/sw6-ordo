@@ -1,5 +1,5 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
-import { commonActions, dueDay, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
+import { commonActions, dueDay, dueFilter, dueLimit, isoToday, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
 import { createScanReader, isId, normalizeTerm } from './scan';
 import { visibleAreas } from './areas';
 import { workspaces } from '../../../../ld-admin-design/workspace';
@@ -336,6 +336,7 @@ export default {
             // B4: Warteschlange öffnet mit „Heute fällig“; die Wahl bleibt beim Wechsel des Bereichs
             dueFilter: 'today',
             dueTotals: { today: null, all: null },
+            areaCounts: {},
             stateNames: {},
             isLoading: false,
             pending: null,
@@ -373,11 +374,17 @@ export default {
             return this.allowedAreas.includes(this.area) ? this.area : (this.allowedAreas[0] || null);
         },
         areaItems() {
-            return this.allowedAreas.map((name) => ({
-                name,
-                label: this.$tc(`ld-ordo.workspace.areas.${name}.tab`),
-                icon: AREAS[name].icon,
-            }));
+            return this.allowedAreas.map((name) => {
+                const counts = this.areaCounts[name];
+                return {
+                    name,
+                    label: this.$tc(`ld-ordo.workspace.areas.${name}.tab`),
+                    icon: AREAS[name].icon,
+                    count: counts ? counts.count : null,
+                    warn: !!counts?.overdue,
+                    warnText: counts?.overdue ? this.$tc('ld-ordo.workspace.dueFilter.overdueWarn', counts.overdue, { count: counts.overdue }) : '',
+                };
+            });
         },
         areaStates() {
             return this.activeArea ? AREAS[this.activeArea].states : [];
@@ -520,6 +527,7 @@ export default {
             }
             if (!this.searchIds) {
                 this.loadCounts();
+                this.loadAreaCounts();
             }
         },
 
@@ -666,21 +674,42 @@ export default {
             this.dueTotals = { [this.dueFilter]: current, [other]: otherResult.total };
         },
 
-        /**
-         * „Heute fällig“ (B4): Termin der Position vor morgen, sonst (ohne Termin an der Position) Termin der Bestellung vor
-         * morgen oder gar kein Termin – gleiche Quelle wie dueDay(). Überfälliges steht durch sortByUrgency oben.
-         */
+        /** „Heute fällig“ (B4): Termin vor morgen oder ohne Termin; Überfälliges steht durch sortByUrgency oben. */
         dueTodayFilter() {
-            const limit = dueLimit(new Date());
-            const item = 'orderLineItem.payload.ldDeliveryDate';
-            const order = 'ordoOrder.order.customFields.ld_delivery_date';
-            return Criteria.multi('OR', [
-                Criteria.range(item, { lt: limit }),
-                Criteria.multi('AND', [
-                    Criteria.equals(item, null),
-                    Criteria.multi('OR', [Criteria.range(order, { lt: limit }), Criteria.equals(order, null)]),
-                ]),
-            ]);
+            return dueFilter(Criteria, dueLimit(new Date()));
+        },
+
+        /**
+         * Zähler je Bereich am Reiter (Admin-Design 2.2.0, 7.4): heute fällig, Warnung bei Überfälligem. Nur Gesamtzahlen
+         * (limit 1), je Bereich zwei leichte Abfragen; Fehler lassen den Zähler weg.
+         */
+        async loadAreaCounts() {
+            const today = new Date();
+            const entries = await Promise.all(this.allowedAreas.map(async (name) => {
+                const due = this.areaCriteria(name, dueFilter(Criteria, dueLimit(today)));
+                const overdue = this.areaCriteria(name, dueFilter(Criteria, isoToday(today), { undated: false }));
+                try {
+                    const [dueResult, overdueResult] = await Promise.all([this.repository.search(due), this.repository.search(overdue)]);
+                    return [name, { count: dueResult.total, overdue: overdueResult.total }];
+                } catch {
+                    return [name, null];
+                }
+            }));
+            this.areaCounts = Object.fromEntries(entries.filter((entry) => entry[1]));
+        },
+
+        areaCriteria(name, filter) {
+            const criteria = new Criteria(1, 1);
+            criteria.addFilter(Criteria.equalsAny('stateMachineState.technicalName', AREAS[name].states));
+            if (name === 'production') {
+                criteria.addFilter(Criteria.multi('OR', [
+                    Criteria.not('AND', [Criteria.equals('stateMachineState.technicalName', 'released')]),
+                    Criteria.equals('target', 'internal'),
+                ]));
+            }
+            criteria.addFilter(filter);
+            criteria.setTotalCountMode(1);
+            return criteria;
         },
 
         setDueFilter(name) {

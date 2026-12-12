@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    commonActions, dueDay, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
+    commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
 } from '../../src/Resources/app/administration/src/module/ld-ordo/page/lo-workspace/queue.js';
 
 const today = new Date(2026, 11, 9, 9, 30); // Mi 09.12.2026, 09:30 Ortszeit
@@ -128,4 +128,25 @@ test('dueLimit: „Heute fällig“ endet vor morgen, auch am Monats- und Jahres
     assert.ok('2026-12-09' < dueLimit(today));
     assert.ok('2026-12-09T23:00:00+00:00' < dueLimit(today));
     assert.ok(!('2026-12-10' < dueLimit(today)));
+});
+
+// Nachbau von Shopware.Data.Criteria: Filter als einfache Objekte
+const FakeCriteria = {
+    range: (field, parameters) => ({ type: 'range', field, parameters }),
+    equals: (field, value) => ({ type: 'equals', field, value }),
+    multi: (operator, queries) => ({ type: 'multi', operator, queries }),
+};
+
+test('dueFilter: Termin der Position, sonst der Bestellung; ohne Termin nur mit undated', () => {
+    const withUndated = dueFilter(FakeCriteria, '2026-12-10');
+    assert.equal(withUndated.operator, 'OR');
+    assert.deepEqual(withUndated.queries[0], { type: 'range', field: 'orderLineItem.payload.ldDeliveryDate', parameters: { lt: '2026-12-10' } });
+    const fallback = withUndated.queries[1];
+    assert.equal(fallback.operator, 'AND');
+    assert.deepEqual(fallback.queries[0], { type: 'equals', field: 'orderLineItem.payload.ldDeliveryDate', value: null });
+    assert.equal(fallback.queries[1].operator, 'OR');
+    assert.deepEqual(fallback.queries[1].queries[1], { type: 'equals', field: 'ordoOrder.order.customFields.ld_delivery_date', value: null });
+
+    const overdue = dueFilter(FakeCriteria, '2026-12-09', { undated: false });
+    assert.deepEqual(overdue.queries[1].queries[1], { type: 'range', field: 'ordoOrder.order.customFields.ld_delivery_date', parameters: { lt: '2026-12-09' } });
 });

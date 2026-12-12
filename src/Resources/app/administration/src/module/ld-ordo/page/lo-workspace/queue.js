@@ -20,7 +20,7 @@ export function dueDay(position) {
         || null;
 }
 
-function isoToday(today) {
+export function isoToday(today) {
     const pad = (number) => String(number).padStart(2, '0');
     return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 }
@@ -144,4 +144,23 @@ export function dueLimit(today = new Date()) {
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12);
 
     return isoToday(tomorrow);
+}
+
+const DUE_ITEM = 'orderLineItem.payload.ldDeliveryDate';
+const DUE_ORDER = 'ordoOrder.order.customFields.ld_delivery_date';
+
+/**
+ * DAL-Filter „Termin vor `limit`“ (B4) mit derselben Quelle wie dueDay(): Termin der Position, ohne ihn der Bestellung.
+ * `undated` nimmt Positionen ganz ohne Termin dazu („Heute fällig“), ohne sie bleibt nur Überfälliges bzw. Fälliges.
+ * `Criteria` = Shopware.Data.Criteria (hereingereicht, damit die Regel ohne Shopware prüfbar bleibt).
+ */
+export function dueFilter(Criteria, limit, { undated = true } = {}) {
+    const orderDue = Criteria.range(DUE_ORDER, { lt: limit });
+    return Criteria.multi('OR', [
+        Criteria.range(DUE_ITEM, { lt: limit }),
+        Criteria.multi('AND', [
+            Criteria.equals(DUE_ITEM, null),
+            undated ? Criteria.multi('OR', [orderDue, Criteria.equals(DUE_ORDER, null)]) : orderDue,
+        ]),
+    ]);
 }
