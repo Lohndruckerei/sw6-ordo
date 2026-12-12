@@ -569,7 +569,7 @@ Schritt zur Aufgabe `complaint_execute` (von Hand), die Reklamation läuft weite
 Originalposition; `StageEvents` und `InternalShipmentService` überspringen sie, die Lieferantenbestellung der Reklamation
 übernimmt keine Referenzen.
 
-## Seitenleiste „Auftrag“ für Proba, Opus und Vectura (Vertrag 1.20, Entwurf 2026-12-12)
+## Seitenleiste „Auftrag“ für Proba, Opus und Vectura (Vertrag 1.20, vom Benutzer freigegeben 2026-12-12)
 
 Bedienung Runde 2, A2/A3 (`fragenkatalog/KOORDINATION-BEDIENUNG-2.md`): Ordo liefert den global registrierten
 Admin-Baustein `lo-order-panel` (Props `order-id` = Shopware `order.id`, `line-item-id` = Shopware `order_line_item.id`,
