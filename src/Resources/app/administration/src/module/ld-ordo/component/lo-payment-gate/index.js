@@ -173,7 +173,7 @@ export default {
 
     inject: ['acl', 'repositoryFactory'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['changed'],
 
@@ -193,7 +193,7 @@ export default {
 
     computed: {
         canRelease() {
-            return this.acl.can('ld_ordo.payment_release');
+            return this.loCanEdit && this.acl.can('ld_ordo.payment_release');
         },
         canReadDocument() {
             return this.acl.can('document:read');

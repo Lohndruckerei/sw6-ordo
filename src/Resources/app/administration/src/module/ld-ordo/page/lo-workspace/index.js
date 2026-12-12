@@ -413,7 +413,11 @@ export default {
         focusPositionId() {
             return this.$route?.query?.position || null;
         },
+        /** Bearbeiten im Arbeitsplatz; bei „Nur ansehen“ (2.3.0, editPrivilege fehlt) alle Aktionen ausblenden. */
         canWork() {
+            if (workspaces()?.canEdit?.('ld.ordo.workspace') === false) {
+                return false;
+            }
             return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
         },
         httpClient() {

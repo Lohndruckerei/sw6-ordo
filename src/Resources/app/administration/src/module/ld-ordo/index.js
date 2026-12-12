@@ -1,4 +1,5 @@
 import './acl';
+import './mixin/lo-edit';
 import './ordo.scss';
 import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
 import { AREAS } from './constants';
@@ -102,6 +103,9 @@ registerWorkspace({
     route: 'ld.ordo.workspace',
     fileRoute: 'ld.ordo.workspaceOrder',
     privilege: 'ld_ordo.viewer',
+    // Nur ansehen (Admin-Design 2.3.0, Vertrag 1.20, 5.11.4): bearbeiten darf, wer Positionen ändern darf; das Recht steckt in
+    // ld_ordo.editor (Leitstand, Kundenservice) und den Bereichsrechten artwork, production, shipping. ld_ordo.viewer allein = ansehen.
+    editPrivilege: 'ld_ordo_position:update',
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter

@@ -98,7 +98,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     props: {
         ordoOrderId: { type: String, required: true },
@@ -112,7 +112,7 @@ export default {
 
     computed: {
         canKeep() {
-            return this.acl.can('ld_ordo.editor');
+            return this.loCanEdit && this.acl.can('ld_ordo.editor');
         },
         api() {
             return {

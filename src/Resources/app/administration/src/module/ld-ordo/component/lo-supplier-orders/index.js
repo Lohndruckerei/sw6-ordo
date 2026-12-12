@@ -135,7 +135,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['changed'],
 
@@ -150,7 +150,7 @@ export default {
 
     computed: {
         canSend() {
-            return this.acl.can('ld_ordo.editor');
+            return this.loCanEdit && this.acl.can('ld_ordo.editor');
         },
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;

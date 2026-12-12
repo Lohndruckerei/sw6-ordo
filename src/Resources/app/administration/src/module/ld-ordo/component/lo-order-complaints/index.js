@@ -76,6 +76,8 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
+    mixins: [Shopware.Mixin.getByName('lo-edit')],
+
     emits: ['changed'],
 
     props: {
@@ -90,7 +92,7 @@ export default {
 
     computed: {
         canCreate() {
-            return this.acl.can('ld_ordo.complaint');
+            return this.loCanEdit && this.acl.can('ld_ordo.complaint');
         },
         inWorkspace() {
             return isWorkspaceWindow() || String(this.$route?.name || '').startsWith('ld.ordo.workspace');

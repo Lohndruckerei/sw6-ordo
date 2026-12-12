@@ -152,6 +152,7 @@ export default {
                         </td>
                         <td class="lo-order-detail__action">
                             <sw-context-button
+                                v-if="loCanEdit"
                                 :disabled="!canEdit || !(transitions[position.id] || []).length"
                                 v-tooltip="{ message: canEdit ? $tc('ld-ordo.detail.noTransitions') : $tc('sw-privileges.tooltip.warning'), disabled: canEdit && (transitions[position.id] || []).length > 0 }"
                             >
@@ -245,7 +246,7 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['loaded'],
 
@@ -274,10 +275,10 @@ export default {
         },
         canEdit() {
             // Arbeitsbereiche (Datenprüfung, Produktion, Versand) dürfen in ihrer Warteschlange schalten; der Server prüft
-            return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
+            return this.loCanEdit && ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
         },
         canAssign() {
-            return this.acl.can('ld_ordo.editor');
+            return this.loCanEdit && this.acl.can('ld_ordo.editor');
         },
         /** „Best.-Nr. - Pos.“ je Bestellposition, für das Archiv (Dateien kennen nur die orderLineItemId). */
         lineItemNumbers() {
@@ -314,7 +315,7 @@ export default {
             return blockLink(this.invoiceBlocked, this.ordoOrderId, this.$route);
         },
         canReset() {
-            return this.acl.can('ld_ordo.editor');
+            return this.loCanEdit && this.acl.can('ld_ordo.editor');
         },
         canNote() {
             return this.canEdit;
