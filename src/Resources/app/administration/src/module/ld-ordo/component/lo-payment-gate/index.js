@@ -1,3 +1,5 @@
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+
 const { Mixin } = Shopware;
 
 /** Aktionen am Zahlungstor (admin-api.md 2, 5.3, 5.4): Route, Grund Pflicht, Knopfvariante. */
@@ -432,6 +434,7 @@ export default {
                 this.gate = data;
                 this.pending = null;
                 this.createNotificationSuccess({ message: this.$tc(`ld-ordo.payment.actions.${key}.done`) });
+                refreshWorkspaces();
                 this.$emit('changed');
             } catch (error) {
                 this.createNotificationError({

@@ -251,8 +251,12 @@
                 "hidden": "One position is due later and hidden. | {count} positions are due later and hidden.",
                 "showAll": "Show all dates",
                 "emptyTitle": "Nothing due today",
-                "emptyText": "Nothing in this area is overdue or due today. “All dates” shows what comes later.",
-                "overdueWarn": "One position is overdue. | {count} positions are overdue."
+                "emptyText": "Nothing in this area is overdue or due today. “All dates” shows what comes later."
+            },
+            "notices": {
+                "overdue": "Overdue positions: please check the dates",
+                "complaints": "New complaints are waiting for review",
+                "paymentLong": "Positions have been waiting for payment for more than a week"
             }
         },
         "assignment": {

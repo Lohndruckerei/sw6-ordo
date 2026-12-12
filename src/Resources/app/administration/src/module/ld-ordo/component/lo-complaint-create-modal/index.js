@@ -1,4 +1,5 @@
 import { DATE_INPUT_FORMAT, PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, errorText, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 
 const { Mixin } = Shopware;
 
@@ -323,6 +324,7 @@ export default {
             try {
                 const complaint = await createComplaint(this.ordoOrderId, this.payload());
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo.complaint.create.done', 0, { number: complaint.number }) });
+                refreshWorkspaces();
                 this.$emit('created', complaint);
             } catch (error) {
                 this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.create.error')) });

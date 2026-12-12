@@ -135,25 +135,24 @@
     }
 }
 
-// Suche mit Scanner in der Kopfleiste (Ü3): schmal neben den Reitern, Stile aus ordo.scss (Abstand unten, breites
-// Feld) gelten hier nicht. Unter 1000 px rückt sie wie die Knöpfe in die erste Zeile, unter 600 px über die volle Breite.
-.lo-workspace .ldd-workspace-frame__bar .lo-workspace__search {
+// Suche mit Scanner im Slot `search` der Kopfleiste (Ü3, Admin-Design 3.0.0): Feld füllt den Slot, der Knopf bleibt schmal.
+// Stile aus ordo.scss (Abstand unten) gelten hier nicht.
+.lo-workspace .ldd-workspace-frame__search .lo-workspace__search {
+    align-items: center;
     flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 0;
 
     .mt-field,
     .sw-field {
-        flex: 0 0 240px;
+        flex: 1 1 auto;
+        min-width: 0;
         margin-bottom: 0;
     }
 
     @media (max-width: 599px) {
-        flex: 1 1 100%;
-
-        .mt-field,
-        .sw-field {
-            flex: 1 1 auto;
+        .mt-button {
+            display: none;
         }
     }
 }

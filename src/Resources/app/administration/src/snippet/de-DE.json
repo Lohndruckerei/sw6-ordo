@@ -251,8 +251,12 @@
                 "hidden": "Eine Position ist später fällig und ausgeblendet. | {count} Positionen sind später fällig und ausgeblendet.",
                 "showAll": "Alle Termine zeigen",
                 "emptyTitle": "Heute ist nichts fällig",
-                "emptyText": "In diesem Bereich ist nichts überfällig oder heute fällig. Unter „Alle Termine“ siehst du, was später kommt.",
-                "overdueWarn": "Eine Position ist überfällig. | {count} Positionen sind überfällig."
+                "emptyText": "In diesem Bereich ist nichts überfällig oder heute fällig. Unter „Alle Termine“ siehst du, was später kommt."
+            },
+            "notices": {
+                "overdue": "Überfällige Positionen: bitte Termine prüfen",
+                "complaints": "Neue Reklamationen warten auf Prüfung",
+                "paymentLong": "Positionen warten seit über einer Woche auf Zahlung"
             }
         },
         "assignment": {

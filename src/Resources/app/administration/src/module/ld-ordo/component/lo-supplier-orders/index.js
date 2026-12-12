@@ -1,3 +1,5 @@
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+
 const { Mixin } = Shopware;
 
 /**
@@ -217,6 +219,7 @@ export default {
                 }
                 this.pending = null;
                 await this.load();
+                refreshWorkspaces();
                 this.$emit('changed');
             } catch (error) {
                 this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.supplierOrders.error') });

@@ -4,6 +4,7 @@ import { visibleAreas } from '../../page/lo-workspace/areas';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { ON_HOLD, hasMoves, resumeTransition, splitEvents, stateBeforeHold } from './panel';
 import './lo-order-panel.scss';
+import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -445,6 +446,7 @@ export default {
                 );
                 this.acting = null;
                 this.createNotificationSuccess({ message: this.$tc(acting.mode === 'hold' ? 'ld-ordo.panel.holdDone' : 'ld-ordo.panel.resumeDone') });
+                refreshWorkspaces();
                 this.$emit('changed', { action: acting.mode, positionId: acting.position.id });
                 await this.load();
             } catch (error) {
@@ -457,6 +459,7 @@ export default {
         async onForwarded() {
             const position = this.forwarding;
             this.forwarding = null;
+            refreshWorkspaces();
             this.$emit('changed', { action: 'resume', positionId: position?.id || null });
             await this.load();
         },

@@ -1,7 +1,8 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
-import { commonActions, dueDay, dueFilter, dueLimit, isoToday, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
+import { commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
 import { createScanReader, isId, normalizeTerm } from './scan';
 import { visibleAreas } from './areas';
+import { refreshWorkspaces } from './nav';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import './lo-workspace.scss';
 
@@ -25,21 +26,19 @@ export default {
     route="ld.ordo.workspace"
     :title="$tc('ld-ordo.workspace.title')"
     icon="regular-clipboard"
-    :areas="areaItems"
     :active="activeArea"
     :heading="activeArea ? $tc('ld-ordo.workspace.areas.' + activeArea + '.title') : null"
     :info="activeArea ? $tc('ld-ordo.workspace.areas.' + activeArea + '.info') : null"
     :file-title="ordoOrderId ? $tc('ld-ordo.detail.title', { number: openOrder?.orderNumber || '…' }) : null"
-    @select="selectArea"
     @close-file="closeOrder"
 >
-        <template #actions>
-            <form v-if="activeArea" class="lo-workspace__search" role="search" @submit.prevent="search">
+        <template #search>
+            <form v-if="activeArea" class="lo-workspace__search" role="search" :aria-label="$tc('ld-ordo.workspace.search.label')" @submit.prevent="search">
                 <mt-text-field
                     ref="searchField"
                     v-model="term"
                     class="lo-workspace__search-field"
-                    :label="$tc('ld-ordo.workspace.search.label')"
+                    :aria-label="$tc('ld-ordo.workspace.search.label')"
                     :help-text="$tc('ld-ordo.workspace.search.help')"
                     :placeholder="$tc('ld-ordo.workspace.search.placeholder')"
                     size="small"
@@ -336,7 +335,6 @@ export default {
             // B4: Warteschlange öffnet mit „Heute fällig“; die Wahl bleibt beim Wechsel des Bereichs
             dueFilter: 'today',
             dueTotals: { today: null, all: null },
-            areaCounts: {},
             stateNames: {},
             isLoading: false,
             pending: null,
@@ -372,19 +370,6 @@ export default {
         },
         activeArea() {
             return this.allowedAreas.includes(this.area) ? this.area : (this.allowedAreas[0] || null);
-        },
-        areaItems() {
-            return this.allowedAreas.map((name) => {
-                const counts = this.areaCounts[name];
-                return {
-                    name,
-                    label: this.$tc(`ld-ordo.workspace.areas.${name}.tab`),
-                    icon: AREAS[name].icon,
-                    count: counts ? counts.count : null,
-                    warn: !!counts?.overdue,
-                    warnText: counts?.overdue ? this.$tc('ld-ordo.workspace.dueFilter.overdueWarn', counts.overdue, { count: counts.overdue }) : '',
-                };
-            });
         },
         areaStates() {
             return this.activeArea ? AREAS[this.activeArea].states : [];
@@ -531,7 +516,6 @@ export default {
             }
             if (!this.searchIds) {
                 this.loadCounts();
-                this.loadAreaCounts();
             }
         },
 
@@ -683,39 +667,6 @@ export default {
             return dueFilter(Criteria, dueLimit(new Date()));
         },
 
-        /**
-         * Zähler je Bereich am Reiter (Admin-Design 2.2.0, 7.4): heute fällig, Warnung bei Überfälligem. Nur Gesamtzahlen
-         * (limit 1), je Bereich zwei leichte Abfragen; Fehler lassen den Zähler weg.
-         */
-        async loadAreaCounts() {
-            const today = new Date();
-            const entries = await Promise.all(this.allowedAreas.map(async (name) => {
-                const due = this.areaCriteria(name, dueFilter(Criteria, dueLimit(today)));
-                const overdue = this.areaCriteria(name, dueFilter(Criteria, isoToday(today), { undated: false }));
-                try {
-                    const [dueResult, overdueResult] = await Promise.all([this.repository.search(due), this.repository.search(overdue)]);
-                    return [name, { count: dueResult.total, overdue: overdueResult.total }];
-                } catch {
-                    return [name, null];
-                }
-            }));
-            this.areaCounts = Object.fromEntries(entries.filter((entry) => entry[1]));
-        },
-
-        areaCriteria(name, filter) {
-            const criteria = new Criteria(1, 1);
-            criteria.addFilter(Criteria.equalsAny('stateMachineState.technicalName', AREAS[name].states));
-            if (name === 'production') {
-                criteria.addFilter(Criteria.multi('OR', [
-                    Criteria.not('AND', [Criteria.equals('stateMachineState.technicalName', 'released')]),
-                    Criteria.equals('target', 'internal'),
-                ]));
-            }
-            criteria.addFilter(filter);
-            criteria.setTotalCountMode(1);
-            return criteria;
-        },
-
         setDueFilter(name) {
             if (this.dueFilter === name) {
                 return;
@@ -743,16 +694,14 @@ export default {
             this.load();
         },
 
-        selectArea(name) {
-            this.$router.push({ name: 'ld.ordo.workspace', params: { area: name } });
-        },
-
         openFile(position) {
             this.$router.push({ name: 'ld.ordo.workspaceOrder', params: { area: this.activeArea, id: position.ordoOrderId } });
         },
 
         closeOrder() {
             this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } }).then(() => {
+                // In der Akte kann sich viel geändert haben (Status, Zahlung, Reklamation): Leiste und Hinweise neu
+                refreshWorkspaces();
                 this.taskKey += 1;
                 this.load();
             });
@@ -905,6 +854,7 @@ export default {
                 this.bulkRunning = false;
                 this.bulk = null;
             }
+            refreshWorkspaces();
             this.load();
         },
 
