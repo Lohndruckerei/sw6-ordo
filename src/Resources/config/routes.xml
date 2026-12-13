@@ -6,4 +6,6 @@
 
     <import resource="../../Controller/" type="attribute"/>
     <import resource="../../Storefront/Controller/" type="attribute"/>
+    <!-- Stationen und Arbeitsplätze (eigener Code-Bereich, später herauslösbar) -->
+    <import resource="../../Core/Ordo/Station/Api/" type="attribute"/>
 </routes>

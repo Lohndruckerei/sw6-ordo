@@ -108,18 +108,28 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
     order: 10,
     // Linke Leiste (Admin-Design 3.0.0, DESIGN.md 7.18): Einträge = Bereiche (ohne die von Fach-Arbeitsplätzen ersetzten),
     // Zähler je Eintrag und Summe aus EINER Abfrage, Hinweise für Streifen und Glocke
-    entries: () => navEntries(ownAreas(), AREAS),
+    entries: () => [...navEntries(ownAreas(), AREAS), ...setupEntries()],
     counts: () => loadNav().then((nav) => nav?.summary.entries || null),
     count: () => loadNav().then((nav) => nav?.summary.total || null),
     notices: () => loadNav().then((nav) => nav?.notices || []),
 });
+
+/**
+ * Einrichtung der Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf, 5.12) unter „Einrichtung“ des Ordo-Arbeitsplatzes; Recht
+ * `ld_ordo.admin` (ab Stufe 3 `ld_ordo.setup`).
+ */
+function setupEntries() {
+    return Shopware.Service('acl')?.can('ld_ordo.admin')
+        ? [{ name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } }]
+        : [];
+}
 
 /** Bereiche des Benutzers in der Leiste (eigene Rechte, A1). */
 function ownAreas() {

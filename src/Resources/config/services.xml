@@ -629,5 +629,41 @@
                 <argument type="service" id="service_container"/>
             </call>
         </service>
+        <!--
+            Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN, Vertrag 1.21 Entwurf, admin-api.md 5.12).
+            Eigener Code-Bereich Core/Ordo/Station, später herauslösbar.
+        -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_station"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\WorkspaceDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_workspace"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\WorkspaceStationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_workspace_station"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\WorkspaceRoleDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_workspace_role"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry">
+            <argument type="service" id="event_dispatcher"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber">
+            <argument>%kernel.bundles%</argument>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
+            <argument type="service" id="ld_ordo_station.repository"/>
+            <argument type="service" id="ld_ordo_workspace.repository"/>
+            <argument type="service" id="ld_ordo_workspace_station.repository"/>
+            <argument type="service" id="ld_ordo_workspace_role.repository"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
     </services>
 </container>

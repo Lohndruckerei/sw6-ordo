@@ -20,7 +20,7 @@ class LdOrdo extends Plugin
     /**
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
      */
-    public const TABLES = ['ld_ordo_complaint_upload', 'ld_ordo_complaint_history', 'ld_ordo_complaint_media', 'ld_ordo_complaint_comment', 'ld_ordo_complaint_position', 'ld_ordo_complaint', 'ld_ordo_supplier_reply', 'ld_ordo_task', 'ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage', 'ld_ordo_supplier_order', 'ld_ordo_order'];
+    public const TABLES = ['ld_ordo_workspace_role', 'ld_ordo_workspace_station', 'ld_ordo_workspace', 'ld_ordo_station', 'ld_ordo_complaint_upload', 'ld_ordo_complaint_history', 'ld_ordo_complaint_media', 'ld_ordo_complaint_comment', 'ld_ordo_complaint_position', 'ld_ordo_complaint', 'ld_ordo_supplier_reply', 'ld_ordo_task', 'ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage', 'ld_ordo_supplier_order', 'ld_ordo_order'];
 
     public const STATE_MACHINE = 'ld_ordo_position.state';
 
