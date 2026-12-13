@@ -98,3 +98,12 @@ test('Reihenfolge verschieben', () => {
     assert.deepEqual(move(['a', 'b', 'c'], 2, 1), ['a', 'b', 'c']);
     assert.deepEqual(move(['a', 'b', 'c'], 2, -2), ['c', 'a', 'b']);
 });
+
+test('Server-Vorschläge ohne Plugin bekommen das Plugin ihres Typs (Ordo-Typen 1.22)', async () => {
+    const { buildOffers } = await import('../../src/Resources/app/administration/src/module/ld-ordo-station/station-model.js');
+    const offers = buildOffers({
+        serverOffers: [{ key: 'ordo.supplier.internal', typeKey: 'ordo.supplier', name: 'INTERN', config: { internal: true } }],
+        types: [{ key: 'ordo.supplier', plugin: 'ordo', kind: 'flow' }],
+    });
+    assert.equal(offers[0].plugin, 'ordo');
+});

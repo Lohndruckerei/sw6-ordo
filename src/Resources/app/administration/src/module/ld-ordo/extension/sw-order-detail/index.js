@@ -198,7 +198,8 @@ Component.override('sw-order-detail', {
     methods: {
         loPanelChanged() {
             // Status der Bestellung kann sich geändert haben (Ordo setzt ihn, 5.13.11)
-            this.reloadEntityData?.();
+            // ohne Argument merkt Shopware die Bestellung als „bearbeitet“ (ungespeicherte Änderungen beim Verlassen)
+            this.reloadEntityData?.(false);
         },
     },
 });

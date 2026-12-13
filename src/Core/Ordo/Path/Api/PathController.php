@@ -140,7 +140,7 @@ class PathController extends AbstractController
         $term = $request->query->get('term');
 
         return $this->found(Uuid::isValid($stationId) ? $this->queues->positions(strtolower($stationId), (int) $request->query->get('page', '1'),
-            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null) : null);
+            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null) : null, false);
     }
 
     #[Route(path: self::PREFIX . '/order/{ordoOrderId}/history', name: 'api.action.ld-ordo.order.history', defaults: ['_acl' => ['ld_ordo_event:read']], methods: ['GET'])]
@@ -156,12 +156,13 @@ class PathController extends AbstractController
             \is_string($section) ? $section : null)]);
     }
 
-    private function found(?array $data): JsonResponse
+    /** @param bool $keyed `positions` ist ein Objekt je Positions-ID (path, actions), sonst eine Liste (Stationsliste) */
+    private function found(?array $data, bool $keyed = true): JsonResponse
     {
         if ($data === null) {
             return new JsonResponse(null, Response::HTTP_NOT_FOUND);
         }
-        if (isset($data['positions']) && $data['positions'] === []) {
+        if ($keyed && isset($data['positions']) && $data['positions'] === []) {
             $data['positions'] = new \stdClass();
         }
 

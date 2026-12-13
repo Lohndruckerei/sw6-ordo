@@ -1242,7 +1242,8 @@
                 "order_state_synced": "Bestellstatus nachgezogen",
                 "state_changed": "Status geändert",
                 "note": "Notiz",
-                "other": "Eintrag ({type})"
+                "other": "Eintrag ({type})",
+                "stage_changed": "Stand geändert"
             },
             "goodsIn": {
                 "button": "Ware über uns",

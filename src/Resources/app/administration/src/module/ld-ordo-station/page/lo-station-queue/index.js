@@ -158,7 +158,7 @@ export default {
                     headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
                     params: { page: this.page, limit: this.limit, term: this.term || undefined },
                 });
-                this.items = data?.positions || [];
+                this.items = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
                 this.total = Number(data?.total || 0);
             } catch (error) {
                 this.items = [];

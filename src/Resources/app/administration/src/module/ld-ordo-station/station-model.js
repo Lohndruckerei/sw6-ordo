@@ -123,7 +123,9 @@ export function buildOffers({ entries = [], stations = [], serverOffers = [], ty
         const same = (stations || []).some((station) => station.typeKey === offer.typeKey
             && JSON.stringify(station.config || {}) === JSON.stringify({ ...(station.config || {}), ...(offer.config || {}) }));
         if (!same) {
-            offers.push({ ...offer, kind: offer.kind || 'flow', source: 'server' });
+            // Plugin des Vorschlags aus seinem Typ, wenn der Server es nicht mitschickt (Ordo-Typen, 1.22)
+            const type = (types || []).find((item) => item.key === offer.typeKey);
+            offers.push({ ...offer, plugin: offer.plugin || type?.plugin || null, kind: offer.kind || type?.kind || 'flow', source: 'server' });
         }
     });
 

@@ -1242,7 +1242,8 @@
                 "order_state_synced": "Order status updated",
                 "state_changed": "Status changed",
                 "note": "Note",
-                "other": "Entry ({type})"
+                "other": "Entry ({type})",
+                "stage_changed": "Stage changed"
             },
             "goodsIn": {
                 "button": "Goods via us",
