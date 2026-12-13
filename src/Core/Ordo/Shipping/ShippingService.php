@@ -84,6 +84,9 @@ class ShippingService
             'partialDeliveries' => $file['partials'],
             'allowed' => $allowed,
             'reasonIfNot' => $error,
+            'fullyShipped' => ShippingRules::fullyShipped(array_column($positions, 'state')),
+            'invoice' => $this->invoiceInfo($file['orderId'], ShippingRules::fullyShipped(array_column($positions, 'state'))),
+            'bundleHint' => $this->bundleHints([$file['orderId']])[$file['orderId']] ?? [],
         ];
     }
 
@@ -477,6 +480,23 @@ class ShippingService
             'positionNumber' => $numbers[$r['positionId']]['positionNumber'] ?? null,
             'dueDate' => ShippingRules::dueDay($r['lineDate'] ?? null, $r['orderDate'] ?? null),
         ], $rows);
+    }
+
+    /** Rechnung der Bestellung (erste gültige) und ob sie vor der letzten Sendung entstand (Hinweis 5.15.5). */
+    private function invoiceInfo(string $orderId, bool $fullyShipped): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(d.`id`)) AS id, d.`document_number` AS number, d.`created_at` AS createdAt FROM `document` d
+             JOIN `document_type` t ON t.`id` = d.`document_type_id` WHERE d.`order_id` = :order AND t.`technical_name` IN (:types)
+             ORDER BY d.`created_at` LIMIT 1',
+            ['order' => Uuid::fromHexToBytes($orderId), 'types' => self::INVOICE_TYPES], ['types' => ArrayParameterType::STRING]
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        return ['documentId' => $row['id'], 'number' => $row['number'], 'createdAt' => (new \DateTimeImmutable((string) $row['createdAt'], new \DateTimeZone('UTC')))->format(\DATE_ATOM),
+            'early' => !$fullyShipped];
     }
 
     private function hasEvent(string $ordoOrderId, string $type): bool

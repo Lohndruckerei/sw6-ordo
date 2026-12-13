@@ -112,6 +112,10 @@ export const ORDO_TYPES = {
     'ordo.stock_check': { icon: 'regular-check-circle', kind: 'flow', editPrivilege: 'ld_ordo_position:update' },
     'ordo.tasks': { icon: 'regular-check-square', kind: 'overview', editPrivilege: 'ld_ordo_position:update' },
     'ordo.off_path': { icon: 'regular-exclamation-triangle', kind: 'overview', editPrivilege: 'ld_ordo.chef' },
+    // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); ohne Pecunia gelten die Ordo-Rechte (Server)
+    'ordo.payment_proof': { icon: 'regular-file-signature', kind: 'flow', editPrivilege: 'ld_pecunia.payment' },
+    'ordo.handover': { icon: 'regular-inbox', kind: 'flow', editPrivilege: 'ld_pecunia.payment' },
+    'ordo.partial_delivery': { icon: 'regular-truck', kind: 'overview', editPrivilege: 'ld_ordo.service' },
 };
 
 if (typeof design.registerStationType === 'function') {

@@ -57,7 +57,10 @@
             "goodsIn": "Wareneingang",
             "stockCheck": "Lagerprüfung",
             "tasks": "Aufgaben",
-            "offPath": "Weg verlassen"
+            "offPath": "Weg verlassen",
+            "paymentProof": "Zahlung auf Nachweis",
+            "handover": "Übergabe Buchhaltung",
+            "partialDelivery": "Teillieferungen"
         },
         "stations": {
             "add": "Station anlegen",
@@ -196,7 +199,18 @@
             "notFound": "Diese Station gibt es nicht mehr oder sie gehört nicht zu Ordo.",
             "error": "Die Liste konnte nicht geladen werden.",
             "hintTitle": "So geht’s an der Station",
-            "hint": "Position öffnen (Klick auf die Zeile), prüfen bzw. bearbeiten und mit „Weiterleiten“ quittieren. Stimmt etwas nicht: „Problem melden“ oder „Zurück“, immer mit Grund."
+            "hint": "Position öffnen (Klick auf die Zeile), prüfen bzw. bearbeiten und mit „Weiterleiten“ quittieren. Stimmt etwas nicht: „Problem melden“ oder „Zurück“, immer mit Grund.",
+            "colDue": "Termin",
+            "noDue": "–",
+            "sortDue": "Nach Termin sortieren",
+            "sortDueHelp": "Dringendes zuerst: überfällige oben, Positionen ohne Termin unten.",
+            "due": {
+                "overdue": "überfällig seit {days} Tg.",
+                "today": "heute",
+                "tomorrow": "morgen",
+                "later": "{date}",
+                "none": "ohne Termin"
+            }
         },
         "roles": {
             "add": "Neue Rolle (von Ordo verwaltet)",

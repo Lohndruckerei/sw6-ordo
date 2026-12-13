@@ -403,7 +403,14 @@
                 "follow_up": "Wiedervorlage",
                 "artwork_request": "Anfrage an die Datenprüfung entscheiden",
                 "artwork_request_declined": "Anfrage von der Datenprüfung abgelehnt – Position prüfen",
-                "stock_missing": "Ware nicht im Lager – beschaffen oder Kunden informieren"
+                "stock_missing": "Ware nicht im Lager – beschaffen oder Kunden informieren",
+                "payment_proof_overdue": "Zahlung auf Nachweis noch nicht eingegangen – bestätigen oder ablehnen",
+                "payment_proof_rejected": "Zahlungsnachweis abgelehnt – Kunden kontaktieren",
+                "accounting_handover": "Übergabe an die Buchhaltung",
+                "partial_delivery_request": "Anfrage Teillieferung entscheiden",
+                "partial_delivery_charge": "Versandkosten der Teillieferung nachberechnen",
+                "invoice_failed": "Rechnung nach der letzten Sendung nicht erstellt – von Hand erstellen",
+                "customer_dunning_hint": "Kunde hat offene Mahnungen – vor Freigabe prüfen"
             }
         },
         "eventDetails": {
@@ -1274,6 +1281,145 @@
             "unlockConfirm": "Freigeben",
             "note": "Status in der Bestellansicht von Hand freigegeben: {reason}",
             "blocked": "Den Bestell- und Lieferstatus setzt Ordo aus dem Auftragsweg. Ändern nur über „Trotzdem ändern“."
+        },
+        "dispatch": {
+            "label": "Zahlung und Versand",
+            "hintTitle": "Zahlung und Versand",
+            "hint": "Hier siehst du, ob die Zahlung geklärt ist, welche Teile schon unterwegs sind und wann die Rechnung kommt. Die Rechnung entsteht erst, wenn alles versendet ist – z. B. nach der zweiten Teillieferung.",
+            "loadError": "Die Angaben zu Zahlung und Versand konnten nicht geladen werden.",
+            "error": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+            "reason": "Grund",
+            "payment": {
+                "title": "Zahlung",
+                "help": "Online-Zahlung und Rechnungskauf laufen automatisch weiter. Vorkasse wartet, bis das Geld da ist – oder bis du eine Zahlung mit Beleg freigibst (z. B. Überweisungsbeleg, den der Kunde mailt).",
+                "status": {
+                    "paid": "Bezahlt",
+                    "invoice_open": "Rechnungskauf, Rechnung offen",
+                    "awaiting": "Wartet auf Zahlung",
+                    "proof_unconfirmed": "Nachweis, unbestätigt",
+                    "released_manual": "Von Hand freigegeben"
+                },
+                "proof": "Zahlungsnachweis",
+                "proofBy": "Freigegeben am {at} von {user}",
+                "confirmedBy": "Bestätigt am {at} von {user}",
+                "confirmedPaid": "Bestätigt am {at} durch den Zahlungseingang",
+                "rejectedBy": "Abgelehnt am {at} von {user}: {reason}",
+                "receipt": "Beleg",
+                "proofButton": "Auf Nachweis freigeben",
+                "confirmButton": "Zahlung bestätigen",
+                "rejectButton": "Nachweis ablehnen",
+                "confirmRight": "Bestätigen und Ablehnen darf die Buchhaltung oder der Chef."
+            },
+            "handover": {
+                "button": "An Buchhaltung übergeben",
+                "help": "Legt eine Aufgabe in den Übergabekorb der Buchhaltung, z. B. „Kunde hat doppelt bezahlt, bitte 24,90 € erstatten“. Der Auftrag läuft dabei weiter.",
+                "topic": "Thema",
+                "topicHelp": "Worum geht es? Beispiel: „Erstattung“, wenn der Kunde Geld zurückbekommt.",
+                "amount": "Betrag (brutto)",
+                "amountHelp": "Nur bei Erstattung oder Gutschrift, z. B. 24,90.",
+                "topics": {
+                    "refund": "Erstattung",
+                    "credit": "Gutschrift",
+                    "payment": "Zahlung klären",
+                    "dunning": "Erinnerung/Mahnung",
+                    "other": "Sonstiges"
+                }
+            },
+            "shipping": {
+                "title": "Versand",
+                "help": "Teillieferungen, Sammelhinweis und Rechnung am Ende. Was eine Teillieferung kostet, entscheidet der Kundenservice; die Rechnung kommt erst nach der letzten Sendung.",
+                "noPartials": "Keine Teillieferung – alles geht zusammen raus.",
+                "partial": {
+                    "released": "Teillieferung {number} freigegeben",
+                    "shipped": "Teillieferung {number} versendet",
+                    "cancelled": "Teillieferung {number} zurückgenommen"
+                },
+                "costCustomer": "Versandkosten trägt der Kunde: {amount}",
+                "cancel": "Zurücknehmen",
+                "cancelTitle": "Teillieferung {number} zurücknehmen",
+                "cancelHelp": "Warum wird die Teillieferung zurückgenommen? Steht im Protokoll.",
+                "cancelPlaceholder": "z. B. Kunde wartet doch lieber auf alles",
+                "partialButton": "Teillieferung",
+                "requestButton": "Teillieferung anfragen",
+                "bundle": "Gleicher Kunde hat noch einen offenen Auftrag – zusammen versenden? | Gleicher Kunde hat noch {count} offene Aufträge – zusammen versenden?",
+                "bundleReady": "{ready} von {open} Positionen versandbereit | {ready} von {open} Positionen versandbereit",
+                "sameAddress": "gleiche Lieferadresse",
+                "invoice": "Rechnung",
+                "invoiceHelp": "Eine Rechnung am Ende: Ordo erstellt sie, wenn die letzte Sendung raus ist, und der Flow schickt sie per Mail. Einstellbar in der Plugin-Konfiguration.",
+                "invoiceCreated": "Rechnung {number} vom {at}",
+                "invoiceEarly": "Rechnung schon erstellt, obwohl noch nicht alles versendet ist",
+                "invoicePending": "Kommt, sobald alles versendet ist."
+            },
+            "modal": {
+                "proof": {
+                    "title": "Auf Nachweis freigeben",
+                    "text": "Der Kunde hat einen Zahlungsbeleg geschickt. Mit dem Beleg geht der Auftrag sofort weiter; die Buchhaltung bestätigt, sobald das Geld da ist.",
+                    "file": "Beleg",
+                    "fileHelp": "1 bis 5 Dateien (PDF, JPG, PNG, HEIC, je bis 20 MB), z. B. der Screenshot der Überweisung.",
+                    "amount": "Betrag laut Beleg",
+                    "amountHelp": "Optional, z. B. 119,00 – hilft der Buchhaltung beim Abgleich.",
+                    "field": "Notiz",
+                    "fieldHelp": "Optional: woher der Beleg kommt.",
+                    "placeholder": "z. B. Beleg per Mail vom 13.12.",
+                    "submit": "Freigeben",
+                    "done": "Zahlung auf Nachweis freigegeben."
+                },
+                "confirm": {
+                    "title": "Zahlung bestätigen",
+                    "text": "Das Geld ist auf dem Konto. Die Zahlung wird in Shopware auf „Bezahlt“ gesetzt.",
+                    "field": "Notiz",
+                    "fieldHelp": "Optional, z. B. Kontoauszug oder Buchungsdatum.",
+                    "placeholder": "z. B. Eingang am 15.12. laut Kontoauszug",
+                    "submit": "Bestätigen",
+                    "done": "Zahlung bestätigt."
+                },
+                "reject": {
+                    "title": "Nachweis ablehnen",
+                    "text": "Das Geld ist nicht gekommen oder der Beleg passt nicht. Der Auftrag wartet dann wieder auf die Zahlung, und der Kundenservice bekommt eine Aufgabe.",
+                    "field": "Grund",
+                    "fieldHelp": "Pflicht. Der Kundenservice sieht ihn in seiner Aufgabe.",
+                    "placeholder": "z. B. Nach 7 Tagen kein Zahlungseingang",
+                    "submit": "Ablehnen",
+                    "done": "Nachweis abgelehnt."
+                },
+                "handover": {
+                    "title": "An Buchhaltung übergeben",
+                    "text": "Die Buchhaltung bekommt eine Aufgabe in ihrem Übergabekorb. Der Auftrag wartet nicht darauf.",
+                    "field": "Was soll die Buchhaltung tun?",
+                    "fieldHelp": "Pflicht. Kurz und konkret.",
+                    "placeholder": "z. B. Kunde hat doppelt bezahlt, bitte zweite Zahlung erstatten",
+                    "submit": "Übergeben",
+                    "done": "An die Buchhaltung übergeben."
+                }
+            },
+            "partial": {
+                "title": "Teillieferung",
+                "hintTitle": "Teillieferung",
+                "hint": "Wähle die fertigen Positionen, die schon raus sollen. Der Rest folgt später; die Rechnung kommt erst nach der letzten Sendung.",
+                "requestOnly": "Du darfst Teillieferungen nur anfragen. Der Kundenservice entscheidet.",
+                "positions": "Positionen",
+                "positionsHelp": "Nur versandbereite Positionen lassen sich wählen, z. B. 3 von 4, wenn eine noch in der Produktion ist.",
+                "reason": "Grund",
+                "requestText": "Warum anfragen?",
+                "reasonHelp": "Pflicht, steht im Protokoll.",
+                "reasonPlaceholder": "z. B. Kunde braucht die Flyer schon zur Messe",
+                "cost": "Versandkosten",
+                "costHelp": "Wer zahlt die zweite Sendung? Beispiel: Will der Kunde früher beliefert werden, trägt er sie.",
+                "costNone": "Keine zusätzlichen Kosten",
+                "costCustomer": "Kunde trägt die Kosten",
+                "costAmount": "Betrag (brutto)",
+                "costAmountHelp": "z. B. 5,90",
+                "costHint": "Ordo ändert die Bestellung nicht selbst: Der Kundenservice bekommt eine Aufgabe, die Kosten nachzuberechnen.",
+                "missing": "Zum Speichern fehlt noch: {fields}",
+                "shipped": "versendet",
+                "inPartial": "schon in einer Teillieferung",
+                "ready": "versandbereit",
+                "notReady": "noch nicht fertig",
+                "submit": "Teillieferung freigeben",
+                "requestSubmit": "Anfragen",
+                "done": "Teillieferung freigegeben.",
+                "requested": "Anfrage an den Kundenservice gesendet."
+            }
         }
     },
     "global": {

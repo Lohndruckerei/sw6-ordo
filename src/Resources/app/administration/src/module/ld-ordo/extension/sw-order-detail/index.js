@@ -213,7 +213,27 @@ Component.override('sw-order-general-info', {
 
     mixins: [lockMixin],
 
-    methods: { ...onStateSelected },
+    watch: {
+        // ab 1.24 (5.15.11): Sperre steht erst nach dem Laden der Akte fest (oder wird von Hand gelöst) → Auswahl neu aufbauen
+        loOrderLocked(locked, before) {
+            if (locked !== before && this.order?.id) {
+                this.getTransitionOptions?.();
+            }
+        },
+    },
+
+    methods: {
+        ...onStateSelected,
+        /** Gesperrte Statusfelder ausgrauen statt die Auswahl abzufangen (1.24, 5.15.11); onStateSelected bleibt als Netz. */
+        buildTransitionOptions(stateMachineName, allTransitions, possibleTransitions) {
+            const options = this.$super('buildTransitionOptions', stateMachineName, allTransitions, possibleTransitions);
+            const stateType = String(stateMachineName || '').replace(/\.state$/, '');
+
+            return isLocked(stateType, this.loSetting, this.loOrdoOrderId, this.loUnlocked)
+                ? options.map((option) => ({ ...option, disabled: true }))
+                : options;
+        },
+    },
 });
 
 Component.override('sw-order-details-state-card', {
@@ -228,6 +248,12 @@ Component.override('sw-order-details-state-card', {
     computed: {
         loLockedType() {
             return LOCKED_TYPES.includes(this.entityName);
+        },
+        /** Gesperrt: alle Ziele ausgegraut (1.24, 5.15.11). */
+        stateOptions() {
+            const options = this.$super('stateOptions');
+
+            return this.loLockedType && this.loOrderLocked ? options.map((option) => ({ ...option, disabled: true })) : options;
         },
     },
 

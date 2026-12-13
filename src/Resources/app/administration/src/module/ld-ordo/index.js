@@ -34,6 +34,8 @@ Shopware.Component.register('lo-complaint-uploader', () => import('./component/l
 Shopware.Component.register('lo-order-complaints', () => import('./component/lo-order-complaints'));
 // Seitenleiste „Auftrag“ für die Akten von Proba, Opus und Vectura (Vertrag 1.20, 5.11; DESIGN.md 7.17): öffentlicher Baustein
 Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
+Shopware.Component.register('lo-order-dispatch', () => import('./component/lo-order-dispatch'));
+Shopware.Component.register('lo-partial-delivery-modal', () => import('./component/lo-partial-delivery-modal'));
 // Stationen Stufe 2 (Vertrag 1.22, 5.13.10): Auftragsweg mit Knöpfen in der Seitenleiste und der Shopware-Bestellansicht
 Shopware.Component.register('lo-order-path', () => import('./component/lo-order-path'));
 

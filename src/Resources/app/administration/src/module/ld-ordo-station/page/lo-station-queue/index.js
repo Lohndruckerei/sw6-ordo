@@ -1,4 +1,5 @@
 import api from '../../station-api';
+import { urgency } from '../../../ld-ordo/page/lo-workspace/queue';
 
 import './lo-station-queue.scss';
 
@@ -22,6 +23,13 @@ export default {
     :info="$tc('ld-ordo-station.queue.info')"
 >
     <template #search>
+        <mt-switch
+            v-model="sortByDue"
+            class="lo-station-queue__sort"
+            :label="$tc('ld-ordo-station.queue.sortDue')"
+            :help-text="$tc('ld-ordo-station.queue.sortDueHelp')"
+            @update:model-value="go(1)"
+        />
         <mt-search
             :model-value="term"
             :placeholder="$tc('ld-ordo-station.queue.search')"
@@ -47,6 +55,7 @@ export default {
                         <th>{{ $tc('ld-ordo-station.queue.colOrder') }}</th>
                         <th>{{ $tc('ld-ordo-station.queue.colPosition') }}</th>
                         <th>{{ $tc('ld-ordo-station.queue.colCustomer') }}</th>
+                        <th>{{ $tc('ld-ordo-station.queue.colDue') }}</th>
                         <th>{{ $tc('ld-ordo-station.queue.colState') }}</th>
                         <th />
                     </tr>
@@ -66,6 +75,10 @@ export default {
                             <div v-if="item.supplierName" class="ldd-muted">{{ item.supplierName }}</div>
                         </td>
                         <td>{{ item.customer || '–' }}</td>
+                        <td class="lo-station-queue__due">
+                            <ldd-status v-if="item.dueDate" :state="dueState(item.dueDate)" :label="dueLabel(item.dueDate)" />
+                            <span v-else class="ldd-muted">{{ $tc('ld-ordo-station.queue.noDue') }}</span>
+                        </td>
                         <td>
                             <ldd-status :state="stateKind(item)" :label="stateName(item.state)" />
                             <ldd-chip
@@ -115,7 +128,7 @@ export default {
         return {
             items: [], total: 0, page: 1, limit: LIMIT, term: '', loading: false, loaded: false, error: null, selected: null, searchTimer: null,
             // Station und Arbeitsplatz aus `stations/mine` (Überschrift, `?ws=` beim Öffnen der Akte)
-            station: null, workspaceId: null,
+            station: null, workspaceId: null, sortByDue: false,
         };
     },
 
@@ -151,13 +164,27 @@ export default {
     },
 
     methods: {
+        /** Termin (Vertrag 1.24, 5.15.10): überfällig rot, heute/morgen Warnung, später neutral (gleiche Regel wie der Arbeitsplatz). */
+        dueState(day) {
+            const kind = urgency(day).kind;
+            if (kind === 'overdue') {
+                return 'err';
+            }
+            return ['today', 'tomorrow'].includes(kind) ? 'warn' : 'off';
+        },
+        dueLabel(day) {
+            const { kind, days } = urgency(day);
+            const date = Shopware.Utils.format.date(`${day}T12:00:00`, { hour: undefined, minute: undefined });
+            return this.$tc(`ld-ordo-station.queue.due.${kind}`, 0, { date, days: Math.abs(days ?? 0) });
+        },
+
         async load() {
             this.loading = true;
             this.error = null;
             try {
                 const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${this.stationId}/positions`, {
                     headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
-                    params: { page: this.page, limit: this.limit, term: this.term || undefined },
+                    params: { page: this.page, limit: this.limit, term: this.term || undefined, sort: this.sortByDue ? 'dueDate' : undefined },
                 });
                 this.items = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
                 this.total = Number(data?.total || 0);
