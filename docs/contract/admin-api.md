@@ -1756,7 +1756,8 @@ künftig `ld_ordo.setup`. `ld_ordo.admin` gilt dafür als Übergang weiter (5.14
 - **Nie automatisch:** Ordo filtert diese Rechte aus dem automatischen Teil, egal welcher Typ sie meldet. Von Hand darf der Einrichter sie
   in jede Rolle eintragen.
   - Schlüssel auf `.purchase` und `.admin`, also EK/Kosten und Einrichten der Plugins.
-  - `ld_ordo.setup`, `ld_pecunia.refund` (Erstattung auslösen) und `ld_ordo.payment_release`.
+  - `ld_ordo.setup`, `ld_pecunia.refund` (Erstattung auslösen), `ld_pecunia.editor` (alter Name von `ld_pecunia.admin`) und
+    `ld_ordo.payment_release`.
   - Alle Entity-Rechte auf `user_access_key`, `integration`, `integration_role`, `app`, `plugin`.
   - Schreibende Rechte (`create`, `update`, `delete`) auf `acl_role`, `acl_user_role`, `user`, `system_config`. Lesen bleibt erlaubt,
     weil manche Fachrechte Namen von Benutzern anzeigen.
@@ -1786,7 +1787,7 @@ Vorgaben von Ordo (gelten, bis das Plugin selbst meldet):
 | Proba `list:ld.proba.workspace/*` | `ld_proba.viewer` | `ld_proba.editor` (= prüfen und freigeben) | `handover` „Bearbeiten + Übergeben“: `ld_proba.release` (P2; vgl. 5.13.12) |
 | Opus `list:ld.opus.workspace/*`, `opus.station` | `ld_opus.viewer` | `ld_opus.worker` | – |
 | Vectura `list:ld.vectura.dispatch/*` | `ld_vectura.viewer` | `ld_vectura.ship` | – |
-| Pecunia `list:ld.pecunia.workspace/*` | `ld_pecunia.viewer` | **meldet Pecunia je Funktion** (pec-st1, pec-st3). Vorgabe bis dahin: keins (nur Ansehen) | – |
+| Pecunia `list:ld.pecunia.workspace/*` | `ld_pecunia.viewer` | `ld_pecunia.handover` (an Buchhaltung übergeben). Alle weiteren Funktionsrechte vergibt der Einrichter **von Hand**: `payment`, `dunning`, `account`, `export`, `invoice_check`; „direkt auslösen“ (pec-st3 Stufe 2) = zusätzlich das jeweilige Funktionsrecht. Abgestimmt mit Pecunia am 13.12. | – |
 
 **Grundrechte:** Jede verwaltete Rolle mit mindestens einem gültigen Arbeitsplatz bekommt `ld_ordo.viewer`, damit sie Akte und
 Seitenleiste sieht. Dazu kommen die Pflichtrechte, die Shopware jedem Benutzer gibt (`getRequiredPrivileges()`, Sprache, eigene
@@ -1872,7 +1873,7 @@ dem Hinweis „in Shopware ändern“.
 | Plugin | Liefert | Ohne das |
 |---|---|---|
 | **Proba** | bestätigt die Vorgabe oben (Bearbeiten = `ld_proba.editor`, Zusatzstufe `handover` = `ld_proba.release`) oder meldet selbst über `addListPrivileges` bzw. `addType` | Ordo-Vorgabe |
-| **Pecunia** | Rechte je Funktion (Zahlung buchen, Mahnung, Übergabekorb, Kundenkonten, Export …) und `ld_pecunia.admin`; meldet je Eintrag `addListPrivileges` (`refund` ist nie automatisch) | Buchhaltung nur Ansehen |
+| **Pecunia** | Rechte je Funktion `ld_pecunia.handover`, `payment`, `dunning`, `refund`, `account`, `export`, `invoice_check`, dazu `admin` (`editor` bleibt als alter Name gültig); jede gibt `ld_pecunia_workspace:read`. Abgestimmt am 13.12., steht in Pecunias INTEGRATION.md | Buchhaltung nur Ansehen |
 | **Opus, Vectura** | nichts Pflicht (Ordo-Vorgabe) | – |
 | **Admin-Design** | Muster E18 (5.14.9) | Ordo zeigt Hilfe wie bisher |
 | **Umgebung LD-DEV** | legt nach dem Merge die sechs Rollen (§5) über die Einrichtung an | – |
