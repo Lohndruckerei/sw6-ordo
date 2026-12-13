@@ -626,7 +626,7 @@ auf `ordo.position.state_changed` (`on_hold`), nie abbrechen (F3 a). Wareneingan
 - Fachaktionen fremder Schritte (`kind: specific`) führt die Akte über `registerStationType … actions` des Eigentümers aus; fehlt sie,
   weist die Akte auf dessen Station hin.
 
-### Stufe 3 „Rechte“ (Vertrag 1.23 Entwurf, `contract/admin-api.md` 5.14; abgestimmt mit Proba und Pecunia 13.12.)
+### Stufe 3 „Rechte“ (Vertrag 1.23, vom Benutzer freigegeben 2026-12-13, `contract/admin-api.md` 5.14; abgestimmt mit Proba und Pecunia 13.12.)
 Ordo setzt die **Alltagsrechte** aus den Arbeitsplätzen einer Rolle. Das gilt nur für Rollen „von Ordo verwaltet“ (`ld_ordo_role`, Häkchen
 „Rolle von Hand pflegen“), und Ordo ersetzt dort nur seinen eigenen Teil.
 
