@@ -116,6 +116,11 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   - Es legt sechs Test-Rollen „T3 …“ mit je einem Test-Benutzer an und prüft: sieht nur Zugewiesenes, kann nicht einrichten.
   - Dazu prüft es: fremde Rolle unberührt, von Hand ergänztes Recht bleibt, Vertretung läuft ab, „von Hand pflegen“ schützt die Rolle.
   - Danach räumt es auf. Mit `KEEP=1` bleibt alles stehen.
+- Stufe 4 (Vertrag 1.24, 5.15) im Shop prüfen: nach `plugin:update LdOrdo` (Migration 1795003000) und
+  `bin/console scheduled-task:register` (Aufgabe `ld_ordo.payment_proof_check`)
+  `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/shipping.php`. Kernel-Skript ohne Anmeldung:
+  Testkunde bestellt 4 Artikel mit Vorkasse, Freigabe auf Nachweis, Teillieferung 3 von 4, Rechnung erst nach der letzten Sendung,
+  Bestätigen, Übergabe. Ordnet Vorkasse nur für den Lauf dem Verkaufskanal zu und räumt alles ab (`KEEP=1` lässt es stehen).
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
