@@ -1,41 +1,83 @@
 <?php
 /*
  * Stationen Stufe 3 „Rechte“ (Vertrag admin-api.md 1.23, 5.14) im laufenden Shop prüfen – nicht Teil von check-all, nur nach
- * `plugin:update LdOrdo` (Migration 1795002900) im Hauptordner:
- *   docker exec -i shopware php < tests/Backend/Shop/rights.php
- * Legt sechs Test-Rollen „T3 …“ (von Ordo verwaltet) mit je einem Test-Benutzer an (Zufallspasswort, Anmeldung nur über die API,
- * nie im Browser), sechs Arbeitsplätze „T3 …“ aus Stationen, übernimmt die Rechte und prüft je Rolle: sieht nur Zugewiesenes
- * (`stations/mine`), hat kein Einrichte-Recht (403 auf die Einrichtung, kein `*.admin`/`*.purchase`/`ld_ordo.setup`/`refund`).
- * Dazu: fremde Rolle bleibt unberührt, von Hand ergänztes Recht bleibt, Vertretung läuft ab (Aufgabe ld_ordo.role_expiry).
- * Räumt danach alles wieder ab (Rollen, Benutzer, Arbeitsplätze, angelegte Stationen). Mit `KEEP=1` bleibt alles stehen.
+ * `plugin:update LdOrdo` (Migration 1795002900) im Hauptordner, als www-data (Cache):
+ *   docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/rights.php
+ * Kernel-Skript: ruft Ordos Controller direkt mit einem Admin- bzw. Benutzer-Kontext auf (Rechte des Benutzers = Rechte seiner Rolle aus
+ * der Datenbank). Keine Anmeldung, kein Passwort: Test-Benutzer bekommen einen Zufalls-Hash, der nirgends steht.
+ * Legt sechs Test-Rollen „T3 …“ (von Ordo verwaltet) mit je einem Test-Benutzer und sechs Arbeitsplätze „T3 …“ an, übernimmt die Rechte und
+ * prüft je Rolle: sieht nur Zugewiesenes (`stations/mine`), kann nicht einrichten (403, kein `*.admin`/`*.purchase`/`ld_ordo.setup`/`refund`,
+ * kein `acl_role:create`). Dazu: fremde Rolle bleibt unberührt, von Hand ergänztes Recht bleibt, Vertretung läuft ab (Aufgabe
+ * ld_ordo.role_expiry), „Rolle von Hand pflegen“ schützt. Räumt danach alles ab (mit `KEEP=1` bleibt alles stehen).
  */
+use Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController;
+use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Plugin\KernelPluginLoader\DbalKernelPluginLoader;
+use Shopware\Core\Kernel;
+use Symfony\Component\Dotenv\Dotenv;
+use Symfony\Component\HttpFoundation\Request;
+
+chdir('/var/www/html');
+$classLoader = require '/var/www/html/vendor/autoload.php';
+(new Dotenv())->usePutenv()->bootEnv('/var/www/html/.env');
+$kernel = KernelFactory::create(environment: 'prod', debug: false, classLoader: $classLoader,
+    pluginLoader: new DbalKernelPluginLoader($classLoader, null, Kernel::getConnection()));
+$kernel->boot();
+/** @var StationController $controller */
+$controller = $kernel->getContainer()->get(StationController::class);
+
 $pdo = new PDO('mysql:host=127.0.0.1;dbname=shopware;charset=utf8mb4', 'root', 'root', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $fail = 0;
 function check(string $label, bool $ok, string $detail = ''): void { global $fail; echo ($ok ? 'OK   ' : 'FEHL ') . $label . ($detail !== '' ? "  ($detail)" : '') . "\n"; if (!$ok) { $fail++; } }
-function req(string $method, string $url, ?array $body, ?string $token): array {
-    $ch = curl_init($url);
-    $headers = ['Accept: application/json', 'Content-Type: application/json'];
-    if ($token) { $headers[] = 'Authorization: Bearer ' . $token; }
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 120]);
-    if ($body !== null) { curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body)); }
-    $raw = (string) curl_exec($ch);
-    return [curl_getinfo($ch, CURLINFO_HTTP_CODE), json_decode($raw, true), $raw];
-}
-$api = fn (string $m, string $p, ?array $b, ?string $t) => req($m, 'http://localhost/api' . $p, $b, $t);
 $hex = fn () => bin2hex(random_bytes(16));
 
+$adminSource = new AdminApiSource(null);
+$adminSource->setIsAdmin(true);
+$adminContext = new Context($adminSource);
+/** Controller-Aufruf wie über die Route: [Status, Antwort] */
+$call = function (string $method, ?array $body, Context $context) use ($controller): array {
+    $args = match ($method) {
+        'setup', 'mine' => [$context],
+        default => [new Request([], $body ?? []), $context],
+    };
+    $response = $controller->{$method}(...$args);
+    return [$response->getStatusCode(), json_decode((string) $response->getContent(), true)];
+};
+$a = $adminContext;
+$api = function (string $m, string $path, ?array $body, Context $context) use ($call): array {
+    $method = match ($path) {
+        '/_action/ld-ordo/stations/setup' => 'setup',
+        '/_action/ld-ordo/stations/mine' => 'mine',
+        '/_action/ld-ordo/station' => 'saveStation',
+        '/_action/ld-ordo/workspace' => 'saveWorkspace',
+        '/_action/ld-ordo/role' => 'saveRole',
+        '/_action/ld-ordo/roles/apply' => 'applyRoles',
+    };
+    return $call($method, $body, $context);
+};
+
 $users = [];
-function makeUser(PDO $pdo, string $name, bool $admin): array {
+function makeUser(PDO $pdo, string $name): string {
     global $users;
     $id = bin2hex(random_bytes(16));
-    $password = bin2hex(random_bytes(12));
     $locale = $pdo->query("SELECT locale_id FROM user WHERE username = 'admin'")->fetchColumn();
     $pdo->prepare('INSERT INTO user (id, username, password, first_name, last_name, email, active, admin, locale_id, time_zone, created_at)
-        VALUES (UNHEX(?), ?, ?, ?, ?, ?, 1, ?, ?, ?, NOW(3))')
-        ->execute([$id, $name, password_hash($password, PASSWORD_BCRYPT), 'T3', $name, $name . '@t3.invalid', $admin ? 1 : 0, $locale, 'Europe/Berlin']);
+        VALUES (UNHEX(?), ?, ?, ?, ?, ?, 1, 0, ?, ?, NOW(3))')
+        ->execute([$id, $name, password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT), 'T3', $name, $name . '@t3.invalid', $locale, 'Europe/Berlin']);
     $users[] = $id;
-    [$s, $d] = req('POST', 'http://localhost/api/oauth/token', ['grant_type' => 'password', 'client_id' => 'administration', 'scopes' => 'write', 'username' => $name, 'password' => $password], null);
-    return ['id' => $id, 'token' => $d['access_token'] ?? null, 'status' => $s];
+    return $id;
+}
+/** Kontext eines Benutzers mit den Rechten seiner Rollen (wie Shopware sie beim Anmelden lädt). */
+function userContext(PDO $pdo, string $userId): Context {
+    $stmt = $pdo->prepare('SELECT r.privileges FROM acl_user_role ur JOIN acl_role r ON r.id = ur.acl_role_id WHERE ur.user_id = UNHEX(?)');
+    $stmt->execute([$userId]);
+    $privileges = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $json) { array_push($privileges, ...(json_decode((string) $json, true) ?: [])); }
+    $source = new AdminApiSource($userId);
+    $source->setPermissions(array_values(array_unique($privileges)));
+    return new Context($source);
 }
 function rolePrivileges(PDO $pdo, string $roleId): array {
     $stmt = $pdo->prepare('SELECT privileges FROM acl_role WHERE id = UNHEX(?)');
@@ -48,10 +90,6 @@ $workspaceIds = [];
 $stationIds = [];
 $stamp = substr($hex(), 0, 6);
 try {
-    $admin = makeUser($pdo, 't3-admin-' . $stamp, true);
-    check('Test-Admin angemeldet (API, Zufallspasswort)', $admin['token'] !== null, 'HTTP ' . $admin['status']);
-    $a = $admin['token'];
-
     [$s, $setup] = $api('GET', '/_action/ld-ordo/stations/setup', null, $a);
     check('Einrichtung lädt mit Rollen und Stationsrechten', $s === 200 && isset($setup['roles'][0]['managed'], $setup['stations'][0]['privileges']), "HTTP $s");
     $byType = [];
@@ -129,9 +167,9 @@ try {
         'artwork' => ['T3 Datenprüfung'], 'production' => ['T3 Produktion'], 'logistics' => ['T3 Logistik'], 'accounting' => ['T3 Buchhaltung'],
     ];
     foreach ($names as $key => $name) {
-        $user = makeUser($pdo, "t3-$key-$stamp", false);
-        $pdo->prepare('INSERT INTO acl_user_role (user_id, acl_role_id, created_at) VALUES (UNHEX(?), UNHEX(?), NOW(3))')->execute([$user['id'], $role[$key]]);
-        $u = $user['token'];
+        $userId = makeUser($pdo, "t3-$key-$stamp");
+        $pdo->prepare('INSERT INTO acl_user_role (user_id, acl_role_id, created_at) VALUES (UNHEX(?), UNHEX(?), NOW(3))')->execute([$userId, $role[$key]]);
+        $u = userContext($pdo, $userId);
         [$s, $mine] = $api('GET', '/_action/ld-ordo/stations/mine', null, $u);
         $seen = array_values(array_filter(array_map(fn ($w) => preg_replace('/ ' . $stamp . '$/', '', $w['name']), $mine['workspaces'] ?? []), fn ($n) => str_starts_with($n, 'T3 ')));
         $modes = array_column($mine['workspaces'] ?? [], 'mode', 'name');
@@ -148,8 +186,7 @@ try {
         check("$name: Einrichtung gesperrt", $s === 403, "HTTP $s");
         [$s] = $api('POST', '/_action/ld-ordo/role', ['name' => 'darf nicht'], $u);
         check("$name: keine Rolle anlegen", $s === 403, "HTTP $s");
-        [$s] = $api('POST', '/acl-role', ['name' => 'darf nicht ' . $stamp], $u);
-        check("$name: keine Shopware-Rolle anlegen", $s === 403, "HTTP $s");
+        check("$name: keine Shopware-Rolle anlegen oder Benutzer ändern", !$u->isAllowed('acl_role:create') && !$u->isAllowed('acl_role:update') && !$u->isAllowed('user:update'));
     }
 
     // von Hand ergänztes Recht bleibt, wenn Ordo neu übernimmt
@@ -169,6 +206,7 @@ try {
     check('Vertretung: Logistik darf Proba bearbeiten', in_array('ld_proba.editor', rolePrivileges($pdo, $role['logistics']), true));
     $pdo->prepare('UPDATE ld_ordo_workspace_role SET valid_until = UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE WHERE workspace_id = UNHEX(?) AND acl_role_id = UNHEX(?)')->execute([$workspaceIds['artwork'], $role['logistics']]);
     exec('cd /var/www/html && bin/console scheduled-task:run-single ld_ordo.role_expiry 2>&1', $out, $code);
+    $out = array_slice(array_filter($out), -2);
     $logistics = rolePrivileges($pdo, $role['logistics']);
     check('Vertretung abgelaufen: Recht weg (Aufgabe)', $code === 0 && !in_array('ld_proba.editor', $logistics, true) && in_array('ld_vectura.ship', $logistics, true), implode(' ', $out));
 
@@ -183,7 +221,6 @@ try {
         foreach ($workspaceIds as $id) { if ($id) { $pdo->exec("DELETE FROM ld_ordo_workspace WHERE id = UNHEX('$id')"); } }
         foreach ($stationIds as $id) { $pdo->exec("DELETE FROM ld_ordo_station WHERE id = UNHEX('$id')"); }
         foreach ($roleIds as $id) { $pdo->exec("DELETE FROM acl_user_role WHERE acl_role_id = UNHEX('$id')"); $pdo->exec("DELETE FROM acl_role WHERE id = UNHEX('$id')"); }
-        $pdo->exec("DELETE FROM acl_role WHERE name LIKE 'darf nicht%'");
         foreach ($users as $id) { $pdo->exec("DELETE FROM user WHERE id = UNHEX('$id')"); }
         echo "aufgeräumt\n";
     }
