@@ -626,6 +626,26 @@ auf `ordo.position.state_changed` (`on_hold`), nie abbrechen (F3 a). Wareneingan
 - Fachaktionen fremder Schritte (`kind: specific`) führt die Akte über `registerStationType … actions` des Eigentümers aus; fehlt sie,
   weist die Akte auf dessen Station hin.
 
+### Stufe 3 „Rechte“ (Vertrag 1.23 Entwurf, `contract/admin-api.md` 5.14; abgestimmt mit Proba und Pecunia 13.12.)
+Ordo setzt die **Alltagsrechte** aus den Arbeitsplätzen einer Rolle. Das gilt nur für Rollen „von Ordo verwaltet“ (`ld_ordo_role`, Häkchen
+„Rolle von Hand pflegen“), und Ordo ersetzt dort nur seinen eigenen Teil.
+
+Woher die Rechte kommen:
+- Jede Station bringt `view`/`edit`/`levels` mit: angemeldete Typen über `addType`, Stationen „Liste“ über **`addListPrivileges`** am Ereignis
+  `ordo.station_types.collect`. Bis ein Plugin selbst meldet, gelten Ordos Vorgaben (`OrdoStationTypesSubscriber::LIST_PRIVILEGES`).
+- **Proba:** Bearbeiten = `ld_proba.editor`, Zusatzstufe „Übergeben“ = `ld_proba.release` nur an Prüfen und Ausgang, Archiv nur lesend.
+- **Pecunia** (Rechte je Funktion 1.0): Bearbeiten = `ld_pecunia.handover`, Zusatzstufen `payment`/`dunning`.
+
+Nie automatisch:
+- `*.admin`, `*.purchase`, `ld_ordo.setup`, `ld_pecunia.refund`, `ld_pecunia.setup_flow`, `ld_pecunia.editor`, `ld_ordo.payment_release`;
+- schreibende Rechte auf Benutzer, Rollen und Einstellungen.
+
+**`ld_ordo.setup`** bündelt die `*.admin` der Plugins.
+
+Die Auflösung der Schlüssel in Entity-Rechte schickt die Einrichtung mit (`roles/apply`, Shopwares Rechtedienst). Abgelaufene Vertretungen
+nimmt die Aufgabe `ld_ordo.role_expiry` stündlich zurück. Code: `src/Core/Ordo/Rights/` (`RightsRules` rein und getestet,
+`RoleRightsService`).
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
