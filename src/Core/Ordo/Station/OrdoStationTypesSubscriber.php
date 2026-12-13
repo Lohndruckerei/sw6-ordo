@@ -43,6 +43,19 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
+        // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); Ansehen-Rechte in VIEW, ohne Pecunia gelten die Ordo-Rechte (pecuniaFallback)
+        'ordo.payment_proof' => ['Nachweise bestätigen', 'Confirm payment proofs', 'regular-file-signature', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
+        'ordo.handover' => ['Übergabekorb', 'Handover basket', 'regular-inbox', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
+        'ordo.partial_delivery' => ['Teillieferungen', 'Partial deliveries', 'regular-truck', StationDefinition::KIND_OVERVIEW, ['ld_ordo.service']],
+    ];
+
+    /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer). */
+    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer']];
+
+    /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */
+    public const PECUNIA_FALLBACK = [
+        'ordo.payment_proof' => [['ld_ordo.viewer'], ['ld_ordo.payment_release']],
+        'ordo.handover' => [['ld_ordo.viewer'], ['ld_ordo.editor']],
     ];
 
     private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
@@ -115,7 +128,9 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                     'ordo.tasks' => [['name' => 'workspaceId', 'type' => 'id']],
                     default => [],
                 },
-                'privileges' => ['view' => ['ld_ordo.viewer'], 'edit' => $edit],
+                'privileges' => !isset($this->bundles['LdPecunia']) && isset(self::PECUNIA_FALLBACK[$key])
+                    ? ['view' => self::PECUNIA_FALLBACK[$key][0], 'edit' => self::PECUNIA_FALLBACK[$key][1]]
+                    : ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
             ]);
         }
         $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);
@@ -123,7 +138,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
             $event->addOffer(['key' => 'ordo.supplier.' . $supplier['id'], 'typeKey' => 'ordo.supplier', 'name' => $supplier['name'],
                 'config' => ['supplierId' => $supplier['id']]]);
         }
-        foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen'] as $key => $name) {
+        foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen',
+            'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen'] as $key => $name) {
             $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
         }
         $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);

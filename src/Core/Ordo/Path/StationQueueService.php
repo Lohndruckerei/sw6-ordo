@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Path;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingRules;
 use Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry;
@@ -74,7 +75,7 @@ class StationQueueService
      *
      * @return array{total: int, positions: list<array<string, mixed>>}|null
      */
-    public function positions(string $stationId, int $page, int $limit, ?string $term): ?array
+    public function positions(string $stationId, int $page, int $limit, ?string $term, ?string $sort = null): ?array
     {
         $station = $this->ordoStations([$stationId])[0] ?? null;
         if ($station === null) {
@@ -97,8 +98,12 @@ class StationQueueService
             'SELECT LOWER(HEX(p.`id`)) AS `positionId`, LOWER(HEX(p.`ordo_order_id`)) AS `ordoOrderId`, LOWER(HEX(oo.`order_id`)) AS `orderId`,
                     li.`label`, s.`technical_name` AS `state`, p.`off_path` AS `offPath`, LOWER(HEX(p.`supplier_id`)) AS `supplierId`,
                     TRIM(CONCAT_WS(\' \', NULLIF(oc.`company`, \'\'), CONCAT_WS(\' \', oc.`first_name`, oc.`last_name`))) AS `customer`,
-                    o.`order_date_time` AS `orderDate` '
-            . $this->from() . ' WHERE ' . $sql . ' ORDER BY o.`order_date_time`, li.`position` LIMIT ' . $limit . ' OFFSET ' . $offset,
+                    o.`order_date_time` AS `orderDate`,
+                    JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')) AS `lineDate`,
+                    JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\')) AS `orderDueDate` '
+            . $this->from() . ' WHERE ' . $sql . ' ORDER BY ' . ($sort === 'dueDate'
+                ? 'COALESCE(JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')), JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\'))) IS NULL, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')), JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\'))), '
+                : '') . 'o.`order_date_time`, li.`position` LIMIT ' . $limit . ' OFFSET ' . $offset,
             $params,
             $types,
         );
@@ -113,7 +118,7 @@ class StationQueueService
             'label' => $row['label'],
             'customer' => $row['customer'] ?: null,
             'state' => $row['state'],
-            'dueDate' => null,
+            'dueDate' => ShippingRules::dueDay($row['lineDate'] ?? null, $row['orderDueDate'] ?? null),
             'orderDate' => $row['orderDate'],
             'offPath' => (bool) $row['offPath'],
             'supplierName' => $row['supplierId'] ? ($suppliers[$row['supplierId']] ?? null) : null,
@@ -296,6 +301,16 @@ class StationQueueService
                     AND COALESCE(JSON_EXTRACT(li.`payload`, \'$.ldProba.required\'), CAST(\'false\' AS JSON)) <> CAST(\'true\' AS JSON)', $params, $types];
             case 'ordo.off_path':
                 return [$open . ' AND p.`off_path` = 1', $params, $types];
+            // Stationen Stufe 4 (Vertrag 1.24, 5.15.9): je Auftrag, gezeigt werden seine offenen Positionen
+            case 'ordo.payment_proof':
+                return [$open . ' AND JSON_UNQUOTE(JSON_EXTRACT(oo.`payment_proof`, \'$.status\')) = \'unconfirmed\'', $params, $types];
+            case 'ordo.handover':
+                return [$open . ' AND oo.`id` IN (SELECT t.`ordo_order_id` FROM `ld_ordo_task` t WHERE t.`type` = :handover AND t.`status` = :taskOpen)',
+                    $params + ['handover' => TaskRules::ACCOUNTING_HANDOVER, 'taskOpen' => TaskRules::STATUS_OPEN], $types];
+            case 'ordo.partial_delivery':
+                return [$open . ' AND (JSON_SEARCH(oo.`partial_deliveries`, \'one\', \'released\', NULL, \'$[*].status\') IS NOT NULL
+                    OR oo.`id` IN (SELECT t.`ordo_order_id` FROM `ld_ordo_task` t WHERE t.`type` = :partialRequest AND t.`status` = :taskOpen))',
+                    $params + ['partialRequest' => TaskRules::PARTIAL_DELIVERY_REQUEST, 'taskOpen' => TaskRules::STATUS_OPEN], $types];
         }
         if (str_starts_with($station['typeKey'], $listPrefix)) {
             $area = substr($station['typeKey'], \strlen($listPrefix));

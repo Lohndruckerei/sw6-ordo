@@ -31,6 +31,44 @@
     </card>
 
     <card>
+        <title>Shipping and payment (stations level 4)</title>
+        <title lang="de-DE">Versand und Zahlung (Stationen Stufe 4)</title>
+
+        <input-field type="bool">
+            <name>invoiceAfterLastShipment</name>
+            <label>Create the invoice after the last shipment</label>
+            <label lang="de-DE">Rechnung nach der letzten Sendung erstellen</label>
+            <helpText>On (recommended): one invoice at the end. As soon as everything is shipped, Ordo creates the Shopware invoice dated on the day of the last shipment; partial deliveries get no invoice of their own. The flow "Ordo: Rechnung nach der letzten Sendung" sends it to the customer. Example: 4 positions, 3 shipped as a partial delivery on Monday, the last on Thursday → one invoice dated Thursday. Off: invoices are created by hand as before.</helpText>
+            <helpText lang="de-DE">An (empfohlen): eine Rechnung am Ende. Sobald alles versendet ist, erstellt Ordo die Shopware-Rechnung mit dem Datum der letzten Sendung; Teillieferungen bekommen keine eigene Rechnung. Der Flow „Ordo: Rechnung nach der letzten Sendung“ schickt sie dem Kunden. Beispiel: 4 Positionen, 3 am Montag als Teillieferung, die letzte am Donnerstag → eine Rechnung vom Donnerstag. Aus: Rechnungen erstellt ihr wie bisher von Hand.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="single-select">
+            <name>invoiceDocumentType</name>
+            <label>Document type of the invoice</label>
+            <label lang="de-DE">Belegart der Rechnung</label>
+            <helpText>Which Shopware document Ordo creates at the end. Example: "Invoice" (PDF) or "ZUGFeRD invoice embedded" (PDF with e-invoice data, Shopware standard).</helpText>
+            <helpText lang="de-DE">Welchen Shopware-Beleg Ordo am Ende erstellt. Beispiel: „Rechnung“ (PDF) oder „ZUGFeRD-Rechnung eingebettet“ (PDF mit E-Rechnungsdaten, Shopware-Standard).</helpText>
+            <options>
+                <option><id>invoice</id><name>Invoice</name><name lang="de-DE">Rechnung</name></option>
+                <option><id>zugferd_embedded_invoice</id><name>ZUGFeRD invoice embedded (PDF)</name><name lang="de-DE">ZUGFeRD-Rechnung eingebettet (PDF)</name></option>
+                <option><id>zugferd_invoice</id><name>ZUGFeRD invoice (XML)</name><name lang="de-DE">ZUGFeRD-Rechnung (XML)</name></option>
+            </options>
+            <defaultValue>invoice</defaultValue>
+        </input-field>
+
+        <input-field type="int">
+            <name>paymentProofConfirmDays</name>
+            <label>Days until an unconfirmed payment proof is reported</label>
+            <label lang="de-DE">Tage, bis ein unbestätigter Zahlungsnachweis gemeldet wird</label>
+            <helpText>Release on proof opens the payment gate at once; accounting confirms later. If accounting has not confirmed the proof after this many days, boss and accounting get a task (e.g. receipt forged, payment returned). Nothing is blocked. 0 = off. Example: 7 → proof from Monday, task the Monday after.</helpText>
+            <helpText lang="de-DE">Die Freigabe auf Nachweis öffnet das Zahlungstor sofort; die Buchhaltung bestätigt später. Hat sie den Nachweis nach so vielen Tagen nicht bestätigt, bekommen Chef und Buchhaltung eine Aufgabe (z. B. Beleg gefälscht, Zahlung zurückgegangen). Gesperrt wird nichts. 0 = aus. Beispiel: 7 → Nachweis vom Montag, Aufgabe am Montag darauf.</helpText>
+            <min>0</min>
+            <defaultValue>7</defaultValue>
+        </input-field>
+    </card>
+
+    <card>
         <title>Quotations</title>
         <title lang="de-DE">Angebote</title>
 

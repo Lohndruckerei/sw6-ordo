@@ -136,6 +136,10 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService" on-invalid="null"/>
+            <!-- Stufe 4: Bereich Buchhaltung ohne Pecunia (ld_ordo.editor darf dann erledigen) -->
+            <call method="setBundles">
+                <argument>%kernel.bundles%</argument>
+            </call>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\TaskSubscriber">
@@ -196,6 +200,9 @@
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
+            <!-- Stufe 4 (Vertrag 1.24, 5.15.2): Belege der Freigabe auf Nachweis, Aufgaben -->
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\PaymentTransitionSubscriber">
@@ -389,6 +396,7 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Api\TaskController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\HandoverService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -723,6 +731,52 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Stationen Stufe 4 „Versand und Zahlungsalltag“ (Vertrag 1.24, admin-api.md 5.15) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
+            <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument>%kernel.bundles%</argument>
+            <argument type="service" id="Shopware\Core\Checkout\Document\Service\DocumentGenerator" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <!-- Lesedienst für Vecturas Ausgangskorb (5.15.7) -->
+        <service id="ordo.shipping_overview" alias="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService" public="true"/>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Shipping\HandoverService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Shipping\PaymentProofCheckTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Shipping\PaymentProofCheckTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Api\ShippingController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\HandoverService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
+            <argument>%kernel.bundles%</argument>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

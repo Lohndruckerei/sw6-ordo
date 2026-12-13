@@ -27,6 +27,8 @@ class PaymentClearance
     public const REASON_PAID = 'paid';
     public const REASON_DEFERRED = 'deferred_method';
     public const REASON_MANUAL = 'manual_release';
+    /** Freigabe auf Nachweis (Vertrag 1.24, 5.15.2): Beleg des Kunden, Zahlstatus „Nachweis, unbestätigt“. */
+    public const REASON_PROOF = 'proof_release';
 
     public function __construct(
         private readonly Connection $connection,
@@ -68,7 +70,7 @@ class PaymentClearance
     public function evaluate(string $orderId, ?array $override = null, ?array $languageIdChain = null): array
     {
         $unknown = ['cleared' => true, 'reason' => null, 'at' => null, 'known' => false, 'payment' => null, 'release' => null,
-            'markedPaid' => null, 'withdrawal' => null, 'ordoOrderId' => null];
+            'markedPaid' => null, 'withdrawal' => null, 'proof' => null, 'ordoOrderId' => null];
         if (!Uuid::isValid($orderId)) {
             return $unknown;
         }
@@ -84,12 +86,13 @@ class PaymentClearance
         $orderDate = $order['order_date_time'];
 
         $file = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(`id`)) AS id, `payment_release`, `payment_marked_paid`, `payment_withdrawal` FROM `ld_ordo_order` WHERE `order_id` = :id LIMIT 1',
+            'SELECT LOWER(HEX(`id`)) AS id, `payment_release`, `payment_marked_paid`, `payment_withdrawal`, `payment_proof` FROM `ld_ordo_order` WHERE `order_id` = :id LIMIT 1',
             ['id' => $orderBytes]
         );
         $release = $file !== false ? self::json($file['payment_release']) : null;
         $markedPaid = $file !== false ? self::json($file['payment_marked_paid']) : null;
         $withdrawal = $file !== false ? self::json($file['payment_withdrawal']) : null;
+        $proof = $file !== false ? self::json($file['payment_proof'] ?? null) : null;
 
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(t.id)) AS transactionId, s.technical_name AS state, LOWER(HEX(t.payment_method_id)) AS methodId,
@@ -130,10 +133,10 @@ class PaymentClearance
             }
         }
 
-        $decision = self::decide($payment, $release, $markedPaid, self::iso($paidAt), self::iso((string) $orderDate));
+        $decision = self::decide($payment, $release, $markedPaid, self::iso($paidAt), self::iso((string) $orderDate), $proof);
 
         return $decision + ['known' => true, 'payment' => $payment, 'release' => $release, 'markedPaid' => $markedPaid,
-            'withdrawal' => $withdrawal, 'ordoOrderId' => $file !== false ? (string) $file['id'] : null];
+            'withdrawal' => $withdrawal, 'proof' => $proof, 'ordoOrderId' => $file !== false ? (string) $file['id'] : null];
     }
 
     /**
@@ -142,10 +145,11 @@ class PaymentClearance
      * @param array{transactionId: string, state: string, deferred: bool}|array<string, mixed>|null $payment
      * @param array<string, mixed>|null $release    aktive Freigabe von Hand `{at, userId, userName, reason}`
      * @param array<string, mixed>|null $markedPaid `{at, userId, userName, reason, transactionId}`
+     * @param array<string, mixed>|null $proof      Freigabe auf Nachweis `{status, at, …}` (ab 1.24); zählt nur `unconfirmed`/`confirmed`
      *
      * @return array{cleared: bool, reason: ?string, at: ?string}
      */
-    public static function decide(?array $payment, ?array $release, ?array $markedPaid, ?string $paidAt, ?string $orderDate): array
+    public static function decide(?array $payment, ?array $release, ?array $markedPaid, ?string $paidAt, ?string $orderDate, ?array $proof = null): array
     {
         if ($payment === null) {
             return ['cleared' => true, 'reason' => null, 'at' => null];
@@ -159,6 +163,9 @@ class PaymentClearance
         }
         if (($payment['deferred'] ?? false) === true && ArtworkGate::paymentDone($state, true)) {
             return ['cleared' => true, 'reason' => self::REASON_DEFERRED, 'at' => $orderDate];
+        }
+        if ($proof !== null && \in_array($proof['status'] ?? null, ['unconfirmed', 'confirmed'], true)) {
+            return ['cleared' => true, 'reason' => self::REASON_PROOF, 'at' => self::stringOrNull($proof['at'] ?? null)];
         }
         if ($release !== null) {
             return ['cleared' => true, 'reason' => self::REASON_MANUAL, 'at' => self::stringOrNull($release['at'] ?? null)];
@@ -181,6 +188,7 @@ class PaymentClearance
             self::REASON_PAID => \sprintf('Zahlung „%s“', $state),
             self::REASON_DEFERRED => (string) ArtworkGate::deferredReason($state, true, isset($payment['methodName']) ? (string) $payment['methodName'] : null),
             self::REASON_MANUAL => 'Freigabe von Hand',
+            self::REASON_PROOF => 'Freigabe auf Nachweis (unbestätigt)',
             default => 'ohne Zahlung',
         };
     }

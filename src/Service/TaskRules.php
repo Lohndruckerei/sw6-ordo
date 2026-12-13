@@ -40,6 +40,21 @@ final class TaskRules
     public const ARTWORK_REQUEST_DECLINED = 'artwork_request_declined';
     /** Lagerprüfung „Nicht da“ (5.13.8): nachbestellen oder beim Lieferanten bestellen. */
     public const STOCK_MISSING = 'stock_missing';
+    /** Stationen Stufe 4 (Vertrag 1.24, 5.15): Nachweis zu lange unbestätigt (Buchhaltung), abgelehnt (Kundenservice). */
+    public const PAYMENT_PROOF_OVERDUE = 'payment_proof_overdue';
+    public const PAYMENT_PROOF_REJECTED = 'payment_proof_rejected';
+    /** Übergabekorb Kundenservice → Buchhaltung (5.15.8). */
+    public const ACCOUNTING_HANDOVER = 'accounting_handover';
+    /** Teillieferung: Anfrage der Logistik, Versandkosten nicht nachgetragen (5.15.3). */
+    public const PARTIAL_DELIVERY_REQUEST = 'partial_delivery_request';
+    public const PARTIAL_DELIVERY_CHARGE = 'partial_delivery_charge';
+    /** Rechnung am Ende nicht erzeugt (5.15.5). */
+    public const INVOICE_FAILED = 'invoice_failed';
+    /** Hinweis bei Mahnstand/Rechnungskauf-Sperre (5.15.11), keine Sperre. */
+    public const CUSTOMER_DUNNING_HINT = 'customer_dunning_hint';
+
+    /** Bereich Buchhaltung: erledigen dürfen Chef und wer eines dieser Pecunia-Rechte hat (ohne Pecunia: ld_ordo.editor). */
+    public const ACCOUNTING_PRIVILEGES = ['ld_pecunia.payment', 'ld_pecunia.refund', 'ld_pecunia.dunning'];
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -60,6 +75,13 @@ final class TaskRules
         self::ARTWORK_REQUEST => 'artwork',
         self::ARTWORK_REQUEST_DECLINED => 'service',
         self::STOCK_MISSING => 'service',
+        self::PAYMENT_PROOF_OVERDUE => 'accounting',
+        self::PAYMENT_PROOF_REJECTED => 'service',
+        self::ACCOUNTING_HANDOVER => 'accounting',
+        self::PARTIAL_DELIVERY_REQUEST => 'service',
+        self::PARTIAL_DELIVERY_CHARGE => 'service',
+        self::INVOICE_FAILED => 'service',
+        self::CUSTOMER_DUNNING_HINT => 'service',
     ];
 
     /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */
@@ -72,6 +94,7 @@ final class TaskRules
         'artwork' => OrdoAcl::ARTWORK,
         'production' => OrdoAcl::PRODUCTION,
         'shipping' => OrdoAcl::SHIPPING,
+        'accounting' => 'ld_pecunia.payment',
     ];
 
     /** Proba-Ereignisse, die eine Aufgabe anlegen (INTEGRATION „Erinnerungen und Aufgaben“). */
@@ -156,8 +179,20 @@ final class TaskRules
      *
      * @param callable(string): bool $allowed
      */
-    public static function mayHandle(string $area, callable $allowed): bool
+    public static function mayHandle(string $area, callable $allowed, bool $pecuniaActive = true): bool
     {
+        if ($area === 'accounting') {
+            if ($allowed(OrdoAcl::CHEF) || (!$pecuniaActive && $allowed(OrdoAcl::EDITOR))) {
+                return true;
+            }
+            foreach (self::ACCOUNTING_PRIVILEGES as $privilege) {
+                if ($allowed($privilege)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         if ($allowed(OrdoAcl::EDITOR)) {
             return true;
         }

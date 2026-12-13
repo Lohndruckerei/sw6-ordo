@@ -72,6 +72,9 @@ class OrdoOrderDefinition extends EntityDefinition
             new JsonField('payment_request', 'paymentRequest'),
             // Rechnungskauf gesperrt (admin-api.md 1.17, 5.10.2): beim Lesen aus dem Protokoll, setzt DunningSubscriber
             (new JsonField('invoice_blocked', 'invoiceBlocked'))->addFlags(new Runtime()),
+            // Stationen Stufe 4 (admin-api.md 1.24, 5.15): Freigabe auf Nachweis und Teillieferungen; schreiben nur PaymentGateService bzw. ShippingService
+            new JsonField('payment_proof', 'paymentProof'),
+            new JsonField('partial_deliveries', 'partialDeliveries'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             (new OneToManyAssociationField('positions', OrdoPositionDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('events', OrdoEventDefinition::class, 'ordo_order_id'))->addFlags(new CascadeDelete()),

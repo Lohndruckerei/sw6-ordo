@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Shipping\HandoverService;
 use Lohndruckerei\Ordo\Service\TaskService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -21,8 +22,10 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: ['_routeScope' => ['api']])]
 class TaskController extends AbstractController
 {
-    public function __construct(private readonly TaskService $tasks)
-    {
+    public function __construct(
+        private readonly TaskService $tasks,
+        private readonly ?HandoverService $handover = null,
+    ) {
     }
 
     #[Route(
@@ -33,7 +36,11 @@ class TaskController extends AbstractController
     )]
     public function done(string $taskId, Request $request, Context $context): Response
     {
-        return $this->run($taskId, fn () => $this->tasks->done($taskId, $this->string($request, 'reason'), $context));
+        return $this->run($taskId, function () use ($taskId, $request, $context): void {
+            $this->tasks->done($taskId, $this->string($request, 'reason'), $context);
+            // Übergabekorb (Vertrag 1.24, 5.15.8): Protokoll und Ereignis für Pecunia
+            $this->handover?->done($taskId, $this->string($request, 'reason'), $context);
+        });
     }
 
     #[Route(
