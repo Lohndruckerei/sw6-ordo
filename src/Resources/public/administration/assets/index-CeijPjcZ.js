@@ -1,4 +1,4 @@
-import{r as m}from"./ld-ordo-0tVA4A1Y.js";const{Mixin:l}=Shopware,c={release:{path:"release",reasonRequired:!0},withdraw:{path:"withdraw",reasonRequired:!0,critical:!0},markPaid:{path:"mark-paid",reasonRequired:!0},remind:{path:"remind",reasonRequired:!1},resendInfo:{path:"resend-info",reasonRequired:!1},request:{path:"request",reasonRequired:!1}},p="ld_pecunia_payment_request",u=["paid","authorized","refunded_partially"],y={template:`
+import{r as m}from"./ld-ordo-Dkf4zLWS.js";const{Mixin:l}=Shopware,c={release:{path:"release",reasonRequired:!0},withdraw:{path:"withdraw",reasonRequired:!0,critical:!0},markPaid:{path:"mark-paid",reasonRequired:!0},remind:{path:"remind",reasonRequired:!1},resendInfo:{path:"resend-info",reasonRequired:!1},request:{path:"request",reasonRequired:!1}},p="ld_pecunia_payment_request",u=["paid","authorized","refunded_partially"],y={template:`
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
     <ldd-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</ldd-info-card>
 

@@ -1,4 +1,4 @@
-import{r as n}from"./ld-ordo-0tVA4A1Y.js";const{Mixin:l}=Shopware,p={template:`
+import{r as n}from"./ld-ordo-Dkf4zLWS.js";const{Mixin:l}=Shopware,p={template:`
 <mt-card :title="$tc('ld-ordo.supplierOrders.title')" position-identifier="lo-supplier-orders" class="lo-supplier-orders">
     <sw-skeleton v-if="!plan" />
     <template v-else>

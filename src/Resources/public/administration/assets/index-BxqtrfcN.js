@@ -1,4 +1,4 @@
-import{p as h,A as k}from"./ld-ordo-0tVA4A1Y.js";const{Mixin:u}=Shopware,{Criteria:a}=Shopware.Data,y={template:`
+import{p as h,A as k}from"./ld-ordo-Dkf4zLWS.js";const{Mixin:u}=Shopware,{Criteria:a}=Shopware.Data,y={template:`
 <div v-if="tasks.length" class="lo-task-list">
     <h3 class="lo-task-list__title">
         <mt-icon name="regular-exclamation-triangle" size="16px" />

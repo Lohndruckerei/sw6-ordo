@@ -1,4 +1,4 @@
-import{b as p}from"./ld-ordo-0tVA4A1Y.js";const{Mixin:d}=Shopware,n=128,u={template:`
+import{b as p}from"./ld-ordo-Dkf4zLWS.js";const{Mixin:d}=Shopware,n=128,u={template:`
 <sw-modal :title="$tc('ld-ordo.supplierReference.title')" variant="small" class="lo-supplier-reference-modal" @modal-close="close">
     <p>{{ $tc('ld-ordo.supplierReference.text', 0, { position: title }) }}</p>
     <mt-banner v-if="automatic" variant="info">{{ $tc('ld-ordo.supplierReference.automaticHint') }}</mt-banner>

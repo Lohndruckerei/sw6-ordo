@@ -1,4 +1,4 @@
-import{a2 as i,z as o}from"./ld-ordo-0tVA4A1Y.js";const d={template:`
+import{a2 as i,z as o}from"./ld-ordo-Dkf4zLWS.js";const d={template:`
 <div class="lo-complaint-uploader">
     <div class="lo-complaint-uploader__head">
         <label class="lo-complaint-uploader__button" :class="{ 'is--disabled': disabled || full }">
