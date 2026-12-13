@@ -1547,9 +1547,11 @@ P1 c, S-OP-3 c, S-OP-4 a, S2 a, LL-S3 b, F6 c, E5, E19), Admin-Design 4.0 (DESIG
 Positionen beim Lieferanten haben keinen Abschnitt `production` (außer Wareneingang mit Weiterverarbeitung, 5.13.8).
 
 **Server-Ereignis `ordo.position_path.collect`** (nur der Name, Typ-Hinweis `object`, wie `ordo.station_types.collect`). Ordo verschickt
-es beim Zusammensetzen des Wegs je Position. Lesen: `getPosition()` → `{positionId, lineItemId, orderId, state, target, supplierId,
-goodsIn}`, `getContext()`. Schreiben: `addSteps(string $plugin, string $section, array $steps)`; je Abschnitt gilt die Liste des
-ersten Plugins, das ihn füllt (Ordos Rückfall hört mit Priorität −100).
+es **einmal je Akte** für alle Positionen (keine Abfrage je Position). Lesen: `getOrderId()`, `getPositions()` → Liste
+`{positionId, lineItemId, state, target, supplierId, goodsIn, onHold, openArtworkRequest}`, `getStations(string $typeKey)` → eingerichtete
+Ordo-Stationen eines Typs `{id, name, config}` (z. B. für Filter und Auffangstation), `getContext()`. Schreiben:
+`addSteps(string $plugin, string $section, string $positionId, array $steps)`; je Position und Abschnitt gilt die Liste des ersten
+Plugins, das ihn füllt (Ordos Rückfall hört mit Priorität −100).
 
 | Feld eines Schritts | Bedeutung |
 |---|---|
@@ -1558,8 +1560,9 @@ ersten Plugins, das ihn füllt (Ordos Rückfall hört mit Priorität −100).
 | `state` | `done` ✓, `current` ●, `planned`, `blocked` ⚠ (angehalten/Problem), `skipped` (übersprungen, quittiert) |
 | `at`, `by` | erledigt/übersprungen um, von (Name oder „Automatik“), optional |
 | `hint` | kurzer Zusatz, z. B. „wartet auf Kunde“, Grund des Anhaltens |
-| `stationTypeKey`, `stationRef` | Stationstyp und Bezug (z. B. `opus.station` + Opus-Stations-ID), damit Ordo die Ordo-Station(en) zuordnet |
-| `actions` | was der Eigentümer an diesem Schritt ausführen kann: Teilmenge von `forward`, `back`, `move`, `skip` (5.13.3) |
+| `stationTypeKey`, `stationIds` | Stationstyp und die passenden Ordo-Stationen. Der Eigentümer wählt sie selbst aus `getStations()` (z. B. Proba: Station, deren `config.filter` passt, sonst die mit `config.catchAll`, P3); fehlt `stationIds`, ordnet Ordo über `stationRef` zu (z. B. `opus.station` + Opus-Stations-ID in `config.opusStationIds`) |
+| `actions` | was der Eigentümer an diesem Schritt ausführen kann: Teilmenge von `forward`, `back`, `move`, `skip` (5.13.3) und eigene Fachaktionen `specific:<name>` `{key, label, icon, handler}` |
+| `privileges` | optional, je Aktion zusätzlich nötige Rechte, z. B. `{"forward": ["ld_proba.release"]}` (Proba P2: Übergeben am Schritt „Ausgang“). Fehlt eines, bietet Ordo die Aktion nicht an; der Eigentümer prüft in `execute` trotzdem selbst |
 | `skippable` | darf übersprungen werden; **im Abschnitt `artwork` ignoriert Ordo `true`** (Prüfung und Freigabe nie, P1 c) |
 
 **Route `GET /order/{ordoOrderId}/path`** (`ld_ordo_position:read`), Antwort:
@@ -1584,15 +1587,15 @@ für die ganze Akte. Je Aktion `{key, kind: 'rule'|'exception'|'specific', reaso
 
 | `key` | Art | Bedeutung | Ziele / Optionen | Grund |
 |---|---|---|---|---|
-| `forward` | Regelweg | aktueller Schritt erledigt und **quittiert**, weiter zum nächsten Schritt des Regelwegs | – | nein |
+| `forward` | Regelweg | aktueller Schritt erledigt und **quittiert**, weiter zum nächsten Schritt des Regelwegs. Nur, wenn der Eigentümer ihn am Schritt anbietet (z. B. Kundenfreigabe: keiner, der Kunde gibt frei; „im Auftrag freigeben“ bleibt Probas Fachaktion mit Grund) | – | nein |
 | `back` | Regelweg | zurück; **Opus-Job wird angehalten, nicht gelöscht** (F3 a) | `targets`: `artwork` „zur Datenprüfung“ (= Anfrage an Proba, 5.13.5), `service` „zum Kundenservice“ (Position angehalten + Aufgabe `returned`), dazu frühere Schritte **desselben Abschnitts** `step:<key>` | ja |
 | `hold` / `resume` | Regelweg | Position stoppt überall (Ordo `on_hold`, Opus-Schritt `blocked`) bzw. läuft weiter; das Ziel von `resume` rechnet der Server aus (Status vor dem Anhalten, wie 5.11.2) | – | `hold` ja, `resume` ja |
 | `problem` | Regelweg | Aufgabe an einen Arbeitsplatz (5.13.7) | `options`: `workspaces[] {id, name}`, `holdJob` (Häkchen „Job anhalten“, S-OP-3 c) | Text Pflicht |
-| `move` | Ausnahme | verschieben, vor oder zurück, **nur innerhalb des aktuellen Abschnitts** (§11.4); zwischen Abschnitten nur über `forward`, `back`, `reroute` | `targets`: Schritte und passende Stationen desselben Abschnitts | ja |
+| `move` | Ausnahme | verschieben, vor oder zurück, **nur innerhalb des aktuellen Abschnitts** (§11.4); zwischen Abschnitten nur über `forward`, `back`, `reroute`. **Im Abschnitt `artwork` nur zurück**; vorwärts dort nur Schritt für Schritt mit `forward` (P1 c) | `targets`: Schritte und passende Stationen desselben Abschnitts | ja |
 | `skip` | Ausnahme | aktuellen Schritt auslassen; er wird als **„übersprungen“ quittiert**, Position geht zum nächsten Schritt | nur wenn `skippable`, **nie im Abschnitt `artwork`**; ganze Abschnitte nur, wo der Regelweg sie auslässt (z. B. Wareneingang → direkt Versand) | ja |
 | `reroute` | Ausnahme | intern ↔ Lieferant umleiten; führt die bestehende Route `assign` bzw. `cancel-redirect/*` aus (Dialog `lo-assignment-modal`) | – | ja (wie bisher) |
 | `return` | Ausnahme | „Zurück auf den Regelweg“: nimmt das Kennzeichen „Weg verlassen“ von Hand weg (nur Chef) | – | ja |
-| `specific` | Fachaktion | **eine** Hauptaktion der Station, Beschriftung vom Eigentümer, z. B. Ordo „Bestellen“, „Geprüft“ (Lagerprüfung), „Eingegangen“ (Wareneingang) | `options.handler` (Name, im Browser vom Stationstyp ausgeführt) | je nach Aktion |
+| `specific:<name>` | Fachaktion | eine **Hauptaktion** (`primary: true`) und bei Bedarf weitere Fachaktionen des Eigentümers, z. B. Ordo „Bestellen“, „Geprüft“ (Lagerprüfung), „Eingegangen“ (Wareneingang), Proba „Korrigierte Version hochladen“, „Herunterladen“ (P4) | `label`, `icon`, `primary`, `options.handler` (im Browser über `registerStationType` … `actions` des Eigentümers ausgeführt; Grund und Pflichtfelder regelt der Eigentümer) | je nach Aktion |
 
 **Route `POST /position/{positionId}/action/{key}`** (`ld_ordo_position:update` + Regel unten), Anfrage `{reason?, target?, holdJob?,
 workspaceId?, text?}`, Antwort `{path}` (Weg der Position wie 5.13.2) bzw. bei `problem` zusätzlich `{taskId}`. Fehler: 400
@@ -1620,12 +1623,20 @@ Für `hold`, `resume`, `back` → `service`/`artwork` und `problem` mit `holdJob
 In die Datenprüfung verschiebt niemand von außen; `back` mit Ziel `artwork` (oder die Route unten) stellt eine **Anfrage an Proba**.
 - Route `POST /position/{positionId}/artwork-request` (wie `back`), Anfrage `{reason}` → `{requestId}`; Position wird angehalten
   (`on_hold`, Grund „Anfrage an die Datenprüfung: …“), Aufgabe `artwork_request` (Bereich `artwork`, `sourceRef` = `requestId`).
+  Höchstens eine offene Anfrage je Position. **Solange sie offen ist, bietet Ordo `forward`, `resume`, `move` und `skip` nicht an**
+  (nur `problem`, Notiz und – für den Chef – `return`). Ist die Position schon aus anderem Grund angehalten (z. B. Zahlung), bleibt dieser
+  Halt bestehen; Ordo merkt sich den älteren Grund und stellt ihn nach der Entscheidung wieder her.
 - Ereignis **`ordo.artwork.request`** (Flow Builder, `getValues()['request']` = `{requestId, positionId, lineItemId, orderId, reason,
   fromStep, actor, eventId}`). Proba legt die Anfrage in seinen Eingang („Anfragen von außen“) und entscheidet.
-- Antwort von Proba: **`proba.artwork.request_decided`** `{requestId, lineItemId, decision: accepted|declined, note, actor}`.
-  `accepted` → Ordo setzt die Position auf `artwork_check` (Automatik, Grund aus `note`), Opus-Job bleibt angehalten, bis Proba wieder
-  freigibt (wie beim Datentausch heute); `declined` → Ordo setzt fort (Status vor dem Anhalten) und gibt der anfragenden Stelle eine
+- Antwort von Proba: **`proba.artwork.request_decided`** `{requestId, lineItemId, decision: accepted|declined, note, actor, eventId}`
+  (`note` bei `declined` Pflicht; dieselbe `eventId` bzw. eine schon entschiedene `requestId` ändert nichts).
+  `accepted` → Ordo hebt den Anfrage-Halt auf und setzt die Position auf `artwork_check` (Automatik, Grund aus `note`); **was in der
+  Datenprüfung weiter geschieht (neue Prüfrunde, Rücknahme einer erteilten Kundenfreigabe), entscheidet nur Proba** und meldet es mit seinen
+  bisherigen Ereignissen. Der Opus-Job bleibt angehalten, bis Proba wieder freigibt (wie beim Datentausch heute).
+  `declined` → Ordo hebt den Anfrage-Halt auf (Status vor der Anfrage; ein älterer Halt bleibt) und gibt der anfragenden Stelle eine
   Aufgabe `artwork_request_declined` mit `note`. Aufgabe `artwork_request` wird in beiden Fällen erledigt.
+- **Kundenfreigabe während des Anhaltens:** Der Kunde darf eine angehaltene Position weiter freigeben (Datenfreigabe ist unabhängig);
+  gesperrt ist nur die Übergabe an die Produktion durch Mitarbeiter, bis die Position fortgesetzt ist.
 - Ohne Proba: Ordo setzt die Position direkt auf `artwork_check` (eigener Bereich Datenprüfung), Grund Pflicht.
 
 #### 5.13.6 Ereignisse (Flow Builder, `ScalarValuesAware`, `getValues()['path']`)
@@ -1672,7 +1683,7 @@ receivedAt?, receivedBy?}`) und `stockCheck` (JSON oder `null`: `{result: ok|mis
 |---|---|---|---|
 | `POST /position/{positionId}/goods-in` | `ld_ordo.editor` | `{next: production\|shipping\|null, reason}` (`null` = wieder direkt an den Kunden) | `{goodsIn}`; 400 bei interner Position oder schon versendet |
 | `POST /position/{positionId}/stock-check` | `ld_ordo_position:update` + Bereich `service` | `{result, note?}` | `{stockCheck}` |
-| `POST /stations/counts` | angemeldeter Admin-Benutzer | `{stationIds[]}` (nur Ordo-Typen) | `{<stationId>: {count, warn}}` – eine Abfrage für alle |
+| `POST /stations/counts` | angemeldeter Admin-Benutzer | `{stationIds[]}` (nur Ordo-Typen) | `{<stationId>: {count, warn}}` – eine Abfrage für alle. **Muster für fremde Typen:** jedes Plugin zählt seine Stationen über eine eigene Route im `counts(stations)` seines `registerStationType` (DESIGN.md 7.20); `stations` enthält alle Stationen des Typs mit `config`, so dass z. B. Proba die Auffangstation (Rest aller Filter) selbst rechnet |
 | `GET /station/{stationId}/positions?page=&limit=&term=` | `ld_ordo_position:read` | – | `{total, positions[] {positionId, ordoOrderId, orderId, positionNumber, label, customer, state, dueDate, offPath, supplierName}}` |
 
 **Lieferantenware über uns:** Ist `goodsIn` gesetzt, schaltet eine Versandmeldung des Lieferanten (`supplier_order_shipped`) die Position
@@ -1713,7 +1724,7 @@ Muster DESIGN.md 7.12 (`allowedForeign: ['order.viewer']`, Route offen); das Rol
 #### 5.13.12 Was die Partner in Stufe 2 liefern (Abstimmung)
 | Plugin | Liefert | Ohne das |
 |---|---|---|
-| **Proba** | `addSteps('proba', 'artwork', …)` (Eingang, Prüfen, Kundenfreigabe, Ausgang; `skippable: false`); `execute` für `forward`/`back`/`move` im Abschnitt; Anfragen `ordo.artwork.request` annehmen und mit `proba.artwork.request_decided` beantworten; eigene Stationstypen (Prüfen mit Filter, Auffangstation P3) | Ordo-Rückfall „Datenprüfung“, Anfrage = direkt `artwork_check` |
-| **Opus** | `addSteps('opus', 'production', …)` aus dem Job (Status `done`/`in_progress`/`waiting`/`blocked`/`skipped`); `execute` für `forward` (Schritt fertig), `back`/`move` (innerhalb des Jobs), `skip` (`skipped`); Anhalten/Fortsetzen über `ordo.position.state_changed` (5.13.6); Job zu `ordo.position.goods_received`; `opus.station` selbst melden | Ordo-Rückfall „Produktion“ |
+| **Proba** | `addSteps('proba', 'artwork', …)` (Eingang, Prüfen, Kundenfreigabe, Ausgang; `skippable: false`; `privileges.forward` `ld_proba.release` am Ausgang, P2 – die Rechte-Ableitung in Stufe 3 vergibt `release` nie aus „Bearbeiten“); `execute` für `forward`/`back`/`move` (zurück) im Abschnitt; Fachaktionen `specific:*` (P4); Anfragen `ordo.artwork.request` annehmen und mit `proba.artwork.request_decided` beantworten; eigene Stationstypen (Prüfen mit Filter, Auffangstation P3) | Ordo-Rückfall „Datenprüfung“, Anfrage = direkt `artwork_check` |
+| **Opus** | `addSteps('opus', 'production', …)` aus dem Job (Schrittstatus abgebildet auf die eine Liste `done`/`current`/`planned`/`blocked`/`skipped`); `execute` für `forward` (Schritt fertig), `back`/`move` (innerhalb des Jobs), `skip` (`skipped`); Anhalten/Fortsetzen über `ordo.position.state_changed` (5.13.6); Job zu `ordo.position.goods_received`; `opus.station` selbst melden | Ordo-Rückfall „Produktion“ |
 | **LieferLotse** | nichts Pflicht. Ordo liest Lieferanten (`ld_supplier`, `internal`) und die Antworten wie bisher | – |
 | **Vectura** | optional `addSteps('vectura', 'shipping', …)` (Verpackung, Versand) | Ordo-Rückfall „Versand“ |
