@@ -10,9 +10,8 @@
     }
 }
 
+// nicht sticky: die Leiste ist oft höher als das Fenster, ihr unteres Ende (Grund-Feld, Formulare) muss erreichbar bleiben
 .lo-order-detail__side {
-    position: sticky;
-    top: 16px;
     padding: 16px;
     border-radius: 8px;
     background: var(--color-elevation-surface-raised, #fff);
