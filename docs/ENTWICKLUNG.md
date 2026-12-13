@@ -109,7 +109,8 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   plus der ursprünglichen Laufzeit (mindestens 3 Werktage) vorbelegt; bei einem Originaltermin in der Vergangenheit
   (z. B. 10004) ist das Feld Pflicht. Suchleiste über `#/ld/ordo/complaints` zeigt „Reklamation“ statt
   `ld_ordo_complaint`. Admin-Texte duzen (DESIGN.md 7.9); Texte an Kunden bleiben beim Sie.
-- Rechte Stufe 3 (Vertrag 1.23, 5.14) im Shop prüfen: nach `plugin:update LdOrdo` (Migration 1795002900)
+- Rechte Stufe 3 (Vertrag 1.23, 5.14) im Shop prüfen: nach `plugin:update LdOrdo` (Migration 1795002900) und
+  `bin/console scheduled-task:register` (neue Aufgabe `ld_ordo.role_expiry` für ablaufende Vertretungen; ohne sie bricht das Skript ab)
   `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/rights.php`. Das ist ein Kernel-Skript ohne
   Anmeldung und ohne Passwörter.
   - Es legt sechs Test-Rollen „T3 …“ mit je einem Test-Benutzer an und prüft: sieht nur Zugewiesenes, kann nicht einrichten.
