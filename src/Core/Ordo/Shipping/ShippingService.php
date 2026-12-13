@@ -139,7 +139,8 @@ class ShippingService
         }
         $this->dispatch(new PartialDeliveryReleasedEvent($this->partialValues($file['orderId'], $partial, $context), $context));
 
-        return $this->partialView($ordoOrderId);
+        // Vertrag 5.15.3: `{partialDelivery}`; dazu die ganze Ansicht, damit der Dialog nicht neu laden muss
+        return ['partialDelivery' => $partial] + $this->partialView($ordoOrderId);
     }
 
     /** Logistik fragt eine Teillieferung beim Kundenservice an (Aufgabe). */

@@ -98,8 +98,13 @@ try {
         WHERE v.sales_channel_id = " . $hex($channel['id']) . " AND p.version_id = UNHEX('0FA91CE3E96A4BC2BE4BD9CE752C3425') AND p.active = 1
           AND p.parent_id IS NULL AND p.child_count = 0 AND p.price IS NOT NULL AND (p.stock > 4 OR p.is_closeout = 0)
           AND NOT EXISTS (SELECT 1 FROM ld_mensura_product_profile m WHERE m.product_id = p.id) LIMIT 4")->fetchAll(PDO::FETCH_COLUMN);
-    check('4 Artikel ohne Mensura gefunden', count($products) === 4, (string) count($products));
-    [$s] = $store('POST', '/checkout/cart/line-item', ['items' => array_map(static fn (string $id): array => ['type' => 'product', 'referencedId' => $id, 'quantity' => 1], $products)], $token);
+    check('Artikel ohne Mensura gefunden', count($products) >= 1, (string) count($products));
+    // Testshop hat oft nur einen einfachen Artikel: dann viermal als eigene Position (eigene Line-Item-ID)
+    $items = [];
+    for ($i = 0; $i < 4; $i++) {
+        $items[] = ['id' => bin2hex(random_bytes(16)), 'type' => 'product', 'referencedId' => $products[$i % max(1, count($products))], 'quantity' => 1];
+    }
+    [$s] = $store('POST', '/checkout/cart/line-item', ['items' => $items], $token);
     [$s] = $store('PATCH', '/context', ['paymentMethodId' => $prepayment], $token);
     check('Vorkasse gewählt', $s === 200, "HTTP $s");
     [$s, $order] = $store('POST', '/checkout/order', [], $token);
@@ -111,7 +116,7 @@ try {
     echo 'INFO Testbestellung ' . $order['orderNumber'] . "\n";
     $ordoOrderId = $pdo->query('SELECT LOWER(HEX(id)) FROM ld_ordo_order WHERE order_id = ' . $hex($orderId))->fetchColumn();
     check('Ordo-Akte angelegt', is_string($ordoOrderId));
-    $positions = $pdo->query('SELECT LOWER(HEX(p.id)) FROM ld_ordo_position p JOIN order_line_item li ON li.id = p.order_line_item_id
+    $positions = $pdo->query('SELECT LOWER(HEX(p.id)) FROM ld_ordo_position p JOIN order_line_item li ON li.id = p.order_line_item_id AND li.version_id = 0x0FA91CE3E96A4BC2BE4BD9CE752C3425
         WHERE p.ordo_order_id = ' . $hex($ordoOrderId) . ' ORDER BY li.position')->fetchAll(PDO::FETCH_COLUMN);
     check('4 Positionen in der Akte', count($positions) === 4, (string) count($positions));
 
@@ -148,7 +153,7 @@ try {
     [$s, $d] = $json($shipping->partialRelease($ordoOrderId, $request, $a));
     check('Teillieferung 1 freigegeben', $s === 200 && ($d['partialDelivery']['status'] ?? '') === 'released', "HTTP $s " . substr((string) json_encode($d['errors'] ?? ''), 0, 200));
     check('Versandkosten als Aufgabe an den Kundenservice', (int) $pdo->query("SELECT COUNT(*) FROM ld_ordo_task WHERE type = 'partial_delivery_charge' AND ordo_order_id = " . $hex($ordoOrderId))->fetchColumn() === 1);
-    $lineCount = (int) $pdo->query('SELECT COUNT(*) FROM order_line_item WHERE order_id = ' . $hex($orderId))->fetchColumn();
+    $lineCount = (int) $pdo->query("SELECT COUNT(*) FROM order_line_item WHERE version_id = UNHEX('0FA91CE3E96A4BC2BE4BD9CE752C3425') AND order_id = " . $hex($orderId))->fetchColumn();
     check('Bestellung unverändert (keine automatische Position)', $lineCount === 4, (string) $lineCount);
 
     // 5. 3 versendet: Teillieferung versendet, keine Rechnung
@@ -171,8 +176,9 @@ try {
     // erneuter Versand-Statuswechsel erzeugt keine zweite Rechnung
     $move($positions[3], 'move_ready_to_ship');
     $move($positions[3], 'ship');
-    $invoices = (int) $pdo->query('SELECT COUNT(*) FROM document WHERE order_id = ' . $hex($orderId))->fetchColumn();
-    check('Keine zweite Rechnung bei erneutem Versand', $invoices === 1, (string) $invoices);
+    $types = $pdo->query('SELECT t.technical_name FROM document d JOIN document_type t ON t.id = d.document_type_id WHERE d.order_id = ' . $hex($orderId))->fetchAll(PDO::FETCH_COLUMN);
+    $invoices = count(array_intersect($types, ['invoice', 'zugferd_invoice', 'zugferd_embedded_invoice']));
+    check('Keine zweite Rechnung bei erneutem Versand', $invoices === 1, implode(', ', $types));
 
     // 7. Buchhaltung bestätigt den Nachweis → Zahlung bezahlt
     [$s, $view] = $json($shipping->proofConfirm($ordoOrderId, new Request([], ['note' => 'Eingang laut Kontoauszug (Shop-Test)']), $a));
