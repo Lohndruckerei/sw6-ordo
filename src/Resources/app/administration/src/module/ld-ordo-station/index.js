@@ -57,7 +57,8 @@ export const SETUP_ROUTE = 'ld.ordo.station.setup';
 
 if (typeof design.registerStationNav === 'function') {
     // Ohne setupRoute: „Stationen und Arbeitsplätze“ steht schon als setup-Eintrag im Ordo-Arbeitsplatz (sonst doppelt)
-    design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', homeRoute: HOME_ROUTE });
+    // ab 1.25 (5.16.4): Kacheln der Startseiten aus einer Anfrage `GET /home` (Admin-Design ab 4.2 liest `homeEndpoint`, ältere ignorieren es)
+    design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', homeRoute: HOME_ROUTE, homeEndpoint: '/_action/ld-ordo/home' });
 }
 
 /**
@@ -116,6 +117,8 @@ export const ORDO_TYPES = {
     'ordo.payment_proof': { icon: 'regular-file-signature', kind: 'flow', editPrivilege: 'ld_pecunia.payment' },
     'ordo.handover': { icon: 'regular-inbox', kind: 'flow', editPrivilege: 'ld_pecunia.payment' },
     'ordo.partial_delivery': { icon: 'regular-truck', kind: 'overview', editPrivilege: 'ld_ordo.service' },
+    // Stationen Stufe 5 (Vertrag 1.25, 5.16.8): Chef-Statistik, eigene Seite statt Stationsliste, ohne Zähler
+    'ordo.statistics': { icon: 'regular-chart-bar', kind: 'overview', editPrivilege: 'ld_ordo.chef', privilege: 'ld_ordo.chef', route: 'ld.ordo.statistics' },
 };
 
 if (typeof design.registerStationType === 'function') {
@@ -150,10 +153,10 @@ if (typeof design.registerStationType === 'function') {
             label: `ld-ordo-station.types.${key.replace('ordo.', '').replace(/_([a-z])/g, (match, letter) => letter.toUpperCase())}`,
             icon: type.icon,
             kind: type.kind,
-            privilege: 'ld_ordo_position:read',
+            privilege: type.privilege || 'ld_ordo_position:read',
             editPrivilege: type.editPrivilege,
-            list: (station) => ({ name: QUEUE_ROUTE, params: { stationId: station.id } }),
-            counts,
+            list: (station) => (type.route ? { name: type.route } : { name: QUEUE_ROUTE, params: { stationId: station.id } }),
+            counts: type.route ? (stations) => Promise.resolve(Object.fromEntries(stations.map((station) => [station.id, { count: null }]))) : counts,
         });
     });
 }

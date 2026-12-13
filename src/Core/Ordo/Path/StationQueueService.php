@@ -96,7 +96,7 @@ class StationQueueService
         $offset = max(0, $page - 1) * $limit;
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(p.`id`)) AS `positionId`, LOWER(HEX(p.`ordo_order_id`)) AS `ordoOrderId`, LOWER(HEX(oo.`order_id`)) AS `orderId`,
-                    li.`label`, s.`technical_name` AS `state`, p.`off_path` AS `offPath`, LOWER(HEX(p.`supplier_id`)) AS `supplierId`,
+                    LOWER(HEX(p.`order_line_item_id`)) AS `lineItemId`, li.`label`, s.`technical_name` AS `state`, p.`off_path` AS `offPath`, LOWER(HEX(p.`supplier_id`)) AS `supplierId`,
                     TRIM(CONCAT_WS(\' \', NULLIF(oc.`company`, \'\'), CONCAT_WS(\' \', oc.`first_name`, oc.`last_name`))) AS `customer`,
                     o.`order_date_time` AS `orderDate`,
                     JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')) AS `lineDate`,
@@ -114,6 +114,7 @@ class StationQueueService
             'positionId' => $row['positionId'],
             'ordoOrderId' => $row['ordoOrderId'],
             'orderId' => $row['orderId'],
+            'orderLineItemId' => $row['lineItemId'],
             'positionNumber' => $numbers[$row['positionId']]['positionNumber'] ?? null,
             'label' => $row['label'],
             'customer' => $row['customer'] ?: null,

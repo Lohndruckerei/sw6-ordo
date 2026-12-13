@@ -91,6 +91,13 @@ Shopware.Module.register('ld-ordo', {
         // Startseiten der Stationen (Vertrag 1.21, A1 c): ld.ordo.home (/ordo/start/:workspaceId?), Komponente ldd-workspace-home,
         // ohne Recht (die Arbeitsplätze filtert der Server). Nur mit Admin-Design 4.0.
         ...(typeof design.workspaceHomeRoutes === 'function' ? design.workspaceHomeRoutes({ path: '/ordo/start' }) : {}),
+        // Chef-Statistik mit Nachkalkulation (Vertrag 1.25, 5.16.5/5.16.6): ld.ordo.statistics, Station `ordo.statistics`
+        statistics: {
+            component: 'lo-statistics',
+            path: '/ordo/statistik',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.chef' },
+        },
     },
 
     navigation: [
@@ -118,7 +125,7 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

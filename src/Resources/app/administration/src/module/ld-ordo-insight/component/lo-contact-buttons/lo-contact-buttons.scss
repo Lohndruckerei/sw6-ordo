@@ -1,0 +1,23 @@
+// Kontakt-Knöpfe (E17, Vertrag 1.25, 5.16.3): kleine sekundäre Knöpfe mit Icon, in Listen nur Icons
+.lo-contact-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    &__mail {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .mt-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    &.is--compact .mt-button {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+}

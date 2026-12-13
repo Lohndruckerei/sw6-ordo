@@ -1,5 +1,6 @@
 import api, { errorText } from '../../station-api';
 import { listKey, OPUS_ROUTE, OPUS_TYPE, parseListKey } from '../../station-model';
+import { canSeePurchase, isoDay } from '../../../ld-ordo-insight/insight-model';
 
 const { Mixin } = Shopware;
 const COLORS = ['', 'brand', 'c1', 'c2', 'c3', 'c4'];
@@ -57,6 +58,32 @@ export default {
     />
     <mt-switch v-model="form.hideWhenEmpty" :label="$tc('ld-ordo-station.modal.hideWhenEmpty')" :help-text="$tc('ld-ordo-station.modal.hideWhenEmptyHelp')" />
 
+    <!-- ab 1.25 (5.16.6, §11.5): Kostensatz je Station, nur mit EK-Recht; noch nicht in der Nachkalkulation verrechnet -->
+    <fieldset v-if="purchase" class="lo-station-modal__rate">
+        <legend>{{ $tc('ld-ordo-station.modal.costRate') }}</legend>
+        <mt-number-field
+            v-model="form.costRate.amount"
+            number-type="float"
+            :min="0"
+            :digits="2"
+            :label="$tc('ld-ordo-station.modal.costRateAmount')"
+            :help-text="$tc('ld-ordo-station.modal.costRateAmountHelp')"
+        />
+        <mt-select
+            v-model="form.costRate.unit"
+            :label="$tc('ld-ordo-station.modal.costRateUnit')"
+            :help-text="$tc('ld-ordo-station.modal.costRateUnitHelp')"
+            :options="rateUnitOptions"
+        />
+        <mt-datepicker
+            v-model="form.costRate.validFrom"
+            date-type="date"
+            :label="$tc('ld-ordo-station.modal.costRateValidFrom')"
+            :help-text="$tc('ld-ordo-station.modal.costRateValidFromHelp')"
+        />
+        <p class="ldd-muted">{{ $tc('ld-ordo-station.modal.costRateNote') }}</p>
+    </fieldset>
+
     <mt-banner v-if="duplicate" variant="attention">{{ $tc('ld-ordo-station.modal.duplicate') }}</mt-banner>
 
     <template #modal-footer>
@@ -95,11 +122,22 @@ export default {
                 kind: station.kind || 'flow',
                 hideWhenEmpty: station.id ? !!station.hideWhenEmpty : false,
                 supplierOffer: null,
+                costRate: {
+                    amount: station.config?.costRate?.amount ?? null,
+                    unit: station.config?.costRate?.unit || 'hour',
+                    validFrom: station.config?.costRate?.validFrom || null,
+                },
             },
         };
     },
 
     computed: {
+        purchase() {
+            return canSeePurchase(Shopware.Service('acl'));
+        },
+        rateUnitOptions() {
+            return ['hour', 'sqm', 'piece'].map((value) => ({ value, label: this.$tc(`ld-ordo-station.modal.costRateUnits.${value}`) }));
+        },
         /** Typen „Liste“ aus den Einträgen (Opus-Maschinen als opus.station, wenn der Server den Typ kennt) und Server-Typen. */
         sourceOptions() {
             const hasOpusType = this.types.some((type) => type.key === OPUS_TYPE);
@@ -208,6 +246,15 @@ export default {
                 }
                 if (this.isOpus) {
                     payload.config = { ...(this.station?.config || {}), opusStationIds: this.form.opusStationIds };
+                }
+                if (payload.config) {
+                    delete payload.config.costRate;
+                }
+                if (this.purchase) {
+                    const amount = this.form.costRate.amount;
+                    payload.costRate = amount === null || amount === '' || amount === undefined
+                        ? null
+                        : { amount, unit: this.form.costRate.unit, validFrom: isoDay(this.form.costRate.validFrom) };
                 }
                 await api.saveStation(payload);
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.modal.saved', 0, { name: payload.name }) });

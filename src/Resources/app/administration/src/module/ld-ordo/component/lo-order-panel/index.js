@@ -44,6 +44,8 @@ export default {
             <div>
                 <strong class="lo-order-panel__number">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</strong>
                 <div class="ldd-muted">{{ customerName }}</div>
+                <!-- ab 1.25 (5.16.3, E17): persönliche Kommunikation über Outlook und Starface -->
+                <lo-contact-buttons v-if="hasContactButtons" class="lo-order-panel__contact" :order-id="orderId" :line-item-id="lineItemId" />
             </div>
             <a v-if="ordoLink" class="lo-order-panel__open" :href="ordoLink">
                 <mt-icon name="regular-external-link" size="14px" />
@@ -240,6 +242,9 @@ export default {
         },
         order() {
             return this.file?.order || null;
+        },
+        hasContactButtons() {
+            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && this.acl.can('order:read');
         },
         customerName() {
             const customer = this.order?.orderCustomer;

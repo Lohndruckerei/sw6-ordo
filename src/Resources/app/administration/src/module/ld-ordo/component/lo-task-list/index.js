@@ -31,6 +31,8 @@ export default {
                 </div>
             </div>
             <div class="lo-task-list__buttons">
+                <!-- ab 1.25 (5.16.3, E17): Kunde zur Aufgabe per Mail/Telefon -->
+                <lo-contact-buttons v-if="hasContactButtons && task.ordoOrder?.orderId" compact :order-id="task.ordoOrder.orderId" />
                 <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandle(task) }">
                     <mt-button size="small" variant="primary" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
                         {{ $tc('ld-ordo.taskList.done') }}
@@ -93,6 +95,9 @@ export default {
     },
 
     computed: {
+        hasContactButtons() {
+            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
+        },
         repository() {
             return this.repositoryFactory.create('ld_ordo_task');
         },

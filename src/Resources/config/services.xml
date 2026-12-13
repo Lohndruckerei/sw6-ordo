@@ -172,6 +172,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
         </service>
 
         <!-- Freigabe-Tor, Druckdaten aus Proba: Proba ist optional (on-invalid="null"), Ordo läuft auch ohne -->
@@ -483,6 +484,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -777,6 +779,51 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\HandoverService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
             <argument>%kernel.bundles%</argument>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Stationen Stufe 5 (Vertrag 1.25, 5.16): Startseiten, Statistik, Nachkalkulation, Kontakt, Mahnhinweis -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="pecunia.customer_dunning" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="vectura.shipping_costs" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\HomeService">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\OrdoHomeTilesSubscriber">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\InsightController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\HomeService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

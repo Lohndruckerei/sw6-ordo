@@ -90,6 +90,8 @@ export default {
                             />
                         </td>
                         <td class="lo-station-queue__open">
+                            <!-- ab 1.25 (5.16.3, E17): Mail/Anrufen kompakt, Daten erst beim Klick -->
+                            <lo-contact-buttons v-if="hasContactButtons && item.orderId" compact :order-id="item.orderId" :line-item-id="item.orderLineItemId || null" />
                             <router-link :to="fileRoute(item)" @click.stop>
                                 {{ $tc('ld-ordo-station.queue.open') }}
                             </router-link>
@@ -133,6 +135,9 @@ export default {
     },
 
     computed: {
+        hasContactButtons() {
+            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
+        },
         pages() {
             return Math.max(1, Math.ceil(this.total / this.limit));
         },
