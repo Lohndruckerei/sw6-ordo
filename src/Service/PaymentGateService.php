@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingRules;
 use Lohndruckerei\Ordo\Event\PaymentClearanceEvent;
+use Lohndruckerei\Ordo\Event\PaymentProofConfirmedEvent;
+use Lohndruckerei\Ordo\Event\PaymentProofRejectedEvent;
+use Lohndruckerei\Ordo\Event\PaymentProofReleasedEvent;
+use Lohndruckerei\Ordo\Migration\Migration1795003000StationShipping;
 use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
 use Lohndruckerei\Ordo\Event\PaymentWithdrawnEvent;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -31,6 +37,10 @@ class PaymentGateService
     public const TYPE_MARKED_PAID = 'payment_marked_paid';
     public const TYPE_CLEARED = 'payment_cleared';
     public const TYPE_WITHDRAWN = 'payment_withdrawn';
+    public const TYPE_PROOF_RELEASED = 'payment_proof_released';
+    public const TYPE_PROOF_CONFIRMED = 'payment_proof_confirmed';
+    public const TYPE_PROOF_REJECTED = 'payment_proof_rejected';
+    public const PROOF_MAX_SIZE = 20 * 1024 * 1024;
 
     public function __construct(
         private readonly Connection $connection,
@@ -41,6 +51,8 @@ class PaymentGateService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
         private readonly ?PaymentReminderService $reminders = null,
+        private readonly ?MediaService $mediaService = null,
+        private readonly ?TaskService $tasks = null,
     ) {
     }
 
@@ -64,6 +76,9 @@ class PaymentGateService
             'release' => $state['release'],
             'withdrawal' => $state['withdrawal'],
             'markedPaid' => $state['markedPaid'],
+            // Stationen Stufe 4 (admin-api.md 1.24, 5.15.2)
+            'proof' => $state['proof'] ?? null,
+            'paymentStatus' => ShippingRules::paymentStatus($state, $state['proof'] ?? null),
             'withdrawable' => $state['release'] !== null && $blocking === [],
             'blockingPositions' => $blocking,
             // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4)
@@ -187,6 +202,9 @@ class PaymentGateService
         $before = $this->clearance->evaluate((string) $orderId, ['transactionId' => $transactionId, 'state' => $fromState]);
         $after = $this->clearance->evaluate((string) $orderId);
         $this->changed((string) $orderId, $before, $after, $context, 'order_transaction.' . $toState);
+        if (\in_array($toState, ArtworkGate::PAYMENT_DONE, true)) {
+            $this->confirmProofByPayment((string) $orderId, $after, $context);
+        }
     }
 
     /**
@@ -330,6 +348,222 @@ class PaymentGateService
             $data[$column] = $value === null ? null : json_encode($value, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
         }
         $this->connection->update('ld_ordo_order', $data, ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
+    }
+
+    // ------------------------------------------------------------------ Freigabe auf Nachweis (Vertrag 1.24, 5.15.2)
+
+    /**
+     * „Freigabe auf Nachweis“: Beleg des Kunden ist Pflicht (Dateien aus der Anfrage bzw. schon gespeicherte Medien), das Tor öffnet
+     * sofort, Zahlstatus „Nachweis, unbestätigt“.
+     *
+     * @param list<array{content: string, fileName: string}> $uploads
+     * @param list<string>                                    $mediaIds
+     */
+    public function releaseOnProof(string $ordoOrderId, array $uploads, array $mediaIds, ?string $note, mixed $amount, mixed $paidAt, Context $context): array
+    {
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $before = $this->clearance->evaluate($orderId);
+        if ($before['cleared']) {
+            throw new \InvalidArgumentException(\sprintf('Die Zahlung ist schon geklärt (%s).', PaymentClearance::clearedText($before['reason'], $before['payment'])));
+        }
+        $files = [];
+        foreach ($mediaIds as $mediaId) {
+            $files[] = ['mediaId' => $mediaId, 'fileName' => null, 'mimeType' => null, 'size' => null];
+        }
+        foreach (\array_slice($uploads, 0, 5) as $upload) {
+            $files[] = $this->storeProofFile($upload['content'], $upload['fileName'], $context);
+        }
+        if ($files === []) {
+            throw new \InvalidArgumentException('Bitte den Zahlungsbeleg des Kunden anhängen.');
+        }
+        $note = trim((string) $note);
+        $actor = $this->orderFileService->actor($context);
+        $proof = [
+            'status' => ShippingRules::PROOF_UNCONFIRMED,
+            'files' => $files,
+            'mediaIds' => array_column($files, 'mediaId'),
+            'note' => $note !== '' ? mb_substr($note, 0, 1000) : null,
+            'amount' => \is_numeric($amount) ? round((float) $amount, 2) : null,
+            'paidAt' => \is_string($paidAt) && preg_match('/^\d{4}-\d{2}-\d{2}/', $paidAt) === 1 ? substr($paidAt, 0, 10) : null,
+            'at' => self::now(), 'userId' => $actor['id'], 'userName' => $actor['name'],
+            'confirmedAt' => null, 'confirmedBy' => null, 'confirmedHow' => null,
+            'rejectedAt' => null, 'rejectedBy' => null, 'rejectReason' => null, 'overdueNotifiedAt' => null,
+        ];
+        $this->write($ordoOrderId, ['payment_proof' => $proof]);
+        $this->orderFileService->log($ordoOrderId, self::TYPE_PROOF_RELEASED,
+            'Freigabe auf Nachweis' . ($proof['note'] !== null ? ': ' . $proof['note'] : ''),
+            ['proof' => $proof, 'reasonBefore' => $before['reason']], $context);
+        $this->tasks?->resolve(TaskRules::PAYMENT_PROOF_REJECTED, $ordoOrderId, null, 'Neuer Nachweis', null, 'proof:' . $ordoOrderId);
+        $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_proof');
+        $this->dispatchProof(PaymentProofReleasedEvent::class, $orderId, $proof, $context);
+
+        return $this->view($ordoOrderId, $context);
+    }
+
+    /** Buchhaltung bestätigt den Nachweis: Zahlung über die Zustandsmaschine auf `paid` (wie „als bezahlt markieren“). */
+    public function confirmProof(string $ordoOrderId, ?string $note, Context $context): array
+    {
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $state = $this->clearance->evaluate($orderId);
+        $proof = $state['proof'] ?? null;
+        if (($proof['status'] ?? null) !== ShippingRules::PROOF_UNCONFIRMED) {
+            throw new \InvalidArgumentException('Es gibt keinen unbestätigten Nachweis.');
+        }
+        $actor = $this->orderFileService->actor($context);
+        $note = trim((string) $note);
+        $proof = ['status' => ShippingRules::PROOF_CONFIRMED, 'confirmedAt' => self::now(), 'confirmedBy' => $actor['name'], 'confirmedHow' => 'manual',
+            'confirmNote' => $note !== '' ? mb_substr($note, 0, 1000) : null] + $proof;
+        $this->write($ordoOrderId, ['payment_proof' => $proof]);
+        $payment = $state['payment'];
+        if ($payment !== null && !\in_array($payment['state'], ArtworkGate::PAYMENT_DONE, true)) {
+            try {
+                $this->stateMachineRegistry->transition(new Transition('order_transaction', $payment['transactionId'], 'paid', 'stateId'), $context);
+            } catch (\Throwable $e) {
+                if ($this->transactionState($payment['transactionId']) !== 'paid') {
+                    $this->logger->error('Ordo: Nachweis bestätigt, Zahlung aber nicht auf „bezahlt“ gesetzt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+                }
+            }
+        }
+        $this->orderFileService->log($ordoOrderId, self::TYPE_PROOF_CONFIRMED,
+            'Nachweis bestätigt' . ($proof['confirmNote'] !== null ? ': ' . $proof['confirmNote'] : ''), ['proof' => $proof], $context);
+        $this->tasks?->resolve(TaskRules::PAYMENT_PROOF_OVERDUE, $ordoOrderId, null, 'Nachweis bestätigt', null, 'proof:' . $ordoOrderId);
+        $this->dispatchProof(PaymentProofConfirmedEvent::class, $orderId, $proof, $context);
+
+        return $this->view($ordoOrderId, $context);
+    }
+
+    /** Buchhaltung lehnt den Nachweis ab: Tor wieder zu für Positionen vor dem Tor, keine Sperre; Aufgabe an den Kundenservice. */
+    public function rejectProof(string $ordoOrderId, ?string $reason, Context $context): array
+    {
+        $reason = self::requireReason($reason);
+        $orderId = $this->orderIdOf($ordoOrderId);
+        $before = $this->clearance->evaluate($orderId);
+        $proof = $before['proof'] ?? null;
+        if (($proof['status'] ?? null) !== ShippingRules::PROOF_UNCONFIRMED) {
+            throw new \InvalidArgumentException('Es gibt keinen unbestätigten Nachweis.');
+        }
+        $actor = $this->orderFileService->actor($context);
+        $proof = ['status' => ShippingRules::PROOF_REJECTED, 'rejectedAt' => self::now(), 'rejectedBy' => $actor['name'], 'rejectReason' => $reason] + $proof;
+        $this->write($ordoOrderId, ['payment_proof' => $proof]);
+        $this->orderFileService->log($ordoOrderId, self::TYPE_PROOF_REJECTED, 'Nachweis abgelehnt: ' . $reason, ['proof' => $proof], $context);
+        $this->changed($orderId, $before, $this->clearance->evaluate($orderId), $context, 'payment_proof_rejected');
+        $this->tasks?->resolve(TaskRules::PAYMENT_PROOF_OVERDUE, $ordoOrderId, null, 'Nachweis abgelehnt', null, 'proof:' . $ordoOrderId);
+        $this->tasks?->raise(TaskRules::PAYMENT_PROOF_REJECTED, $ordoOrderId, null, 'ordo', null, ['reason' => $reason],
+            null, 'Zahlungsnachweis abgelehnt: ' . $reason . ' – bitte mit dem Kunden klären (keine automatische Sperre).', 'proof:' . $ordoOrderId);
+        $this->dispatchProof(PaymentProofRejectedEvent::class, $orderId, $proof, $context);
+
+        return $this->view($ordoOrderId, $context);
+    }
+
+    /**
+     * Frist ohne Bestätigung (Aufgabe `ld_ordo.payment_proof_check`): je Nachweis einmal die Aufgabe `payment_proof_overdue`.
+     *
+     * @return int Anzahl neu gemeldeter Nachweise
+     */
+    public function checkOverdueProofs(int $days, ?\DateTimeImmutable $now = null): int
+    {
+        if ($days <= 0) {
+            return 0;
+        }
+        $now ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT LOWER(HEX(`id`)) AS id, `payment_proof` FROM `ld_ordo_order` WHERE JSON_UNQUOTE(JSON_EXTRACT(`payment_proof`, '$.status')) = :status",
+            ['status' => ShippingRules::PROOF_UNCONFIRMED]
+        );
+        $count = 0;
+        foreach ($rows as $row) {
+            $proof = json_decode((string) $row['payment_proof'], true);
+            if (!\is_array($proof) || !ShippingRules::proofOverdue($proof, $days, $now)) {
+                continue;
+            }
+            $proof['overdueNotifiedAt'] = $now->format(\DATE_ATOM);
+            $this->write((string) $row['id'], ['payment_proof' => $proof]);
+            $this->tasks?->raise(TaskRules::PAYMENT_PROOF_OVERDUE, (string) $row['id'], null, 'ordo', null, ['days' => $days],
+                null, \sprintf('Zahlungsnachweis seit mehr als %d Tagen unbestätigt – bitte in der Buchhaltung prüfen (keine Sperre).', $days), 'proof:' . $row['id']);
+            ++$count;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Beleg einer Akte als Datenstrom (nur Medien, die zum Nachweis gehören).
+     *
+     * @return array{stream: \Psr\Http\Message\StreamInterface, fileName: string, mimeType: string}
+     */
+    public function proofFile(string $ordoOrderId, string $mediaId, Context $context): array
+    {
+        $this->orderIdOf($ordoOrderId);
+        $raw = $this->connection->fetchOne('SELECT `payment_proof` FROM `ld_ordo_order` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
+        $proof = \is_string($raw) ? json_decode($raw, true) : null;
+        $mediaId = strtolower($mediaId);
+        foreach ((array) ($proof['files'] ?? []) as $file) {
+            if (($file['mediaId'] ?? null) === $mediaId && $this->mediaService !== null) {
+                $stream = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->mediaService->loadFileStream($mediaId, $c));
+
+                return ['stream' => $stream, 'fileName' => (string) ($file['fileName'] ?? 'beleg'), 'mimeType' => (string) ($file['mimeType'] ?? 'application/octet-stream')];
+            }
+        }
+        throw new \OutOfBoundsException('Beleg nicht gefunden.');
+    }
+
+    /** Zahlung auf anderem Weg bezahlt (Lexware über Pecunia, Buchhaltung, Anbieter) → Nachweis bestätigt sich selbst. */
+    private function confirmProofByPayment(string $orderId, array $after, Context $context): void
+    {
+        $proof = $after['proof'] ?? null;
+        $ordoOrderId = $after['ordoOrderId'] ?? null;
+        if ($ordoOrderId === null || ($proof['status'] ?? null) !== ShippingRules::PROOF_UNCONFIRMED) {
+            return;
+        }
+        try {
+            $proof = ['status' => ShippingRules::PROOF_CONFIRMED, 'confirmedAt' => self::now(), 'confirmedBy' => null, 'confirmedHow' => 'paid'] + $proof;
+            $this->write($ordoOrderId, ['payment_proof' => $proof]);
+            $this->orderFileService->log($ordoOrderId, self::TYPE_PROOF_CONFIRMED, 'Nachweis bestätigt: Zahlung ist eingegangen', ['proof' => $proof], Context::createDefaultContext());
+            $this->tasks?->resolve(TaskRules::PAYMENT_PROOF_OVERDUE, $ordoOrderId, null, 'Zahlung eingegangen', null, 'proof:' . $ordoOrderId);
+            $this->dispatchProof(PaymentProofConfirmedEvent::class, $orderId, $proof, $context);
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Nachweis nicht automatisch bestätigt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    /** @return array{mediaId: string, fileName: string, mimeType: string, size: int} */
+    private function storeProofFile(string $content, string $fileName, Context $context): array
+    {
+        if ($this->mediaService === null) {
+            throw new \InvalidArgumentException('Belege können gerade nicht gespeichert werden.');
+        }
+        if (\strlen($content) > self::PROOF_MAX_SIZE) {
+            throw new \InvalidArgumentException('Der Beleg ist größer als 20 MB.');
+        }
+        $type = ComplaintRules::fileType(substr($content, 0, 16));
+        if ($type === null) {
+            throw new \InvalidArgumentException('Erlaubt sind JPG, PNG, HEIC/HEIF und PDF (am Inhalt geprüft).');
+        }
+        $mime = ComplaintRules::MIME[$type];
+        $base = pathinfo($fileName, \PATHINFO_FILENAME);
+        $base = preg_replace('/[^\w\-]+/u', '_', $base !== '' ? $base : 'beleg') ?? 'beleg';
+        $mediaId = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c): string => $this->mediaService->saveFile(
+            $content, $type, $mime, mb_substr($base, 0, 150) . '_' . substr(Uuid::randomHex(), 0, 8), $c,
+            Migration1795003000StationShipping::MEDIA_FOLDER_ENTITY, null, true,
+        ));
+
+        return ['mediaId' => $mediaId, 'fileName' => mb_substr($fileName !== '' ? $fileName : 'beleg.' . $type, 0, 255), 'mimeType' => $mime, 'size' => \strlen($content)];
+    }
+
+    /** @param array<string, mixed> $proof */
+    private function dispatchProof(string $name, string $orderId, array $proof, Context $context): void
+    {
+        $actor = $this->orderFileService->actor($context);
+        try {
+            /** @var class-string<PaymentClearanceEvent> $name */
+            $event = new $name([
+                'orderId' => $orderId, 'eventId' => Uuid::randomHex(), 'occurredAt' => self::now(), 'proof' => $proof,
+                'actor' => ['type' => $actor['id'] !== null ? 'user' : 'system', 'userId' => $actor['id'], 'name' => $actor['name']],
+            ], $context);
+            $this->dispatch($event);
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Ereignis zum Zahlungsnachweis fehlgeschlagen (gespeichert)', ['orderId' => $orderId, 'event' => $name, 'exception' => $e->getMessage()]);
+        }
     }
 
     private static function now(): string

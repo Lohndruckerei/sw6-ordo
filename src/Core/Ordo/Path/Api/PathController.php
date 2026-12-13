@@ -140,7 +140,7 @@ class PathController extends AbstractController
         $term = $request->query->get('term');
 
         return $this->found(Uuid::isValid($stationId) ? $this->queues->positions(strtolower($stationId), (int) $request->query->get('page', '1'),
-            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null) : null, false);
+            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null, $request->query->get('sort') === 'dueDate' ? 'dueDate' : null) : null, false);
     }
 
     #[Route(path: self::PREFIX . '/order/{ordoOrderId}/history', name: 'api.action.ld-ordo.order.history', defaults: ['_acl' => ['ld_ordo_event:read']], methods: ['GET'])]

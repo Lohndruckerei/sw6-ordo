@@ -61,6 +61,15 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkRequestEvent::class,
         GoodsReceivedEvent::class,
         ProblemReportedEvent::class,
+        // Stationen Stufe 4 (Vertrag 1.24, 5.15)
+        \Lohndruckerei\Ordo\Event\PaymentProofReleasedEvent::class,
+        \Lohndruckerei\Ordo\Event\PaymentProofConfirmedEvent::class,
+        \Lohndruckerei\Ordo\Event\PaymentProofRejectedEvent::class,
+        \Lohndruckerei\Ordo\Event\PartialDeliveryReleasedEvent::class,
+        \Lohndruckerei\Ordo\Event\PartialDeliveryCancelledEvent::class,
+        \Lohndruckerei\Ordo\Event\OrderFullyShippedEvent::class,
+        \Lohndruckerei\Ordo\Event\HandoverCreatedEvent::class,
+        \Lohndruckerei\Ordo\Event\HandoverDoneEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

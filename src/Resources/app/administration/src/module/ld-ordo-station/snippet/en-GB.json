@@ -57,7 +57,10 @@
             "goodsIn": "Goods receipt",
             "stockCheck": "Stock check",
             "tasks": "Tasks",
-            "offPath": "Off path"
+            "offPath": "Off path",
+            "paymentProof": "Payment on proof",
+            "handover": "Accounting handover",
+            "partialDelivery": "Partial deliveries"
         },
         "stations": {
             "add": "Add station",
@@ -196,7 +199,18 @@
             "notFound": "This station no longer exists or does not belong to Ordo.",
             "error": "The list could not be loaded.",
             "hintTitle": "How the station works",
-            "hint": "Open a position (click the row), check or work on it and confirm with “Forward”. If something is wrong: “Report problem” or “Back”, always with a reason."
+            "hint": "Open a position (click the row), check or work on it and confirm with “Forward”. If something is wrong: “Report problem” or “Back”, always with a reason.",
+            "colDue": "Due",
+            "noDue": "–",
+            "sortDue": "Sort by due date",
+            "sortDueHelp": "Urgent first: overdue on top, items without a date at the bottom.",
+            "due": {
+                "overdue": "overdue for {days} d",
+                "today": "today",
+                "tomorrow": "tomorrow",
+                "later": "{date}",
+                "none": "no date"
+            }
         },
         "roles": {
             "add": "New role (managed by Ordo)",

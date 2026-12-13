@@ -1,0 +1,435 @@
+import './lo-order-dispatch.scss';
+
+const { Mixin } = Shopware;
+
+/** Zahlstatus (Vertrag 1.24, 5.15.2) → Status-Baustein (Wort + Icon, DESIGN.md 3). */
+const PAYMENT_STATES = { paid: 'ok', invoice_open: 'ok', proof_unconfirmed: 'warn', released_manual: 'warn', awaiting: 'warn' };
+
+/** Themen des Übergabekorbs (5.15.8). */
+const TOPICS = ['refund', 'credit', 'payment', 'dunning', 'other'];
+
+/**
+ * Zahlung und Versand in der Seitenleiste der Akte (Stationen Stufe 4, Vertrag 1.24, admin-api.md 5.15):
+ * - Zahlstatus je Zahlart, „Freigabe auf Nachweis“ (Beleg Pflicht, Recht ld_ordo.payment_release), Bestätigen/Ablehnen durch die Buchhaltung;
+ * - Teillieferungen, Sammelhinweis, „eine Rechnung am Ende“;
+ * - „An Buchhaltung übergeben“ (Übergabekorb, ld_pecunia.handover).
+ * Knöpfe ohne Recht sind ausgegraut mit Hinweis (DESIGN.md 2.7); der Server prüft alles erneut.
+ */
+export default {
+    template: `
+<section class="lo-order-dispatch" :aria-label="$tc('ld-ordo.dispatch.label')">
+    <ldd-help-hint :title="$tc('ld-ordo.dispatch.hintTitle')">{{ $tc('ld-ordo.dispatch.hint') }}</ldd-help-hint>
+
+    <div class="lo-order-panel__block">
+        <h4>
+            {{ $tc('ld-ordo.dispatch.payment.title') }}
+            <sw-help-text :text="$tc('ld-ordo.dispatch.payment.help')" />
+        </h4>
+        <sw-skeleton v-if="!payment && !paymentError" />
+        <p v-else-if="paymentError" class="ldd-muted">{{ paymentError }}</p>
+        <template v-else>
+            <ldd-status :state="paymentState" :label="$tc('ld-ordo.dispatch.payment.status.' + payment.paymentStatus)" />
+            <dl v-if="proof" class="lo-order-panel__facts">
+                <dt>{{ $tc('ld-ordo.dispatch.payment.proof') }}</dt>
+                <dd>
+                    {{ $tc('ld-ordo.dispatch.payment.proofBy', 0, { at: formatDateTime(proof.at), user: proof.userName || '–' }) }}
+                    <div v-if="proof.note" class="ldd-muted">{{ proof.note }}</div>
+                    <div v-if="proof.status === 'confirmed'" class="ldd-muted">
+                        {{ $tc(proof.confirmedHow === 'paid' ? 'ld-ordo.dispatch.payment.confirmedPaid' : 'ld-ordo.dispatch.payment.confirmedBy', 0, { at: formatDateTime(proof.confirmedAt), user: proof.confirmedBy || '–' }) }}
+                    </div>
+                    <div v-if="proof.status === 'rejected'" class="ldd-muted">
+                        {{ $tc('ld-ordo.dispatch.payment.rejectedBy', 0, { at: formatDateTime(proof.rejectedAt), user: proof.rejectedBy || '–', reason: proof.rejectReason }) }}
+                    </div>
+                    <ul class="lo-order-dispatch__files">
+                        <li v-for="file in proof.files || []" :key="file.mediaId">
+                            <a href="#" @click.prevent="openProof(file)">
+                                <mt-icon name="regular-file-text" size="14px" /> {{ file.fileName || $tc('ld-ordo.dispatch.payment.receipt') }}
+                            </a>
+                        </li>
+                    </ul>
+                </dd>
+            </dl>
+            <div class="lo-order-panel__actions">
+                <span v-if="payment.paymentStatus === 'awaiting'" v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canProof }">
+                    <mt-button size="small" variant="primary" :disabled="!canProof" @click="openModal('proof')">
+                        <mt-icon name="regular-file-signature" size="14px" /> {{ $tc('ld-ordo.dispatch.payment.proofButton') }}
+                    </mt-button>
+                </span>
+                <template v-if="proof && proof.status === 'unconfirmed'">
+                    <span v-tooltip="{ message: $tc('ld-ordo.dispatch.payment.confirmRight'), disabled: canConfirm }">
+                        <mt-button size="small" variant="secondary" :disabled="!canConfirm" @click="openModal('confirm')">
+                            {{ $tc('ld-ordo.dispatch.payment.confirmButton') }}
+                        </mt-button>
+                    </span>
+                    <span v-tooltip="{ message: $tc('ld-ordo.dispatch.payment.confirmRight'), disabled: canConfirm }">
+                        <mt-button size="small" variant="secondary" :disabled="!canConfirm" @click="openModal('reject')">
+                            {{ $tc('ld-ordo.dispatch.payment.rejectButton') }}
+                        </mt-button>
+                    </span>
+                </template>
+                <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandover }">
+                    <mt-button size="small" variant="secondary" :disabled="!canHandover" @click="openModal('handover')">
+                        <mt-icon name="regular-inbox" size="14px" /> {{ $tc('ld-ordo.dispatch.handover.button') }}
+                    </mt-button>
+                </span>
+                <sw-help-text :text="$tc('ld-ordo.dispatch.handover.help')" />
+            </div>
+        </template>
+    </div>
+
+    <div class="lo-order-panel__block">
+        <h4>
+            {{ $tc('ld-ordo.dispatch.shipping.title') }}
+            <sw-help-text :text="$tc('ld-ordo.dispatch.shipping.help')" />
+        </h4>
+        <sw-skeleton v-if="!shipping && !shippingError" />
+        <p v-else-if="shippingError" class="ldd-muted">{{ shippingError }}</p>
+        <template v-else>
+            <ul v-if="shipping.partialDeliveries.length" class="lo-order-dispatch__partials">
+                <li v-for="partial in shipping.partialDeliveries" :key="partial.id">
+                    <ldd-status :state="partialState(partial)" :label="$tc('ld-ordo.dispatch.shipping.partial.' + partial.status, 0, { number: partial.number })" />
+                    <span class="ldd-muted">{{ partialPositions(partial) }} · {{ partial.reason }}</span>
+                    <div v-if="partial.shippingCost?.mode === 'customer'" class="ldd-muted">
+                        {{ $tc('ld-ordo.dispatch.shipping.costCustomer', 0, { amount: currency(partial.shippingCost.amountGross) }) }}
+                    </div>
+                    <button
+                        v-if="partial.status === 'released' && canPartial"
+                        type="button"
+                        class="lo-order-dispatch__link"
+                        @click="cancelling = partial"
+                    >{{ $tc('ld-ordo.dispatch.shipping.cancel') }}</button>
+                </li>
+            </ul>
+            <p v-else class="ldd-muted">{{ $tc('ld-ordo.dispatch.shipping.noPartials') }}</p>
+
+            <div class="lo-order-panel__actions">
+                <span v-tooltip="{ message: partialTooltip, disabled: !partialTooltip }">
+                    <mt-button size="small" variant="secondary" :disabled="!!partialTooltip" @click="partialOpen = true">
+                        <mt-icon name="regular-truck" size="14px" /> {{ $tc(canPartial ? 'ld-ordo.dispatch.shipping.partialButton' : 'ld-ordo.dispatch.shipping.requestButton') }}
+                    </mt-button>
+                </span>
+            </div>
+
+            <mt-banner v-if="shipping.bundleHint?.length" variant="info" class="lo-order-dispatch__bundle">
+                {{ $tc('ld-ordo.dispatch.shipping.bundle', shipping.bundleHint.length, { count: shipping.bundleHint.length }) }}
+                <ul>
+                    <li v-for="hint in shipping.bundleHint" :key="hint.orderId">
+                        <router-link :to="{ name: 'sw.order.detail', params: { id: hint.orderId } }">{{ hint.orderNumber }}</router-link>
+                        · {{ $tc('ld-ordo.dispatch.shipping.bundleReady', hint.readyPositions, { ready: hint.readyPositions, open: hint.openPositions }) }}
+                        <span v-if="hint.sameAddress"> · {{ $tc('ld-ordo.dispatch.shipping.sameAddress') }}</span>
+                    </li>
+                </ul>
+            </mt-banner>
+
+            <dl class="lo-order-panel__facts">
+                <dt>
+                    {{ $tc('ld-ordo.dispatch.shipping.invoice') }}
+                    <sw-help-text :text="$tc('ld-ordo.dispatch.shipping.invoiceHelp')" />
+                </dt>
+                <dd>
+                    <template v-if="shipping.invoice">
+                        {{ $tc('ld-ordo.dispatch.shipping.invoiceCreated', 0, { number: shipping.invoice.number || '–', at: formatDate(shipping.invoice.createdAt) }) }}
+                        <div v-if="shipping.invoice.early" class="lo-order-dispatch__warn">
+                            <ldd-status state="warn" :label="$tc('ld-ordo.dispatch.shipping.invoiceEarly')" />
+                        </div>
+                    </template>
+                    <span v-else class="ldd-muted">{{ $tc('ld-ordo.dispatch.shipping.invoicePending') }}</span>
+                </dd>
+            </dl>
+        </template>
+    </div>
+
+    <lo-partial-delivery-modal v-if="partialOpen" :ordo-order-id="ordoOrderId" @close="partialOpen = false" @done="afterChange('partialOpen')" />
+
+    <sw-modal v-if="cancelling" :title="$tc('ld-ordo.dispatch.shipping.cancelTitle', 0, { number: cancelling.number })" variant="small" @modal-close="cancelling = null">
+        <mt-textarea
+            v-model="text"
+            :label="$tc('ld-ordo.dispatch.reason')"
+            :help-text="$tc('ld-ordo.dispatch.shipping.cancelHelp')"
+            :placeholder="$tc('ld-ordo.dispatch.shipping.cancelPlaceholder')"
+            required
+        />
+        <template #modal-footer>
+            <mt-button size="small" variant="secondary" @click="cancelling = null">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button size="small" variant="critical" :disabled="!text.trim() || isSaving" :is-loading="isSaving" @click="cancelPartial">
+                {{ $tc('ld-ordo.dispatch.shipping.cancel') }}
+            </mt-button>
+        </template>
+    </sw-modal>
+
+    <sw-modal v-if="modal" :title="$tc('ld-ordo.dispatch.modal.' + modal + '.title')" variant="small" @modal-close="closeModal">
+        <p>{{ $tc('ld-ordo.dispatch.modal.' + modal + '.text') }}</p>
+        <template v-if="modal === 'proof'">
+            <label class="lo-order-dispatch__file">
+                <span>
+                    {{ $tc('ld-ordo.dispatch.modal.proof.file') }} *
+                    <sw-help-text :text="$tc('ld-ordo.dispatch.modal.proof.fileHelp')" />
+                </span>
+                <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,application/pdf,image/*" @change="onFiles">
+            </label>
+            <mt-number-field
+                v-model="amount"
+                :label="$tc('ld-ordo.dispatch.modal.proof.amount')"
+                :help-text="$tc('ld-ordo.dispatch.modal.proof.amountHelp')"
+                :min="0"
+                :digits="2"
+                number-type="float"
+            />
+        </template>
+        <mt-select
+            v-if="modal === 'handover'"
+            v-model="topic"
+            :label="$tc('ld-ordo.dispatch.handover.topic')"
+            :help-text="$tc('ld-ordo.dispatch.handover.topicHelp')"
+            :options="topicOptions"
+            required
+        />
+        <mt-number-field
+            v-if="modal === 'handover' && ['refund', 'credit'].includes(topic)"
+            v-model="amount"
+            :label="$tc('ld-ordo.dispatch.handover.amount')"
+            :help-text="$tc('ld-ordo.dispatch.handover.amountHelp')"
+            :min="0"
+            :digits="2"
+            number-type="float"
+        />
+        <mt-textarea
+            v-model="text"
+            :label="$tc('ld-ordo.dispatch.modal.' + modal + '.field')"
+            :help-text="$tc('ld-ordo.dispatch.modal.' + modal + '.fieldHelp')"
+            :placeholder="$tc('ld-ordo.dispatch.modal.' + modal + '.placeholder')"
+            :required="textRequired"
+        />
+        <p v-if="modalMissing.length" class="ldd-muted">{{ $tc('ld-ordo.dispatch.partial.missing', 0, { fields: modalMissing.join(', ') }) }}</p>
+        <template #modal-footer>
+            <mt-button size="small" variant="secondary" :disabled="isSaving" @click="closeModal">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button
+                size="small"
+                :variant="modal === 'reject' ? 'critical' : 'primary'"
+                :disabled="modalMissing.length > 0 || isSaving"
+                :is-loading="isSaving"
+                @click="submitModal"
+            >
+                {{ $tc('ld-ordo.dispatch.modal.' + modal + '.submit') }}
+            </mt-button>
+        </template>
+    </sw-modal>
+</section>`,
+
+    inject: ['acl'],
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['changed'],
+
+    props: {
+        ordoOrderId: { type: String, required: true },
+        /** „Best.-Nr. - Pos.“ je Position (für Teillieferungen) */
+        positionNumbers: { type: Object, default: () => ({}) },
+    },
+
+    data() {
+        return {
+            payment: null, paymentError: null, shipping: null, shippingError: null,
+            modal: null, text: '', files: [], amount: null, topic: 'refund', isSaving: false,
+            partialOpen: false, cancelling: null,
+        };
+    },
+
+    computed: {
+        proof() {
+            return this.payment?.proof || null;
+        },
+        paymentState() {
+            return PAYMENT_STATES[this.payment?.paymentStatus] || 'off';
+        },
+        canProof() {
+            return this.acl.can('ld_ordo.payment_release');
+        },
+        /** Bestätigen/Ablehnen: Buchhaltung (ld_pecunia.payment) oder Chef; ohne Pecunia ld_ordo.payment_release (Server entscheidet). */
+        canConfirm() {
+            return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_pecunia.payment')
+                || (!this.pecuniaActive && this.acl.can('ld_ordo.payment_release'));
+        },
+        canHandover() {
+            return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_pecunia.handover')
+                || (!this.pecuniaActive && this.acl.can('ld_ordo.editor'));
+        },
+        canPartial() {
+            return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_ordo.editor') || this.acl.can('ld_ordo.service');
+        },
+        canRequestPartial() {
+            return this.canPartial || this.acl.can('ld_ordo.shipping') || this.acl.can('ld_vectura.ship');
+        },
+        partialTooltip() {
+            if (!this.canRequestPartial) {
+                return this.$tc('sw-privileges.tooltip.warning');
+            }
+            return this.shipping && !this.shipping.allowed ? this.shipping.reasonIfNot : null;
+        },
+        pecuniaActive() {
+            return !!Shopware.Context.app?.config?.bundles?.LdPecunia;
+        },
+        topicOptions() {
+            return TOPICS.map((value) => ({ value, label: this.$tc(`ld-ordo.dispatch.handover.topics.${value}`) }));
+        },
+        textRequired() {
+            return ['reject', 'handover'].includes(this.modal);
+        },
+        modalMissing() {
+            const missing = [];
+            if (this.modal === 'proof' && !this.files.length) {
+                missing.push(this.$tc('ld-ordo.dispatch.modal.proof.file'));
+            }
+            if (this.textRequired && !this.text.trim()) {
+                missing.push(this.$tc(`ld-ordo.dispatch.modal.${this.modal}.field`));
+            }
+            return missing;
+        },
+        http() {
+            return Shopware.Application.getContainer('init').httpClient;
+        },
+        headers() {
+            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+        },
+        base() {
+            return `/_action/ld-ordo/order/${this.ordoOrderId}`;
+        },
+    },
+
+    watch: {
+        ordoOrderId() {
+            this.load();
+        },
+    },
+
+    created() {
+        this.load();
+    },
+
+    methods: {
+        load() {
+            this.http.get(`${this.base}/payment`, { headers: this.headers })
+                .then(({ data }) => { this.payment = data; this.paymentError = null; })
+                .catch((error) => { this.paymentError = this.errorText(error); });
+            this.http.get(`${this.base}/partial-delivery`, { headers: this.headers })
+                .then(({ data }) => { this.shipping = data; this.shippingError = null; })
+                .catch((error) => { this.shippingError = this.errorText(error); });
+        },
+
+        openModal(name) {
+            this.modal = name;
+            this.text = '';
+            this.files = [];
+            this.amount = null;
+            this.topic = 'refund';
+        },
+
+        closeModal() {
+            if (!this.isSaving) {
+                this.modal = null;
+            }
+        },
+
+        onFiles(event) {
+            this.files = Array.from(event.target.files || []).slice(0, 5);
+        },
+
+        async submitModal() {
+            if (this.modalMissing.length) {
+                return;
+            }
+            this.isSaving = true;
+            const name = this.modal;
+            try {
+                if (name === 'proof') {
+                    const form = new FormData();
+                    this.files.forEach((file) => form.append('files[]', file));
+                    form.append('note', this.text.trim());
+                    if (this.amount !== null && this.amount !== '') {
+                        form.append('amount', String(this.amount));
+                    }
+                    const { data } = await this.http.post(`${this.base}/payment/proof`, form, { headers: this.headers });
+                    this.payment = data;
+                } else if (name === 'confirm' || name === 'reject') {
+                    const { data } = await this.http.post(`${this.base}/payment/proof/${name}`,
+                        name === 'confirm' ? { note: this.text.trim() || null } : { reason: this.text.trim() }, { headers: this.headers });
+                    this.payment = data;
+                } else if (name === 'handover') {
+                    await this.http.post(`${this.base}/handover`, { topic: this.topic, text: this.text.trim(), amountGross: this.amount }, { headers: this.headers });
+                }
+                this.createNotificationSuccess({ message: this.$tc(`ld-ordo.dispatch.modal.${name}.done`) });
+                this.afterChange('modal');
+            } catch (error) {
+                this.createNotificationError({ message: this.errorText(error) });
+            } finally {
+                this.isSaving = false;
+            }
+        },
+
+        async cancelPartial() {
+            this.isSaving = true;
+            try {
+                const { data } = await this.http.post(`${this.base}/partial-delivery/${this.cancelling.id}/cancel`, { reason: this.text.trim() }, { headers: this.headers });
+                this.shipping = data;
+                this.text = '';
+                this.afterChange('cancelling');
+            } catch (error) {
+                this.createNotificationError({ message: this.errorText(error) });
+            } finally {
+                this.isSaving = false;
+            }
+        },
+
+        afterChange(field) {
+            this[field] = field === 'partialOpen' ? false : null;
+            this.load();
+            window.ldAdminWorkspaces?.refresh?.();
+            this.$emit('changed');
+        },
+
+        async openProof(file) {
+            const popup = window.open('', '_blank');
+            try {
+                const response = await this.http.get(`${this.base}/payment/proof/file/${file.mediaId}`, { headers: this.headers, responseType: 'blob' });
+                const url = window.URL.createObjectURL(response.data);
+                if (popup) {
+                    popup.location.href = url;
+                } else {
+                    window.open(url, '_blank');
+                }
+            } catch (error) {
+                popup?.close();
+                this.createNotificationError({ message: this.errorText(error) });
+            }
+        },
+
+        partialState(partial) {
+            return { shipped: 'ok', released: 'warn', cancelled: 'off' }[partial.status] || 'off';
+        },
+
+        partialPositions(partial) {
+            return (partial.lineItems || []).map((item) => this.positionNumbers[item.orderLineItemId]
+                || (this.shipping?.positions || []).find((p) => p.positionId === item.positionId)?.positionNumber || '–').join(', ');
+        },
+
+        currency(value) {
+            return Shopware.Utils.format.currency(Number(value || 0), 'EUR');
+        },
+
+        errorText(error) {
+            if (error?.response?.status === 403) {
+                return this.$tc('sw-privileges.tooltip.warning');
+            }
+            return error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.dispatch.error');
+        },
+
+        formatDate(value) {
+            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+        },
+
+        formatDateTime(value) {
+            return value ? Shopware.Utils.format.date(value) : '–';
+        },
+    },
+};

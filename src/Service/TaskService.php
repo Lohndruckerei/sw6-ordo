@@ -503,6 +503,14 @@ class TaskService
      *
      * @return array<string, mixed>
      */
+    private bool $pecuniaActive = true;
+
+    /** @param array<string, string> $bundles `%kernel.bundles%` (Stufe 4: Bereich Buchhaltung ohne Pecunia) */
+    public function setBundles(array $bundles): void
+    {
+        $this->pecuniaActive = isset($bundles['LdPecunia']);
+    }
+
     private function openForUser(string $taskId, Context $context): array
     {
         $rows = Uuid::isValid($taskId) ? $this->rows('t.`id` = :id', ['id' => Uuid::fromHexToBytes($taskId)], [], false) : [];
@@ -512,7 +520,7 @@ class TaskService
         }
         $source = $context->getSource();
         if ($source instanceof AdminApiSource && !$source->isAdmin()
-            && !TaskRules::mayHandle((string) $row['area'], static fn (string $privilege): bool => $source->isAllowed($privilege))) {
+            && !TaskRules::mayHandle((string) $row['area'], static fn (string $privilege): bool => $source->isAllowed($privilege), $this->pecuniaActive)) {
             throw new MissingPrivilegeException([TaskRules::AREA_PRIVILEGES[$row['area']] ?? OrdoAcl::EDITOR]);
         }
         if ($row['status'] !== TaskRules::STATUS_OPEN) {

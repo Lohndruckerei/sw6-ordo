@@ -1,0 +1,61 @@
+// Zahlung und Versand in der Seitenleiste (Vertrag 1.24, 5.15); Farben nur über Tokens (DESIGN.md 1)
+.lo-order-dispatch {
+    display: contents;
+
+    &__files,
+    &__partials {
+        list-style: none;
+        margin: 4px 0 8px;
+        padding: 0;
+
+        li + li {
+            margin-top: 6px;
+        }
+
+        a {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
+    }
+
+    &__partials li {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        align-items: baseline;
+    }
+
+    &__link {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--ldd-brand-ink);
+        cursor: pointer;
+        text-decoration: underline;
+        font: inherit;
+    }
+
+    &__bundle {
+        margin: 8px 0;
+
+        ul {
+            margin: 4px 0 0;
+            padding-left: 16px;
+        }
+    }
+
+    &__warn {
+        margin-top: 4px;
+    }
+
+    &__file {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 16px;
+        font-size: 12px;
+        font-weight: 600;
+        color: inherit;
+    }
+}

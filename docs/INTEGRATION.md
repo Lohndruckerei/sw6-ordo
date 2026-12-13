@@ -648,6 +648,27 @@ Die Auflösung der Schlüssel in Entity-Rechte schickt die Einrichtung mit (`rol
 nimmt die Aufgabe `ld_ordo.role_expiry` stündlich zurück. Code: `src/Core/Ordo/Rights/` (`RightsRules` rein und getestet,
 `RoleRightsService`).
 
+### Stufe 4 „Versand und Zahlungsalltag“ (Vertrag 1.24, Entwurf 2026-12-13, `contract/admin-api.md` 5.15; Abstimmung mit Vectura, Opus, Pecunia)
+Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versendet ist; keine Teilrechnungen.
+
+- **Zahlungstor:** Online und Rechnungskauf laufen automatisch, Vorkasse wartet. „Freigabe auf Nachweis“ (`ld_ordo.payment_release`, nie
+  automatisch) braucht einen Beleg (Upload in den privaten Medienordner „Ordo Zahlungsnachweise“), öffnet das Tor sofort und zeigt
+  „Nachweis, unbestätigt“. Bestätigen/Ablehnen: Buchhaltung (`ld_pecunia.payment`) oder Chef; ohne Pecunia `ld_ordo.payment_release`.
+  Geht die Zahlung auf anderem Weg auf `paid`, bestätigt Ordo selbst. Frist `paymentProofConfirmDays` (Aufgabe `ld_ordo.payment_proof_check`).
+- **Teillieferung:** Kundenservice wählt versandbereite Positionen, Grund Pflicht, Versandkosten `none|customer`. Bei `customer` ändert Ordo
+  die Bestellung **nicht** (Mensura-Preise), sondern legt die Aufgabe `partial_delivery_charge` an. Logistik ohne Recht fragt an
+  (`partial_delivery_request`). Vectura gibt auf `ordo.order.partial_delivery_released` den Paketschein frei.
+- **Rechnung am Ende:** Sind alle Positionen `shipped`, erstellt Ordo genau eine Rechnung (Typ `invoiceDocumentType`, nur wenn noch keine
+  da ist), schreibt `order_fully_shipped` und löst `ordo.order.fully_shipped` aus; der Flow „Ordo: Rechnung nach der letzten Sendung“
+  verschickt sie. Fehler → Aufgabe `invoice_failed`.
+- **Lieferstatus ohne Vectura:** Ordo setzt `ship_partially`/`ship`. Mit Vectura bleibt der Lieferstatus bei Vectura.
+- **Lesedienst** `ordo.shipping_overview::forOrders` für Vecturas Ausgangskorb; **Sammelhinweis** nur als Vorschlag.
+- **Übergabekorb** Kundenservice → Buchhaltung (`ld_pecunia.handover`), Station `ordo.handover`, Aufgabe `accounting_handover` im Bereich
+  `accounting` (nur Chef oder Pecunia-Rechte).
+- **Stationen:** `ordo.payment_proof`, `ordo.handover`, `ordo.partial_delivery`; Stationslisten mit `dueDate` und `sort=dueDate`.
+- **Akte:** Karte „Zahlung und Versand“ (`lo-order-dispatch`) in der Seitenleiste; Statusauswahl der Bestellung bei Ordo-Sperre ausgegraut.
+- Code: `src/Core/Ordo/Shipping/` (`ShippingRules` rein und getestet), `PaymentGateService` (Nachweis), Migration 1795003000.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

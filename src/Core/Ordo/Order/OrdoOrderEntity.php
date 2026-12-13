@@ -24,6 +24,8 @@ class OrdoOrderEntity extends Entity
     protected ?OrderEntity $order = null;
     /** @var array<string, mixed>|null */
     protected ?array $paymentRelease = null;
+    protected ?array $paymentProof = null;
+    protected ?array $partialDeliveries = null;
     /** @var array<string, mixed>|null */
     protected ?array $paymentWithdrawal = null;
     /** @var array<string, mixed>|null */
@@ -54,6 +56,14 @@ class OrdoOrderEntity extends Entity
     public function getPaymentRelease(): ?array { return $this->paymentRelease; }
     /** @param array<string, mixed>|null $paymentRelease */
     public function setPaymentRelease(?array $paymentRelease): void { $this->paymentRelease = $paymentRelease; }
+    /** @return array<string, mixed>|null */
+    public function getPaymentProof(): ?array { return $this->paymentProof; }
+    /** @param array<string, mixed>|null $paymentProof */
+    public function setPaymentProof(?array $paymentProof): void { $this->paymentProof = $paymentProof; }
+    /** @return list<array<string, mixed>>|null */
+    public function getPartialDeliveries(): ?array { return $this->partialDeliveries; }
+    /** @param list<array<string, mixed>>|null $partialDeliveries */
+    public function setPartialDeliveries(?array $partialDeliveries): void { $this->partialDeliveries = $partialDeliveries; }
     /** @return array<string, mixed>|null */
     public function getPaymentWithdrawal(): ?array { return $this->paymentWithdrawal; }
     /** @param array<string, mixed>|null $paymentWithdrawal */

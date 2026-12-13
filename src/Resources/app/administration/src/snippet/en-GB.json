@@ -403,7 +403,14 @@
                 "follow_up": "Follow-up",
                 "artwork_request": "Decide request to artwork check",
                 "artwork_request_declined": "Request declined by artwork check – check position",
-                "stock_missing": "Goods not in stock – procure or inform customer"
+                "stock_missing": "Goods not in stock – procure or inform customer",
+                "payment_proof_overdue": "Payment on proof not received yet – confirm or reject",
+                "payment_proof_rejected": "Payment proof rejected – contact customer",
+                "accounting_handover": "Handover to accounting",
+                "partial_delivery_request": "Decide on partial delivery request",
+                "partial_delivery_charge": "Charge shipping costs of partial delivery",
+                "invoice_failed": "Invoice after last shipment not created – create manually",
+                "customer_dunning_hint": "Customer has open dunning – check before release"
             }
         },
         "eventDetails": {
@@ -1274,6 +1281,145 @@
             "unlockConfirm": "Unlock",
             "note": "Status unlocked manually in the order view: {reason}",
             "blocked": "Ordo sets the order and delivery status from the order path. Change only via “Change anyway”."
+        },
+        "dispatch": {
+            "label": "Payment and shipping",
+            "hintTitle": "Payment and shipping",
+            "hint": "See whether payment is settled, which parts are on their way and when the invoice is sent. The invoice is only created once everything has shipped – e.g. after the second partial delivery.",
+            "loadError": "Payment and shipping details could not be loaded.",
+            "error": "That did not work. Please try again.",
+            "reason": "Reason",
+            "payment": {
+                "title": "Payment",
+                "help": "Online payment and invoice purchase continue automatically. Prepayment waits until the money arrives – or until you release it on a receipt (e.g. a transfer receipt the customer emails).",
+                "status": {
+                    "paid": "Paid",
+                    "invoice_open": "Invoice purchase, invoice open",
+                    "awaiting": "Awaiting payment",
+                    "proof_unconfirmed": "Proof, unconfirmed",
+                    "released_manual": "Released manually"
+                },
+                "proof": "Payment proof",
+                "proofBy": "Released on {at} by {user}",
+                "confirmedBy": "Confirmed on {at} by {user}",
+                "confirmedPaid": "Confirmed on {at} by incoming payment",
+                "rejectedBy": "Rejected on {at} by {user}: {reason}",
+                "receipt": "Receipt",
+                "proofButton": "Release on proof",
+                "confirmButton": "Confirm payment",
+                "rejectButton": "Reject proof",
+                "confirmRight": "Only accounting or the boss may confirm or reject."
+            },
+            "handover": {
+                "button": "Hand over to accounting",
+                "help": "Puts a task in accounting's handover basket, e.g. “Customer paid twice, please refund €24.90”. The order keeps moving.",
+                "topic": "Topic",
+                "topicHelp": "What is it about? Example: “Refund” if the customer gets money back.",
+                "amount": "Amount (gross)",
+                "amountHelp": "Only for refund or credit, e.g. 24.90.",
+                "topics": {
+                    "refund": "Refund",
+                    "credit": "Credit note",
+                    "payment": "Clarify payment",
+                    "dunning": "Reminder/dunning",
+                    "other": "Other"
+                }
+            },
+            "shipping": {
+                "title": "Shipping",
+                "help": "Partial deliveries, bundling hint and invoice at the end. Customer service decides who pays for a partial delivery; the invoice follows the last shipment.",
+                "noPartials": "No partial delivery – everything ships together.",
+                "partial": {
+                    "released": "Partial delivery {number} released",
+                    "shipped": "Partial delivery {number} shipped",
+                    "cancelled": "Partial delivery {number} withdrawn"
+                },
+                "costCustomer": "Shipping paid by customer: {amount}",
+                "cancel": "Withdraw",
+                "cancelTitle": "Withdraw partial delivery {number}",
+                "cancelHelp": "Why is the partial delivery withdrawn? Goes into the log.",
+                "cancelPlaceholder": "e.g. customer prefers to wait for everything",
+                "partialButton": "Partial delivery",
+                "requestButton": "Request partial delivery",
+                "bundle": "Same customer has another open order – ship together? | Same customer has {count} open orders – ship together?",
+                "bundleReady": "{ready} of {open} items ready to ship | {ready} of {open} items ready to ship",
+                "sameAddress": "same delivery address",
+                "invoice": "Invoice",
+                "invoiceHelp": "One invoice at the end: Ordo creates it when the last shipment has left and the flow emails it. Configurable in the plugin settings.",
+                "invoiceCreated": "Invoice {number} of {at}",
+                "invoiceEarly": "Invoice already created although not everything has shipped",
+                "invoicePending": "Follows once everything has shipped."
+            },
+            "modal": {
+                "proof": {
+                    "title": "Release on proof",
+                    "text": "The customer sent a payment receipt. With it the order continues right away; accounting confirms once the money has arrived.",
+                    "file": "Receipt",
+                    "fileHelp": "1 to 5 files (PDF, JPG, PNG, HEIC, up to 20 MB each), e.g. a screenshot of the transfer.",
+                    "amount": "Amount on receipt",
+                    "amountHelp": "Optional, e.g. 119.00 – helps accounting match it.",
+                    "field": "Note",
+                    "fieldHelp": "Optional: where the receipt came from.",
+                    "placeholder": "e.g. receipt by email on 13 Dec",
+                    "submit": "Release",
+                    "done": "Payment released on proof."
+                },
+                "confirm": {
+                    "title": "Confirm payment",
+                    "text": "The money is in the account. The payment is set to “Paid” in Shopware.",
+                    "field": "Note",
+                    "fieldHelp": "Optional, e.g. bank statement or booking date.",
+                    "placeholder": "e.g. received on 15 Dec per bank statement",
+                    "submit": "Confirm",
+                    "done": "Payment confirmed."
+                },
+                "reject": {
+                    "title": "Reject proof",
+                    "text": "The money did not arrive or the receipt does not match. The order waits for payment again and customer service gets a task.",
+                    "field": "Reason",
+                    "fieldHelp": "Required. Customer service sees it in their task.",
+                    "placeholder": "e.g. no payment received after 7 days",
+                    "submit": "Reject",
+                    "done": "Proof rejected."
+                },
+                "handover": {
+                    "title": "Hand over to accounting",
+                    "text": "Accounting gets a task in its handover basket. The order does not wait for it.",
+                    "field": "What should accounting do?",
+                    "fieldHelp": "Required. Short and specific.",
+                    "placeholder": "e.g. customer paid twice, please refund the second payment",
+                    "submit": "Hand over",
+                    "done": "Handed over to accounting."
+                }
+            },
+            "partial": {
+                "title": "Partial delivery",
+                "hintTitle": "Partial delivery",
+                "hint": "Pick the finished items that should ship now. The rest follows later; the invoice comes after the last shipment.",
+                "requestOnly": "You may only request partial deliveries. Customer service decides.",
+                "positions": "Items",
+                "positionsHelp": "Only items ready to ship can be selected, e.g. 3 of 4 while one is still in production.",
+                "reason": "Reason",
+                "requestText": "Why request it?",
+                "reasonHelp": "Required, goes into the log.",
+                "reasonPlaceholder": "e.g. customer needs the flyers for a trade fair",
+                "cost": "Shipping costs",
+                "costHelp": "Who pays for the second shipment? Example: if the customer wants it earlier, they pay.",
+                "costNone": "No extra costs",
+                "costCustomer": "Customer pays",
+                "costAmount": "Amount (gross)",
+                "costAmountHelp": "e.g. 5.90",
+                "costHint": "Ordo does not change the order itself: customer service gets a task to charge the costs.",
+                "missing": "Still missing to save: {fields}",
+                "shipped": "shipped",
+                "inPartial": "already in a partial delivery",
+                "ready": "ready to ship",
+                "notReady": "not finished yet",
+                "submit": "Release partial delivery",
+                "requestSubmit": "Request",
+                "done": "Partial delivery released.",
+                "requested": "Request sent to customer service."
+            }
         }
     },
     "global": {

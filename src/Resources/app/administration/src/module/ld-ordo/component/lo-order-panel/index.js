@@ -140,6 +140,9 @@ export default {
             {{ $tc(showOthers ? 'ld-ordo.panel.lessPositions' : 'ld-ordo.panel.morePositions', otherPositions.length, { count: otherPositions.length }) }}
         </button>
 
+        <!-- ab 1.24 (5.15): Zahlung und Versand – Nachweis, Teillieferung, Sammelhinweis, Rechnung am Ende, Übergabe an die Buchhaltung -->
+        <lo-order-dispatch v-if="!compact && file" :ordo-order-id="file.id" @changed="onDispatchChanged" />
+
         <section v-if="canReadEvents && !compact" class="lo-order-panel__block">
             <h4>{{ $tc('ld-ordo.panel.notes') }}</h4>
             <form v-if="canNote" class="lo-order-panel__note" @submit.prevent="saveNote">
@@ -317,6 +320,11 @@ export default {
     },
 
     methods: {
+        async onDispatchChanged() {
+            await this.load();
+            this.$emit('changed');
+        },
+
         reset() {
             this.file = null;
             this.loaded = false;
