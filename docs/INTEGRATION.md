@@ -669,7 +669,7 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
 - **Akte:** Karte „Zahlung und Versand“ (`lo-order-dispatch`) in der Seitenleiste; Statusauswahl der Bestellung bei Ordo-Sperre ausgegraut.
 - Code: `src/Core/Ordo/Shipping/` (`ShippingRules` rein und getestet), `PaymentGateService` (Nachweis), Migration 1795003000.
 
-### Stufe 5 „Startseiten, Statistik, Akte im Rahmen“ (Vertrag 1.25, **Entwurf**, `contract/admin-api.md` 5.16; Abstimmung mit Admin-Design, Proba, Opus, Vectura, Pecunia, Mensura)
+### Stufe 5 „Startseiten, Statistik, Akte im Rahmen“ (Vertrag 1.25, Freigabe durch Umgebung (Regel 13.12.) 2026-12-13, `contract/admin-api.md` 5.16; Abstimmung mit Admin-Design, Proba, Opus, Vectura, Pecunia, Mensura)
 - **Startseiten:** `GET /home?workspaceId=` sammelt Kacheln aller Plugins über das Ereignis `ordo.home_tiles.collect` (ohne Ordo-Klasse, wie
   `ordo.station_types.collect`); Rollengruppen chef/service/artwork/production/logistics/accounting aus den Stationen der Startseite.
   Ordo liefert Umsatz, Bestellungen und Warenkörbe heute, Überfälliges, Reklamationen, Weg verlassen, Fälliges, Deadlines, Sammelhinweise,
