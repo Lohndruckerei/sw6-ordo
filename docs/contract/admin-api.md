@@ -1910,15 +1910,16 @@ Reihenfolge der Regeln in 5.3: `marked_paid`, `paid`, `deferred_method`, **`proo
 `ordo.payment_clearance` sehen `cleared: true` mit `reason: proof_release`; das Ereignis `ordo.order.payment_cleared` kommt wie bei jeder
 Freigabe (`reason` `proof_release`).
 
-**Feld `paymentProof`** an `ld_ordo_order` (JSON oder `null`, nur lesen): `{status: unconfirmed|confirmed|rejected, mediaIds[], note, amount,
+**Feld `paymentProof`** an `ld_ordo_order` (JSON oder `null`, nur lesen): `{status: unconfirmed|confirmed|rejected, files[] {mediaId, fileName, mimeType, size}, note, amount,
 paidAt, at, userId, userName, confirmedAt, confirmedBy, confirmedHow: manual|paid, rejectedAt, rejectedBy, rejectReason, overdueNotifiedAt}`.
 
 | Route (Präfix `/api/_action/ld-ordo`) | Recht | Anfrage | Wirkung |
 |---|---|---|---|
-| `POST /order/{ordoOrderId}/payment/proof` | `ld_ordo.payment_release` (Kundenservice, Chef; nie automatisch, 5.14) | `{mediaIds[] (≥ 1, Pflicht: Beleg des Kunden, hochgeladen in den Medienordner „Ordo Zahlungsnachweise“), note?, amount?, paidAt?}` | `paymentProof.status = unconfirmed`, Tor offen (`proof_release`), Protokoll `payment_proof_released`. 400, wenn die Zahlung schon geklärt ist oder kein Beleg dabei ist |
+| `POST /order/{ordoOrderId}/payment/proof` | `ld_ordo.payment_release` (Kundenservice, Chef; nie automatisch, 5.14) | `multipart/form-data` mit `files[]` (1–5 Dateien, JPG/PNG/HEIC/PDF, je ≤ 20 MB, Typ am Inhalt geprüft; Ordo legt sie im privaten Medienordner „Ordo Zahlungsnachweise“ ab) **oder** `mediaIds[]` schon hochgeladener Medien; dazu `note?, amount?, paidAt?`. Pflicht: mindestens ein Beleg | `paymentProof.status = unconfirmed`, Tor offen (`proof_release`), Protokoll `payment_proof_released`. 400, wenn die Zahlung schon geklärt ist oder kein Beleg dabei ist |
 | `POST /order/{ordoOrderId}/payment/proof/confirm` | `ld_pecunia.payment` oder Chef/Shop-Admin; **ohne Pecunia** `ld_ordo.payment_release` | `{note?}` | `confirmed` (`confirmedHow: manual`); die letzte Zahlung geht über die Zustandsmaschine auf `paid` (wie `mark-paid`), Protokoll `payment_proof_confirmed` |
 | `POST /order/{ordoOrderId}/payment/proof/reject` | wie `confirm` | `{reason}` (Pflicht) | `rejected`; Tor wieder zu für Positionen **vor** dem Tor (wie „Freigabe zurücknehmen“, Ereignis `payment_withdrawn`), Positionen dahinter laufen weiter (keine Sperre); Aufgabe `payment_proof_rejected` an Kundenservice und Chef, Protokoll `payment_proof_rejected` |
 | `GET /order/{ordoOrderId}/payment` | wie bisher | – | zusätzlich `proof` (= `paymentProof`) und `paymentStatus` (Tabelle oben) |
+| `GET /order/{ordoOrderId}/payment/proof/file/{mediaId}` | `ld_ordo_order:read` | – | die Belegdatei (nur Medien aus `paymentProof.files` dieser Akte; der Medienordner ist privat) |
 - Wird die Zahlung auf anderem Weg `paid` (Lexware-OP-Liste über Pecunia, Buchhaltung, Zahlungsanbieter), bestätigt Ordo den Nachweis selbst
   (`confirmedHow: paid`, Automatik). Kein zweites `payment_cleared`.
 - **Frist:** Einstellung `paymentProofConfirmDays` (Vorgabe 7, 0 = aus). Die Aufgabe `ld_ordo.payment_proof_check` (täglich) legt für jeden
@@ -1936,14 +1937,14 @@ quantity}], reason, shippingCost {mode: none|customer, amountGross, note}, statu
 userName, shippedAt}]`.
 | Route | Recht | Anfrage | Antwort |
 |---|---|---|---|
-| `GET /order/{ordoOrderId}/partial-delivery` | `ld_ordo_order:read` | – | `{positions[] {positionId, orderLineItemId, label, positionNumber, state, ready, shipped, inPartialDelivery}, partialDeliveries[], allowed, reasonIfNot}` |
+| `GET /order/{ordoOrderId}/partial-delivery` | `ld_ordo_order:read` | – | `{positions[] {positionId, orderLineItemId, label, positionNumber, state, ready, shipped, inPartialDelivery}, partialDeliveries[], allowed, reasonIfNot, fullyShipped, invoice {documentId, number, createdAt, early} \| null, bundleHint[] (5.15.4)}`; `early` = Rechnung besteht schon, obwohl noch nicht alles versendet ist |
 | `POST /order/{ordoOrderId}/partial-delivery` | Chef/Shop-Admin oder Bearbeiten im Bereich Kundenservice (`service`, wie `OrdoAcl::mayHandle`) | `{positionIds[] (≥ 1), reason (Pflicht), shippingCost: {mode: none\|customer, amountGross?, note?}}` | `{partialDelivery}`; 400 mit Text, wenn eine Position nicht versandbereit ist (`ready_to_ship`), schon in einer offenen Teillieferung steckt oder wenn danach nichts mehr offen bliebe (dann ist es keine Teillieferung) |
 | `POST /order/{ordoOrderId}/partial-delivery/request` | `ld_vectura.ship` oder Ordo-Bearbeiten im Bereich Versand | `{positionIds[], text}` | `{taskId}`: Aufgabe `partial_delivery_request` an den Kundenservice („Logistik fragt Teillieferung an“) |
-| `POST /partial-delivery/{id}/cancel` | wie Anlegen | `{reason}` | nur solange `released` |
-- Versandkosten: `none` = keine zusätzlichen Kosten (Vorgabe); `customer` = Kunde trägt `amountGross` (Pflicht, > 0): Ordo fügt der Bestellung
-  eine Position „Versandkosten Teillieferung n“ hinzu (Shopware-Standard „Position hinzufügen“, `RecalculationService`, Steuer wie die
-  Versandkosten der Bestellung), damit sie auf der einen Rechnung am Ende steht. Scheitert das, bleibt die Teillieferung bestehen und der
-  Kundenservice bekommt die Aufgabe `partial_delivery_charge`.
+| `POST /order/{ordoOrderId}/partial-delivery/{partialDeliveryId}/cancel` | wie Anlegen | `{reason}` | nur solange `released` |
+- Versandkosten: `none` = keine zusätzlichen Kosten (Vorgabe); `customer` = Kunde trägt `amountGross` (Pflicht, > 0): Ordo ändert die Bestellung
+  **nicht** selbst (eine Neuberechnung über `RecalculationService` könnte Konfigurator-Preise aus Mensura verändern), sondern legt die
+  Aufgabe `partial_delivery_charge` an den Kundenservice an, die Position „Versandkosten Teillieferung n“ von Hand hinzuzufügen, damit sie
+  auf der einen Rechnung am Ende steht. Die Rechnung am Ende entsteht trotzdem automatisch.
 - Ereignis **`ordo.order.partial_delivery_released`** (Flow Builder, `getValues()['partialDelivery']` = `{partialDeliveryId, number, orderId,
   lineItems[{orderLineItemId, quantity}], reason, shippingCost, actor, eventId}`) und `ordo.order.partial_delivery_cancelled`. Vectura gibt
   dafür im Ausgangskorb den Paketschein für genau diese Positionen frei; der Rest bleibt im Korb.
@@ -1986,6 +1987,7 @@ versendet (5.15.5) → `ship`. Nur erlaubte Übergänge, Protokoll `order_state_
 `forOrders(array $orderIds): array` → `{<orderId>: {ordoOrderId, complete: bool, readyCount, openCount, positions[] {orderLineItemId,
 positionId, positionNumber, label, state, ready, shipped, stepLabel (aktueller Schritt aus dem Weg 5.13.2, z. B. „Laminieren“), section,
 dueDate, onHold}, partialDeliveries[] (offene, 5.15.3), bundleHint[] (5.15.4), paymentStatus (5.15.2)}}`. Bestellungen ohne Ordo-Akte fehlen.
+`stepLabel` und `section` sind in 1.24 noch `null`; sie folgen, sobald der Weg sie je Position liefert.
 Wirft nie (Fehler → leeres Ergebnis, Log).
 
 #### 5.15.8 Übergabekorb Kundenservice → Buchhaltung (§4.6, §11.8)
@@ -2017,7 +2019,8 @@ Vorschläge (A2): je eine Station. Die Rechte vergibt Stufe 3 automatisch nur im
 #### 5.15.11 Hinweis bei Mahnstand (§11.9)
 Bei einer neuen Bestellung eines Kunden mit Rechnungskauf-Sperre (`invoiceBlocked`, 5.10.2) oder hoher Mahnstufe (aus Pecunia-Einträgen
 `dunning_*` der Kundenakten) zeigt die Seitenleiste nur einen **Hinweis** und legt eine Aufgabe `customer_dunning_hint` an den Kundenservice an.
-Keine automatische Sperre, kein Halt.
+Keine automatische Sperre, kein Halt. **In 1.24 nur vorbereitet** (Aufgabentyp vorhanden); das Auslösen folgt, sobald Pecunia die
+Mahnstufe je Kunde lesbar liefert.
 
 #### 5.15.12 Was die Partner in Stufe 4 liefern (Abstimmung)
 | Plugin | Liefert | Ohne das |
