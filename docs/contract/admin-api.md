@@ -2165,6 +2165,8 @@ Nur mit `ld_ordo.purchase` + `ld_mensura.purchase`. Plan gegen Ist je Bestellung
   `customer_dunning_hint` (Bereich Kundenservice) an, Text mit `levelName`, `openAmount`, `overdueCount`; Protokoll `customer_dunning_hint`.
   Die Seitenleiste zeigt den Hinweis aus derselben Abfrage (`GET /order/{ordoOrderId}/payment` zusätzlich `dunning` = Antwort des Dienstes
   oder `null`). Keine Sperre, kein Halt. Ohne Pecunia nichts.
+- **Stationslisten** (5.13): `GET /station/{stationId}/positions` liefert je Position zusätzlich **`orderLineItemId`** (Bestellposition), damit
+  die Kontakt-Knöpfe (5.16.3) den Betreff mit Positionsnummer bilden. Nur ergänzt, bestehende Felder unverändert.
 
 #### 5.16.8 Neue Ordo-Stationstypen (5.13.8 ergänzt)
 | `key` | `kind` | Rechte `view` / `edit` | Inhalt |
