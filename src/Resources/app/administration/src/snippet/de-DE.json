@@ -1243,6 +1243,23 @@
                 "state_changed": "Status geändert",
                 "note": "Notiz",
                 "other": "Eintrag ({type})"
+            },
+            "goodsIn": {
+                "button": "Ware über uns",
+                "title": "Ware über uns (Wareneingang)",
+                "next": "Nach dem Eingang",
+                "nextHelp": "Was mit der Ware des Lieferanten bei uns passiert, z. B. Weiterverarbeitung „Kaschieren“, danach Versand.",
+                "options": {
+                    "production": "Weiterverarbeitung bei uns",
+                    "shipping": "Nur umpacken und versenden",
+                    "none": "Wieder direkt an den Kunden"
+                },
+                "processes": "Arbeitsschritte",
+                "processesHelp": "Pflicht bei Weiterverarbeitung: diese Schritte legt Opus an (plus Verpackung), z. B. „Kaschieren“ und „Schneiden“.",
+                "missingProcesses": "Bitte Arbeitsschritte und Grund angeben.",
+                "reasonPlaceholder": "z. B. Kaschieren bei uns, danach Versand",
+                "save": "Speichern",
+                "done": "Wareneingang festgelegt."
             }
         },
         "orderLock": {

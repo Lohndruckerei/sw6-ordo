@@ -63,3 +63,16 @@ test('Statusfelder: gesperrt mit Akte und Einstellung an (Vorgabe), nicht Zahlun
     assert.equal(isLocked('order', true, null), false);
     assert.equal(isLocked('order', true, 'abc', true), false);
 });
+
+test('Ware über uns: nur Lieferanten-Positionen, Weiterverarbeitung verlangt Prozesse, wenn Opus welche anbietet', async () => {
+    const { goodsInPossible, goodsInReady } = await import('../../src/Resources/app/administration/src/module/ld-ordo/component/lo-order-path/path.js');
+    assert.equal(goodsInPossible({ target: 'supplier', state: 'supplier_ordered' }), true);
+    assert.equal(goodsInPossible({ target: 'internal', state: 'released' }), false);
+    assert.equal(goodsInPossible({ target: 'supplier', stateMachineState: { technicalName: 'shipped' } }), false);
+    assert.equal(goodsInPossible({ target: 'supplier', state: 'supplier_ordered', goodsIn: { receivedAt: 'x' } }), false);
+    assert.equal(goodsInReady({ next: 'production', processes: [], reason: 'Kaschieren' }, 3), false);
+    assert.equal(goodsInReady({ next: 'production', processes: ['p1'], reason: 'Kaschieren' }, 3), true);
+    assert.equal(goodsInReady({ next: 'production', processes: [], reason: 'Kaschieren' }, 0), true);
+    assert.equal(goodsInReady({ next: 'shipping', processes: [], reason: '' }, 3), false);
+    assert.equal(goodsInReady({ next: 'none', reason: 'zurück' }, 3), true);
+});

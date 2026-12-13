@@ -78,3 +78,24 @@ export function formReady(form) {
 export function latest(entries, limit = 10) {
     return [...(entries || [])].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, limit);
 }
+
+/** Darf der Wareneingang festgelegt werden? Nur Lieferanten-Positionen, die noch nicht eingegangen oder versendet sind. */
+export function goodsInPossible(position) {
+    if (!position || position.target !== 'supplier' || position.goodsIn?.receivedAt) {
+        return false;
+    }
+
+    return !['shipped', 'delivered', 'cancelled'].includes(position.stateMachineState?.technicalName || position.state);
+}
+
+/**
+ * Formular „Ware über uns“ fertig? Grund Pflicht; bei Weiterverarbeitung mindestens ein Prozess, sobald Opus Prozesse anbietet
+ * (ohne Auswahl legt Opus nur die Verpackung an).
+ */
+export function goodsInReady(form, processCount = 0) {
+    if (!form || !String(form.reason || '').trim() || !['production', 'shipping', 'none'].includes(form.next)) {
+        return false;
+    }
+
+    return form.next !== 'production' || processCount === 0 || (form.processes || []).length > 0;
+}

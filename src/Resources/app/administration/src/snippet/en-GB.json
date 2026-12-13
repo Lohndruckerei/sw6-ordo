@@ -1243,6 +1243,23 @@
                 "state_changed": "Status changed",
                 "note": "Note",
                 "other": "Entry ({type})"
+            },
+            "goodsIn": {
+                "button": "Goods via us",
+                "title": "Goods via us (goods receipt)",
+                "next": "After receipt",
+                "nextHelp": "What happens to the supplier's goods here, e.g. finishing “laminating”, then shipping.",
+                "options": {
+                    "production": "Finishing here",
+                    "shipping": "Repack and ship only",
+                    "none": "Directly to the customer again"
+                },
+                "processes": "Work steps",
+                "processesHelp": "Required for finishing: Opus creates these steps (plus packing), e.g. “Laminating” and “Cutting”.",
+                "missingProcesses": "Please enter work steps and reason.",
+                "reasonPlaceholder": "e.g. laminating here, then shipping",
+                "save": "Save",
+                "done": "Goods receipt set."
             }
         },
         "orderLock": {

@@ -1,9 +1,10 @@
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
-import { ORDO_SPECIFIC, actionButtons, findAction, formReady, labelOf, latest, pathSteps, targetOptions } from './path';
+import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, pathSteps, targetOptions } from './path';
 import './lo-order-path.scss';
 
 const { Mixin } = Shopware;
+const { Criteria } = Shopware.Data;
 
 /** Weg und Knöpfe einer Akte, einmal je Akte geladen und von allen Positionen geteilt (eine Anfrage je Route, 5.13.2/5.13.3). */
 const cache = new Map();
@@ -33,12 +34,50 @@ export default {
         </div>
         <ldd-order-path :steps="steps" @select="onSelect" />
 
-        <ldd-station-actions v-if="buttons.length" :actions="buttons" :busy="isSaving" @action="onAction">
+        <ldd-station-actions v-if="buttons.length || canGoodsIn" :actions="buttons" :busy="isSaving" @action="onAction">
             <mt-button v-if="canFollowUp" size="small" variant="secondary" @click="startFollowUp">
                 <mt-icon name="regular-calendar" size="12px" />
                 {{ $tc('ld-ordo.path.followUp') }}
             </mt-button>
+            <mt-button v-if="canGoodsIn" size="small" variant="secondary" @click="startGoodsIn">
+                <mt-icon name="regular-inbox" size="12px" />
+                {{ $tc('ld-ordo.path.goodsIn.button') }}
+            </mt-button>
         </ldd-station-actions>
+
+        <form v-if="goodsIn" class="lo-order-path__form" @submit.prevent="submitGoodsIn">
+            <p class="lo-order-path__form-title">{{ $tc('ld-ordo.path.goodsIn.title') }}</p>
+            <mt-select
+                v-model="goodsIn.next"
+                :label="$tc('ld-ordo.path.goodsIn.next')"
+                :options="goodsInOptions"
+                :help-text="$tc('ld-ordo.path.goodsIn.nextHelp')"
+                required
+            />
+            <mt-select
+                v-if="goodsIn.next === 'production' && processOptions.length"
+                v-model="goodsIn.processes"
+                :label="$tc('ld-ordo.path.goodsIn.processes')"
+                :options="processOptions"
+                :help-text="$tc('ld-ordo.path.goodsIn.processesHelp')"
+                enable-multi-selection
+                required
+            />
+            <mt-textarea
+                v-model="goodsIn.reason"
+                :label="$tc('ld-ordo.detail.reasonRequired')"
+                :placeholder="$tc('ld-ordo.path.goodsIn.reasonPlaceholder')"
+                :help-text="$tc('ld-ordo.path.reasonHelp')"
+                required
+            />
+            <div class="lo-order-path__form-buttons">
+                <mt-button size="small" variant="secondary" :disabled="isSaving" @click="goodsIn = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button size="small" variant="primary" type="submit" :disabled="isSaving || !goodsInIsReady" :is-loading="isSaving">
+                    {{ $tc('ld-ordo.path.goodsIn.save') }}
+                </mt-button>
+            </div>
+            <p v-if="!goodsInIsReady" class="ldd-muted">{{ $tc(goodsIn.next === 'production' && processOptions.length ? 'ld-ordo.path.goodsIn.missingProcesses' : 'ld-ordo.path.missing') }}</p>
+        </form>
 
         <form v-if="form" class="lo-order-path__form" @submit.prevent="submitForm">
             <p class="lo-order-path__form-title">{{ formTitle }}</p>
@@ -140,7 +179,7 @@ export default {
     />
 </div>`,
 
-    inject: ['acl'],
+    inject: ['acl', 'repositoryFactory'],
 
     mixins: [Mixin.getByName('notification')],
 
@@ -167,6 +206,8 @@ export default {
             showHistory: false,
             history: [],
             rerouting: null,
+            goodsIn: null,
+            processOptions: [],
         };
     },
 
@@ -201,6 +242,15 @@ export default {
         canFollowUp() {
             return this.entry?.actions.canEdit && this.acl.can('ld_ordo_position:update');
         },
+        canGoodsIn() {
+            return this.acl.can('ld_ordo.editor') && goodsInPossible(this.position);
+        },
+        goodsInOptions() {
+            return ['production', 'shipping', 'none'].map((value) => ({ value, label: this.$tc(`ld-ordo.path.goodsIn.options.${value}`) }));
+        },
+        goodsInIsReady() {
+            return goodsInReady(this.goodsIn, this.processOptions.length);
+        },
         canReadHistory() {
             return this.acl.can('ld_ordo_event:read');
         },
@@ -232,6 +282,7 @@ export default {
         positionId() {
             this.form = null;
             this.followUp = null;
+            this.goodsIn = null;
             this.showHistory = false;
         },
     },
@@ -402,7 +453,55 @@ export default {
             await this.afterChange('reroute');
         },
 
+        async startGoodsIn() {
+            this.form = null;
+            this.followUp = null;
+            const current = this.position?.goodsIn || null;
+            this.goodsIn = { next: current?.next || 'production', processes: [...(current?.processes || [])], reason: '' };
+            await this.loadProcesses();
+        },
+
+        /** Opus-Prozesse (lesend, nur wenn Opus aktiv ist und das Leserecht da ist); sonst ohne Auswahl. */
+        async loadProcesses() {
+            if (this.processOptions.length || !Shopware.EntityDefinition.has('ld_opus_process')) {
+                return;
+            }
+            try {
+                const criteria = new Criteria(1, 100);
+                criteria.addFilter(Criteria.equals('active', true));
+                criteria.addSorting(Criteria.sort('position', 'ASC'));
+                const result = await this.repositoryFactory.create('ld_opus_process').search(criteria);
+                const english = String(this.locale).startsWith('en');
+                this.processOptions = result.map((process) => ({ value: process.id, label: (english && process.nameEn) || process.name }));
+            } catch {
+                this.processOptions = [];
+            }
+        },
+
+        async submitGoodsIn() {
+            if (!this.goodsInIsReady || this.isSaving) {
+                return;
+            }
+            const form = this.goodsIn;
+            this.isSaving = true;
+            try {
+                await this.httpClient.post(`/_action/ld-ordo/position/${this.positionId}/goods-in`, {
+                    next: form.next === 'none' ? null : form.next,
+                    processes: form.next === 'production' ? form.processes : [],
+                    reason: form.reason.trim(),
+                }, { headers: this.headers });
+                this.goodsIn = null;
+                this.createNotificationSuccess({ message: this.$tc('ld-ordo.path.goodsIn.done') });
+                await this.afterChange('goods_in');
+            } catch (error) {
+                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.path.error') });
+            } finally {
+                this.isSaving = false;
+            }
+        },
+
         startFollowUp() {
+            this.goodsIn = null;
             this.form = null;
             this.followUp = { dueAt: null, text: '' };
         },

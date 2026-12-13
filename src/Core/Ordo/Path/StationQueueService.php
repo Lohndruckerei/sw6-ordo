@@ -141,17 +141,11 @@ class StationQueueService
         }
         $numbers = $this->positionNumber->forPositions(array_values(array_filter(array_column($rows, 'positionId'))));
         $entries = [];
-        $seen = [];
-        foreach ($rows as $row) {
-            $payload = \is_string($row['payload']) ? (json_decode($row['payload'], true) ?: []) : [];
-            // ein Eintrag je Vorgang (5.13.9): gleiche eventId nur einmal (Weg verlassen gehört zur Aktion)
-            $eventId = \is_string($payload['eventId'] ?? null) ? $payload['eventId'] : null;
-            if ($eventId !== null && $row['type'] === 'path_left' && isset($seen[$eventId])) {
-                continue;
-            }
-            if ($eventId !== null) {
-                $seen[$eventId] = true;
-            }
+        foreach ($rows as $index => $row) {
+            $rows[$index]['payload'] = \is_string($row['payload']) ? (json_decode($row['payload'], true) ?: []) : [];
+        }
+        foreach (self::onePerEvent($rows) as $row) {
+            $payload = $row['payload'];
             $entrySection = self::section($row['type'], $payload);
             if ($section !== null && $section !== '' && $entrySection !== $section) {
                 continue;
@@ -178,6 +172,46 @@ class StationQueueService
         }
 
         return $entries;
+    }
+
+    /**
+     * Ein Eintrag je Vorgang (5.13.9): Einträge mit derselben `eventId` an derselben Position (Ordos `path_*` und das Ereignis des
+     * Eigentümers, z. B. `opus.step.skipped` mit Ordos eventId, dazu `path_left`) werden einer. Es bleibt Ordos `path_*`-Eintrag
+     * (ohne `path_left`), sonst der erste; Reihenfolge der übrigen unverändert.
+     *
+     * @param list<array<string, mixed>> $rows Zeilen mit `type`, `positionId` und dekodiertem `payload`
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function onePerEvent(array $rows): array
+    {
+        $keep = [];
+        foreach ($rows as $index => $row) {
+            $key = self::eventKey($row);
+            if ($key === null) {
+                continue;
+            }
+            $own = str_starts_with((string) $row['type'], 'path_') && $row['type'] !== 'path_left';
+            if (!isset($keep[$key]) || ($own && !$keep[$key]['own'])) {
+                $keep[$key] = ['index' => $index, 'own' => $own];
+            }
+        }
+        $result = [];
+        foreach ($rows as $index => $row) {
+            $key = self::eventKey($row);
+            if ($key === null || $keep[$key]['index'] === $index) {
+                $result[] = $row;
+            }
+        }
+
+        return $result;
+    }
+
+    private static function eventKey(array $row): ?string
+    {
+        $eventId = $row['payload']['eventId'] ?? null;
+
+        return \is_string($eventId) && $eventId !== '' ? $eventId . '|' . ($row['positionId'] ?? '') : null;
     }
 
     /** Abschnitt eines Protokolleintrags: mitgebracht, aus dem Zielstatus oder aus dem Typ. */

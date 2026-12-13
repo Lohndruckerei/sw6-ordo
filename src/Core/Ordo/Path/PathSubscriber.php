@@ -57,12 +57,10 @@ class PathSubscriber implements EventSubscriberInterface
             if ($read === null || $read['positionIds'] === []) {
                 return;
             }
-            $data = self::data($event, null) ?? [];
-            $inner = \is_array($data['data'] ?? null) ? $data['data'] : $data;
-            $text = PathService::text($inner['text'] ?? $inner['note'] ?? $inner['blockReasonText'] ?? $read['meta']['reason'] ?? null, 5000)
-                ?? 'Problem gemeldet (Opus)';
-            $holdJob = (bool) ($inner['holdJob'] ?? false);
-            $workspaceId = $inner['workspaceId'] ?? null;
+            $problem = self::problemValues(self::data($event, null) ?? [], $read['meta']['reason'] ?? null);
+            $text = $problem['text'];
+            $holdJob = $problem['holdJob'];
+            $workspaceId = $problem['workspaceId'];
             $eventId = $read['meta']['eventId'] ?? null;
             $context = Context::createDefaultContext();
             foreach ($read['positionIds'] as $positionId) {
@@ -75,6 +73,32 @@ class PathSubscriber implements EventSubscriberInterface
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Problem-Meldung aus Opus nicht übernommen.', ['exception' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Angaben einer Problem-Meldung aus Opus (`opus.step.problem_reported`): Opus-Ereignisse liefern ihre Werte unter `opus`
+     * (`getValues()['opus']`), ältere bzw. andere Quellen unter `data` oder auf oberster Ebene.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return array{text: string, holdJob: bool, workspaceId: ?string}
+     */
+    public static function problemValues(array $values, mixed $fallbackReason = null): array
+    {
+        $inner = $values;
+        foreach (['opus', 'data'] as $key) {
+            if (\is_array($values[$key] ?? null)) {
+                $inner = $values[$key];
+                break;
+            }
+        }
+        $workspaceId = $inner['workspaceId'] ?? null;
+
+        return [
+            'text' => PathService::text($inner['text'] ?? $inner['note'] ?? $inner['blockReasonText'] ?? $fallbackReason, 5000) ?? 'Problem gemeldet (Opus)',
+            'holdJob' => (bool) ($inner['holdJob'] ?? false),
+            'workspaceId' => \is_string($workspaceId) && $workspaceId !== '' ? strtolower($workspaceId) : null,
+        ];
     }
 
     /**
