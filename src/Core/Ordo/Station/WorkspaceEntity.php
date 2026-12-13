@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Core\Ordo\Station;
+
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+
+class WorkspaceEntity extends Entity
+{
+    use EntityIdTrait;
+
+    protected string $name;
+
+    protected ?string $icon = null;
+
+    protected int $position = 0;
+
+    /** @var array<int, mixed>|null */
+    protected ?array $homeTiles = null;
+
+    protected bool $active = true;
+
+    protected ?WorkspaceStationCollection $stations = null;
+
+    protected ?WorkspaceRoleCollection $roles = null;
+
+    public function getName(): string { return $this->name; }
+    public function getIcon(): ?string { return $this->icon; }
+    public function getPosition(): int { return $this->position; }
+    /** @return array<int, mixed> */
+    public function getHomeTiles(): array { return $this->homeTiles ?? []; }
+    public function isActive(): bool { return $this->active; }
+    public function getStations(): ?WorkspaceStationCollection { return $this->stations; }
+    public function getRoles(): ?WorkspaceRoleCollection { return $this->roles; }
+}

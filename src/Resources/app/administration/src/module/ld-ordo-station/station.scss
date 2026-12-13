@@ -1,0 +1,220 @@
+// Einrichtung Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf); Tokens aus ld-admin-design (--ldd-*), Meteor für Neutrales
+.lo-station-setup {
+    &__body {
+        display: grid;
+        gap: 16px;
+        padding: 0 24px 24px;
+    }
+
+    &__empty-action {
+        display: flex;
+        justify-content: center;
+        padding-bottom: 16px;
+    }
+
+    &__toolbar {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    &__lead,
+    &__muted {
+        color: var(--color-text-secondary-default, #52667a);
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+
+        th {
+            text-align: left;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--color-text-secondary-default, #52667a);
+            padding: 8px;
+            border-bottom: 1px solid var(--color-border-primary-default, #d1d9e0);
+        }
+
+        td {
+            padding: 8px;
+            border-bottom: 1px solid var(--color-border-primary-default, #d1d9e0);
+            vertical-align: middle;
+        }
+
+        .is--num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .is--warn {
+            color: var(--ldd-warn, #975a00);
+        }
+
+        .is--actions {
+            width: 40px;
+        }
+
+        tr.is--inactive td {
+            color: var(--color-text-tertiary-default, #8a97a6);
+        }
+    }
+
+    &__name {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+
+        small {
+            color: var(--color-text-secondary-default, #52667a);
+        }
+    }
+
+    &__icon {
+        --lo-station-color: var(--ldd-brand, #0b6e79);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--lo-station-color) 14%, transparent);
+        color: var(--lo-station-color);
+        flex: none;
+    }
+
+    &__type {
+        margin: 0 4px;
+    }
+
+    &__offers {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--color-border-primary-default, #d1d9e0);
+        }
+    }
+
+    &__offer-text {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+
+        small {
+            font-size: 13px;
+            color: var(--color-text-secondary-default, #52667a);
+        }
+    }
+}
+
+.lo-station-workspace {
+    &__grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr;
+        gap: 16px;
+        align-items: end;
+    }
+
+    &__heading {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__empty {
+        color: var(--color-text-secondary-default, #52667a);
+        margin-bottom: 8px;
+    }
+
+    &__stations {
+        margin: 0 0 8px;
+        padding: 0;
+        list-style: none;
+        counter-reset: lo-station;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border: 1px solid var(--color-border-primary-default, #d1d9e0);
+            border-radius: 6px;
+            margin-bottom: 4px;
+            counter-increment: lo-station;
+
+            &::before {
+                content: counter(lo-station) '.';
+                width: 20px;
+                font-variant-numeric: tabular-nums;
+                color: var(--color-text-secondary-default, #52667a);
+            }
+
+            &.is--inactive {
+                color: var(--color-text-tertiary-default, #8a97a6);
+            }
+        }
+    }
+
+    &__station-name {
+        flex: 1;
+    }
+
+    &__count {
+        font-variant-numeric: tabular-nums;
+
+        &.is--warn {
+            color: var(--ldd-warn, #975a00);
+        }
+    }
+
+    &__move {
+        display: inline-flex;
+        gap: 4px;
+    }
+
+    &__add {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+
+        > :first-child {
+            flex: 1;
+        }
+    }
+
+    &__roles {
+        width: 100%;
+        border-collapse: collapse;
+
+        td {
+            padding: 4px 8px 4px 0;
+            vertical-align: middle;
+        }
+    }
+
+    &__warning,
+    &__stage {
+        margin: 12px 0 0;
+    }
+
+    &__footer {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 16px;
+    }
+}
+
+@media (max-width: 900px) {
+    .lo-station-workspace__grid {
+        grid-template-columns: 1fr;
+    }
+}

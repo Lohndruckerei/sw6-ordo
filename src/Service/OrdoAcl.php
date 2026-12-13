@@ -71,6 +71,9 @@ final class OrdoAcl
             'ld_ordo_stage:create', 'ld_ordo_stage:update', 'ld_ordo_stage:delete',
             'ld_ordo_stage_translation:create', 'ld_ordo_stage_translation:update', 'ld_ordo_stage_translation:delete',
             'ld_ordo_stage_trigger:create', 'ld_ordo_stage_trigger:update', 'ld_ordo_stage_trigger:delete',
+            // Stationen und Arbeitsplätze einrichten (Vertrag 1.21 Entwurf, 5.12): lesen; schreiben nur über die Routen
+            'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
+            'acl_role:read',
         ],
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
         self::STAGE => [],

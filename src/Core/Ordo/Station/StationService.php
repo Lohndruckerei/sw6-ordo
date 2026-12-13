@@ -1,0 +1,562 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Core\Ordo\Station;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Service\PositionState;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Uuid\Uuid;
+
+/**
+ * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (Vertrag 1.21 Entwurf, admin-api.md 5.12).
+ *
+ * - `setup()` / `save*()` / `delete*()`: Einrichtung (Recht `ld_ordo.admin`, ab Stufe 3 `ld_ordo.setup`).
+ * - `mine()`: Arbeitsplätze und Stationen des angemeldeten Benutzers für den Rahmen von Admin-Design 4.0.
+ *
+ * Rollen wirken in Stufe 1 nur als **Sichtbarkeit**: Ordo setzt noch keine Rechte (Stufe 3). Die Daten schützen weiter die
+ * Fachrechte der Plugins am Server. Fehler für den Benutzer als \DomainException (→ 400), unbekannte IDs \OutOfBoundsException (→ 404).
+ */
+class StationService
+{
+    private const ICON = '/^[a-z0-9-]{1,64}$/';
+    private const COLOR = '/^(#[0-9a-fA-F]{3,8}|[a-z0-9-]{1,16})$/';
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly StationTypeRegistry $types,
+        private readonly EntityRepository $stationRepository,
+        private readonly EntityRepository $workspaceRepository,
+        private readonly EntityRepository $workspaceStationRepository,
+        private readonly EntityRepository $workspaceRoleRepository,
+    ) {
+    }
+
+    /**
+     * Alles für die Einrichtung in einer Antwort: Typen, Vorschläge (A2), Stationen (mit `available`, `workspaceIds`),
+     * Arbeitsplätze (mit Stationen in Reihenfolge und Rollen) und die Shopware-Rollen zur Auswahl.
+     *
+     * @return array<string, mixed>
+     */
+    public function setup(): array
+    {
+        $types = $this->types->types();
+        $stations = $this->loadStations();
+        $workspaces = $this->loadWorkspaces();
+        $usage = [];
+        foreach ($workspaces as $workspace) {
+            foreach ($workspace['stationIds'] as $stationId) {
+                $usage[$stationId][] = $workspace['id'];
+            }
+        }
+        foreach ($stations as &$station) {
+            $station['available'] = $this->types->isAvailable($station['typeKey']);
+            $station['workspaceIds'] = $usage[$station['id']] ?? [];
+        }
+        unset($station);
+
+        $roles = $this->connection->fetchAllAssociative('SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `acl_role` WHERE `deleted_at` IS NULL ORDER BY `name`');
+
+        return [
+            'types' => array_values($types),
+            // Arbeitsplätze, deren Einträge Stationen „Liste“ (`list:<route>/<eintrag>`) werden dürfen: Route => Plugin
+            'listWorkspaces' => $this->types->collect()->getListWorkspaces(),
+            'offers' => $this->types->collect()->getOffers(),
+            'stations' => $stations,
+            'workspaces' => $workspaces,
+            'roles' => $roles,
+        ];
+    }
+
+    /**
+     * Arbeitsplätze des angemeldeten Benutzers (5.12.4). `configured` = es gibt mindestens einen aktiven Arbeitsplatz mit einer
+     * sichtbaren Station; sonst zeigt der Rahmen alles wie heute (registerWorkspace 3.0). Admin und Leitstand (`ld_ordo.chef`)
+     * sehen alle Arbeitsplätze zum Bearbeiten; alle anderen die ihrer Rollen (Bearbeiten schlägt Ansehen, abgelaufene Vertretung
+     * zählt nicht). Stationen: aktiv, nicht ausgeblendet, Typ verfügbar (Plugin aktiv).
+     *
+     * @return array<string, mixed>
+     */
+    public function mine(Context $context): array
+    {
+        $types = $this->types->types();
+        $stations = [];
+        foreach ($this->loadStations() as $station) {
+            if ($station['active'] && !$station['hidden'] && $this->types->isAvailable($station['typeKey'])) {
+                $stations[$station['id']] = $station;
+            }
+        }
+        $all = array_values(array_filter(
+            $this->loadWorkspaces(),
+            static fn (array $workspace): bool => $workspace['active'] && array_intersect($workspace['stationIds'], array_keys($stations)) !== [],
+        ));
+        $configured = $all !== [];
+
+        $source = $context->getSource();
+        $everything = $source instanceof AdminApiSource && ($source->isAdmin() || $context->isAllowed('ld_ordo.chef'));
+        $modes = $everything ? [] : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null);
+
+        $result = [];
+        $usedTypes = [];
+        foreach ($all as $workspace) {
+            $mode = $everything ? WorkspaceRoleDefinition::MODE_EDIT : ($modes[$workspace['id']] ?? null);
+            if ($mode === null) {
+                continue;
+            }
+            $list = [];
+            foreach ($workspace['stationIds'] as $stationId) {
+                if (!isset($stations[$stationId])) {
+                    continue;
+                }
+                $station = $stations[$stationId];
+                if (isset($types[$station['typeKey']])) {
+                    $usedTypes[$station['typeKey']] = $types[$station['typeKey']];
+                }
+                $list[] = [
+                    'id' => $station['id'],
+                    'typeKey' => $station['typeKey'],
+                    'plugin' => $station['plugin'],
+                    'kind' => $station['kind'],
+                    'name' => $station['name'],
+                    'shortName' => $station['shortName'],
+                    'icon' => $station['icon'] ?: ($types[$station['typeKey']]['icon'] ?? null),
+                    'color' => $station['color'],
+                    'hideWhenEmpty' => $station['hideWhenEmpty'],
+                    'config' => $station['config'],
+                ];
+            }
+            $result[] = [
+                'id' => $workspace['id'],
+                'name' => $workspace['name'],
+                'icon' => $workspace['icon'],
+                'position' => $workspace['position'],
+                'mode' => $mode,
+                'homeTiles' => $workspace['homeTiles'],
+                'stations' => $list,
+            ];
+        }
+
+        return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes)];
+    }
+
+    /**
+     * Station anlegen oder ändern. Der Typ ist nach dem Anlegen fest; `plugin` und `kind` kommen aus dem Typ.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function saveStation(array $data, Context $context): string
+    {
+        $id = $this->optionalId($data['id'] ?? null);
+        $existing = $id ? $this->station($id) : null;
+        if ($id && !$existing) {
+            throw new \OutOfBoundsException();
+        }
+        $typeKey = $existing ? $existing['typeKey'] : (string) ($data['typeKey'] ?? '');
+        $type = $this->types->type($typeKey);
+        if ($type === null) {
+            throw new \DomainException('Diesen Stationstyp gibt es nicht oder sein Plugin ist nicht aktiv.');
+        }
+        $name = trim((string) ($data['name'] ?? $existing['name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 80) {
+            throw new \DomainException('Bitte einen Namen mit höchstens 80 Zeichen angeben.');
+        }
+        $shortName = $this->nullableString($data, 'shortName', $existing, 16, 'Die Kurzbezeichnung darf höchstens 16 Zeichen haben.');
+        $icon = $this->nullableString($data, 'icon', $existing, 64, 'Das Symbol ist ungültig.');
+        if ($icon !== null && !preg_match(self::ICON, $icon)) {
+            throw new \DomainException('Das Symbol ist ungültig.');
+        }
+        $color = $this->nullableString($data, 'color', $existing, 16, 'Die Farbe ist ungültig.');
+        if ($color !== null && !preg_match(self::COLOR, $color)) {
+            throw new \DomainException('Die Farbe ist ungültig.');
+        }
+        $config = \array_key_exists('config', $data) ? $this->config($type, (array) $data['config']) : ($existing['config'] ?? $this->config($type, []));
+
+        $payload = [
+            'id' => $id ?? Uuid::randomHex(),
+            'typeKey' => $typeKey,
+            'plugin' => $type['plugin'],
+            // Typ „Liste“: Durchlauf oder Übersicht wählt die Einrichtung, sonst bestimmt der Typ
+            'kind' => isset($type['entry']) && \in_array($data['kind'] ?? $existing['kind'] ?? null, [StationDefinition::KIND_FLOW, StationDefinition::KIND_OVERVIEW], true)
+                ? ($data['kind'] ?? $existing['kind']) : $type['kind'],
+            'name' => $name,
+            'shortName' => $shortName,
+            'icon' => $icon,
+            'color' => $color,
+            'config' => $config,
+            'hideWhenEmpty' => (bool) ($data['hideWhenEmpty'] ?? $existing['hideWhenEmpty'] ?? false),
+            'position' => (int) ($data['position'] ?? $existing['position'] ?? $this->nextPosition('ld_ordo_station')),
+        ];
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->upsert([$payload], $system));
+
+        return $payload['id'];
+    }
+
+    /**
+     * Ausblenden/Einblenden (`hide`/`show`) geht immer. Abschalten (`deactivate`) nur, wenn die Station leer ist (A3):
+     * Für Ordo-Bereiche zählt der Server selbst, für fremde Typen meldet die Einrichtung den Zähler des Plugins (`count`).
+     * Einschalten (`activate`) geht immer.
+     */
+    public function setStationState(string $id, string $action, mixed $count, Context $context): void
+    {
+        $station = $this->station($id) ?? throw new \OutOfBoundsException();
+        $payload = ['id' => $id];
+        switch ($action) {
+            case 'hide':
+                $payload['hidden'] = true;
+                break;
+            case 'show':
+                $payload['hidden'] = false;
+                break;
+            case 'activate':
+                $payload['active'] = true;
+                break;
+            case 'deactivate':
+                $open = $this->openCount($station, $count);
+                if ($open === null) {
+                    throw new \DomainException('Für diese Station fehlt der Zähler. Bitte die Seite neu laden und erneut versuchen.');
+                }
+                if ($open > 0) {
+                    throw new \DomainException(sprintf('In der Station liegen noch %d Vorgänge. Abschalten geht erst, wenn sie leer ist; bis dahin kannst du sie ausblenden.', $open));
+                }
+                $payload['active'] = false;
+                break;
+            default:
+                throw new \DomainException('Unbekannte Aktion.');
+        }
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->update([$payload], $system));
+    }
+
+    /** Löschen nur, wenn die Station abgeschaltet ist und in keinem Arbeitsplatz steht. */
+    public function deleteStation(string $id, Context $context): void
+    {
+        $station = $this->station($id) ?? throw new \OutOfBoundsException();
+        if ($station['active']) {
+            throw new \DomainException('Bitte die Station zuerst abschalten.');
+        }
+        $used = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM `ld_ordo_workspace_station` WHERE `station_id` = :id', ['id' => Uuid::fromHexToBytes($id)]);
+        if ($used > 0) {
+            throw new \DomainException('Die Station steht noch in einem Arbeitsplatz. Bitte sie dort zuerst entfernen.');
+        }
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->delete([['id' => $id]], $system));
+    }
+
+    /**
+     * Arbeitsplatz anlegen oder ändern. `stationIds` in Reihenfolge (ersetzt die bisherigen), `roles` [{aclRoleId, mode, validUntil?, manual?}]
+     * (ersetzt die bisherigen). Fehlt ein Schlüssel, bleibt der Teil unverändert.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function saveWorkspace(array $data, Context $context): string
+    {
+        $id = $this->optionalId($data['id'] ?? null);
+        $existing = $id ? $this->connection->fetchAssociative('SELECT `name`, `icon`, `position`, `active` FROM `ld_ordo_workspace` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]) : null;
+        if ($id && !$existing) {
+            throw new \OutOfBoundsException();
+        }
+        $name = trim((string) ($data['name'] ?? $existing['name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 80) {
+            throw new \DomainException('Bitte einen Namen mit höchstens 80 Zeichen angeben.');
+        }
+        $icon = \array_key_exists('icon', $data) ? ($data['icon'] === null || $data['icon'] === '' ? null : (string) $data['icon']) : ($existing['icon'] ?? null);
+        if ($icon !== null && !preg_match(self::ICON, $icon)) {
+            throw new \DomainException('Das Symbol ist ungültig.');
+        }
+        $id ??= Uuid::randomHex();
+        $payload = [
+            'id' => $id,
+            'name' => $name,
+            'icon' => $icon,
+            'position' => (int) ($data['position'] ?? $existing['position'] ?? $this->nextPosition('ld_ordo_workspace')),
+            'active' => (bool) ($data['active'] ?? $existing['active'] ?? true),
+        ];
+        if (\array_key_exists('homeTiles', $data)) {
+            $payload['homeTiles'] = array_values((array) $data['homeTiles']);
+        }
+
+        $stations = \array_key_exists('stationIds', $data) ? $this->stationLinks($id, (array) $data['stationIds']) : null;
+        $roles = \array_key_exists('roles', $data) ? $this->roleLinks($id, (array) $data['roles']) : null;
+
+        $this->connection->transactional(function () use ($context, $payload, $stations, $roles, $id): void {
+            $context->scope(Context::SYSTEM_SCOPE, function (Context $system) use ($payload, $stations, $roles, $id): void {
+                $this->workspaceRepository->upsert([$payload], $system);
+                if ($stations !== null) {
+                    $this->replace($this->workspaceStationRepository, 'ld_ordo_workspace_station', $id, $stations, $system);
+                }
+                if ($roles !== null) {
+                    $this->replace($this->workspaceRoleRepository, 'ld_ordo_workspace_role', $id, $roles, $system);
+                }
+            });
+        });
+
+        return $id;
+    }
+
+    public function deleteWorkspace(string $id, Context $context): void
+    {
+        if (!$this->connection->fetchOne('SELECT 1 FROM `ld_ordo_workspace` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)])) {
+            throw new \OutOfBoundsException();
+        }
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->workspaceRepository->delete([['id' => $id]], $system));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function loadStations(): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`id`)) AS `id`, `type_key`, `plugin`, `name`, `short_name`, `icon`, `color`, `kind`, `config`, `active`, `hidden`,
+                    `hide_when_empty`, `position`
+             FROM `ld_ordo_station` ORDER BY `position`, `name`',
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => $row['id'],
+            'typeKey' => $row['type_key'],
+            'plugin' => $row['plugin'],
+            'name' => $row['name'],
+            'shortName' => $row['short_name'],
+            'icon' => $row['icon'],
+            'color' => $row['color'],
+            'kind' => $row['kind'],
+            'config' => $row['config'] ? (json_decode((string) $row['config'], true) ?: []) : [],
+            'active' => (bool) $row['active'],
+            'hidden' => (bool) $row['hidden'],
+            'hideWhenEmpty' => (bool) $row['hide_when_empty'],
+            'position' => (int) $row['position'],
+        ], $rows);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function station(string $id): ?array
+    {
+        if (!Uuid::isValid($id)) {
+            return null;
+        }
+        foreach ($this->loadStations() as $station) {
+            if ($station['id'] === strtolower($id)) {
+                return $station;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function loadWorkspaces(): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`id`)) AS `id`, `name`, `icon`, `position`, `home_tiles`, `active` FROM `ld_ordo_workspace` ORDER BY `position`, `name`',
+        );
+        $links = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, LOWER(HEX(`station_id`)) AS `s` FROM `ld_ordo_workspace_station` ORDER BY `position`',
+        );
+        $roles = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, LOWER(HEX(`acl_role_id`)) AS `aclRoleId`, `mode`, `valid_until`, `manual`
+             FROM `ld_ordo_workspace_role`',
+        );
+        $stationIds = [];
+        foreach ($links as $link) {
+            $stationIds[$link['w']][] = $link['s'];
+        }
+        $roleList = [];
+        foreach ($roles as $role) {
+            $roleList[$role['w']][] = [
+                'aclRoleId' => $role['aclRoleId'],
+                'mode' => $role['mode'],
+                'validUntil' => $role['valid_until'] ? (new \DateTimeImmutable((string) $role['valid_until'], new \DateTimeZone('UTC')))->format(\DATE_ATOM) : null,
+                'manual' => (bool) $role['manual'],
+            ];
+        }
+
+        return array_map(static fn (array $row): array => [
+            'id' => $row['id'],
+            'name' => $row['name'],
+            'icon' => $row['icon'],
+            'position' => (int) $row['position'],
+            'homeTiles' => $row['home_tiles'] ? (json_decode((string) $row['home_tiles'], true) ?: []) : [],
+            'active' => (bool) $row['active'],
+            'stationIds' => $stationIds[$row['id']] ?? [],
+            'roles' => $roleList[$row['id']] ?? [],
+        ], $rows);
+    }
+
+    /** @return array<string, string> Arbeitsplatz-ID => Modus aus den Rollen des Benutzers (edit vor view, abgelaufene ohne) */
+    private function roleModes(?string $userId): array
+    {
+        if ($userId === null || !Uuid::isValid($userId)) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(wr.`workspace_id`)) AS `w`, wr.`mode`
+             FROM `ld_ordo_workspace_role` wr
+             INNER JOIN `acl_user_role` ur ON ur.`acl_role_id` = wr.`acl_role_id`
+             WHERE ur.`user_id` = :user AND (wr.`valid_until` IS NULL OR wr.`valid_until` > UTC_TIMESTAMP(3))',
+            ['user' => Uuid::fromHexToBytes($userId)],
+        );
+        $modes = [];
+        foreach ($rows as $row) {
+            if (($modes[$row['w']] ?? null) !== WorkspaceRoleDefinition::MODE_EDIT) {
+                $modes[$row['w']] = $row['mode'] === WorkspaceRoleDefinition::MODE_EDIT ? WorkspaceRoleDefinition::MODE_EDIT : WorkspaceRoleDefinition::MODE_VIEW;
+            }
+        }
+
+        return $modes;
+    }
+
+    /**
+     * Prüft `config` gegen den Typ (5.12.2). Typ „Liste“: `workspace` (Route) und `entry` (Eintrag) kommen aus dem Schlüssel;
+     * `opus.station`: `opusStationIds` (mindestens eine). Unbekannte Schlüssel bleiben (Plugin-eigene Einstellungen).
+     *
+     * @param array<string, mixed> $type
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
+    private function config(array $type, array $config): array
+    {
+        if (\strlen((string) json_encode($config)) > 8000) {
+            throw new \DomainException('Die Einstellungen der Station sind zu groß.');
+        }
+        if (isset($type['entry'])) {
+            $config['workspace'] = $type['workspace'];
+            $config['entry'] = $type['entry'];
+        }
+        if ($type['key'] === 'opus.station') {
+            $ids = array_values(array_unique(array_map(strtolower(...), array_map('strval', (array) ($config['opusStationIds'] ?? [])))));
+            if ($ids === [] || array_filter($ids, static fn (string $value): bool => !Uuid::isValid($value)) !== []) {
+                throw new \DomainException('Bitte mindestens eine Opus-Station wählen.');
+            }
+            $config['opusStationIds'] = $ids;
+        }
+
+        return $config;
+    }
+
+    /** Offene Vorgänge einer Station: Ordo-Bereiche zählt der Server, sonst gilt der gemeldete Zähler; null = unbekannt. */
+    private function openCount(array $station, mixed $count): ?int
+    {
+        $ordo = StationTypeRegistry::LIST_PREFIX . OrdoStationTypesSubscriber::ORDO_ROUTE . '/';
+        if (str_starts_with($station['typeKey'], $ordo)) {
+            $area = substr($station['typeKey'], \strlen($ordo));
+            $states = $area === 'chef'
+                ? array_values(array_diff(array_keys(PositionState::STATES), PositionState::FINISHED))
+                : (PositionState::AREAS[$area] ?? []);
+            if ($states === []) {
+                return 0;
+            }
+
+            return (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM `ld_ordo_position` p INNER JOIN `state_machine_state` s ON s.`id` = p.`state_id` WHERE s.`technical_name` IN (:states)',
+                ['states' => $states],
+                ['states' => ArrayParameterType::STRING],
+            );
+        }
+        if ($count === null || $count === '' || !is_numeric($count)) {
+            return null;
+        }
+
+        return max(0, (int) $count);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function stationLinks(string $workspaceId, array $stationIds): array
+    {
+        $known = array_column($this->loadStations(), 'id');
+        $links = [];
+        foreach (array_values(array_unique(array_map(static fn ($value): string => strtolower((string) $value), $stationIds))) as $position => $stationId) {
+            if (!\in_array($stationId, $known, true)) {
+                throw new \DomainException('Eine gewählte Station gibt es nicht mehr. Bitte die Seite neu laden.');
+            }
+            $links[] = ['id' => Uuid::randomHex(), 'workspaceId' => $workspaceId, 'stationId' => $stationId, 'position' => $position];
+        }
+
+        return $links;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function roleLinks(string $workspaceId, array $roles): array
+    {
+        $links = [];
+        $seen = [];
+        foreach ($roles as $role) {
+            $roleId = strtolower((string) ($role['aclRoleId'] ?? ''));
+            if (!Uuid::isValid($roleId) || isset($seen[$roleId])) {
+                continue;
+            }
+            if (!$this->connection->fetchOne('SELECT 1 FROM `acl_role` WHERE `id` = :id AND `deleted_at` IS NULL', ['id' => Uuid::fromHexToBytes($roleId)])) {
+                throw new \DomainException('Eine gewählte Rolle gibt es nicht mehr. Bitte die Seite neu laden.');
+            }
+            $mode = ($role['mode'] ?? WorkspaceRoleDefinition::MODE_EDIT) === WorkspaceRoleDefinition::MODE_VIEW ? WorkspaceRoleDefinition::MODE_VIEW : WorkspaceRoleDefinition::MODE_EDIT;
+            $validUntil = null;
+            if (!empty($role['validUntil'])) {
+                try {
+                    $validUntil = (new \DateTimeImmutable((string) $role['validUntil']))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
+                } catch (\Exception) {
+                    throw new \DomainException('Das Enddatum der Rolle ist ungültig.');
+                }
+            }
+            $seen[$roleId] = true;
+            $links[] = [
+                'id' => Uuid::randomHex(),
+                'workspaceId' => $workspaceId,
+                'aclRoleId' => $roleId,
+                'mode' => $mode,
+                'validUntil' => $validUntil,
+                'manual' => (bool) ($role['manual'] ?? false),
+            ];
+        }
+
+        return $links;
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private function replace(EntityRepository $repository, string $table, string $workspaceId, array $rows, Context $context): void
+    {
+        $old = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `' . $table . '` WHERE `workspace_id` = :id',
+            ['id' => Uuid::fromHexToBytes($workspaceId)],
+        );
+        if ($old !== []) {
+            $repository->delete(array_map(static fn (string $id): array => ['id' => $id], $old), $context);
+        }
+        if ($rows !== []) {
+            $repository->create($rows, $context);
+        }
+    }
+
+    private function nextPosition(string $table): int
+    {
+        return (int) $this->connection->fetchOne('SELECT COALESCE(MAX(`position`), -1) + 1 FROM `' . $table . '`');
+    }
+
+    private function optionalId(mixed $id): ?string
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+        if (!\is_string($id) || !Uuid::isValid($id)) {
+            throw new \OutOfBoundsException();
+        }
+
+        return strtolower($id);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function nullableString(array $data, string $key, ?array $existing, int $max, string $error): ?string
+    {
+        if (!\array_key_exists($key, $data)) {
+            return $existing[$key] ?? null;
+        }
+        $value = trim((string) $data[$key]);
+        if ($value === '') {
+            return null;
+        }
+        if (mb_strlen($value) > $max) {
+            throw new \DomainException($error);
+        }
+
+        return $value;
+    }
+}

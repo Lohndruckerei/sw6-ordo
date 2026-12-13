@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const pairs = [
   ['src/Resources/app/administration/src/snippet/de-DE.json', 'src/Resources/app/administration/src/snippet/en-GB.json'],
+  ['src/Resources/app/administration/src/module/ld-ordo-station/snippet/de-DE.json', 'src/Resources/app/administration/src/module/ld-ordo-station/snippet/en-GB.json'],
   ['src/Resources/snippet/storefront.de-DE.json', 'src/Resources/snippet/storefront.en-GB.json'],
 ];
 const keys = (obj, prefix = '') => Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
