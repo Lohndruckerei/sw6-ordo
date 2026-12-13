@@ -554,7 +554,7 @@ class PathService
         $positions = $this->positions($ordoOrderId);
         $stations = [];
         $event = new PositionPathCollectEvent((string) $orderId, array_values(array_map(static fn (array $position): array => array_intersect_key($position,
-            array_flip(['positionId', 'lineItemId', 'state', 'target', 'supplierId', 'goodsIn', 'onHold', 'openArtworkRequest']))), $positions),
+            array_flip(['positionId', 'lineItemId', 'state', 'target', 'supplierId', 'goodsIn', 'onHold', 'openArtworkRequest'])), $positions)),
             function (string $typeKey) use (&$stations): array {
                 return $stations[$typeKey] ??= array_map(static fn (array $station): array => [
                     'id' => $station['id'], 'name' => $station['name'], 'config' => $station['config'],
