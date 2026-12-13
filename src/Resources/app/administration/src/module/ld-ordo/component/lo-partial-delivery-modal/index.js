@@ -84,12 +84,14 @@ export default {
 
     mixins: [Mixin.getByName('notification')],
 
-    emits: ['close', 'done'],
+    emits: ['close', 'done', 'released', 'requested'],
 
     props: {
         ordoOrderId: { type: String, required: true },
         /** Vorauswahl (z. B. aus dem Ausgangskorb) */
         preselect: { type: Array, default: () => [] },
+        /** Vorauswahl über Shopware order_line_item.id (Vectura-Ausgangskorb, Vertrag 1.24, 5.15.3) */
+        lineItemIds: { type: Array, default: () => [] },
     },
 
     data() {
@@ -146,7 +148,10 @@ export default {
             try {
                 const { data } = await this.http.get(this.base, { headers: this.headers });
                 this.view = data;
-                this.selected = (this.preselect.length ? this.preselect : data.positions.filter((p) => this.selectable(p)).map((p) => p.positionId))
+                const byLineItem = this.lineItemIds.map((id) => String(id).toLowerCase());
+                const preselect = this.preselect.length ? this.preselect
+                    : data.positions.filter((p) => byLineItem.includes(p.orderLineItemId)).map((p) => p.positionId);
+                this.selected = (preselect.length ? preselect : data.positions.filter((p) => this.selectable(p)).map((p) => p.positionId))
                     .filter((id) => data.positions.some((p) => p.positionId === id && this.selectable(p)));
             } catch (error) {
                 this.loadError = error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.dispatch.loadError');
@@ -188,9 +193,11 @@ export default {
                         shippingCost: { mode: this.costMode, amountGross: this.costMode === 'customer' ? Number(this.costAmount) : null },
                     }, { headers: this.headers });
                     this.createNotificationSuccess({ message: this.$tc('ld-ordo.dispatch.partial.done') });
+                    this.$emit('released');
                 } else {
                     await this.http.post(`${this.base}/request`, { positionIds: this.selected, text: this.reason.trim() }, { headers: this.headers });
                     this.createNotificationSuccess({ message: this.$tc('ld-ordo.dispatch.partial.requested') });
+                    this.$emit('requested');
                 }
                 window.ldAdminWorkspaces?.refresh?.();
                 this.$emit('done');

@@ -420,7 +420,7 @@ class ShippingService
                     'positions' => array_map(static fn (array $p): array => [
                         'orderLineItemId' => $p['lineItemId'], 'positionId' => $p['positionId'], 'positionNumber' => $p['positionNumber'],
                         'label' => $p['label'], 'state' => $p['state'], 'ready' => $p['state'] === PositionState::READY_TO_SHIP,
-                        'shipped' => \in_array($p['state'], ShippingRules::SHIPPED_STATES, true), 'stepLabel' => null, 'section' => null,
+                        'shipped' => \in_array($p['state'], ShippingRules::SHIPPED_STATES, true), 'stepLabel' => $p['stand'], 'section' => null,
                         'dueDate' => $p['dueDate'], 'onHold' => $p['state'] === PositionState::ON_HOLD,
                     ], $positions),
                     'partialDeliveries' => array_values(array_filter($file['partials'], static fn (array $p): bool => ($p['status'] ?? null) === ShippingRules::PARTIAL_RELEASED)),
@@ -459,6 +459,7 @@ class ShippingService
     {
         $rows = $this->connection->fetchAllAssociative(
             "SELECT LOWER(HEX(p.`id`)) AS positionId, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, li.`label`, li.`quantity`, s.`technical_name` AS state,
+                    COALESCE(stt.`name`, st.`technical_name`) AS stand,
                     JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, '$.ldDeliveryDate')) AS lineDate,
                     JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, '$.ld_delivery_date')) AS orderDate
              FROM `ld_ordo_position` p
@@ -466,8 +467,11 @@ class ShippingService
              JOIN `state_machine_state` s ON s.`id` = p.`state_id`
              LEFT JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
              LEFT JOIN `order` o ON o.`id` = oo.`order_id` AND o.`version_id` = :live
+             LEFT JOIN `ld_ordo_stage` st ON st.`id` = p.`stage_id`
+             LEFT JOIN `ld_ordo_stage_translation` stt ON stt.`ld_ordo_stage_id` = st.`id` AND stt.`language_id` = :lang
              WHERE p.`ordo_order_id` = :id ORDER BY li.`position`, p.`id`",
-            ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId)), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+            ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId)), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'lang' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
         );
         $numbers = $this->positionNumber?->forPositions(array_column($rows, 'positionId')) ?? [];
 
@@ -479,6 +483,7 @@ class ShippingService
             'state' => (string) $r['state'],
             'positionNumber' => $numbers[$r['positionId']]['positionNumber'] ?? null,
             'dueDate' => ShippingRules::dueDay($r['lineDate'] ?? null, $r['orderDate'] ?? null),
+            'stand' => $r['stand'] !== null ? (string) $r['stand'] : null,
         ], $rows);
     }
 
