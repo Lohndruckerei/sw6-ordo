@@ -1634,7 +1634,16 @@
             "missingPlan": "{count} Position ohne Plan | {count} Positionen ohne Plan",
             "empty": "Keine Bestellungen im Zeitraum",
             "emptyText": "Wähle einen anderen Zeitraum oder schalte „Nur mit Abweichung“ aus.",
-            "limited": "Es wurden nur die letzten 2.000 Bestellungen gerechnet. Bitte den Zeitraum verkleinern."
+            "limited": "Es wurden nur die letzten 2.000 Bestellungen gerechnet. Bitte den Zeitraum verkleinern.",
+            "planGroupsTitle": "Geplanter EK nach Mensura",
+            "planGroup": "Gruppe",
+            "planGroups": {
+                "material": "Material",
+                "finishing": "Veredelung und Optionen",
+                "setup": "Rüsten",
+                "other": "Staffel, Zu- und Abschläge",
+                "total": "Summe"
+            }
         }
     }
 }

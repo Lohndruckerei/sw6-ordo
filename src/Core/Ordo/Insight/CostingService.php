@@ -48,10 +48,17 @@ class CostingService
 
         $rows = [];
         $parts = [];
+        $planGroups = null;
         $sale = 0.0;
         foreach ($results as $orderId => $result) {
             $order = $orders[$orderId];
             $sale += $result['sale'];
+            if (\is_array($result['planGroups'])) {
+                $planGroups ??= array_fill_keys(CostingRules::PLAN_GROUPS, 0.0);
+                foreach (CostingRules::PLAN_GROUPS as $group) {
+                    $planGroups[$group] = round($planGroups[$group] + (float) ($result['planGroups'][$group] ?? 0.0), 2);
+                }
+            }
             foreach ($result['parts'] as $part) {
                 $parts[$part['key']] ??= ['key' => $part['key'], 'label' => $part['label'], 'plan' => 0.0, 'actual' => 0.0, 'actualKind' => $part['actualKind'], 'actualAmount' => 0.0];
                 $parts[$part['key']]['plan'] += (float) ($part['plan'] ?? 0.0);
@@ -99,6 +106,7 @@ class CostingService
             'totals' => CostingRules::totals($sale, array_map(static fn (array $p): array => ['plan' => $p['plan'], 'actual' => $p['actual'],
                 'actualKind' => CostingRules::KIND_PLAN], $partList)) + ['actualShare' => self::share($parts)],
             'parts' => $partList,
+            'planGroups' => $planGroups,
             'rows' => \array_slice($rows, 0, 500),
         ];
     }
@@ -143,7 +151,7 @@ class CostingService
             $lines = [];
             foreach ($order['lines'] as $lineId => $line) {
                 $lines[] = ['lineItemId' => $lineId, 'label' => $line['label'], 'quantity' => $line['quantity'], 'saleNet' => $line['saleNet'],
-                    'planCost' => $plans[$lineId] ?? null, 'supplier' => $line['supplier'], 'reworkQuantity' => $rework[$lineId] ?? 0];
+                    'planCost' => $plans[$lineId]['total'] ?? null, 'planGroups' => $plans[$lineId]['groups'] ?? null, 'supplier' => $line['supplier'], 'reworkQuantity' => $rework[$lineId] ?? 0];
             }
             $result[$orderId] = CostingRules::order($lines, $order['shippingNet'], $shipping[$orderId] ?? null, $lang);
         }
@@ -247,7 +255,7 @@ class CostingService
     /**
      * @param list<string> $lineIds
      *
-     * @return array<string, float>
+     * @return array<string, array{total: float, groups: ?array<string, ?float>}> Summe und Gruppen aus `breakdown.purchase` (Umgebung/Mensura 13.12.)
      */
     private function plans(array $lineIds): array
     {
@@ -257,12 +265,18 @@ class CostingService
         $result = [];
         foreach (array_chunk($lineIds, 1000) as $chunk) {
             $rows = $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(`order_line_item_id`)) AS id, `purchase_total` AS plan FROM `ld_mensura_order_line_item`
+                'SELECT LOWER(HEX(`order_line_item_id`)) AS id, `purchase_total` AS plan,
+                        JSON_EXTRACT(`breakdown`, \'$.purchase.lines\') AS breakdownLines, JSON_EXTRACT(`breakdown`, \'$.purchase.quantity\') AS breakdownQuantity
+                 FROM `ld_mensura_order_line_item`
                  WHERE `order_line_item_id` IN (:ids) AND `purchase_total` IS NOT NULL',
                 ['ids' => Uuid::fromHexToBytesList($chunk)], ['ids' => ArrayParameterType::BINARY]
             );
             foreach ($rows as $row) {
-                $result[(string) $row['id']] = (float) $row['plan'];
+                $lines = \is_string($row['breakdownLines']) ? json_decode($row['breakdownLines'], true) : null;
+                $result[(string) $row['id']] = [
+                    'total' => (float) $row['plan'],
+                    'groups' => \is_array($lines) ? CostingRules::planGroups($lines, (float) $row['plan'], (int) ($row['breakdownQuantity'] ?? 1)) : null,
+                ];
             }
         }
 

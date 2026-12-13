@@ -278,6 +278,19 @@ export default {
                     </tr>
                 </tbody>
             </table>
+            <table v-if="data.planGroups" class="lo-statistics__table lo-statistics__plan-groups">
+                <caption>{{ $tc('ld-ordo-insight.costing.planGroupsTitle') }}</caption>
+                <thead><tr>
+                    <th>{{ $tc('ld-ordo-insight.costing.planGroup') }}</th>
+                    <th class="is--num">{{ $tc('ld-ordo-insight.costing.plan') }}</th>
+                </tr></thead>
+                <tbody>
+                    <tr v-for="group in planGroupRows" :key="group.key">
+                        <td>{{ $tc('ld-ordo-insight.costing.planGroups.' + group.key) }}</td>
+                        <td class="is--num">{{ money(group.value, data.currency) }}</td>
+                    </tr>
+                </tbody>
+            </table>
             <mt-empty-state
                 v-if="!data.rows.length"
                 :headline="$tc('ld-ordo-insight.costing.empty')"
@@ -359,6 +372,20 @@ export default {
         dwellMax() {
             return maxOf((this.data?.stations || []).map((row) => row.medianSeconds || 0));
         },
+        /** Plan-Gruppen aus Mensura (Material, Veredelung, Rüsten, Rest) und Summe; Veredelung nur, wenn Optionen da sind. */
+        planGroupRows() {
+            const groups = this.data?.planGroups;
+            if (!groups) {
+                return [];
+            }
+            const rows = ['material', 'finishing', 'setup', 'other']
+                .filter((key) => groups[key] !== null && groups[key] !== undefined && (key !== 'finishing' || groups[key] > 0))
+                .map((key) => ({ key, value: groups[key] }));
+            rows.push({ key: 'total', value: Object.values(groups).reduce((sum, value) => sum + (Number(value) || 0), 0) });
+
+            return rows;
+        },
+
         partsMax() {
             return maxOf((this.data?.parts || []).flatMap((part) => [part.plan || 0, part.actual || 0]));
         },

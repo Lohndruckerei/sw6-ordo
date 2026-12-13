@@ -1634,7 +1634,16 @@
             "missingPlan": "{count} position without plan | {count} positions without plan",
             "empty": "No orders in this period",
             "emptyText": "Choose another period or switch off “Deviations only”.",
-            "limited": "Only the latest 2,000 orders were calculated. Please narrow the period."
+            "limited": "Only the latest 2,000 orders were calculated. Please narrow the period.",
+            "planGroupsTitle": "Planned purchase price from Mensura",
+            "planGroup": "Group",
+            "planGroups": {
+                "material": "Material",
+                "finishing": "Finishing and options",
+                "setup": "Setup",
+                "other": "Tiers, surcharges and discounts",
+                "total": "Total"
+            }
         }
     }
 }

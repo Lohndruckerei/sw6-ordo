@@ -57,6 +57,26 @@ class CostingRulesTest extends TestCase
         self::assertSame(75.0, $groups[1]['actualMargin']);
     }
 
+    public function testPlanGroupsFromMensura(): void
+    {
+        $lines = [
+            ['key' => 'material', 'amount' => 9.0], ['key' => 'components', 'items' => [['type' => 'per_order', 'amount' => 1.0]]],
+            ['key' => 'piece', 'amount' => 5.5], ['key' => 'setup', 'amount' => 2.0], ['key' => 'minimum', 'amount' => 0.0],
+        ];
+        // Veredelung = 5,50 × 2 − 9 = 2; Rest = 14 − 9 − 2 − 2 = 1 (z. B. Mindestpreis).
+        self::assertSame(['material' => 9.0, 'finishing' => 2.0, 'setup' => 2.0, 'other' => 1.0], CostingRules::planGroups($lines, 14.0, 2));
+        $lines[1]['items'] = [];
+        self::assertSame(['material' => 9.0, 'finishing' => null, 'setup' => 2.0, 'other' => 3.0], CostingRules::planGroups($lines, 14.0, 2));
+        self::assertSame(null, CostingRules::planGroups([['key' => 'piece', 'amount' => 1]], 1.0, 1));
+
+        $order = CostingRules::order([
+            ['lineItemId' => 'a', 'label' => null, 'quantity' => 2, 'saleNet' => 30.0, 'planCost' => 14.0, 'supplier' => false,
+                'planGroups' => ['material' => 9.0, 'finishing' => null, 'setup' => 2.0, 'other' => 3.0]],
+            ['lineItemId' => 'b', 'label' => null, 'quantity' => 1, 'saleNet' => 10.0, 'planCost' => 5.0, 'supplier' => false],
+        ], 0.0, null);
+        self::assertSame(['material' => 9.0, 'finishing' => 0.0, 'setup' => 2.0, 'other' => 3.0], $order['planGroups']);
+    }
+
     public function testCostRate(): void
     {
         self::assertSame(null, CostingRules::costRate(null));

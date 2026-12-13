@@ -25,6 +25,9 @@ final class CostingRules
 
     public const RATE_UNITS = ['hour', 'sqm', 'piece'];
 
+    /** Plan-Gruppen aus Mensuras `breakdown.purchase.lines` (Umgebung/Mensura 13.12.); eine Maschine gibt es im Plan nicht. */
+    public const PLAN_GROUPS = ['material', 'finishing', 'setup', 'other'];
+
     public const LABELS = [
         self::PART_PRODUCTION => ['Material und Fertigung', 'Material and production'],
         self::PART_SUPPLIER => ['Lieferant', 'Supplier'],
@@ -35,7 +38,7 @@ final class CostingRules
     /**
      * Eine Bestellung rechnen.
      *
-     * @param list<array{lineItemId: string, label: ?string, quantity: int, saleNet: float, planCost: ?float, supplier: bool, reworkQuantity?: int}> $lines
+     * @param list<array{lineItemId: string, label: ?string, quantity: int, saleNet: float, planCost: ?float, planGroups?: ?array<string, ?float>, supplier: bool, reworkQuantity?: int}> $lines
      * @param array{estimate: ?float, actual: ?float}|null $shipping Vectura (netto) oder null ohne Daten
      *
      * @return array<string, mixed>
@@ -47,6 +50,7 @@ final class CostingRules
         $supplier = 0.0;
         $rework = 0.0;
         $missingPlan = 0;
+        $planGroups = null;
         $lineResults = [];
         foreach ($lines as $line) {
             $saleLines += $line['saleNet'];
@@ -62,10 +66,17 @@ final class CostingRules
                 $production += $plan;
             }
             $rework += $lineRework;
+            $groups = $plan !== null ? ($line['planGroups'] ?? null) : null;
+            if (\is_array($groups)) {
+                $planGroups ??= array_fill_keys(self::PLAN_GROUPS, 0.0);
+                foreach (self::PLAN_GROUPS as $group) {
+                    $planGroups[$group] = round($planGroups[$group] + (float) ($groups[$group] ?? 0.0), 2);
+                }
+            }
             $lineResults[] = [
                 'lineItemId' => $line['lineItemId'], 'label' => $line['label'], 'quantity' => $quantity, 'sale' => round($line['saleNet'], 2),
                 'planCost' => $plan !== null ? round($plan, 2) : null, 'supplier' => $line['supplier'], 'reworkQuantity' => $reworkQty,
-                'rework' => $lineRework,
+                'rework' => $lineRework, 'planGroups' => $groups,
                 'planMargin' => $plan !== null ? round($line['saleNet'] - $plan, 2) : null,
                 'actualMargin' => $plan !== null ? round($line['saleNet'] - $plan - $lineRework, 2) : null,
             ];
@@ -82,7 +93,43 @@ final class CostingRules
             self::part(self::PART_REWORK, 0.0, $rework, self::KIND_ACTUAL, $lang),
         ];
 
-        return self::totals($saleLines + $shippingSaleNet, $parts) + ['parts' => $parts, 'lines' => $lineResults, 'missingPlan' => $missingPlan];
+        return self::totals($saleLines + $shippingSaleNet, $parts) + ['parts' => $parts, 'planGroups' => $planGroups, 'lines' => $lineResults, 'missingPlan' => $missingPlan];
+    }
+
+    /**
+     * Plan-EK einer Position nach Gruppen: Material = Zeile `material`; Veredelung/Optionen = `piece` × Menge − Material (nur wenn
+     * `components.items` nicht leer, sonst null); Rüsten = `setup`; Rest = Summe − die drei (Staffel, Prozente, Mindestpreis).
+     * So ergeben die Gruppen immer genau `purchase_total`.
+     *
+     * @param list<array<string, mixed>> $lines
+     *
+     * @return array<string, ?float>|null null ohne Zeile `material`
+     */
+    public static function planGroups(array $lines, float $total, int $quantity): ?array
+    {
+        $byKey = [];
+        foreach ($lines as $line) {
+            if (\is_array($line) && isset($line['key'])) {
+                $byKey[(string) $line['key']] = $line;
+            }
+        }
+        if (!isset($byKey['material']['amount']) || !is_numeric($byKey['material']['amount'])) {
+            return null;
+        }
+        $material = (float) $byKey['material']['amount'];
+        $setup = is_numeric($byKey['setup']['amount'] ?? null) ? (float) $byKey['setup']['amount'] : 0.0;
+        $finishing = null;
+        $items = $byKey['components']['items'] ?? [];
+        if (\is_array($items) && $items !== [] && is_numeric($byKey['piece']['amount'] ?? null)) {
+            $finishing = round(max(0.0, (float) $byKey['piece']['amount'] * max(1, $quantity) - $material), 2);
+        }
+
+        return [
+            'material' => round($material, 2),
+            'finishing' => $finishing,
+            'setup' => round($setup, 2),
+            'other' => round($total - $material - ($finishing ?? 0.0) - $setup, 2),
+        ];
     }
 
     /**
