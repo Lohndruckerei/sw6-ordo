@@ -1185,7 +1185,9 @@
             "notes": "Notes",
             "noNotes": "No notes yet.",
             "log": "Latest entries",
-            "noLog": "No log entries yet."
+            "noLog": "No log entries yet.",
+            "hintTitle": "How the order file works",
+            "hint": "The order path per position is at the top: ✓ done, ● current, ○ planned. The buttons below apply to the selected position; exceptions such as move or skip need a reason and appear in the log."
         },
         "path": {
             "offPath": "Off path",
@@ -1296,6 +1298,7 @@
                 "shipping": "Shipping (queue)",
                 "purchase": "Purchase price and margin (requires Mensura purchase right)",
                 "admin": "Workflow settings and stage catalogue",
+                "setup": "Setup: stations, workspaces, roles and permissions (bundles setup of all plugins, never automatic)",
                 "archive": "Archive: read and download artwork",
                 "stage": "Set the stage of an item manually",
                 "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder",

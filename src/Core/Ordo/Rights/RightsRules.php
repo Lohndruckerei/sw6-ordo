@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Core\Ordo\Rights;
+
+/**
+ * Regeln der Alltagsrechte (Vertrag 1.23, admin-api.md 5.14), ohne Datenbank und ohne Shopware, damit testbar:
+ * - `keys()`: Schlüssel einer Zuweisung (Arbeitsplatz × Modus × Zusatzstufen) aus den Rechten ihrer Stationen;
+ * - `isNeverAuto()` / `allowed()`: was Ordo nie automatisch setzt (5.14.1);
+ * - `resolve()`: Schlüssel + Entity-Rechte aus der Auflösung der Administration (`expansion`);
+ * - `merge()`: neue Rechte einer Rolle = (Rolle − bisher automatisch) ∪ jetzt automatisch.
+ */
+final class RightsRules
+{
+    /** Grundrecht jeder verwalteten Rolle mit mindestens einem gültigen Arbeitsplatz (Akte, Seitenleiste). */
+    public const BASE_KEYS = ['ld_ordo.viewer'];
+
+    /**
+     * Schlüssel, die nie automatisch kommen (zusätzlich zu `*.purchase` und `*.admin`). Pecunias Funktionsrechte vergibt laut
+     * Pecunia „Rechte je Funktion 1.0“ nur der Einrichter von Hand; automatisch gibt es dort nur viewer und handover.
+     */
+    public const NEVER_KEYS = [
+        'ld_ordo.setup', 'ld_ordo.payment_release',
+        'ld_pecunia.refund', 'ld_pecunia.editor', 'ld_pecunia.setup_flow',
+        'ld_pecunia.payment', 'ld_pecunia.dunning', 'ld_pecunia.account', 'ld_pecunia.export', 'ld_pecunia.invoice_check',
+    ];
+
+    /** Entities, auf die Ordo nie automatisch ein Recht setzt (Zugänge, Plugins). */
+    public const NEVER_ENTITIES = ['user_access_key', 'integration', 'integration_role', 'app', 'plugin'];
+
+    /** Entities, auf die Ordo nur lesend setzt (Benutzer, Rollen, Einstellungen): kein create/update/delete. */
+    public const READ_ONLY_ENTITIES = ['acl_role', 'acl_user_role', 'user', 'system_config'];
+
+    /** Rollenschlüssel (`plugin.rolle`) oder Entity-Recht (`entity:aktion`). */
+    private const PRIVILEGE = '/^[a-z0-9_]+[.:][a-z0-9_]+$/';
+
+    public static function isNeverAuto(string $privilege): bool
+    {
+        if (!preg_match(self::PRIVILEGE, $privilege)) {
+            return true;
+        }
+        if (str_contains($privilege, ':')) {
+            [$entity, $action] = explode(':', $privilege, 2);
+
+            return \in_array($entity, self::NEVER_ENTITIES, true) || (\in_array($entity, self::READ_ONLY_ENTITIES, true) && $action !== 'read');
+        }
+
+        return str_ends_with($privilege, '.purchase') || str_ends_with($privilege, '.admin') || \in_array($privilege, self::NEVER_KEYS, true);
+    }
+
+    /**
+     * @param iterable<mixed> $privileges
+     *
+     * @return list<string> ohne „nie automatisch“, ohne Doppelte, sortiert
+     */
+    public static function allowed(iterable $privileges): array
+    {
+        $result = [];
+        foreach ($privileges as $privilege) {
+            $privilege = (string) $privilege;
+            if (!self::isNeverAuto($privilege)) {
+                $result[$privilege] = true;
+            }
+        }
+        $result = array_keys($result);
+        sort($result);
+
+        return $result;
+    }
+
+    /**
+     * Schlüssel einer Zuweisung. Bearbeiten schließt Ansehen ein; Zusatzstufen nur bei Bearbeiten und nur, wenn eine Station
+     * des Arbeitsplatzes sie anbietet.
+     *
+     * @param list<array{view?: list<string>, edit?: list<string>, levels?: list<array{key: string, privileges?: list<string>}>}> $stationPrivileges
+     * @param list<string> $levels
+     *
+     * @return list<string>
+     */
+    public static function keys(array $stationPrivileges, string $mode, array $levels = []): array
+    {
+        $keys = [];
+        foreach ($stationPrivileges as $privileges) {
+            array_push($keys, ...($privileges['view'] ?? []));
+            if ($mode !== 'edit') {
+                continue;
+            }
+            array_push($keys, ...($privileges['edit'] ?? []));
+            foreach ($privileges['levels'] ?? [] as $level) {
+                if (\in_array($level['key'], $levels, true)) {
+                    array_push($keys, ...($level['privileges'] ?? []));
+                }
+            }
+        }
+        if ($keys !== []) {
+            array_push($keys, ...self::BASE_KEYS);
+        }
+
+        return self::allowed($keys);
+    }
+
+    /**
+     * Rechte zu den Schlüsseln: die Schlüssel selbst, ihre Entity-Rechte aus `expansion` (nur für diese Schlüssel, sonst
+     * `$fallback`, z. B. OrdoAcl::expand) und die Pflichtrechte von Shopware. Alles ohne „nie automatisch“.
+     *
+     * @param list<string> $keys
+     * @param array<string, mixed> $expansion Schlüssel => Liste der Rechte (aus der Administration)
+     * @param list<string> $required Pflichtrechte (Shopware `getRequiredPrivileges()`)
+     * @param callable(string): list<string>|null $fallback
+     *
+     * @return list<string>
+     */
+    public static function resolve(array $keys, array $expansion, array $required = [], ?callable $fallback = null): array
+    {
+        if ($keys === []) {
+            return [];
+        }
+        $result = $keys;
+        foreach ($keys as $key) {
+            if (str_contains($key, ':')) {
+                continue;
+            }
+            $resolved = isset($expansion[$key]) && \is_array($expansion[$key]) ? $expansion[$key] : ($fallback ? $fallback($key) : []);
+            array_push($result, ...array_map('strval', $resolved));
+        }
+        array_push($result, ...array_map('strval', $required));
+
+        return self::allowed($result);
+    }
+
+    /**
+     * Neue Rechte einer verwalteten Rolle: was von Hand drin ist, bleibt; der automatische Teil wird ersetzt.
+     *
+     * @param list<string> $current Rechte der Rolle jetzt
+     * @param list<string> $previousAuto was Ordo zuletzt gesetzt hat
+     * @param list<string> $auto was Ordo jetzt setzt
+     *
+     * @return array{privileges: list<string>, added: list<string>, removed: list<string>}
+     */
+    public static function merge(array $current, array $previousAuto, array $auto): array
+    {
+        $current = array_values(array_unique(array_map('strval', $current)));
+        $manual = array_values(array_diff($current, $previousAuto));
+        $privileges = array_values(array_unique([...$manual, ...$auto]));
+        sort($privileges);
+        $added = array_values(array_diff($privileges, $current));
+        $removed = array_values(array_diff($current, $privileges));
+        sort($added);
+        sort($removed);
+
+        return ['privileges' => $privileges, 'added' => $added, 'removed' => $removed];
+    }
+
+    /**
+     * Rechte einer Rolle aus ihren gültigen Zuweisungen (für die Aufgabe nach abgelaufener Vertretung).
+     *
+     * @param list<array{privileges: list<string>|null, validUntil: ?string}> $assignments
+     *
+     * @return list<string>
+     */
+    public static function union(array $assignments, \DateTimeInterface $now): array
+    {
+        $result = [];
+        foreach ($assignments as $assignment) {
+            if (!self::isValid($assignment['validUntil'], $now)) {
+                continue;
+            }
+            array_push($result, ...($assignment['privileges'] ?? []));
+        }
+
+        return self::allowed($result);
+    }
+
+    public static function isValid(?string $validUntil, \DateTimeInterface $now): bool
+    {
+        if ($validUntil === null || $validUntil === '') {
+            return true;
+        }
+
+        return new \DateTimeImmutable($validUntil, new \DateTimeZone('UTC')) > $now;
+    }
+
+    /**
+     * Schlüssel der Rolle, die nie automatisch kommen (Anzeige „von Hand vergeben“).
+     *
+     * @param list<string> $privileges
+     *
+     * @return list<string>
+     */
+    public static function neverAutoKeys(array $privileges): array
+    {
+        $keys = array_values(array_filter(
+            array_unique(array_map('strval', $privileges)),
+            static fn (string $privilege): bool => !str_contains($privilege, ':') && str_contains($privilege, '.') && self::isNeverAuto($privilege),
+        ));
+        sort($keys);
+
+        return $keys;
+    }
+}

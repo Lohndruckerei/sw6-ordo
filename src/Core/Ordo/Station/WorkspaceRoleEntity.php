@@ -22,6 +22,10 @@ class WorkspaceRoleEntity extends Entity
 
     protected bool $manual = false;
 
+    protected ?array $levels = null;
+
+    protected ?array $privileges = null;
+
     protected ?WorkspaceEntity $workspace = null;
 
     protected ?AclRoleEntity $aclRole = null;
@@ -31,6 +35,8 @@ class WorkspaceRoleEntity extends Entity
     public function getMode(): string { return $this->mode; }
     public function getValidUntil(): ?\DateTimeInterface { return $this->validUntil; }
     public function isManual(): bool { return $this->manual; }
+    public function getLevels(): ?array { return $this->levels; }
+    public function getPrivileges(): ?array { return $this->privileges; }
     public function getWorkspace(): ?WorkspaceEntity { return $this->workspace; }
     public function getAclRole(): ?AclRoleEntity { return $this->aclRole; }
 }

@@ -1185,7 +1185,9 @@
             "notes": "Notizen",
             "noNotes": "Noch keine Notizen.",
             "log": "Letzte Einträge",
-            "noLog": "Noch keine Einträge im Protokoll."
+            "noLog": "Noch keine Einträge im Protokoll.",
+            "hintTitle": "So geht’s in der Akte",
+            "hint": "Oben steht der Auftragsweg je Position: ✓ erledigt, ● aktuell, ○ geplant. Die Knöpfe darunter gelten für die gewählte Position; Ausnahmen wie Verschieben oder Überspringen brauchen einen Grund und erscheinen im Protokoll."
         },
         "path": {
             "offPath": "Weg verlassen",
@@ -1296,6 +1298,7 @@
                 "shipping": "Versand (Warteschlange)",
                 "purchase": "EK und Marge (setzt Mensura-Recht EK voraus)",
                 "admin": "Workflow-Einstellungen und Statuskatalog",
+                "setup": "Einrichten: Stationen, Arbeitsplätze, Rollen und Rechte (bündelt die Einrichtung aller Plugins, nie automatisch)",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
                 "stage": "Stand je Position von Hand setzen",
                 "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden",

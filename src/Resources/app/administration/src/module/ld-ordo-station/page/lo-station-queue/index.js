@@ -31,6 +31,7 @@ export default {
     </template>
 
     <div class="lo-station-queue__body">
+        <ldd-help-hint :title="$tc('ld-ordo-station.queue.hintTitle')">{{ $tc('ld-ordo-station.queue.hint') }}</ldd-help-hint>
         <sw-skeleton v-if="loading && !loaded" />
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
         <mt-empty-state

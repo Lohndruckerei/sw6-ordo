@@ -12,13 +12,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 
 /**
  * Rolle (Shopware `acl_role`) an einem Arbeitsplatz, Modus `edit` oder `view`, optional bis `validUntil` (Vertretung).
- * `manual` = „Rolle von Hand pflegen“ (wirkt ab Stufe 3, wenn Ordo die Alltagsrechte ableitet). Einziger Fremdschlüssel nach außen.
+ * `manual` (1.21) ist ab Stufe 3 abgelöst durch `ld_ordo_role.manual` (je Rolle) und wirkt nicht mehr. Ab 1.23: Zusatzstufen
+ * `levels` (nur bei `edit`) und die beim letzten Übernehmen berechneten Rechte `privileges` (5.14.4). Einziger Fremdschlüssel nach außen.
  */
 class WorkspaceRoleDefinition extends EntityDefinition
 {
@@ -55,6 +57,8 @@ class WorkspaceRoleDefinition extends EntityDefinition
             (new StringField('mode', 'mode', 8))->addFlags(new Required()),
             new DateTimeField('valid_until', 'validUntil'),
             new BoolField('manual', 'manual'),
+            new JsonField('levels', 'levels'),
+            new JsonField('privileges', 'privileges'),
             new ManyToOneAssociationField('workspace', 'workspace_id', WorkspaceDefinition::class, 'id', false),
             new ManyToOneAssociationField('aclRole', 'acl_role_id', AclRoleDefinition::class, 'id', false),
         ]);

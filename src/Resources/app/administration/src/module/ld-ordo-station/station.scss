@@ -218,3 +218,97 @@
         grid-template-columns: 1fr;
     }
 }
+
+// Stufe 3 „Rechte“ (Vertrag 1.23, 5.14.7): Reiter „Rollen“ und Karte „Ordo“ in Shopwares Rolle
+.lo-station-roles {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    &__description,
+    &__users,
+    &__note {
+        margin: 0 0 8px;
+        color: var(--color-text-secondary-default, #52667a);
+    }
+
+    &__users {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    &__assignments {
+        list-style: none;
+        margin: 0 0 8px;
+        padding: 0;
+
+        li {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 4px 0;
+
+            &.is--inactive {
+                opacity: 0.6;
+            }
+        }
+    }
+
+    &__add {
+        display: grid;
+        grid-template-columns: 2fr 1fr auto;
+        gap: 12px;
+        align-items: end;
+        margin-bottom: 12px;
+    }
+
+    &__keys {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 16px;
+        margin: 0 0 8px;
+
+        dt {
+            font-weight: 600;
+        }
+
+        dd {
+            margin: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+    }
+
+    &__keys-inline {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    &__key {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--ldd-off-bg);
+        font-size: 12px;
+
+        &.is--manual {
+            background: var(--ldd-warn-bg);
+        }
+    }
+
+    &__footer {
+        border-top: 1px solid var(--color-border-primary-default, #d1d9e0);
+        padding-top: 12px;
+        margin-top: 12px;
+    }
+}
+
+.lo-role-card .lo-station-roles__keys {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+}

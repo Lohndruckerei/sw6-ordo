@@ -118,6 +118,12 @@
         },
         "orderPath": {
             "label": "Auftragsweg"
+        },
+        "help": {
+            "mode": "Hilfemodus",
+            "on": "Hilfemodus an: Erklärungen und „So geht’s“-Hinweise sind eingeblendet.",
+            "off": "Ausschalten",
+            "hintTitle": "So geht’s"
         }
     }
 }

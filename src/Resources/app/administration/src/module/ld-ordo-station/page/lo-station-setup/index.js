@@ -4,9 +4,10 @@ import {
     buildOffers, collectEntries, deactivateMode, loadCounts, parseListKey, stationCount, stationState,
 } from '../../station-model';
 import { AREAS } from '../../../ld-ordo/constants';
+import { buildExpansion, needsApply, stationKeys } from '../../rights-model';
 
 const { Mixin } = Shopware;
-const TABS = ['stations', 'offers', 'workspaces'];
+const TABS = ['stations', 'offers', 'workspaces', 'rollen'];
 const STATE = {
     active: { state: 'ok', label: 'ld-ordo-station.state.active' },
     hidden: { state: 'warn', label: 'ld-ordo-station.state.hidden' },
@@ -15,10 +16,11 @@ const STATE = {
 };
 
 /**
- * Einrichtung der Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN §7, Vertrag 1.21 Entwurf, admin-api.md 5.12).
- * Recht `ld_ordo.admin` (ab Stufe 3 `ld_ordo.setup`). Stationen aus vorhandenen Einträgen anlegen, Vorschläge (A2), Arbeitsplätze
- * zusammenstellen (eine Station darf in mehreren stehen, F2), Rollen nur als Sichtbarkeit, Abschalten nur wenn leer, sonst
- * ausblenden (A3). Läuft im Rahmen des Ordo-Arbeitsplatzes als Eintrag unter „Einrichtung“.
+ * Einrichtung der Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN §7, Vertrag 1.21, admin-api.md 5.12) und
+ * Stufe 3 „Rechte“ (Vertrag 1.23, 5.14). Recht `ld_ordo.setup`, Übergang `ld_ordo.admin`. Stationen aus vorhandenen Einträgen anlegen,
+ * Vorschläge (A2), Arbeitsplätze zusammenstellen (eine Station darf in mehreren stehen, F2), Abschalten nur wenn leer, sonst
+ * ausblenden (A3); Reiter „Rollen“. Nach jedem Speichern übernimmt die Seite die Alltagsrechte in die Rollen „von Ordo verwaltet“
+ * (`roles/apply` mit der Auflösung der Schlüssel aus Shopwares Rechtedienst). Läuft im Ordo-Rahmen unter „Einrichtung“.
  */
 export default {
     template: `
@@ -33,8 +35,11 @@ export default {
     <div class="lo-station-setup__body">
         <ldd-info-card name="station-setup" :title="$tc('ld-ordo-station.setup.infoTitle')">
             <p>{{ $tc('ld-ordo-station.setup.infoText') }}</p>
-            <p>{{ $tc('ld-ordo-station.setup.infoStage') }}</p>
+            <p>{{ $tc('ld-ordo-station.setup.infoRights') }}</p>
         </ldd-info-card>
+        <ldd-help-hint :title="$tc('ld-ordo-station.setup.hintTitle')">
+            <ol><li>{{ $tc('ld-ordo-station.setup.hint1') }}</li><li>{{ $tc('ld-ordo-station.setup.hint2') }}</li><li>{{ $tc('ld-ordo-station.setup.hint3') }}</li></ol>
+        </ldd-help-hint>
 
         <ldd-tabs :items="tabItems" :active="activeTab" @select="selectTab" />
 
@@ -172,6 +177,18 @@ export default {
                     @deleted="onSaved"
                 />
             </template>
+
+            <!-- Rollen (Stufe 3) -->
+            <lo-station-roles
+                v-if="activeTab === 'rollen'"
+                :roles="data.roles"
+                :workspaces="data.workspaces"
+                :stations="data.stations"
+                :applying="applying"
+                :station-label="label"
+                @changed="onSaved"
+                @apply="applyRights(true)"
+            />
         </template>
     </div>
 
@@ -223,6 +240,7 @@ export default {
             removeStation: null,
             hideInstead: null,
             draft: null,
+            applying: false,
         };
     },
 
@@ -246,6 +264,14 @@ export default {
                 { name: 'stations', label: this.$tc('ld-ordo-station.tabs.stations'), icon: 'regular-map-marker', count: data.stations.length },
                 { name: 'offers', label: this.$tc('ld-ordo-station.tabs.offers'), icon: 'regular-lightbulb', count: this.offers.length, warn: this.offers.length > 0, warnText: this.$tc('ld-ordo-station.offers.warn') },
                 { name: 'workspaces', label: this.$tc('ld-ordo-station.tabs.workspaces'), icon: 'regular-layout', count: data.workspaces.length },
+                {
+                    name: 'rollen',
+                    label: this.$tc('ld-ordo-station.tabs.roles'),
+                    icon: 'regular-users',
+                    count: (data.roles || []).length,
+                    warn: needsApply(data.roles),
+                    warnText: this.$tc('ld-ordo-station.roles.pending'),
+                },
             ];
         },
     },
@@ -350,12 +376,44 @@ export default {
             this.draft = null;
             this.editStation = undefined;
             await this.load();
+            // Alltagsrechte nachziehen, wenn eine verwaltete Rolle nicht mehr stimmt (5.14.5)
+            if (this.data && needsApply(this.data.roles)) {
+                await this.applyRights(false);
+            }
             // Leiste sofort neu (Admin-Design 4.0: reloadStations; 3.0: refresh)
             const registry = workspaces();
             if (typeof registry?.reloadStations === 'function') {
                 registry.reloadStations();
             } else {
                 registry?.refresh?.();
+            }
+        },
+
+        /**
+         * Alltagsrechte in die Rollen „von Ordo verwaltet“ übernehmen (5.14.5). Die Auflösung der Schlüssel kommt aus Shopwares
+         * Rechtedienst (wie beim Speichern einer Rolle); welche Schlüssel eine Rolle bekommt, bestimmt der Server.
+         */
+        async applyRights(notify) {
+            if (!this.data) {
+                return;
+            }
+            this.applying = true;
+            try {
+                const { expansion, required } = buildExpansion(Shopware.Service('privileges'), stationKeys(this.data.stations));
+                const result = await api.applyRoles({ expansion, required });
+                const changed = (result.roles || []).filter((role) => role.added.length || role.removed.length);
+                if (notify || changed.length) {
+                    this.createNotificationSuccess({
+                        message: changed.length
+                            ? this.$tc('ld-ordo-station.roles.applied', changed.length, { n: changed.length, names: changed.map((role) => role.name).join(', ') })
+                            : this.$tc('ld-ordo-station.roles.appliedNothing'),
+                    });
+                }
+                this.data = { ...this.data, ...(await api.setup()) };
+            } catch (error) {
+                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.roles.applyError')) });
+            } finally {
+                this.applying = false;
             }
         },
 

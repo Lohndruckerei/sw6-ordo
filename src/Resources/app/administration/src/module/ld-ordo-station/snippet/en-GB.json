@@ -5,16 +5,21 @@
             "description": "Set up stations and combine them into workplaces",
             "infoTitle": "How it works",
             "infoText": "A station is a list people work on, e.g. “Check”, “RIP” or “Mimaki A”. You create each station once and combine stations into workplaces, e.g. “Artwork check” with Check and RIP. A station may be part of several workplaces. Each workplace is assigned to roles for editing or viewing.",
-            "infoStage": "Stage 1: roles only control who sees which workplace in the sidebar. Ordo does not set permissions yet; they stay in Settings → Users & permissions. As long as no workplace is set up, the sidebar looks as before.",
             "loadErrorTitle": "Setup could not be loaded",
-            "loadError": "The stations could not be loaded. Please reload; if that does not help, the permission “Ordo: settings” may be missing.",
+            "loadError": "The stations could not be loaded. Please reload; if that does not help, the permission “Ordo: Setup” may be missing.",
             "reload": "Reload",
-            "saveError": "Saving failed. Please reload the page and try again."
+            "saveError": "Saving failed. Please reload the page and try again.",
+            "infoRights": "Ordo sets everyday permissions itself: whoever gets a workspace to edit or view receives the matching plugin permissions. This only applies to roles “managed by Ordo”; all other roles stay as they are. Purchase prices, refunds and setup are always granted by hand in Settings → Users & permissions.",
+            "hintTitle": "How to set up",
+            "hint1": "Create stations (tab “Stations” or “Suggestions”).",
+            "hint2": "Build workspaces and assign roles to edit or view.",
+            "hint3": "Check in tab “Roles” what each role gets; Ordo applies the permissions after every save."
         },
         "tabs": {
             "stations": "Stations",
             "offers": "Suggestions",
-            "workspaces": "Workplaces"
+            "workspaces": "Workplaces",
+            "roles": "Roles"
         },
         "state": {
             "active": "Active",
@@ -40,7 +45,10 @@
             "proba": "Artwork check",
             "opus": "Production",
             "vectura": "Shipping",
-            "pecunia": "Accounting"
+            "pecunia": "Accounting",
+            "other": "Other permissions",
+            "mensura": "Configurator",
+            "supplier": "Suppliers"
         },
         "types": {
             "opusStation": "Opus station(s)",
@@ -145,7 +153,6 @@
             "addStationButton": "Add",
             "roles": "Roles",
             "rolesHelp": "Who sees this workplace: roles from Settings → Users & permissions, e.g. “Production” for editing and “Customer service” for viewing.",
-            "rolesStage": "Stage 1: roles only control the sidebar. What someone may do is still governed by the plugins’ permissions.",
             "noRoles": "No role yet: only administrators and the control centre see this workplace.",
             "mode": "Access",
             "modeHelp": "Edit: own workplace. View: listed under “View others”, e.g. for customer service in production.",
@@ -154,9 +161,7 @@
                 "view": "View"
             },
             "validUntil": "Valid until",
-            "validUntilHelp": "Optional, e.g. for holiday cover until 24 Dec. After that the assignment no longer applies.",
-            "manual": "Maintain role manually",
-            "manualHelp": "From stage 3 Ordo sets the role’s everyday permissions automatically. If ticked, Ordo leaves this role alone, e.g. for a special role.",
+            "validUntilHelp": "Optional, e.g. for holiday cover until 24 Dec. After that the assignment no longer applies and Ordo removes its permissions within an hour.",
             "removeRole": "Remove role",
             "addRole": "Add role",
             "addRoleHelp": "Choose a Shopware role, e.g. “Production – edit”.",
@@ -168,7 +173,9 @@
             "delete": "Delete workplace",
             "deleteTitle": "Delete workplace",
             "deleteText": "“{name}” will be deleted, including order and roles. The stations themselves remain.",
-            "deleted": "Workplace “{name}” deleted."
+            "deleted": "Workplace “{name}” deleted.",
+            "rolesRights": "Ordo sets the everyday permissions from these roles (roles “managed by Ordo”). Tab “Roles” shows what a role gets.",
+            "levelHelp": "In addition to editing, for this role only. Comes from: {stations}. Example: prepress may also hand checked files over to production."
         },
         "queue": {
             "title": "Station",
@@ -187,7 +194,66 @@
             "next": "Next",
             "page": "Page {page} of {pages}",
             "notFound": "This station no longer exists or does not belong to Ordo.",
-            "error": "The list could not be loaded."
+            "error": "The list could not be loaded.",
+            "hintTitle": "How the station works",
+            "hint": "Open a position (click the row), check or work on it and confirm with “Forward”. If something is wrong: “Report problem” or “Back”, always with a reason."
+        },
+        "roles": {
+            "add": "New role (managed by Ordo)",
+            "apply": "Apply permissions now",
+            "hintTitle": "How roles work",
+            "hint1": "Create a role or hand an existing role over to Ordo (untick “Maintain role by hand”).",
+            "hint2": "Give the role workspaces to edit or view in tab “Workspaces”.",
+            "hint3": "Assign users to the role in Settings → Users & permissions. Grant purchase prices, refunds and setup there by hand.",
+            "pending": "At least one role “managed by Ordo” is not up to date. Please click “Apply permissions now”.",
+            "emptyTitle": "No roles yet",
+            "emptyText": "Create a role, e.g. “Prepress”, and give it a workspace in tab “Workspaces”.",
+            "managed": "managed by Ordo",
+            "managedHelp": "Ordo sets this role’s everyday permissions from its workspaces. Permissions added by hand are kept.",
+            "manualChip": "maintained by hand",
+            "manualChipHelp": "Ordo does not change this role. Maintain its permissions in Settings → Users & permissions.",
+            "noUsers": "No user in this role yet.",
+            "workspaces": "Workspaces",
+            "workspacesHelp": "Workspaces this role edits or views. Assign them in tab “Workspaces”; holiday cover right below.",
+            "noWorkspaces": "No workspace assigned yet.",
+            "until": "Cover until {date}",
+            "expired": "expired on {date}",
+            "substitute": "Cover: another workspace to edit",
+            "substituteHelp": "Gives this role another workspace to edit, e.g. customer service covers logistics during holidays.",
+            "substituteUntilHelp": "Optional. The cover applies until this day, e.g. 24 Dec; empty = until you remove it.",
+            "substituteAdd": "Add cover",
+            "substituteSaved": "Cover added: “{role}” now also edits “{workspace}”.",
+            "gets": "This role gets",
+            "getsHelp": "Ordo sets these permissions from the role’s workspaces, e.g. “Prepress: edit” for the prepress workspace. Hover an entry for its technical name.",
+            "getsNothing": "Nothing: the role has no valid workspace with an active station.",
+            "notApplied": "This role is maintained by hand: Ordo only shows what it would get and changes nothing.",
+            "appliedAt": "applied on {date}",
+            "notYetApplied": "not applied yet",
+            "never": "Granted by hand (never automatic)",
+            "neverHelp": "Ordo never sets these itself, e.g. purchase prices, refunds and setup. They are in the role by hand and stay there.",
+            "manual": "Maintain role by hand",
+            "manualHelp": "When ticked, Ordo does not change this role, e.g. for a special role. Unticked, Ordo sets the everyday permissions from its workspaces.",
+            "name": "Name",
+            "nameHelp": "The role’s name in Shopware, e.g. “Prepress” or “Logistics”.",
+            "description": "Description",
+            "descriptionHelp": "Optional, e.g. “Checks print files and hands them to production”.",
+            "addNote": "The role is created in Shopware and managed by Ordo. Assign users in Settings → Users & permissions.",
+            "create": "Create role",
+            "created": "Role “{name}” created (managed by Ordo).",
+            "handOverTitle": "Hand role over to Ordo?",
+            "handOverText": "Ordo will then set the everyday permissions of “{name}” from its workspaces. Permissions already in the role stay; from now on Ordo only replaces what it set itself. You can tick the box again at any time.",
+            "handOverConfirm": "Hand over",
+            "nowManual": "“{name}” is now maintained by hand.",
+            "nowManaged": "“{name}” is now managed by Ordo.",
+            "applied": "Permissions applied to {n} role: {names} | Permissions applied to {n} roles: {names}",
+            "appliedNothing": "All roles are already up to date.",
+            "applyError": "The permissions could not be applied. Please reload the page and try again."
+        },
+        "roleCard": {
+            "title": "Ordo",
+            "managedText": "This role is managed by Ordo: Ordo sets its everyday permissions from the assigned workspaces. What you add here by hand is kept.",
+            "manualText": "This role is maintained by hand; Ordo changes nothing. You can hand it over to Ordo in the Ordo setup.",
+            "open": "Open in Ordo setup"
         }
     }
 }

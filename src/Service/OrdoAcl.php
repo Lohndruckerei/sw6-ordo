@@ -24,6 +24,8 @@ final class OrdoAcl
     public const SHIPPING = 'ld_ordo.shipping';
     public const PURCHASE = 'ld_ordo.purchase';
     public const ADMIN = 'ld_ordo.admin';
+    /** Einrichten: Stationen, Arbeitsplätze, Rollen und ihre Rechte (Vertrag 1.23, 5.14.3); nie automatisch. */
+    public const SETUP = 'ld_ordo.setup';
     /** Ordo Archiv (8a): lesen und herunterladen, unabhängig vom Auftragsstand. */
     public const ARCHIVE = 'ld_ordo.archive';
     /** Stand je Position von Hand setzen (KONZEPT E25, admin-api.md 5.2). */
@@ -74,6 +76,11 @@ final class OrdoAcl
             // Stationen und Arbeitsplätze einrichten (Vertrag 1.21 Entwurf, 5.12): lesen; schreiben nur über die Routen
             'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
             'acl_role:read',
+        ],
+        // Einrichten (5.14.3): wie admin, dazu die Rollen lesen; die Einrichte-Rechte der anderen Plugins hängen in der Administration daran
+        self::SETUP => [
+            'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
+            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
         ],
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
         self::STAGE => [],

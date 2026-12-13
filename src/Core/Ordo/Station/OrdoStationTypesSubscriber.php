@@ -35,14 +35,44 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'LdPecunia' => ['ld.pecunia.workspace', 'pecunia'],
     ];
 
-    /** Ordo-Stationstypen (Stufe 2): Schlüssel => [de, en, Icon, Art, Bearbeiten-Recht] */
+    /** Ordo-Stationstypen (Stufe 2): Schlüssel => [de, en, Icon, Art, Bearbeiten-Rechte (Vertrag 1.23, 5.14.2)] */
     public const TYPES = [
-        'ordo.supplier' => ['Lieferant', 'Supplier', 'regular-truck', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
-        'ordo.order_supplier' => ['Bestellen', 'Order from supplier', 'regular-shopping-cart', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
-        'ordo.goods_in' => ['Wareneingang', 'Goods receipt', 'regular-inbox', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
-        'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, 'ld_ordo_position:update'],
-        'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, 'ld_ordo_position:update'],
-        'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, 'ld_ordo.chef'],
+        'ordo.supplier' => ['Lieferant', 'Supplier', 'regular-truck', StationDefinition::KIND_FLOW, ['ld_ordo.editor']],
+        'ordo.order_supplier' => ['Bestellen', 'Order from supplier', 'regular-shopping-cart', StationDefinition::KIND_FLOW, ['ld_ordo.editor']],
+        'ordo.goods_in' => ['Wareneingang', 'Goods receipt', 'regular-inbox', StationDefinition::KIND_FLOW, ['ld_ordo.editor']],
+        'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
+        'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
+        'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
+    ];
+
+    private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
+
+    /**
+     * Vorgaben für die Rechte der Stationen „Liste“ (Vertrag 1.23, 5.14.2): Route => Eintrag ('*' = alle) => [Ansehen, Bearbeiten,
+     * Zusatzstufen]. Gelten, bis das Plugin selbst `addListPrivileges` meldet (Ordo hört mit Priorität −100).
+     */
+    public const LIST_PRIVILEGES = [
+        self::ORDO_ROUTE => [
+            'chef' => [['ld_ordo.viewer'], ['ld_ordo.chef', 'ld_ordo.editor'], []],
+            'service' => [['ld_ordo.viewer'], ['ld_ordo.service', 'ld_ordo.editor', 'ld_ordo.stage', 'ld_ordo.complaint'], []],
+            'artwork' => [['ld_ordo.viewer'], ['ld_ordo.artwork'], []],
+            'production' => [['ld_ordo.viewer'], ['ld_ordo.production'], []],
+            'shipping' => [['ld_ordo.viewer'], ['ld_ordo.shipping'], []],
+        ],
+        'ld.proba.workspace' => [
+            // abgestimmt mit Proba 13.12.: Übergeben nur an Prüfen und Ausgang, Archiv nur lesend
+            'pruefung' => [['ld_proba.viewer'], ['ld_proba.editor'], [self::PROBA_HANDOVER]],
+            'ausgang' => [['ld_proba.viewer'], ['ld_proba.editor'], [self::PROBA_HANDOVER]],
+            'archiv' => [['ld_proba.viewer'], [], []],
+            '*' => [['ld_proba.viewer'], ['ld_proba.editor'], []],
+        ],
+        'ld.opus.workspace' => ['*' => [['ld_opus.viewer'], ['ld_opus.worker'], []]],
+        'ld.vectura.dispatch' => ['*' => [['ld_vectura.viewer'], ['ld_vectura.ship'], []]],
+        'ld.pecunia.workspace' => [
+            // Pecunia „Rechte je Funktion 1.0“ (freigegeben, main 964bfe5): automatisch nur ansehen/übergeben,
+            // alle Funktionsrechte (payment, dunning, account, export, invoice_check, setup_flow) nur von Hand
+            '*' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], []],
+        ],
     ];
 
     /** @param array<string, string> $bundles `%kernel.bundles%` (aktive Plugins) */
@@ -66,6 +96,12 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
             }
         }
 
+        foreach (self::LIST_PRIVILEGES as $route => $entries) {
+            foreach ($entries as $entry => [$view, $edit, $levels]) {
+                $event->addListPrivileges(['route' => $route, 'entry' => $entry === '*' ? null : $entry, 'view' => $view, 'edit' => $edit, 'levels' => $levels]);
+            }
+        }
+
         foreach (self::TYPES as $key => [$de, $en, $icon, $kind, $edit]) {
             $event->addType([
                 'key' => $key,
@@ -79,7 +115,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                     'ordo.tasks' => [['name' => 'workspaceId', 'type' => 'id']],
                     default => [],
                 },
-                'privileges' => ['view' => ['ld_ordo_position:read'], 'edit' => [$edit]],
+                'privileges' => ['view' => ['ld_ordo.viewer'], 'edit' => $edit],
             ]);
         }
         $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);

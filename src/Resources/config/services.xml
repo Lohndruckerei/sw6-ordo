@@ -660,8 +660,29 @@
             <argument type="service" id="ld_ordo_workspace_station.repository"/>
             <argument type="service" id="ld_ordo_workspace_role.repository"/>
         </service>
+        <!-- Stationen Stufe 3: Rechte aus Arbeitsplätzen (Vertrag 1.23, admin-api.md 5.14) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_role"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
+            <argument type="service" id="acl_role.repository"/>
+            <argument type="service" id="ld_ordo_role.repository"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleExpiryTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleExpiryTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
