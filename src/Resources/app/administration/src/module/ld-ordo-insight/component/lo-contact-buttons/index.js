@@ -1,28 +1,28 @@
-import api, { mailtoUrl, openExternal } from '../../insight-api';
+import api, { openExternal } from '../../insight-api';
 import { errorText } from '../../../ld-ordo-station/station-api';
+import { mailtoHref, telHref } from '../../../../ld-admin-design/contact';
 import './lo-contact-buttons.scss';
 
 const { Mixin } = Shopware;
 
 /**
- * Persönliche Kommunikation (E17, Vertrag 1.25, admin-api.md 5.16.3): „Mail“ öffnet Outlook (`mailto:` mit Empfänger, Betreff
- * „Bestellung 10023 – Pos. 2“ und optional einem Textbaustein), „Anrufen“ öffnet Starface (`tel:`). Shopware verschickt dabei nichts;
- * Ordo trägt nur „Mail geöffnet“ bzw. „Anruf gestartet“ ins Protokoll ein. Global registriert, auch für andere Plugins.
+ * Persönliche Kommunikation (E17, Vertrag 1.25, admin-api.md 5.16.3; Admin-Design 4.2, DESIGN.md 7.24): Hülle um `ldd-contact`.
+ * Lädt Mail, Telefon und Betreff „Bestellung 10023 – Pos. 2“ von Ordo; „Mail“ öffnet Outlook (`mailto:`), „Anrufen“ Starface (`tel:`).
+ * Shopware verschickt nichts; Ordo trägt nur „Mail geöffnet“ bzw. „Anruf gestartet“ ins Protokoll ein. Global registriert.
  *
  * Props: `order-id` (Shopware-Bestellung, Pflicht), `line-item-id` (Position, für den Betreff), `compact` (nur Icons, Daten erst beim
- * Klick laden – für Listen), `size`.
+ * Klick – für Listen, Ausnahme in DESIGN.md 7.24 mit `mailtoHref`/`telHref` und Klasse `ldd-contact__button`).
  */
 export default {
     template: `
 <span class="lo-contact-buttons" :class="{ 'is--compact': compact }" @click.stop>
-    <template v-if="useDesign">
-        <component
-            :is="'ldd-contact'"
+    <template v-if="!compact">
+        <ldd-contact
             :email="contact?.email || null"
             :phone="contact?.phone || null"
             :name="contact?.name || ''"
             :subject="contact?.subject || ''"
-            @contact="onDesignContact"
+            @contact="onContact"
         />
         <sw-context-button
             v-if="templates.length"
@@ -36,55 +36,40 @@ export default {
             </sw-context-menu-item>
         </sw-context-button>
     </template>
-    <template v-else>
-    <span class="lo-contact-buttons__mail">
-        <mt-button
-            :size="size"
-            variant="secondary"
-            :disabled="busy || (loaded && !contact.email)"
-            :title="mailTitle"
-            :aria-label="$tc('ld-ordo-insight.contact.mail')"
+    <span v-else class="ldd-contact is--compact">
+        <button
+            type="button"
+            class="ldd-contact__button"
+            :class="{ 'is--disabled': busy || (loaded && !contact?.email) }"
+            :aria-label="mailTitle"
+            v-tooltip="{ message: mailTitle }"
             @click="mail(null)"
         >
             <mt-icon name="regular-envelope" size="14px" />
-            <span v-if="!compact">{{ $tc('ld-ordo-insight.contact.mail') }}</span>
-        </mt-button>
-        <sw-context-button
-            v-if="!compact"
-            class="lo-contact-buttons__templates"
-            :disabled="busy || (loaded && !contact.email)"
-            :title="$tc('ld-ordo-insight.contact.templates')"
-            icon="regular-chevron-down-xs"
+        </button>
+        <button
+            type="button"
+            class="ldd-contact__button"
+            :class="{ 'is--disabled': busy || (loaded && !contact?.phone) }"
+            :aria-label="callTitle"
+            v-tooltip="{ message: callTitle }"
+            @click="call"
         >
-            <sw-context-menu-item @click="mail(null)">{{ $tc('ld-ordo-insight.contact.withoutText') }}</sw-context-menu-item>
-            <sw-context-menu-item v-for="template in templates" :key="template.key" @click="mail(template)">
-                {{ template.label }}
-            </sw-context-menu-item>
-        </sw-context-button>
+            <mt-icon name="regular-phone" size="14px" />
+        </button>
     </span>
-    <mt-button
-        :size="size"
-        variant="secondary"
-        :disabled="busy || (loaded && !contact.phoneDial)"
-        :title="callTitle"
-        :aria-label="$tc('ld-ordo-insight.contact.call')"
-        @click="call"
-    >
-        <mt-icon name="regular-phone" size="14px" />
-        <span v-if="!compact">{{ $tc('ld-ordo-insight.contact.call') }}</span>
-    </mt-button>
-    </template>
 </span>`,
 
     inject: ['acl'],
 
     mixins: [Mixin.getByName('notification')],
 
+    emits: ['logged'],
+
     props: {
         orderId: { type: String, required: true },
         lineItemId: { type: String, default: null },
         compact: { type: Boolean, default: false },
-        size: { type: String, default: 'small' },
     },
 
     data() {
@@ -92,13 +77,6 @@ export default {
     },
 
     computed: {
-        /**
-         * Admin-Design ab 4.2 (DESIGN.md 7.24): in der Akte zeigt `ldd-contact` die Knöpfe, Ordo liefert Daten, Betreff und Textbausteine.
-         * In Listen (`compact`) bleiben Ordos Knöpfe, weil sie die Daten erst beim Klick laden (keine Anfrage je Zeile).
-         */
-        useDesign() {
-            return !this.compact && Shopware.Component.getComponentRegistry().has('ldd-contact');
-        },
         templates() {
             return this.contact?.templates || [];
         },
@@ -110,7 +88,7 @@ export default {
             return this.contact?.email ? this.$tc('ld-ordo-insight.contact.mailTo', 0, { email: this.contact.email }) : this.$tc('ld-ordo-insight.contact.mailHelp');
         },
         callTitle() {
-            if (this.loaded && !this.contact?.phoneDial) {
+            if (this.loaded && !this.contact?.phone) {
                 return this.$tc('ld-ordo-insight.contact.noPhone');
             }
 
@@ -160,16 +138,21 @@ export default {
             return this.pending;
         },
 
+        /** Mail mit Textbaustein (Menü) oder – in Listen – ohne; in der Akte öffnet `ldd-contact` die Mail ohne Text selbst. */
         async mail(template) {
+            if (this.busy) {
+                return;
+            }
             this.busy = true;
             try {
                 const contact = await this.load();
-                if (!contact.email) {
+                const href = mailtoHref({ to: contact.email, subject: contact.subject, body: template?.body || '' });
+                if (!href) {
                     this.createNotificationWarning({ message: this.$tc('ld-ordo-insight.contact.noEmail') });
 
                     return;
                 }
-                openExternal(mailtoUrl(contact.email, contact.subject, template?.body || null, contact.mailtoMax || 1800));
+                openExternal(href);
                 this.log('mail', template?.key || null);
             } catch {
                 // Meldung kommt aus load()
@@ -179,15 +162,19 @@ export default {
         },
 
         async call() {
+            if (this.busy) {
+                return;
+            }
             this.busy = true;
             try {
                 const contact = await this.load();
-                if (!contact.phoneDial) {
+                const href = telHref(contact.phone);
+                if (!href) {
                     this.createNotificationWarning({ message: this.$tc('ld-ordo-insight.contact.noPhone') });
 
                     return;
                 }
-                openExternal(`tel:${contact.phoneDial}`);
+                openExternal(href);
                 this.log('call', null);
             } catch {
                 // Meldung kommt aus load()
@@ -196,7 +183,7 @@ export default {
             }
         },
 
-        onDesignContact({ kind }) {
+        onContact({ kind }) {
             this.log(kind === 'mail' ? 'mail' : 'call', null);
         },
 
@@ -209,6 +196,4 @@ export default {
             }).catch(() => null);
         },
     },
-
-    emits: ['logged'],
 };

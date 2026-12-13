@@ -11,17 +11,6 @@ export default {
     orderCosting: (ordoOrderId) => http().get(`/_action/ld-ordo/order/${ordoOrderId}/costing`, headers()).then((response) => response.data),
 };
 
-/** `mailto:` wie der Server (ContactRules::mailto): mit Text nur, solange die Adresse unter `max` Zeichen bleibt. */
-export function mailtoUrl(email, subject, body = null, max = 1800) {
-    const base = `mailto:${email}?subject=${encodeURIComponent(subject)}`;
-    if (!body) {
-        return base;
-    }
-    const full = `${base}&body=${encodeURIComponent(String(body).replace(/\r?\n/g, '\r\n'))}`;
-
-    return full.length <= max ? full : base;
-}
-
 /** Öffnet `mailto:`/`tel:` beim Standardprogramm (Outlook, Starface), ohne die Seite zu verlassen. */
 export function openExternal(url) {
     const link = document.createElement('a');
