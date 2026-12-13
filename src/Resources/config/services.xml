@@ -689,6 +689,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
         <service id="Lohndruckerei\Ordo\Subscriber\OrderStateSubscriber">
             <argument type="service" id="Doctrine\DBAL\Connection"/>

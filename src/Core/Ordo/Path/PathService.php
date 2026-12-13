@@ -141,7 +141,8 @@ class PathService
                         ['reason' => $reason, 'fromStep' => $current['key'] ?? null], 'Zurück zum Kundenservice: ' . $reason, $context, TaskRules::RETURNED . ':' . $positionId);
                 } else {
                     $toStep = $value;
-                    $this->runStep('back', $current, $value, $reason, $position, $eventId, $context);
+                    // volles Ziel `step:<schlüssel>` wie bei move; runStep/runOrdoStep lösen das Präfix selbst
+                    $this->runStep('back', $current, $target, $reason, $position, $eventId, $context);
                 }
                 $this->log($ordoOrderId, 'path_back', $reason, $current, ['action' => 'back', 'target' => $target, 'toStep' => $toStep, 'eventId' => $eventId], $context, $positionId);
                 break;

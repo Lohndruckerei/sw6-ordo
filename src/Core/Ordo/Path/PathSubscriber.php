@@ -7,9 +7,12 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Path;
 use Lohndruckerei\Ordo\Service\StageEvents;
 use Lohndruckerei\Ordo\Service\TaskRules;
 use Lohndruckerei\Ordo\Service\TaskService;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -26,6 +29,7 @@ class PathSubscriber implements EventSubscriberInterface
         private readonly PathService $pathService,
         private readonly TaskService $taskService,
         private readonly LoggerInterface $logger,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -54,7 +58,9 @@ class PathSubscriber implements EventSubscriberInterface
     {
         try {
             $read = StageEvents::read($eventName, $event);
-            if ($read === null || $read['positionIds'] === []) {
+            // Opus-Ereignisse nennen Bestellpositionen (`lineItemIds`), nicht Ordo-Positionen
+            $positionIds = $read === null ? [] : ($read['positionIds'] !== [] ? $read['positionIds'] : $this->positionsOf($read['lineItemIds']));
+            if ($positionIds === []) {
                 return;
             }
             $problem = self::problemValues(self::data($event, null) ?? [], $read['meta']['reason'] ?? null);
@@ -63,7 +69,7 @@ class PathSubscriber implements EventSubscriberInterface
             $workspaceId = $problem['workspaceId'];
             $eventId = $read['meta']['eventId'] ?? null;
             $context = Context::createDefaultContext();
-            foreach ($read['positionIds'] as $positionId) {
+            foreach ($positionIds as $positionId) {
                 // dieselbe Meldung nur einmal (eventId)
                 if ($eventId !== null && (($this->taskService->openOfPosition(TaskRules::PROBLEM, $positionId)['data']['opusEventId'] ?? null) === $eventId)) {
                     continue;
@@ -73,6 +79,27 @@ class PathSubscriber implements EventSubscriberInterface
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Problem-Meldung aus Opus nicht übernommen.', ['exception' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Ordo-Positionen zu Bestellpositionen.
+     *
+     * @param list<string> $lineItemIds
+     *
+     * @return list<string>
+     */
+    private function positionsOf(array $lineItemIds): array
+    {
+        $ids = array_values(array_filter($lineItemIds, [Uuid::class, 'isValid']));
+        if ($ids === []) {
+            return [];
+        }
+
+        return array_values(array_map('strval', $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `ld_ordo_position` WHERE `order_line_item_id` IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($ids)],
+            ['ids' => ArrayParameterType::BINARY],
+        )));
     }
 
     /**
