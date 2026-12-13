@@ -591,7 +591,7 @@ Rechte (Entscheidung des Benutzers 12.12.): Die Rollen von Datenprüfung, Produk
 Ordo-Bereichsrecht (`ld_ordo.artwork`, `production`, `shipping`) und dürfen in der Seitenleiste Notizen schreiben und
 anhalten/fortsetzen; Rollenvorschlag in `contract/admin-api.md` 5.11.4.
 
-## Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf, KONZEPT-STATIONEN Fassung 2, Stufe 1)
+## Stationen und Arbeitsplätze (Vertrag 1.21, vom Benutzer freigegeben 2026-12-13, KONZEPT-STATIONEN Fassung 2, Stufe 1)
 
 Ordo verwaltet Stationen, Arbeitsplätze und ihre Rollen (`contract/admin-api.md` 5.12); die Fach-Plugins liefern Stationstypen.
 Kopplung nur über das Server-Ereignis **`ordo.station_types.collect`** (auf den Namen hören, `addType`, `addOffer`,
