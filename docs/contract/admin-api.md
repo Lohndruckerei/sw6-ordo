@@ -2095,7 +2095,7 @@ bleiben unverändert. Migration ab 1795003100 (nur Indizes). **Nur ergänzt.**
   `{key, plugin, label, value (Zahl oder Text), format: number|currency|percent|duration|text, currency? (ISO, bei currency), unit?, state:
   ok|warn|err|muted, hint?, compare?: {value, label, trend: up|down|flat}, rows?: [{label, value, hint?, to?}] (höchstens 5, z. B. „wer hat
   bestellt“), series?: [{label, value}] (höchstens 31, kleines Balkendiagramm), to?: {name, params, query}, privilege?, order?}`.
-  `duration` in Sekunden. `to` ist eine Admin-Route; die Akte als `{name: 'sw.order.detail', params: {id}}`.
+  `duration` in **Sekunden**, `percent` als Prozentzahl (12.5 = „12,5 %“). `to` ist eine Admin-Route; die Akte als `{name: 'sw.order.detail', params: {id}}`.
 - **Abschnitte** (`sections[].key`): `metrics` „Kennzahlen“ (Rolle, oben) und `attention` „Braucht Aufmerksamkeit“; Stationskacheln hängen
   über `stationTiles` an der Zählerkachel der Station (Admin-Design 7.20). `tiles(station)` im Browser (4.0) bleibt und zählt zusätzlich.
 - **Server-Ereignis `ordo.home_tiles.collect`** für alle Plugins (auf den Namen hören, keine Ordo-Klasse): Getter `getScope()` (`overall`/`workspace`),
@@ -2165,6 +2165,8 @@ Nur mit `ld_ordo.purchase` + `ld_mensura.purchase`. Plan gegen Ist je Bestellung
   `customer_dunning_hint` (Bereich Kundenservice) an, Text mit `levelName`, `openAmount`, `overdueCount`; Protokoll `customer_dunning_hint`.
   Die Seitenleiste zeigt den Hinweis aus derselben Abfrage (`GET /order/{ordoOrderId}/payment` zusätzlich `dunning` = Antwort des Dienstes
   oder `null`). Keine Sperre, kein Halt. Ohne Pecunia nichts.
+- **Stationslisten** (5.13): `GET /station/{stationId}/positions` liefert je Position zusätzlich **`orderLineItemId`** (Bestellposition), damit
+  die Kontakt-Knöpfe (5.16.3) den Betreff mit Positionsnummer bilden. Nur ergänzt, bestehende Felder unverändert.
 
 #### 5.16.8 Neue Ordo-Stationstypen (5.13.8 ergänzt)
 | `key` | `kind` | Rechte `view` / `edit` | Inhalt |
