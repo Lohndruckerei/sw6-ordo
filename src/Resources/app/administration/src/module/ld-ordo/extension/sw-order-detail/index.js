@@ -1,0 +1,234 @@
+import { LOCKED_TYPES, isLocked } from './lock';
+import './sw-order-detail.scss';
+
+const { Component } = Shopware;
+const { Criteria } = Shopware.Data;
+
+/**
+ * Die Akte ist die Shopware-Bestellansicht (Vertrag 1.22, admin-api.md 5.13.10/5.13.11):
+ * - `sw-order-detail`: Seitenleiste `lo-order-panel` als rechte Spalte auf allen Reitern; Stationslisten öffnen die Position mit
+ *   `?ordoPosition=<positionId>&station=<id>&ws=<id>`.
+ * - `sw-order-general-info` und `sw-order-details-state-card`: Bestell- und Lieferstatus führt Ordo; Ändern nur nach „Trotzdem ändern“
+ *   mit Grund (Shop-Admin, Notiz im Protokoll der Akte).
+ */
+
+/** Ordo-Akte und Einstellung je Bestellung, einmal geladen. */
+const files = new Map();
+
+function fileOf(orderId, repositoryFactory, acl) {
+    if (!orderId || !acl.can('ld_ordo_order:read')) {
+        return Promise.resolve({ ordoOrderId: null, setting: null });
+    }
+    if (!files.has(orderId)) {
+        const criteria = new Criteria(1, 1);
+        criteria.addFilter(Criteria.equals('orderId', orderId));
+        const setting = Shopware.Service('systemConfigApiService')?.getValues('LdOrdo.config')
+            .then((values) => values?.['LdOrdo.config.ordoControlsOrderState'])
+            .catch(() => null) ?? Promise.resolve(null);
+        files.set(orderId, Promise.all([
+            repositoryFactory.create('ld_ordo_order').searchIds(criteria).then((result) => result.data?.[0] || null).catch(() => null),
+            setting,
+        ]).then(([ordoOrderId, value]) => ({ ordoOrderId, setting: value })));
+    }
+
+    return files.get(orderId);
+}
+
+Component.register('lo-order-state-lock', {
+    template: `
+<div v-if="locked" class="lo-order-state-lock">
+    <ldd-status state="off" :label="$tc('ld-ordo.orderLock.hint')" />
+    <template v-if="acl.isAdmin()">
+        <button v-if="!asking" type="button" class="lo-order-state-lock__link" @click="asking = true">{{ $tc('ld-ordo.orderLock.unlock') }}</button>
+        <form v-else class="lo-order-state-lock__form" @submit.prevent="unlock">
+            <mt-textarea
+                v-model="reason"
+                :label="$tc('ld-ordo.orderLock.reason')"
+                :placeholder="$tc('ld-ordo.orderLock.reasonPlaceholder')"
+                :help-text="$tc('ld-ordo.orderLock.reasonHelp')"
+                required
+            />
+            <div class="lo-order-state-lock__buttons">
+                <mt-button size="small" variant="secondary" @click="asking = false">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button size="small" variant="primary" type="submit" :disabled="!reason.trim() || saving" :is-loading="saving">
+                    {{ $tc('ld-ordo.orderLock.unlockConfirm') }}
+                </mt-button>
+            </div>
+        </form>
+    </template>
+</div>`,
+
+    inject: ['acl'],
+
+    emits: ['unlocked'],
+
+    props: {
+        locked: { type: Boolean, required: true },
+        ordoOrderId: { type: String, default: null },
+    },
+
+    data() {
+        return { asking: false, reason: '', saving: false };
+    },
+
+    methods: {
+        async unlock() {
+            if (!this.reason.trim() || !this.ordoOrderId) {
+                return;
+            }
+            this.saving = true;
+            try {
+                await Shopware.Application.getContainer('init').httpClient.post(
+                    `/_action/ld-ordo/order/${this.ordoOrderId}/note`,
+                    { text: this.$tc('ld-ordo.orderLock.note', 0, { reason: this.reason.trim() }) },
+                    { headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` } },
+                );
+                this.asking = false;
+                this.$emit('unlocked');
+            } finally {
+                this.saving = false;
+            }
+        },
+    },
+});
+
+/** Gemeinsame Teile der Überschreibungen: Akte laden, Sperre prüfen (acl und repositoryFactory injizieren beide Komponenten selbst). */
+const lockMixin = {
+    data() {
+        return { loOrdoOrderId: null, loSetting: null, loUnlocked: false };
+    },
+
+    computed: {
+        loOrderLocked() {
+            return isLocked('order', this.loSetting, this.loOrdoOrderId, this.loUnlocked);
+        },
+    },
+
+    watch: {
+        'order.id': {
+            immediate: true,
+            handler(orderId) {
+                fileOf(orderId, this.repositoryFactory, this.acl).then(({ ordoOrderId, setting }) => {
+                    this.loOrdoOrderId = ordoOrderId;
+                    this.loSetting = setting;
+                });
+            },
+        },
+    },
+
+    methods: {
+        loBlocked(stateType) {
+            if (!isLocked(stateType, this.loSetting, this.loOrdoOrderId, this.loUnlocked)) {
+                return false;
+            }
+            this.createNotificationWarning({ message: this.$tc('ld-ordo.orderLock.blocked') });
+
+            return true;
+        },
+    },
+};
+
+/** Auswahl eines Status abfangen (beide Komponenten haben `onStateSelected(stateType, actionName)`). */
+const onStateSelected = {
+    onStateSelected(stateType, actionName) {
+        if (this.loBlocked(stateType)) {
+            return Promise.resolve();
+        }
+
+        return this.$super('onStateSelected', stateType, actionName);
+    },
+};
+
+Component.override('sw-order-detail', {
+    template: `
+{% block sw_order_detail_content_view %}
+<div class="lo-order-detail" :class="{ 'has--panel': loShowPanel }">
+    <div class="lo-order-detail__main">
+        {% parent %}
+    </div>
+    <aside v-if="loShowPanel && order" class="lo-order-detail__side">
+        <lo-order-panel
+            :order-id="orderId"
+            :line-item-id="loLineItemId"
+            :station-id="loStationId"
+            @changed="loPanelChanged"
+        />
+    </aside>
+</div>
+{% endblock %}`,
+
+    computed: {
+        loShowPanel() {
+            return this.acl.can('ld_ordo_order:read') && this.acl.can('ld_ordo_position:read');
+        },
+        loStationId() {
+            return typeof this.$route?.query?.station === 'string' ? this.$route.query.station : null;
+        },
+        loLineItemId() {
+            const positionId = this.$route?.query?.ordoPosition;
+            if (!positionId || !this.order?.lineItems) {
+                return null;
+            }
+
+            return this.loPositionLineItem || null;
+        },
+    },
+
+    data() {
+        return { loPositionLineItem: null };
+    },
+
+    watch: {
+        '$route.query.ordoPosition': {
+            immediate: true,
+            handler(positionId) {
+                this.loPositionLineItem = null;
+                if (typeof positionId !== 'string' || !positionId) {
+                    return;
+                }
+                const criteria = new Criteria(1, 1);
+                criteria.setIds([positionId]);
+                this.repositoryFactory.create('ld_ordo_position').search(criteria).then((result) => {
+                    this.loPositionLineItem = result.first()?.orderLineItemId || null;
+                }).catch(() => null);
+            },
+        },
+    },
+
+    methods: {
+        loPanelChanged() {
+            // Status der Bestellung kann sich geändert haben (Ordo setzt ihn, 5.13.11)
+            this.reloadEntityData?.();
+        },
+    },
+});
+
+Component.override('sw-order-general-info', {
+    template: `
+{% block sw_order_detail_base_general_info_order_states %}
+{% parent %}
+<lo-order-state-lock :locked="loOrderLocked" :ordo-order-id="loOrdoOrderId" @unlocked="loUnlocked = true" />
+{% endblock %}`,
+
+    mixins: [lockMixin],
+
+    methods: { ...onStateSelected },
+});
+
+Component.override('sw-order-details-state-card', {
+    template: `
+{% block sw_order_detail_state_card_state %}
+{% parent %}
+<lo-order-state-lock v-if="loLockedType" :locked="loOrderLocked" :ordo-order-id="loOrdoOrderId" @unlocked="loUnlocked = true" />
+{% endblock %}`,
+
+    mixins: [lockMixin],
+
+    computed: {
+        loLockedType() {
+            return LOCKED_TYPES.includes(this.entityName);
+        },
+    },
+
+    methods: { ...onStateSelected },
+});

@@ -397,7 +397,13 @@
                 "complaint_review": "Review complaint",
                 "complaint_supplier_answer": "Enter the supplier's answer to the complaint",
                 "complaint_execute": "Carry out complaint – trigger replacement or settlement manually",
-                "complaint_refund_open": "Refund from complaint open – check release or bank transfer"
+                "complaint_refund_open": "Refund from complaint open – check release or bank transfer",
+                "problem": "Resolve problem",
+                "returned": "Handle returned position",
+                "follow_up": "Follow-up",
+                "artwork_request": "Decide request to artwork check",
+                "artwork_request_declined": "Request declined by artwork check – check position",
+                "stock_missing": "Goods not in stock – procure or inform customer"
             }
         },
         "eventDetails": {
@@ -1180,6 +1186,74 @@
             "noNotes": "No notes yet.",
             "log": "Latest entries",
             "noLog": "No log entries yet."
+        },
+        "path": {
+            "offPath": "Off path",
+            "offPathHelp": "The position no longer runs on its planned path (moved or skipped). The manager brings it back with “Back on path”.",
+            "offPathWarning": "Moving sets the “Off path” flag; the position then also shows in the “Off path” station.",
+            "return": "Back on path",
+            "target": "Target",
+            "backHelp": "Where the position goes back to, e.g. “To artwork check” if the print files need a new check.",
+            "moveHelp": "Another station in the same section, e.g. another machine. The artwork check only allows going back.",
+            "reasonPlaceholder": "e.g. customer sent new files",
+            "reasonHelp": "Required; shown in the order log and at the next station, e.g. “Colour does not match, please check again”.",
+            "problemText": "What is the problem?",
+            "problemPlaceholder": "e.g. paper for order 260163 missing",
+            "problemHelp": "Required; becomes a task for the chosen workspace, e.g. “Customer not reachable, clarify delivery date”.",
+            "problemWorkspace": "Workspace",
+            "problemWorkspaceHelp": "Who takes care of it; empty = customer service. Example: “Purchasing” for missing material.",
+            "holdJob": "Hold job",
+            "holdJobHelp": "Holds the position until the problem is solved; it stays at its station and shows ⚠.",
+            "missing": "Please enter target and reason.",
+            "followUp": "Follow-up",
+            "followUpDue": "Follow up on",
+            "followUpDueHelp": "The task appears on this day, e.g. three days after calling the customer.",
+            "followUpText": "Remind me of",
+            "followUpPlaceholder": "e.g. chase customer for approval",
+            "followUpSave": "Create follow-up",
+            "followUpDone": "Follow-up created.",
+            "history": "Log of all stations",
+            "done": "{action}: done.",
+            "error": "The action failed.",
+            "foreignOnly": "This action is only available at the plugin's station. Open the station via the order path.",
+            "sections": {
+                "service": "Customer service",
+                "artwork": "Artwork check",
+                "sourcing": "Sourcing",
+                "production": "Production",
+                "shipping": "Shipping"
+            },
+            "historyTypes": {
+                "path_forwarded": "Forwarded",
+                "path_back": "Sent back",
+                "path_moved": "Moved (off path)",
+                "path_skipped": "Skipped (off path)",
+                "path_left": "Left path",
+                "path_returned": "Back on path",
+                "problem_reported": "Problem reported",
+                "follow_up_set": "Follow-up",
+                "task_created": "Task created",
+                "task_assigned": "Task assigned",
+                "artwork_request": "Request to artwork check",
+                "artwork_request_decided": "Artwork check answered",
+                "goods_in_set": "Goods come via us",
+                "goods_received": "Goods received",
+                "stock_checked": "Stock checked",
+                "order_state_synced": "Order status updated",
+                "state_changed": "Status changed",
+                "note": "Note",
+                "other": "Entry ({type})"
+            }
+        },
+        "orderLock": {
+            "hint": "Status is managed by Ordo",
+            "unlock": "Change anyway",
+            "reason": "Why manually?",
+            "reasonPlaceholder": "e.g. order cancelled by customer, Ordo file stays open",
+            "reasonHelp": "Required; added as a note to the Ordo order log. The status selection then stays unlocked until reload.",
+            "unlockConfirm": "Unlock",
+            "note": "Status unlocked manually in the order view: {reason}",
+            "blocked": "Ordo sets the order and delivery status from the order path. Change only via “Change anyway”."
         }
     },
     "global": {
@@ -1233,7 +1307,22 @@
             "reminder_due": "Payment reminder due",
             "reminderDue": "Payment reminder due",
             "info_requested": "Resend payment information",
-            "infoRequested": "Resend payment information"
+            "infoRequested": "Resend payment information",
+            "path_action": "Action on the order path",
+            "pathAction": "Action on the order path",
+            "path_left": "Position left its path",
+            "pathLeft": "Position left its path",
+            "step_skipped": "Step skipped",
+            "stepSkipped": "Step skipped",
+            "path_returned": "Position back on path",
+            "pathReturned": "Position back on path",
+            "goods_received": "Goods received",
+            "goodsReceived": "Goods received",
+            "task": "Task",
+            "problem_reported": "Problem reported",
+            "problemReported": "Problem reported",
+            "artwork": "Artwork check",
+            "request": "Request to artwork check"
         }
     }
 }

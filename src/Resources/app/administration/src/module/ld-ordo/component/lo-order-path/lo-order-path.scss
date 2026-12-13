@@ -1,0 +1,63 @@
+// Auftragsweg einer Position (Vertrag 1.22, 5.13.10): schmal in der Seitenleiste (ab 280 px), Weg darf umbrechen.
+.lo-order-path {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+
+    &__off {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 13px;
+    }
+
+    &__form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px;
+        border: 1px solid var(--ldd-off-dot);
+        border-radius: 6px;
+        background: var(--ldd-off-bg);
+    }
+
+    &__form-title {
+        font-weight: 600;
+    }
+
+    &__form-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+
+    &__history-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ldd-brand);
+        cursor: pointer;
+        font-size: 13px;
+    }
+
+    &__history-list {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+
+        li.is--off-path {
+            border-left: 3px solid var(--ldd-warn-dot);
+            padding-left: 6px;
+        }
+    }
+}

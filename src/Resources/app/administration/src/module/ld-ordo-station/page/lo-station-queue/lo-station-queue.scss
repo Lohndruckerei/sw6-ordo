@@ -1,0 +1,65 @@
+// Liste einer Ordo-Station (Vertrag 1.22, 5.13.10)
+.lo-station-queue__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.lo-station-queue__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+
+    th {
+        text-align: left;
+        font-weight: 600;
+        padding: 8px;
+        border-bottom: 1px solid var(--ldd-off-dot);
+    }
+
+    td {
+        padding: 8px;
+        vertical-align: top;
+        border-bottom: 1px solid var(--ldd-off-bg);
+    }
+
+    tbody tr {
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            background: var(--ldd-off-bg);
+        }
+
+        &.is--selected {
+            box-shadow: inset 3px 0 0 var(--ldd-brand);
+            background: var(--ldd-off-bg);
+        }
+    }
+
+    td > .ldd-chip {
+        margin-left: 6px;
+    }
+}
+
+.lo-station-queue__open {
+    white-space: nowrap;
+    text-align: right;
+
+    a {
+        color: var(--ldd-brand);
+    }
+}
+
+.lo-station-queue__path {
+    padding: 12px;
+    border: 1px solid var(--ldd-off-dot);
+    border-radius: 6px;
+}
+
+.lo-station-queue__pages {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+}

@@ -183,6 +183,7 @@ export default {
         :stations="data ? data.stations : []"
         :entry-label="label"
         :plugin-label="pluginLabel"
+        :offers="data ? data.offers : []"
         @saved="onSaved"
         @close="editStation = undefined"
     />

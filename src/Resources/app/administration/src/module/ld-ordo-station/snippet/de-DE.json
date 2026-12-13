@@ -43,7 +43,13 @@
             "pecunia": "Buchhaltung"
         },
         "types": {
-            "opusStation": "Opus-Station(en)"
+            "opusStation": "Opus-Station(en)",
+            "supplier": "Lieferant",
+            "orderSupplier": "Bestellen",
+            "goodsIn": "Wareneingang",
+            "stockCheck": "Lagerprüfung",
+            "tasks": "Aufgaben",
+            "offPath": "Weg verlassen"
         },
         "stations": {
             "add": "Station anlegen",
@@ -109,7 +115,10 @@
             "hideWhenEmptyHelp": "Die Station erscheint in der Leiste nur, wenn dort etwas liegt, z. B. bei selten genutzten Lieferanten.",
             "duplicate": "Für diese Liste gibt es schon eine Station. Das ist erlaubt, z. B. mit anderem Namen.",
             "save": "Station speichern",
-            "saved": "Station „{name}“ gespeichert."
+            "saved": "Station „{name}“ gespeichert.",
+            "supplier": "Lieferant",
+            "supplierHelp": "Für wen die Station ist: ein Lieferant oder INTERN (eigene Produktion). Beispiel: „Flyerdruck GmbH“.",
+            "orderSupplierHelp": "Optional: nur Bestellungen bei diesem Lieferanten; leer = alle Lieferanten."
         },
         "workspaces": {
             "add": "Arbeitsplatz anlegen",
@@ -160,6 +169,25 @@
             "deleteTitle": "Arbeitsplatz löschen",
             "deleteText": "„{name}“ wird gelöscht, mit Reihenfolge und Rollen. Die Stationen selbst bleiben.",
             "deleted": "Arbeitsplatz „{name}“ gelöscht."
+        },
+        "queue": {
+            "title": "Station",
+            "info": "Alle offenen Positionen dieser Station. Zeile anklicken zeigt Weg und Knöpfe, „Akte öffnen“ die Bestellung mit der Ordo-Seitenleiste.",
+            "search": "Bestellnummer, Artikel oder Kunde",
+            "emptyTitle": "Nichts zu tun",
+            "emptyText": "Gerade liegt keine Position an dieser Station.",
+            "noHits": "Keine Treffer",
+            "noHitsText": "Zur Suche passt keine Position dieser Station.",
+            "colOrder": "Best.-Nr. - Pos.",
+            "colPosition": "Artikel",
+            "colCustomer": "Kunde",
+            "colState": "Status",
+            "open": "Akte öffnen",
+            "prev": "Zurück",
+            "next": "Weiter",
+            "page": "Seite {page} von {pages}",
+            "notFound": "Diese Station gibt es nicht mehr oder sie gehört nicht zu Ordo.",
+            "error": "Die Liste konnte nicht geladen werden."
         }
     }
 }

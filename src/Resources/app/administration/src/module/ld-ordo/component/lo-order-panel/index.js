@@ -14,7 +14,8 @@ const { Criteria } = Shopware.Data;
  * Proba, Opus und Vectura binden sie ein, wenn sie registriert ist:
  *   <lo-order-panel :order-id="orderId" :line-item-id="lineItemId" @changed="reload" />
  * Inhalt: Kundenstand und Status je Position, Notizen (lesen, anlegen), Anhalten/Fortsetzen, die letzten
- * Protokolleinträge und „In Ordo öffnen“. Gezeigt wird nur, was die Rolle darf; die Rechte prüft der Server
+ * Protokolleinträge und „In Ordo öffnen“. Ab 1.22 (5.13.10) je Position der Auftragsweg mit den Knöpfen des Servers
+ * (`lo-order-path`), Problem melden, Wiedervorlage und Protokoll über alle Stationen; `compact` zeigt nur Weg und Knöpfe. Gezeigt wird nur, was die Rolle darf; die Rechte prüft der Server
  * (Routen und Entity-Rechte), hier wird nur ausgeblendet. Keine Kopfleiste, keine Seitennavigation.
  */
 export default {
@@ -60,7 +61,7 @@ export default {
                     <span class="lo-posnr">{{ number(position) }}</span>
                     <strong>{{ position.orderLineItem?.label }}</strong>
                 </div>
-                <dl class="lo-order-panel__facts">
+                <dl v-if="!compact" class="lo-order-panel__facts">
                     <dt>{{ $tc('ld-ordo.panel.state') }}</dt>
                     <dd>
                         <lo-position-state :state="position.stateMachineState" />
@@ -79,7 +80,18 @@ export default {
                     </dd>
                 </dl>
 
-                <div v-if="mayAct(position) && acting?.position.id !== position.id" class="lo-order-panel__actions">
+                <lo-order-path
+                    v-if="pathAvailable"
+                    :ordo-order-id="file.id"
+                    :position-id="position.id"
+                    :position="position"
+                    :station-id="stationId"
+                    :compact="compact"
+                    @loaded="onPathLoaded"
+                    @changed="onPathChanged"
+                />
+
+                <div v-if="!pathReady && mayAct(position) && acting?.position.id !== position.id" class="lo-order-panel__actions">
                     <mt-button v-if="holdOf(position)" variant="secondary" size="small" @click="startAct(position, 'hold')">
                         <mt-icon name="regular-pause" size="14px" />
                         {{ $tc('ld-ordo.panel.hold') }}
@@ -127,7 +139,7 @@ export default {
             {{ $tc(showOthers ? 'ld-ordo.panel.lessPositions' : 'ld-ordo.panel.morePositions', otherPositions.length, { count: otherPositions.length }) }}
         </button>
 
-        <section v-if="canReadEvents" class="lo-order-panel__block">
+        <section v-if="canReadEvents && !compact" class="lo-order-panel__block">
             <h4>{{ $tc('ld-ordo.panel.notes') }}</h4>
             <form v-if="canNote" class="lo-order-panel__note" @submit.prevent="saveNote">
                 <mt-textarea
@@ -149,7 +161,7 @@ export default {
             <p v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noNotes') }}</p>
         </section>
 
-        <section v-if="canReadEvents" class="lo-order-panel__block">
+        <section v-if="canReadEvents && !compact" class="lo-order-panel__block">
             <h4>{{ $tc('ld-ordo.panel.log') }}</h4>
             <ol v-if="events.log.length" class="lo-order-panel__events">
                 <li v-for="event in events.log" :key="event.id">
@@ -183,6 +195,9 @@ export default {
         orderId: { type: String, required: true },
         // Shopware order_line_item.id der Position der Akte (optional)
         lineItemId: { type: String, default: null },
+        // ab 1.22 (5.13.10): geöffnete Station (Hervorhebung, Vorauswahl) und Kurzform „nur Weg und Knöpfe“
+        stationId: { type: String, default: null },
+        compact: { type: Boolean, default: false },
     },
 
     data() {
@@ -200,6 +215,9 @@ export default {
             noteText: '',
             showOthers: false,
             requestId: 0,
+            // Auftragsweg geladen (Route aus 1.22 vorhanden): dann ersetzen dessen Knöpfe Anhalten/Fortsetzen
+            pathReady: false,
+            pathAvailable: true,
         };
     },
 
@@ -480,6 +498,20 @@ export default {
             } finally {
                 this.isSavingNote = false;
             }
+        },
+
+        onPathLoaded({ ok }) {
+            if (ok) {
+                this.pathReady = true;
+            }
+        },
+
+        async onPathChanged(event) {
+            if (event?.action === 'select') {
+                return;
+            }
+            this.$emit('changed', { action: event?.action || 'changed', positionId: event?.positionId || null });
+            await this.load();
         },
 
         ...eventMethods,

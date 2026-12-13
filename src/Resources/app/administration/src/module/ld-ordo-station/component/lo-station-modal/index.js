@@ -32,6 +32,16 @@ export default {
         required
     />
 
+    <mt-select
+        v-if="isSupplier"
+        v-model="form.supplierOffer"
+        :label="$tc('ld-ordo-station.modal.supplier')"
+        :help-text="$tc(form.source === 'ordo.supplier' ? 'ld-ordo-station.modal.supplierHelp' : 'ld-ordo-station.modal.orderSupplierHelp')"
+        :options="supplierOptions"
+        :required="form.source === 'ordo.supplier'"
+        @update:model-value="onSupplier"
+    />
+
     <mt-text-field v-model="form.name" :label="$tc('ld-ordo-station.modal.name')" :help-text="$tc('ld-ordo-station.modal.nameHelp')" :maxlength="80" required />
     <mt-text-field v-model="form.shortName" :label="$tc('ld-ordo-station.modal.shortName')" :help-text="$tc('ld-ordo-station.modal.shortNameHelp')" :maxlength="16" />
     <mt-text-field v-model="form.icon" :label="$tc('ld-ordo-station.modal.icon')" :help-text="$tc('ld-ordo-station.modal.iconHelp')" :maxlength="64">
@@ -64,6 +74,8 @@ export default {
         stations: { type: Array, required: true },
         entryLabel: { type: Function, required: true },
         pluginLabel: { type: Function, required: true },
+        // Vorschläge vom Server (Stufe 2: Lieferanten und INTERN für `ordo.supplier`)
+        offers: { type: Array, required: false, default: () => [] },
     },
 
     emits: ['saved', 'close'],
@@ -81,7 +93,8 @@ export default {
                 icon: station.icon || '',
                 color: station.color || '',
                 kind: station.kind || 'flow',
-                hideWhenEmpty: !!station.hideWhenEmpty,
+                hideWhenEmpty: station.id ? !!station.hideWhenEmpty : false,
+                supplierOffer: null,
             },
         };
     },
@@ -103,6 +116,17 @@ export default {
 
         isOpus() {
             return this.form.source === OPUS_TYPE;
+        },
+
+        /** Ordo-Lieferantenstation (Stufe 2): Lieferant bzw. INTERN wählen, bei „Bestellen“ optional. */
+        isSupplier() {
+            return !this.station && ['ordo.supplier', 'ordo.order_supplier'].includes(this.form.source);
+        },
+
+        supplierOptions() {
+            return this.offers
+                .filter((offer) => offer.typeKey === 'ordo.supplier' && (this.form.source === 'ordo.supplier' || !offer.config?.internal))
+                .map((offer) => ({ value: offer.key, label: offer.name }));
         },
 
         isList() {
@@ -131,7 +155,8 @@ export default {
         },
 
         valid() {
-            return !!this.form.source && this.form.name.trim() !== '' && (!this.isOpus || this.form.opusStationIds.length > 0);
+            return !!this.form.source && this.form.name.trim() !== '' && (!this.isOpus || this.form.opusStationIds.length > 0)
+                && (this.form.source !== 'ordo.supplier' || !!this.form.supplierOffer || !!this.station);
         },
     },
 
@@ -151,6 +176,13 @@ export default {
             }
         },
 
+        onSupplier(key) {
+            const offer = this.offers.find((item) => item.key === key);
+            if (offer && !this.form.name) {
+                this.form.name = this.form.source === 'ordo.supplier' ? offer.name : `${this.$tc('ld-ordo-station.types.orderSupplier')} ${offer.name}`.slice(0, 80);
+            }
+        },
+
         async save() {
             this.saving = true;
             try {
@@ -165,6 +197,14 @@ export default {
                 };
                 if (!this.station) {
                     payload.typeKey = this.form.source;
+                }
+                if (this.isSupplier && this.form.supplierOffer) {
+                    const offer = this.offers.find((item) => item.key === this.form.supplierOffer);
+                    payload.config = offer ? { ...offer.config } : {};
+                }
+                if (this.form.source === 'ordo.supplier' && !this.station) {
+                    // Lieferanten nur mit offenen Positionen zeigen (LL-S3 b), änderbar
+                    payload.hideWhenEmpty = true;
                 }
                 if (this.isOpus) {
                     payload.config = { ...(this.station?.config || {}), opusStationIds: this.form.opusStationIds };

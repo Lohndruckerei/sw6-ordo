@@ -15,6 +15,7 @@ const { Module, Component } = Shopware;
 Component.register('lo-station-setup', () => import('./page/lo-station-setup'));
 Component.register('lo-station-modal', () => import('./component/lo-station-modal'));
 Component.register('lo-station-workspace', () => import('./component/lo-station-workspace'));
+Component.register('lo-station-queue', () => import('./page/lo-station-queue'));
 
 Module.register('ld-ordo-station', {
     type: 'plugin',
@@ -32,8 +33,18 @@ Module.register('ld-ordo-station', {
             props: { default: (route) => ({ tab: route.params.tab || null }) },
             meta: { privilege: 'ld_ordo.admin' },
         },
+        // Liste einer Ordo-Station (Vertrag 1.22, 5.13.10): Lieferant/INTERN, Bestellen, Wareneingang, Lagerprüfung, Aufgaben, Weg verlassen
+        queue: {
+            component: 'lo-station-queue',
+            path: '/ordo-station/:stationId',
+            coreRoute: true,
+            props: { default: (route) => ({ stationId: route.params.stationId }) },
+            meta: { privilege: 'ld_ordo_position:read' },
+        },
     },
 });
+
+export const QUEUE_ROUTE = 'ld.ordo.station.queue';
 
 /** Startseiten (A1 c): Route `ld.ordo.home` im Modul ld-ordo (nur mit Admin-Design 4.0, siehe module/ld-ordo/index.js). */
 export const HOME_ROUTE = 'ld.ordo.home';
@@ -83,4 +94,58 @@ if (typeof design.registerStationType === 'function') {
     };
     // Erst nach dem Laden aller Plugins prüfen, ob Opus den Typ selbst meldet
     window.setTimeout(register, 0);
+}
+
+/**
+ * Ordo-Stationstypen (Vertrag 1.22, 5.13.6): Ziel ist die Stationsliste `ld.ordo.station.queue`, Zähler aus einer Abfrage für alle
+ * Ordo-Stationen (`POST /stations/counts`). Knöpfe kommen in der Akte vom Server (`order/{id}/actions`), deshalb hier keine `actions`.
+ */
+// wie OrdoStationTypesSubscriber::TYPES (Icon, Art, Bearbeiten-Recht); Ansehen: ld_ordo_position:read
+export const ORDO_TYPES = {
+    'ordo.supplier': { icon: 'regular-truck', kind: 'flow', editPrivilege: 'ld_ordo.editor' },
+    'ordo.order_supplier': { icon: 'regular-shopping-cart', kind: 'flow', editPrivilege: 'ld_ordo.editor' },
+    'ordo.goods_in': { icon: 'regular-inbox', kind: 'flow', editPrivilege: 'ld_ordo.editor' },
+    'ordo.stock_check': { icon: 'regular-check-circle', kind: 'flow', editPrivilege: 'ld_ordo_position:update' },
+    'ordo.tasks': { icon: 'regular-check-square', kind: 'overview', editPrivilege: 'ld_ordo_position:update' },
+    'ordo.off_path': { icon: 'regular-exclamation-triangle', kind: 'overview', editPrivilege: 'ld_ordo.chef' },
+};
+
+if (typeof design.registerStationType === 'function') {
+    const http = () => Shopware.Application.getContainer('init').httpClient;
+    let pending = null;
+    // Mehrere Typen fragen beim selben Leistenaufbau gleichzeitig: eine Anfrage für alle Ordo-Stationen
+    const counts = (stations) => {
+        if (!pending) {
+            pending = { ids: new Set(), promise: null };
+            pending.promise = new Promise((resolve) => { window.setTimeout(resolve, 0); }).then(() => {
+                const ids = [...pending.ids];
+                pending = null;
+
+                return http().post('/_action/ld-ordo/stations/counts', { stationIds: ids }, {
+                    headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+                }).then((response) => response.data || {}).catch(() => ({}));
+            });
+        }
+        stations.forEach((station) => pending.ids.add(station.id));
+        const { promise } = pending;
+
+        return promise.then((data) => Object.fromEntries(stations.map((station) => [
+            station.id,
+            data[station.id] ? { count: Number(data[station.id].count || 0), warn: !!data[station.id].warn } : { count: null },
+        ])));
+    };
+
+    Object.entries(ORDO_TYPES).forEach(([key, type]) => {
+        design.registerStationType({
+            key,
+            plugin: 'LdOrdo',
+            label: `ld-ordo-station.types.${key.replace('ordo.', '').replace(/_([a-z])/g, (match, letter) => letter.toUpperCase())}`,
+            icon: type.icon,
+            kind: type.kind,
+            privilege: 'ld_ordo_position:read',
+            editPrivilege: type.editPrivilege,
+            list: (station) => ({ name: QUEUE_ROUTE, params: { stationId: station.id } }),
+            counts,
+        });
+    });
 }

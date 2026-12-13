@@ -615,6 +615,17 @@ Anfrage: `ordo.artwork.request` → Proba antwortet `proba.artwork.request_decid
 auf `ordo.position.state_changed` (`on_hold`), nie abbrechen (F3 a). Wareneingang: `ordo.position.goods_received` (`next`
 `production`/`shipping`) → Opus legt den Job an. Ohne ein Fach-Plugin setzt Ordo dessen Abschnitt aus dem eigenen Status zusammen.
 
+**Umsetzung in Ordo (Branch `arbeitsplatz/stationen-2`):**
+- Server: `src/Core/Ordo/Path/` (`PathRules` rein und getestet, `PathService`, `StationQueueService`, `PathSubscriber`, Routen in
+  `Api/PathController`), Bestellstatus über `Subscriber/OrderStateSubscriber` (Einstellung `ordoControlsOrderState`, Vorgabe an), Migration
+  1795002800 (`offPath`, `offPathInfo`, `goodsIn`, `stockCheck`; Aufgaben mit `workspaceId`, `assignedUserId`, `offerId`).
+- Administration: `lo-order-path` (Weg, Knöpfe, Dialog für Zurück/Verschieben/Problem, Wiedervorlage, Protokoll aller Stationen) steckt in
+  `lo-order-panel`; die Bestellansicht (`sw-order-detail`) zeigt das Panel als rechte Spalte und sperrt Bestell- und Lieferstatus
+  („Den Status führt Ordo“, Shop-Admin: „Trotzdem ändern“ mit Grund). Ordo-Stationstypen im Browser mit der Liste `ld.ordo.station.queue`
+  (`/ordo-station/:stationId`), Zähler aus einer Anfrage `stations/counts`.
+- Fachaktionen fremder Schritte (`kind: specific`) führt die Akte über `registerStationType … actions` des Eigentümers aus; fehlt sie,
+  weist die Akte auf dessen Station hin.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

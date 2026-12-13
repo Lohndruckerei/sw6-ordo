@@ -397,7 +397,13 @@
                 "complaint_review": "Reklamation prüfen",
                 "complaint_supplier_answer": "Antwort des Lieferanten zur Reklamation eintragen",
                 "complaint_execute": "Reklamation ausführen – Ersatz bzw. Regulierung von Hand anstoßen",
-                "complaint_refund_open": "Erstattung aus Reklamation offen – Freigabe bzw. Überweisung prüfen"
+                "complaint_refund_open": "Erstattung aus Reklamation offen – Freigabe bzw. Überweisung prüfen",
+                "problem": "Problem klären",
+                "returned": "Zurückgegebene Position bearbeiten",
+                "follow_up": "Wiedervorlage",
+                "artwork_request": "Anfrage an die Datenprüfung entscheiden",
+                "artwork_request_declined": "Anfrage von der Datenprüfung abgelehnt – Position prüfen",
+                "stock_missing": "Ware nicht im Lager – beschaffen oder Kunden informieren"
             }
         },
         "eventDetails": {
@@ -1180,6 +1186,74 @@
             "noNotes": "Noch keine Notizen.",
             "log": "Letzte Einträge",
             "noLog": "Noch keine Einträge im Protokoll."
+        },
+        "path": {
+            "offPath": "Weg verlassen",
+            "offPathHelp": "Die Position läuft nicht mehr auf ihrem geplanten Weg (verschoben oder übersprungen). Der Chef holt sie mit „Zurück auf den Weg“ zurück.",
+            "offPathWarning": "Verschieben setzt das Kennzeichen „Weg verlassen“; die Position erscheint dann auch in der Station „Weg verlassen“.",
+            "return": "Zurück auf den Weg",
+            "target": "Ziel",
+            "backHelp": "Wohin die Position zurückgeht, z. B. „Zur Datenprüfung“, wenn die Druckdaten neu geprüft werden müssen.",
+            "moveHelp": "Andere Station im selben Abschnitt, z. B. eine andere Maschine. Die Datenprüfung lässt nur Zurück zu.",
+            "reasonPlaceholder": "z. B. Kunde hat neue Daten geschickt",
+            "reasonHelp": "Pflicht; steht im Protokoll der Akte und bei der nächsten Station, z. B. „Farbe passt nicht, bitte neu prüfen“.",
+            "problemText": "Was ist das Problem?",
+            "problemPlaceholder": "z. B. Papier für Auftrag 260163 fehlt",
+            "problemHelp": "Pflicht; wird zur Aufgabe für den gewählten Arbeitsplatz, z. B. „Kunde nicht erreichbar, Liefertermin klären“.",
+            "problemWorkspace": "Arbeitsplatz",
+            "problemWorkspaceHelp": "Wer sich darum kümmert; leer = Kundenservice. Beispiel: „Einkauf“ bei fehlendem Material.",
+            "holdJob": "Job anhalten",
+            "holdJobHelp": "Hält die Position an, bis das Problem gelöst ist; sie bleibt an ihrer Station und zeigt ⚠.",
+            "missing": "Bitte Ziel und Grund angeben.",
+            "followUp": "Wiedervorlage",
+            "followUpDue": "Wiedervorlage am",
+            "followUpDueHelp": "An diesem Tag erscheint die Aufgabe, z. B. drei Tage nach dem Anruf beim Kunden.",
+            "followUpText": "Woran erinnern?",
+            "followUpPlaceholder": "z. B. Kunde wegen Freigabe nachfassen",
+            "followUpSave": "Wiedervorlage anlegen",
+            "followUpDone": "Wiedervorlage angelegt.",
+            "history": "Protokoll aller Stationen",
+            "done": "{action}: erledigt.",
+            "error": "Die Aktion ist fehlgeschlagen.",
+            "foreignOnly": "Diese Aktion gibt es nur an der Station des Plugins. Öffne die Station über den Auftragsweg.",
+            "sections": {
+                "service": "Kundenservice",
+                "artwork": "Datenprüfung",
+                "sourcing": "Beschaffung",
+                "production": "Produktion",
+                "shipping": "Versand"
+            },
+            "historyTypes": {
+                "path_forwarded": "Weitergeleitet",
+                "path_back": "Zurückgegeben",
+                "path_moved": "Verschoben (Weg verlassen)",
+                "path_skipped": "Übersprungen (Weg verlassen)",
+                "path_left": "Weg verlassen",
+                "path_returned": "Zurück auf den Weg",
+                "problem_reported": "Problem gemeldet",
+                "follow_up_set": "Wiedervorlage",
+                "task_created": "Aufgabe angelegt",
+                "task_assigned": "Aufgabe zugeteilt",
+                "artwork_request": "Anfrage an die Datenprüfung",
+                "artwork_request_decided": "Antwort der Datenprüfung",
+                "goods_in_set": "Ware kommt über uns",
+                "goods_received": "Ware eingegangen",
+                "stock_checked": "Lager geprüft",
+                "order_state_synced": "Bestellstatus nachgezogen",
+                "state_changed": "Status geändert",
+                "note": "Notiz",
+                "other": "Eintrag ({type})"
+            }
+        },
+        "orderLock": {
+            "hint": "Den Status führt Ordo",
+            "unlock": "Trotzdem ändern",
+            "reason": "Warum von Hand?",
+            "reasonPlaceholder": "z. B. Bestellung vom Kunden storniert, Ordo-Akte bleibt offen",
+            "reasonHelp": "Pflicht; steht als Notiz im Protokoll der Ordo-Akte. Danach ist die Statusauswahl bis zum Neuladen frei.",
+            "unlockConfirm": "Freigeben",
+            "note": "Status in der Bestellansicht von Hand freigegeben: {reason}",
+            "blocked": "Den Bestell- und Lieferstatus setzt Ordo aus dem Auftragsweg. Ändern nur über „Trotzdem ändern“."
         }
     },
     "global": {
@@ -1233,7 +1307,22 @@
             "reminder_due": "Zahlungserinnerung fällig",
             "reminderDue": "Zahlungserinnerung fällig",
             "info_requested": "Zahlungsinformation erneut senden",
-            "infoRequested": "Zahlungsinformation erneut senden"
+            "infoRequested": "Zahlungsinformation erneut senden",
+            "path_action": "Aktion auf dem Auftragsweg",
+            "pathAction": "Aktion auf dem Auftragsweg",
+            "path_left": "Position hat den Weg verlassen",
+            "pathLeft": "Position hat den Weg verlassen",
+            "step_skipped": "Schritt übersprungen",
+            "stepSkipped": "Schritt übersprungen",
+            "path_returned": "Position zurück auf dem Weg",
+            "pathReturned": "Position zurück auf dem Weg",
+            "goods_received": "Ware eingegangen",
+            "goodsReceived": "Ware eingegangen",
+            "task": "Aufgabe",
+            "problem_reported": "Problem gemeldet",
+            "problemReported": "Problem gemeldet",
+            "artwork": "Datenprüfung",
+            "request": "Anfrage an die Datenprüfung"
         }
     }
 }

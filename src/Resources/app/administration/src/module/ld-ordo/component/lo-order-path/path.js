@@ -1,0 +1,80 @@
+/**
+ * Regeln des Auftragswegs in der Akte (Vertrag 1.22, admin-api.md 5.13), ohne Shopware-Abhängigkeit, damit sie sich mit
+ * `node --test` prüfen lassen (tests/Arbeitsplatz/order-path.test.mjs).
+ */
+
+/** Aktionen, die einen eigenen Dialog brauchen (Ziel, Arbeitsplatz, „Job anhalten“) statt nur eines Grundes. */
+export const FORM_ACTIONS = ['back', 'move', 'problem'];
+
+/** Ordos Fachaktionen, die der Server selbst ausführt. */
+export const ORDO_SPECIFIC = ['specific:stock_ok', 'specific:stock_missing'];
+
+/** Text aus `label` (Text oder `{ 'de-DE', 'en-GB' }`) in der Sprache des Benutzers. */
+export function labelOf(label, locale = 'de-DE') {
+    if (!label) {
+        return '';
+    }
+    if (typeof label === 'string') {
+        return label;
+    }
+
+    return label[locale] || label['de-DE'] || label['en-GB'] || Object.values(label)[0] || '';
+}
+
+/**
+ * Schritte für `ldd-order-path`: `{ key, label, state, hint, to }`. `stationRoute(stationId)` liefert das Ziel der ersten
+ * passenden Station (Sprung), sonst ohne `to`.
+ */
+export function pathSteps(steps, locale = 'de-DE', stationRoute = null) {
+    return (steps || []).map((step) => {
+        const stationId = (step.stationIds || [])[0] || null;
+        const to = stationId && typeof stationRoute === 'function' ? stationRoute(stationId) : null;
+        const hint = [step.hint, step.by, step.at ? String(step.at).slice(0, 10) : null].filter(Boolean).join(' · ');
+
+        return { key: step.key, label: labelOf(step.label, locale), state: step.state || 'planned', hint: hint || null, ...(to ? { to } : {}) };
+    });
+}
+
+/**
+ * Knöpfe für `ldd-station-actions` aus `GET …/actions`. Aktionen mit Ziel oder Dialog (FORM_ACTIONS) sammeln den Grund im
+ * eigenen Formular (`reason: false`), alle anderen mit Pflichtgrund in der Leiste.
+ */
+export function actionButtons(actions, locale = 'de-DE', own = {}) {
+    return (actions || []).map((action) => {
+        const button = { key: action.key, reason: !FORM_ACTIONS.includes(action.key) && !!action.reasonRequired };
+        if (own[action.key]) {
+            // eigene Ordo-Aktion ohne Standardschlüssel der Vorlage (z. B. `return` „Zurück auf den Weg“)
+            Object.assign(button, { variant: 'secondary' }, own[action.key]);
+        } else if (action.kind === 'specific') {
+            button.label = labelOf(action.label, locale) || action.key;
+            button.icon = action.icon || 'regular-checkmark';
+            button.variant = action.primary ? 'primary' : 'secondary';
+        }
+
+        return button;
+    });
+}
+
+/** Aktion nach Schlüssel. */
+export function findAction(actions, key) {
+    return (actions || []).find((action) => action.key === key) || null;
+}
+
+/** Ziele einer Aktion als Auswahl `{ value, label }`. */
+export function targetOptions(action, locale = 'de-DE') {
+    return (action?.targets || []).map((target) => ({ value: target.key, label: labelOf(target.label, locale) }));
+}
+
+/** Kann das Formular abgeschickt werden? Grund Pflicht; bei Zurück/Verschieben auch ein Ziel. */
+export function formReady(form) {
+    if (!form || !String(form.reason || '').trim()) {
+        return false;
+    }
+
+    return !['back', 'move'].includes(form.key) || !!form.target;
+}
+
+/** Protokolleinträge kürzen: neueste zuerst, höchstens `limit`. */
+export function latest(entries, limit = 10) {
+    return [...(entries || [])].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, limit);
+}

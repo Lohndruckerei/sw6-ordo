@@ -1,6 +1,8 @@
 import './acl';
 import './mixin/lo-edit';
 import './ordo.scss';
+// Stationen Stufe 2 (Vertrag 1.22, 5.13.10/5.13.11): Shopware-Bestellansicht als Akte
+import './extension/sw-order-detail';
 import * as design from '../../ld-admin-design/workspace';
 import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
 import { AREAS } from './constants';
@@ -32,6 +34,8 @@ Shopware.Component.register('lo-complaint-uploader', () => import('./component/l
 Shopware.Component.register('lo-order-complaints', () => import('./component/lo-order-complaints'));
 // Seitenleiste „Auftrag“ für die Akten von Proba, Opus und Vectura (Vertrag 1.20, 5.11; DESIGN.md 7.17): öffentlicher Baustein
 Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
+// Stationen Stufe 2 (Vertrag 1.22, 5.13.10): Auftragsweg mit Knöpfen in der Seitenleiste und der Shopware-Bestellansicht
+Shopware.Component.register('lo-order-path', () => import('./component/lo-order-path'));
 
 const COLOR = '#0B6E79';
 

@@ -40,8 +40,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.supplier' => ['Lieferant', 'Supplier', 'regular-truck', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
         'ordo.order_supplier' => ['Bestellen', 'Order from supplier', 'regular-shopping-cart', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
         'ordo.goods_in' => ['Wareneingang', 'Goods receipt', 'regular-inbox', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
-        'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-checkmark-circle', StationDefinition::KIND_FLOW, 'ld_ordo_position:update'],
-        'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-tasks', StationDefinition::KIND_OVERVIEW, 'ld_ordo_position:update'],
+        'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, 'ld_ordo_position:update'],
+        'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, 'ld_ordo_position:update'],
         'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, 'ld_ordo.chef'],
     ];
 

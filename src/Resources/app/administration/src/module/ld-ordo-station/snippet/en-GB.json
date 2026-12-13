@@ -43,7 +43,13 @@
             "pecunia": "Accounting"
         },
         "types": {
-            "opusStation": "Opus station(s)"
+            "opusStation": "Opus station(s)",
+            "supplier": "Supplier",
+            "orderSupplier": "Order from supplier",
+            "goodsIn": "Goods receipt",
+            "stockCheck": "Stock check",
+            "tasks": "Tasks",
+            "offPath": "Off path"
         },
         "stations": {
             "add": "Add station",
@@ -109,7 +115,10 @@
             "hideWhenEmptyHelp": "The station only appears in the sidebar when something is waiting there, e.g. for rarely used suppliers.",
             "duplicate": "There is already a station for this list. That is allowed, e.g. with a different name.",
             "save": "Save station",
-            "saved": "Station “{name}” saved."
+            "saved": "Station “{name}” saved.",
+            "supplier": "Supplier",
+            "supplierHelp": "Who the station is for: a supplier or INTERNAL (own production). Example: “Flyer Print Ltd”.",
+            "orderSupplierHelp": "Optional: only orders with this supplier; empty = all suppliers."
         },
         "workspaces": {
             "add": "Add workplace",
@@ -160,6 +169,25 @@
             "deleteTitle": "Delete workplace",
             "deleteText": "“{name}” will be deleted, including order and roles. The stations themselves remain.",
             "deleted": "Workplace “{name}” deleted."
+        },
+        "queue": {
+            "title": "Station",
+            "info": "All open positions at this station. Click a row for path and buttons, “Open file” opens the order with the Ordo sidebar.",
+            "search": "Order number, item or customer",
+            "emptyTitle": "Nothing to do",
+            "emptyText": "No position is at this station right now.",
+            "noHits": "No results",
+            "noHitsText": "No position at this station matches the search.",
+            "colOrder": "Order no. - pos.",
+            "colPosition": "Item",
+            "colCustomer": "Customer",
+            "colState": "Status",
+            "open": "Open file",
+            "prev": "Back",
+            "next": "Next",
+            "page": "Page {page} of {pages}",
+            "notFound": "This station no longer exists or does not belong to Ordo.",
+            "error": "The list could not be loaded."
         }
     }
 }

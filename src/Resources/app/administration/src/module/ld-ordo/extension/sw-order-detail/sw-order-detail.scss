@@ -1,0 +1,44 @@
+// Bestellansicht als Akte (Vertrag 1.22, 5.13.10): Ordo-Seitenleiste als rechte Spalte, schmal ab 280 px; unter 1200 px darunter.
+.lo-order-detail.has--panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    align-items: start;
+
+    @media (max-width: 1200px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.lo-order-detail__side {
+    position: sticky;
+    top: 16px;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--color-elevation-surface-raised, #fff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+
+.lo-order-state-lock {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 13px;
+
+    &__link {
+        align-self: flex-start;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ldd-brand);
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+    &__buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+}
