@@ -1,12 +1,14 @@
 import api, { errorText } from '../../station-api';
 import { move, stationCount } from '../../station-model';
+import { levelsOf } from '../../rights-model';
 
 const { Mixin } = Shopware;
 
 /**
- * Ein Arbeitsplatz in der Einrichtung (Vertrag 1.21 Entwurf, 5.12.3): Name, Symbol, aktiv; Stationen in Reihenfolge (eine Station darf
- * in mehreren Arbeitsplätzen stehen, F2); Rollen zum Bearbeiten oder Ansehen, optional bis zu einem Datum (Vertretung). In Stufe 1
- * wirken Rollen nur als Sichtbarkeit; „Rolle von Hand pflegen“ wird gespeichert und wirkt ab Stufe 3.
+ * Ein Arbeitsplatz in der Einrichtung (Vertrag 1.21, 5.12.3): Name, Symbol, aktiv; Stationen in Reihenfolge (eine Station darf
+ * in mehreren Arbeitsplätzen stehen, F2); Rollen zum Bearbeiten oder Ansehen, optional bis zu einem Datum (Vertretung). Ab Stufe 3
+ * (Vertrag 1.23, 5.14) setzt Ordo daraus die Alltagsrechte in Rollen „von Ordo verwaltet“; Zusatzstufen der Stationen (z. B. Proba
+ * „Übergeben an die Produktion“) als Häkchen bei Bearbeiten. „Rolle von Hand pflegen“ steht jetzt je Rolle im Reiter „Rollen“.
  */
 export default {
     template: `
@@ -50,7 +52,7 @@ export default {
         {{ $tc('ld-ordo-station.workspaces.roles') }}
         <sw-help-text :text="$tc('ld-ordo-station.workspaces.rolesHelp')" />
     </h4>
-    <mt-banner variant="info" class="lo-station-workspace__stage">{{ $tc('ld-ordo-station.workspaces.rolesStage') }}</mt-banner>
+    <mt-banner variant="info" class="lo-station-workspace__stage">{{ $tc('ld-ordo-station.workspaces.rolesRights') }}</mt-banner>
     <p v-if="!form.roles.length" class="lo-station-workspace__empty">{{ $tc('ld-ordo-station.workspaces.noRoles') }}</p>
     <table v-else class="lo-station-workspace__roles">
         <tbody>
@@ -58,7 +60,19 @@ export default {
                 <td><b>{{ roleName(role.aclRoleId) }}</b></td>
                 <td><mt-select v-model="role.mode" :label="$tc('ld-ordo-station.workspaces.mode')" :help-text="$tc('ld-ordo-station.workspaces.modeHelp')" :options="modeOptions" /></td>
                 <td><mt-datepicker v-model="role.validUntil" date-type="date" :label="$tc('ld-ordo-station.workspaces.validUntil')" :help-text="$tc('ld-ordo-station.workspaces.validUntilHelp')" /></td>
-                <td><mt-checkbox v-model:checked="role.manual" :label="$tc('ld-ordo-station.workspaces.manual')" :help-text="$tc('ld-ordo-station.workspaces.manualHelp')" /></td>
+                <td>
+                    <template v-if="role.mode === 'edit'">
+                        <mt-checkbox
+                            v-for="level in levels"
+                            :key="level.key"
+                            :checked="role.levels.includes(level.key)"
+                            :label="'+ ' + stationLabel(level.label)"
+                            :help-text="$tc('ld-ordo-station.workspaces.levelHelp', 0, { stations: level.stations.join(', ') })"
+                            @update:checked="(value) => toggleLevel(role, level.key, value)"
+                        />
+                    </template>
+                    <ldd-chip v-if="roleInfo(role.aclRoleId)" :label="$tc(roleInfo(role.aclRoleId).managed ? 'ld-ordo-station.roles.managed' : 'ld-ordo-station.roles.manualChip')" :color="roleInfo(role.aclRoleId).managed ? 'c1' : 'neutral'" :title="$tc(roleInfo(role.aclRoleId).managed ? 'ld-ordo-station.roles.managedHelp' : 'ld-ordo-station.roles.manualChipHelp')" />
+                </td>
                 <td><mt-button size="x-small" variant="secondary" square :aria-label="$tc('ld-ordo-station.workspaces.removeRole')" @click="form.roles.splice(index, 1)"><mt-icon name="regular-times-s" size="12px" /></mt-button></td>
             </tr>
         </tbody>
@@ -118,6 +132,11 @@ export default {
             return this.roles.filter((role) => !this.form.roles.some((item) => item.aclRoleId === role.id)).map((role) => ({ value: role.id, label: role.name }));
         },
 
+        /** Zusatzstufen der Stationen dieses Arbeitsplatzes (Vertrag 1.23, 5.14.2). */
+        levels() {
+            return levelsOf(this.stations, this.form.stationIds);
+        },
+
         modeOptions() {
             return ['edit', 'view'].map((mode) => ({ value: mode, label: this.$tc(`ld-ordo-station.workspaces.modes.${mode}`) }));
         },
@@ -153,7 +172,7 @@ export default {
                 icon: workspace.icon || '',
                 active: workspace.active !== false,
                 stationIds: [...(workspace.stationIds || [])],
-                roles: (workspace.roles || []).map((role) => ({ ...role, validUntil: role.validUntil || null })),
+                roles: (workspace.roles || []).map((role) => ({ ...role, validUntil: role.validUntil || null, levels: [...(role.levels || [])] })),
             };
         },
 
@@ -186,8 +205,16 @@ export default {
             this.addStationId = null;
         },
 
+        roleInfo(id) {
+            return this.roles.find((role) => role.id === id) || null;
+        },
+
+        toggleLevel(role, key, value) {
+            role.levels = value ? [...new Set([...role.levels, key])] : role.levels.filter((item) => item !== key);
+        },
+
         addRole() {
-            this.form.roles.push({ aclRoleId: this.addRoleId, mode: 'edit', validUntil: null, manual: false });
+            this.form.roles.push({ aclRoleId: this.addRoleId, mode: 'edit', validUntil: null, levels: [] });
             this.addRoleId = null;
         },
 
@@ -200,7 +227,12 @@ export default {
                     icon: this.form.icon.trim(),
                     active: this.form.active,
                     stationIds: this.form.stationIds,
-                    roles: this.form.roles.map((role) => ({ aclRoleId: role.aclRoleId, mode: role.mode, validUntil: role.validUntil || null, manual: !!role.manual })),
+                    roles: this.form.roles.map((role) => ({
+                        aclRoleId: role.aclRoleId,
+                        mode: role.mode,
+                        validUntil: role.validUntil || null,
+                        levels: role.mode === 'edit' ? role.levels.filter((key) => this.levels.some((level) => level.key === key)) : [],
+                    })),
                 });
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.workspaces.saved', 0, { name: this.form.name.trim() }) });
                 this.$emit('saved');

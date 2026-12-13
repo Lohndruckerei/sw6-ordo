@@ -130,11 +130,13 @@ registerWorkspace({
 });
 
 /**
- * Einrichtung der Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf, 5.12) unter „Einrichtung“ des Ordo-Arbeitsplatzes; Recht
- * `ld_ordo.admin` (ab Stufe 3 `ld_ordo.setup`).
+ * Einrichtung der Stationen, Arbeitsplätze und Rollen (Vertrag 1.21, 5.12; 1.23, 5.14.3) unter „Einrichtung“ des Ordo-Arbeitsplatzes;
+ * Recht `ld_ordo.setup`, als Übergang auch `ld_ordo.admin`.
  */
 function setupEntries() {
-    return Shopware.Service('acl')?.can('ld_ordo.admin')
+    const acl = Shopware.Service('acl');
+
+    return acl?.can('ld_ordo.setup') || acl?.can('ld_ordo.admin')
         ? [{ name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } }]
         : [];
 }

@@ -1296,6 +1296,7 @@
                 "shipping": "Versand (Warteschlange)",
                 "purchase": "EK und Marge (setzt Mensura-Recht EK voraus)",
                 "admin": "Workflow-Einstellungen und Statuskatalog",
+                "setup": "Einrichten: Stationen, Arbeitsplätze, Rollen und Rechte (bündelt die Einrichtung aller Plugins, nie automatisch)",
                 "archive": "Archiv: Druckdaten lesen und herunterladen",
                 "stage": "Stand je Position von Hand setzen",
                 "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden",

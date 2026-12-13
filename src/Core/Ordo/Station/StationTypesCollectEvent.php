@@ -40,6 +40,9 @@ final class StationTypesCollectEvent extends Event
     /** @var array<string, string> Route => Plugin */
     private array $listWorkspaces = [];
 
+    /** @var array<string, array<string, array<string, mixed>>> Route => Eintrag ('*' = alle) => Rechte */
+    private array $listPrivileges = [];
+
     /** @param array<string, mixed> $type */
     public function addType(array $type): void
     {
@@ -56,10 +59,7 @@ final class StationTypesCollectEvent extends Event
             'label' => $type['label'] ?? $key,
             'icon' => (string) ($type['icon'] ?? 'regular-circle'),
             'configSchema' => array_values((array) ($type['configSchema'] ?? [])),
-            'privileges' => [
-                'view' => array_values((array) ($type['privileges']['view'] ?? [])),
-                'edit' => array_values((array) ($type['privileges']['edit'] ?? [])),
-            ],
+            'privileges' => self::privileges((array) ($type['privileges'] ?? [])),
             'orderStates' => array_values((array) ($type['orderStates'] ?? [])),
             // Übergang (Stufe 1): Liste aus einem Arbeitsplatz nach registerWorkspace 3.0 (Route), sonst null
             'workspace' => isset($type['workspace']) ? (string) $type['workspace'] : null,
@@ -96,6 +96,51 @@ final class StationTypesCollectEvent extends Event
     }
 
     /** @return array<string, string> Route => Plugin der Arbeitsplätze, deren Einträge Stationen „Liste“ sein dürfen */
+    /**
+     * Rechte einer Station „Liste“ (Vertrag 1.23, 5.14.2): `route`, `entry` (Eintrag oder null = alle Einträge der Route),
+     * `view`, `edit`, `levels` [{key, label, privileges}]. Je Route und Eintrag gilt die erste Meldung.
+     *
+     * @param array<string, mixed> $privileges
+     */
+    public function addListPrivileges(array $privileges): void
+    {
+        $route = trim((string) ($privileges['route'] ?? ''));
+        $entry = isset($privileges['entry']) && $privileges['entry'] !== '' ? (string) $privileges['entry'] : '*';
+        if ($route === '' || !preg_match('/^[a-z0-9_.]+$/', $route) || isset($this->listPrivileges[$route][$entry])) {
+            return;
+        }
+        $this->listPrivileges[$route][$entry] = self::privileges($privileges);
+    }
+
+    /** @return array{view: list<string>, edit: list<string>, levels: list<array{key: string, label: mixed, privileges: list<string>}>}|null */
+    public function getListPrivileges(string $route, string $entry): ?array
+    {
+        return $this->listPrivileges[$route][$entry] ?? $this->listPrivileges[$route]['*'] ?? null;
+    }
+
+    /**
+     * @param array<string, mixed> $privileges
+     *
+     * @return array{view: list<string>, edit: list<string>, levels: list<array{key: string, label: mixed, privileges: list<string>}>}
+     */
+    public static function privileges(array $privileges): array
+    {
+        $keys = static fn (mixed $list): array => array_values(array_unique(array_filter(
+            array_map('strval', (array) $list),
+            static fn (string $key): bool => (bool) preg_match('/^[a-z0-9_]+[.:][a-z0-9_]+$/', $key),
+        )));
+        $levels = [];
+        foreach ((array) ($privileges['levels'] ?? []) as $level) {
+            $key = \is_array($level) ? (string) ($level['key'] ?? '') : '';
+            if ($key === '' || !preg_match('/^[a-z0-9_]{1,32}$/', $key) || isset($levels[$key])) {
+                continue;
+            }
+            $levels[$key] = ['key' => $key, 'label' => $level['label'] ?? $key, 'privileges' => $keys($level['privileges'] ?? [])];
+        }
+
+        return ['view' => $keys($privileges['view'] ?? []), 'edit' => $keys($privileges['edit'] ?? []), 'levels' => array_values($levels)];
+    }
+
     public function getListWorkspaces(): array
     {
         return $this->listWorkspaces;

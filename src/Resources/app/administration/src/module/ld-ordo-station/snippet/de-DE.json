@@ -5,16 +5,21 @@
             "description": "Stationen einrichten und zu Arbeitsplätzen zusammenstellen",
             "infoTitle": "So funktioniert es",
             "infoText": "Eine Station ist eine Liste, an der gearbeitet wird, z. B. „Prüfen“, „RIP“ oder „Mimaki A“. Du legst jede Station einmal an und stellst daraus Arbeitsplätze zusammen, z. B. „Datenprüfung“ mit Prüfen und RIP. Eine Station darf in mehreren Arbeitsplätzen stehen. Jeder Arbeitsplatz bekommt Rollen zum Bearbeiten oder Ansehen.",
-            "infoStage": "Stufe 1: Die Rollen steuern nur, wer welchen Arbeitsplatz in der Leiste sieht. Rechte setzt Ordo noch nicht; sie bleiben in Einstellungen → Benutzer & Rechte. Solange kein Arbeitsplatz eingerichtet ist, sieht die Leiste aus wie bisher.",
             "loadErrorTitle": "Einrichtung konnte nicht geladen werden",
-            "loadError": "Die Stationen konnten nicht geladen werden. Bitte neu laden; hilft das nicht, fehlt eventuell das Recht „Ordo: Einstellungen“.",
+            "loadError": "Die Stationen konnten nicht geladen werden. Bitte neu laden; hilft das nicht, fehlt eventuell das Recht „Ordo: Einrichten“.",
             "reload": "Neu laden",
-            "saveError": "Speichern hat nicht geklappt. Bitte die Seite neu laden und erneut versuchen."
+            "saveError": "Speichern hat nicht geklappt. Bitte die Seite neu laden und erneut versuchen.",
+            "infoRights": "Ordo setzt die Alltagsrechte selbst: Wer einen Arbeitsplatz zum Bearbeiten oder Ansehen bekommt, erhält die passenden Rechte der Plugins. Das gilt nur für Rollen „von Ordo verwaltet“; alle anderen Rollen bleiben, wie sie sind. EK/Kosten, Erstattungen und Einrichten vergibst du immer von Hand in Einstellungen → Benutzer & Rechte.",
+            "hintTitle": "So richtest du ein",
+            "hint1": "Stationen anlegen (Reiter „Stationen“ oder „Vorschläge“).",
+            "hint2": "Arbeitsplätze zusammenstellen und Rollen zum Bearbeiten oder Ansehen zuweisen.",
+            "hint3": "Im Reiter „Rollen“ prüfen, was jede Rolle dadurch bekommt; Ordo übernimmt die Rechte nach jedem Speichern."
         },
         "tabs": {
             "stations": "Stationen",
             "offers": "Vorschläge",
-            "workspaces": "Arbeitsplätze"
+            "workspaces": "Arbeitsplätze",
+            "roles": "Rollen"
         },
         "state": {
             "active": "Aktiv",
@@ -40,7 +45,10 @@
             "proba": "Datenprüfung",
             "opus": "Produktion",
             "vectura": "Versand",
-            "pecunia": "Buchhaltung"
+            "pecunia": "Buchhaltung",
+            "other": "Weitere Rechte",
+            "mensura": "Konfigurator",
+            "supplier": "Lieferanten"
         },
         "types": {
             "opusStation": "Opus-Station(en)",
@@ -145,7 +153,6 @@
             "addStationButton": "Hinzufügen",
             "roles": "Rollen",
             "rolesHelp": "Wer diesen Arbeitsplatz sieht: Rollen aus Einstellungen → Benutzer & Rechte, z. B. „Produktion“ zum Bearbeiten und „Kundenservice“ zum Ansehen.",
-            "rolesStage": "Stufe 1: Die Rollen steuern nur die Leiste. Was jemand tun darf, regeln weiter die Rechte der Plugins.",
             "noRoles": "Noch keine Rolle: Nur Administratoren und der Leitstand sehen diesen Arbeitsplatz.",
             "mode": "Zugriff",
             "modeHelp": "Bearbeiten: eigener Arbeitsplatz. Ansehen: steht unter „Andere ansehen“, z. B. für den Kundenservice in der Produktion.",
@@ -154,9 +161,7 @@
                 "view": "Ansehen"
             },
             "validUntil": "Gültig bis",
-            "validUntilHelp": "Optional, z. B. für eine Urlaubsvertretung bis 24.12. Danach gilt die Zuordnung nicht mehr.",
-            "manual": "Rolle von Hand pflegen",
-            "manualHelp": "Ab Stufe 3 setzt Ordo die Alltagsrechte der Rolle automatisch. Mit Häkchen lässt Ordo diese Rolle in Ruhe, z. B. für eine Sonderrolle.",
+            "validUntilHelp": "Optional, z. B. für eine Urlaubsvertretung bis 24.12. Danach gilt die Zuordnung nicht mehr, und Ordo nimmt die Rechte daraus innerhalb einer Stunde wieder weg.",
             "removeRole": "Rolle entfernen",
             "addRole": "Rolle hinzufügen",
             "addRoleHelp": "Wähle eine Shopware-Rolle, z. B. „Produktion – Bearbeiten“.",
@@ -168,7 +173,9 @@
             "delete": "Arbeitsplatz löschen",
             "deleteTitle": "Arbeitsplatz löschen",
             "deleteText": "„{name}“ wird gelöscht, mit Reihenfolge und Rollen. Die Stationen selbst bleiben.",
-            "deleted": "Arbeitsplatz „{name}“ gelöscht."
+            "deleted": "Arbeitsplatz „{name}“ gelöscht.",
+            "rolesRights": "Ordo setzt aus diesen Rollen die Alltagsrechte (Rollen „von Ordo verwaltet“). Was eine Rolle dadurch bekommt, zeigt der Reiter „Rollen“.",
+            "levelHelp": "Zusätzlich zum Bearbeiten, nur für diese Rolle. Kommt von: {stations}. Beispiel: Datenprüfung darf geprüfte Daten auch an die Produktion übergeben."
         },
         "queue": {
             "title": "Station",
@@ -188,6 +195,63 @@
             "page": "Seite {page} von {pages}",
             "notFound": "Diese Station gibt es nicht mehr oder sie gehört nicht zu Ordo.",
             "error": "Die Liste konnte nicht geladen werden."
+        },
+        "roles": {
+            "add": "Neue Rolle (von Ordo verwaltet)",
+            "apply": "Rechte jetzt übernehmen",
+            "hintTitle": "So geht’s mit Rollen",
+            "hint1": "Rolle anlegen oder eine bestehende Rolle an Ordo abgeben (Häkchen „Rolle von Hand pflegen“ abnehmen).",
+            "hint2": "Im Reiter „Arbeitsplätze“ der Rolle Arbeitsplätze zum Bearbeiten oder Ansehen geben.",
+            "hint3": "Benutzer der Rolle in Einstellungen → Benutzer & Rechte zuordnen. EK, Erstattung und Einrichten dort von Hand vergeben.",
+            "pending": "Bei mindestens einer Rolle „von Ordo verwaltet“ sind die Rechte nicht auf dem neuesten Stand. Bitte „Rechte jetzt übernehmen“ klicken.",
+            "emptyTitle": "Noch keine Rollen",
+            "emptyText": "Lege eine Rolle an, z. B. „Datenprüfung“, und gib ihr im Reiter „Arbeitsplätze“ einen Arbeitsplatz.",
+            "managed": "von Ordo verwaltet",
+            "managedHelp": "Ordo setzt die Alltagsrechte dieser Rolle aus ihren Arbeitsplätzen. Von Hand ergänzte Rechte bleiben erhalten.",
+            "manualChip": "von Hand gepflegt",
+            "manualChipHelp": "Ordo ändert an dieser Rolle nichts. Die Rechte pflegst du in Einstellungen → Benutzer & Rechte.",
+            "noUsers": "Noch kein Benutzer in dieser Rolle.",
+            "workspaces": "Arbeitsplätze",
+            "workspacesHelp": "Arbeitsplätze, die diese Rolle bearbeitet oder ansieht. Zuweisen im Reiter „Arbeitsplätze“; eine Vertretung direkt hier darunter.",
+            "noWorkspaces": "Noch kein Arbeitsplatz zugewiesen.",
+            "until": "Vertretung bis {date}",
+            "expired": "abgelaufen am {date}",
+            "substitute": "Vertretung: weiterer Arbeitsplatz zum Bearbeiten",
+            "substituteHelp": "Gibt dieser Rolle einen weiteren Arbeitsplatz zum Bearbeiten, z. B. Kundenservice vertritt die Logistik im Urlaub.",
+            "substituteUntilHelp": "Optional. Bis zu diesem Tag gilt die Vertretung, z. B. 24.12.; leer = bis du sie wieder entfernst.",
+            "substituteAdd": "Vertretung eintragen",
+            "substituteSaved": "Vertretung eingetragen: „{role}“ bearbeitet jetzt auch „{workspace}“.",
+            "gets": "Diese Rolle bekommt dadurch",
+            "getsHelp": "Diese Rechte setzt Ordo aus den Arbeitsplätzen der Rolle, z. B. „Datenprüfung: Bearbeiten“ für den Arbeitsplatz Datenprüfung. Fahre über einen Eintrag für den technischen Namen.",
+            "getsNothing": "Nichts: Die Rolle hat keinen gültigen Arbeitsplatz mit einer aktiven Station.",
+            "notApplied": "Die Rolle wird von Hand gepflegt: Ordo zeigt nur, was sie bekäme, und ändert nichts.",
+            "appliedAt": "übernommen am {date}",
+            "notYetApplied": "noch nicht übernommen",
+            "never": "Von Hand vergeben (nie automatisch)",
+            "neverHelp": "Diese Rechte setzt Ordo nie selbst, z. B. EK/Kosten, Erstattung auslösen und Einrichten. Sie stehen von Hand in der Rolle und bleiben dort.",
+            "manual": "Rolle von Hand pflegen",
+            "manualHelp": "Mit Häkchen ändert Ordo an dieser Rolle nichts, z. B. für eine Sonderrolle. Ohne Häkchen setzt Ordo die Alltagsrechte aus den Arbeitsplätzen.",
+            "name": "Name",
+            "nameHelp": "So heißt die Rolle in Shopware, z. B. „Datenprüfung“ oder „Logistik“.",
+            "description": "Beschreibung",
+            "descriptionHelp": "Optional, z. B. „Prüft Druckdaten und gibt sie an die Produktion“.",
+            "addNote": "Die Rolle wird in Shopware angelegt und von Ordo verwaltet. Benutzer ordnest du in Einstellungen → Benutzer & Rechte zu.",
+            "create": "Rolle anlegen",
+            "created": "Rolle „{name}“ angelegt (von Ordo verwaltet).",
+            "handOverTitle": "Rolle an Ordo abgeben?",
+            "handOverText": "Ordo setzt dann die Alltagsrechte von „{name}“ aus ihren Arbeitsplätzen. Rechte, die schon in der Rolle stehen, bleiben; künftig ersetzt Ordo nur, was es selbst gesetzt hat. Du kannst das Häkchen jederzeit wieder setzen.",
+            "handOverConfirm": "Abgeben",
+            "nowManual": "„{name}“ wird jetzt von Hand gepflegt.",
+            "nowManaged": "„{name}“ wird jetzt von Ordo verwaltet.",
+            "applied": "Rechte übernommen in {n} Rolle: {names} | Rechte übernommen in {n} Rollen: {names}",
+            "appliedNothing": "Alle Rollen sind schon auf dem neuesten Stand.",
+            "applyError": "Die Rechte konnten nicht übernommen werden. Bitte die Seite neu laden und erneut versuchen."
+        },
+        "roleCard": {
+            "title": "Ordo",
+            "managedText": "Diese Rolle wird von Ordo verwaltet: Ordo setzt ihre Alltagsrechte aus den zugewiesenen Arbeitsplätzen. Was du hier von Hand ergänzt, bleibt.",
+            "manualText": "Diese Rolle wird von Hand gepflegt; Ordo ändert nichts. In der Ordo-Einrichtung kannst du sie an Ordo abgeben.",
+            "open": "In der Ordo-Einrichtung öffnen"
         }
     }
 }

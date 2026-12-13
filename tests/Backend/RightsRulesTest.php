@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Tests\Backend;
+
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
+use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypesCollectEvent;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Stationen Stufe 3 „Rechte“ (Vertrag 1.23, admin-api.md 5.14): Schlüssel aus Arbeitsplätzen, „nie automatisch“, nur der
+ * eigene Teil wird ersetzt, Vertretung mit Enddatum, Listenrechte am Sammelereignis.
+ */
+class RightsRulesTest extends TestCase
+{
+    private const PROBA = ['view' => ['ld_proba.viewer'], 'edit' => ['ld_proba.editor'],
+        'levels' => [['key' => 'handover', 'privileges' => ['ld_proba.release']]]];
+    private const OPUS = ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker'], 'levels' => []];
+
+    public function testEditIncludesViewAndBase(): void
+    {
+        self::assertSame(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer'], RightsRules::keys([self::OPUS], 'edit'));
+        self::assertSame(['ld_opus.viewer', 'ld_ordo.viewer'], RightsRules::keys([self::OPUS], 'view'));
+        self::assertSame([], RightsRules::keys([], 'edit'), 'Arbeitsplatz ohne Station bringt nichts, auch kein Grundrecht');
+    }
+
+    public function testProbaTwoLevels(): void
+    {
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'edit'));
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'edit', ['handover']));
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'view', ['handover']), 'Zusatzstufe nur mit Bearbeiten');
+    }
+
+    public function testNeverAutomatic(): void
+    {
+        foreach (['ld_mensura.purchase', 'ld_ordo.purchase', 'ld_proba.admin', 'ld_pecunia.admin', 'ld_ordo.setup', 'ld_pecunia.refund',
+            'ld_ordo.payment_release', 'acl_role:update', 'user:create', 'acl_user_role:delete', 'integration:read', 'system_config:update',
+            'plugin:update', 'Unsinn', ''] as $privilege) {
+            self::assertTrue(RightsRules::isNeverAuto($privilege), $privilege);
+        }
+        foreach (['ld_ordo.viewer', 'ld_ordo.chef', 'ld_proba.release', 'order:read', 'user:read', 'acl_role:read', 'system_config:read', 'ld_pecunia.dunning'] as $privilege) {
+            self::assertSame(false, RightsRules::isNeverAuto($privilege), $privilege);
+        }
+        $type = ['view' => ['ld_x.viewer'], 'edit' => ['ld_x.worker', 'ld_x.admin', 'ld_x.purchase', 'ld_pecunia.refund'], 'levels' => []];
+        self::assertSame(['ld_ordo.viewer', 'ld_x.viewer', 'ld_x.worker'], RightsRules::keys([$type], 'edit'), 'auch wenn ein Typ sie meldet');
+    }
+
+    public function testResolveOnlyKnownKeysAndRequired(): void
+    {
+        $expansion = [
+            'ld_opus.worker' => ['ld_opus_job:update', 'acl_role:create'],
+            'ld_opus.viewer' => ['ld_opus_job:read'],
+            'ld_fremd.admin' => ['product:delete'],
+        ];
+        $resolved = RightsRules::resolve(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer'], $expansion, ['language:read'],
+            static fn (string $key): array => $key === 'ld_ordo.viewer' ? ['ld_ordo_order:read'] : []);
+        self::assertSame(['language:read', 'ld_opus.viewer', 'ld_opus.worker', 'ld_opus_job:read', 'ld_opus_job:update', 'ld_ordo.viewer', 'ld_ordo_order:read'], $resolved);
+        self::assertSame([], RightsRules::resolve([], $expansion, ['language:read']), 'ohne Schlüssel keine Pflichtrechte');
+    }
+
+    public function testMergeKeepsManualPart(): void
+    {
+        $current = ['ld_mensura.purchase', 'ld_opus.viewer', 'ld_opus.worker', 'product:read'];
+        $previous = ['ld_opus.viewer', 'ld_opus.worker'];
+        $result = RightsRules::merge($current, $previous, ['ld_proba.editor', 'ld_proba.viewer']);
+        self::assertSame(['ld_mensura.purchase', 'ld_proba.editor', 'ld_proba.viewer', 'product:read'], $result['privileges']);
+        self::assertSame(['ld_proba.editor', 'ld_proba.viewer'], $result['added']);
+        self::assertSame(['ld_opus.viewer', 'ld_opus.worker'], $result['removed']);
+
+        $first = RightsRules::merge(['product:read'], [], ['ld_opus.viewer']);
+        self::assertSame(['ld_opus.viewer', 'product:read'], $first['privileges'], 'erste Übernahme in eine abgegebene Rolle entfernt nichts');
+        self::assertSame([], $first['removed']);
+    }
+
+    public function testSubstituteWithEndDate(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-20 12:00:00', new \DateTimeZone('UTC'));
+        $rows = [
+            ['privileges' => ['ld_ordo.viewer', 'ld_proba.viewer'], 'validUntil' => null],
+            ['privileges' => ['ld_opus.worker'], 'validUntil' => '2026-12-20 11:59:59.000'],
+            ['privileges' => ['ld_vectura.ship'], 'validUntil' => '2026-12-21 00:00:00.000'],
+        ];
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.viewer', 'ld_vectura.ship'], RightsRules::union($rows, $now));
+    }
+
+    public function testNeverAutoKeysForDisplay(): void
+    {
+        self::assertSame(['ld_mensura.purchase', 'ld_ordo.setup'], RightsRules::neverAutoKeys(['ld_ordo.setup', 'acl_role:update', 'ld_ordo.viewer', 'ld_mensura.purchase']));
+    }
+
+    public function testListPrivilegesFirstWinsAndEntryBeforeAll(): void
+    {
+        if (!class_exists(\Symfony\Contracts\EventDispatcher\Event::class)) {
+            $this->markTestSkipped('ohne Symfony');
+        }
+        $event = new StationTypesCollectEvent();
+        $event->addListPrivileges(['route' => 'ld.pecunia.workspace', 'entry' => 'zahlungen', 'view' => ['ld_pecunia.viewer'], 'edit' => ['ld_pecunia.payment']]);
+        $event->addListPrivileges(['route' => 'ld.pecunia.workspace', 'entry' => null, 'view' => ['ld_pecunia.viewer'], 'edit' => []]);
+        $event->addListPrivileges(['route' => 'ld.pecunia.workspace', 'entry' => 'zahlungen', 'view' => [], 'edit' => ['ld_pecunia.editor']]);
+        self::assertSame(['ld_pecunia.payment'], $event->getListPrivileges('ld.pecunia.workspace', 'zahlungen')['edit']);
+        self::assertSame([], $event->getListPrivileges('ld.pecunia.workspace', 'mahnwesen')['edit']);
+        self::assertSame(null, $event->getListPrivileges('ld.fremd.workspace', 'x'));
+    }
+}

@@ -15,10 +15,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (Vertrag 1.21 Entwurf, admin-api.md 5.12).
  *
- * - `setup()` / `save*()` / `delete*()`: Einrichtung (Recht `ld_ordo.admin`, ab Stufe 3 `ld_ordo.setup`).
+ * - `setup()` / `save*()` / `delete*()`: Einrichtung (Recht `ld_ordo.setup`, Übergang `ld_ordo.admin`, Vertrag 1.23 5.14.3).
  * - `mine()`: Arbeitsplätze und Stationen des angemeldeten Benutzers für den Rahmen von Admin-Design 4.0.
  *
- * Rollen wirken in Stufe 1 nur als **Sichtbarkeit**: Ordo setzt noch keine Rechte (Stufe 3). Die Daten schützen weiter die
+ * Rollen wirken hier als **Sichtbarkeit**; die Rechte daraus setzt ab Stufe 3 RoleRightsService (5.14). Die Daten schützen weiter die
  * Fachrechte der Plugins am Server. Fehler für den Benutzer als \DomainException (→ 400), unbekannte IDs \OutOfBoundsException (→ 404).
  */
 class StationService
@@ -54,7 +54,10 @@ class StationService
             }
         }
         foreach ($stations as &$station) {
-            $station['available'] = $this->types->isAvailable($station['typeKey']);
+            $type = $this->types->type($station['typeKey']);
+            $station['available'] = $type !== null;
+            // Rechte der Station für Ansehen/Bearbeiten/Zusatzstufen (Vertrag 1.23, 5.14.2)
+            $station['privileges'] = $type['privileges'] ?? ['view' => [], 'edit' => [], 'levels' => []];
             $station['workspaceIds'] = $usage[$station['id']] ?? [];
         }
         unset($station);
@@ -378,7 +381,8 @@ class StationService
             'SELECT LOWER(HEX(`workspace_id`)) AS `w`, LOWER(HEX(`station_id`)) AS `s` FROM `ld_ordo_workspace_station` ORDER BY `position`',
         );
         $roles = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, LOWER(HEX(`acl_role_id`)) AS `aclRoleId`, `mode`, `valid_until`, `manual`
+            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, LOWER(HEX(`acl_role_id`)) AS `aclRoleId`, `mode`, `valid_until`, `manual`, `levels`,
+                    (`valid_until` IS NOT NULL AND `valid_until` <= UTC_TIMESTAMP(3)) AS `expired`
              FROM `ld_ordo_workspace_role`',
         );
         $stationIds = [];
@@ -392,6 +396,8 @@ class StationService
                 'mode' => $role['mode'],
                 'validUntil' => $role['valid_until'] ? (new \DateTimeImmutable((string) $role['valid_until'], new \DateTimeZone('UTC')))->format(\DATE_ATOM) : null,
                 'manual' => (bool) $role['manual'],
+                'levels' => $role['levels'] ? array_values((array) json_decode((string) $role['levels'], true)) : [],
+                'expired' => (bool) $role['expired'],
             ];
         }
 
@@ -521,6 +527,10 @@ class StationService
                 throw new \DomainException('Eine gewählte Rolle gibt es nicht mehr. Bitte die Seite neu laden.');
             }
             $mode = ($role['mode'] ?? WorkspaceRoleDefinition::MODE_EDIT) === WorkspaceRoleDefinition::MODE_VIEW ? WorkspaceRoleDefinition::MODE_VIEW : WorkspaceRoleDefinition::MODE_EDIT;
+            // Zusatzstufen nur bei Bearbeiten (Vertrag 1.23, 5.14.4)
+            $levels = $mode === WorkspaceRoleDefinition::MODE_EDIT
+                ? array_values(array_unique(array_filter(array_map('strval', (array) ($role['levels'] ?? [])), static fn (string $key): bool => (bool) preg_match('/^[a-z0-9_]{1,32}$/', $key))))
+                : [];
             $validUntil = null;
             if (!empty($role['validUntil'])) {
                 try {
@@ -536,7 +546,9 @@ class StationService
                 'aclRoleId' => $roleId,
                 'mode' => $mode,
                 'validUntil' => $validUntil,
-                'manual' => (bool) ($role['manual'] ?? false),
+                // abgelöst durch ld_ordo_role.manual (Vertrag 1.23, 5.14.1): wird nicht mehr gesetzt
+                'manual' => false,
+                'levels' => $levels,
             ];
         }
 

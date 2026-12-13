@@ -1,9 +1,11 @@
 import * as design from '../../ld-admin-design/workspace';
 import { OPUS_ROUTE, OPUS_TYPE } from './station-model';
 import './station.scss';
+// Karte „Ordo“ in Shopwares Rolle (Vertrag 1.23, 5.14.7)
+import './extension/sw-users-permissions-role-detail';
 
 /**
- * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN, Vertrag 1.21 Entwurf, admin-api.md 5.12).
+ * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN, Vertrag 1.21, admin-api.md 5.12), Stufe 3 „Rechte“ (1.23, 5.14).
  * Eigenes Modul, später aus Ordo herauslösbar. Ohne eingerichtete Ordo-Arbeitsplätze bleibt alles wie bisher (registerWorkspace 3.0).
  *
  * - Einrichtung: Route `ld.ordo.station.setup` (Vollbild im Ordo-Rahmen, Eintrag „Stationen und Arbeitsplätze“ unter „Einrichtung“).
@@ -15,6 +17,8 @@ const { Module, Component } = Shopware;
 Component.register('lo-station-setup', () => import('./page/lo-station-setup'));
 Component.register('lo-station-modal', () => import('./component/lo-station-modal'));
 Component.register('lo-station-workspace', () => import('./component/lo-station-workspace'));
+Component.register('lo-station-roles', () => import('./component/lo-station-roles'));
+Component.register('lo-role-card', () => import('./component/lo-role-card'));
 Component.register('lo-station-queue', () => import('./page/lo-station-queue'));
 
 Module.register('ld-ordo-station', {

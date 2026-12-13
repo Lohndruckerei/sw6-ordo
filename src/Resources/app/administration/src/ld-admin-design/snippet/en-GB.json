@@ -118,6 +118,12 @@
         },
         "orderPath": {
             "label": "Order path"
+        },
+        "help": {
+            "mode": "Help mode",
+            "on": "Help mode is on: explanations and “How it works” hints are shown.",
+            "off": "Turn off",
+            "hintTitle": "How it works"
         }
     }
 }

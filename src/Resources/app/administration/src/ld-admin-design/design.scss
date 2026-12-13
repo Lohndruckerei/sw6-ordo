@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.1.0 (248b6f1) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -1753,5 +1753,59 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     &__step.is--skipped &__link {
         color: $p-text3;
         text-decoration: line-through;
+    }
+}
+
+
+// Hilfemodus (ab 4.1, DESIGN.md 7.21)
+.ldd-help-hint {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px dashed $p-primary;
+    border-radius: 8px;
+    background: color-mix(in srgb, #{$p-primary} 8%, transparent);
+    color: $p-text;
+    font-size: 13px;
+
+    &__title {
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    &__text {
+        color: $p-text2;
+    }
+}
+
+.ldd-workspace-frame {
+    &__help-strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 16px;
+        background: color-mix(in srgb, #{$p-primary} 12%, transparent);
+        color: $p-text;
+        font-size: 12px;
+    }
+
+    &__help-off {
+        margin-left: auto;
+        padding: 2px 8px;
+        border: 1px solid $p-primary;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-primary;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    &.ldd-help-mode .sw-help-text,
+    &.ldd-help-mode .mt-help-text {
+        color: $p-primary;
+        outline: 2px solid color-mix(in srgb, #{$p-primary} 40%, transparent);
+        border-radius: 50%;
     }
 }

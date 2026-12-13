@@ -1296,6 +1296,7 @@
                 "shipping": "Shipping (queue)",
                 "purchase": "Purchase price and margin (requires Mensura purchase right)",
                 "admin": "Workflow settings and stage catalogue",
+                "setup": "Setup: stations, workspaces, roles and permissions (bundles setup of all plugins, never automatic)",
                 "archive": "Archive: read and download artwork",
                 "stage": "Set the stage of an item manually",
                 "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder",

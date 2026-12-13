@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
+use Lohndruckerei\Ordo\Service\OrdoAcl;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -13,14 +16,17 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf, admin-api.md 5.12). Einrichtung mit `ld_ordo.admin` (ab Stufe 3 `ld_ordo.setup`),
- * `stations/mine` für jeden angemeldeten Admin-Benutzer (der Rahmen von Admin-Design 4.0 fragt beim Laden).
+ * Stationen und Arbeitsplätze (Vertrag 1.21, admin-api.md 5.12) und ihre Rechte (Vertrag 1.23, 5.14). Einrichtung mit
+ * `ld_ordo.setup`, als Übergang bis zum Testtag auch `ld_ordo.admin` (5.14.3); `stations/mine` für jeden angemeldeten
+ * Admin-Benutzer (der Rahmen von Admin-Design 4.0 fragt beim Laden).
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class StationController extends AbstractController
 {
-    public function __construct(private readonly StationService $stations)
-    {
+    public function __construct(
+        private readonly StationService $stations,
+        private readonly RoleRightsService $rights,
+    ) {
     }
 
     #[Route(path: '/api/_action/ld-ordo/stations/mine', name: 'api.action.ld-ordo.stations.mine', methods: ['GET'])]
@@ -29,44 +35,72 @@ class StationController extends AbstractController
         return new JsonResponse($this->stations->mine($context));
     }
 
-    #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', defaults: ['_acl' => ['ld_ordo.admin']], methods: ['GET'])]
-    public function setup(): JsonResponse
+    #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', methods: ['GET'])]
+    public function setup(Context $context): Response
     {
-        return new JsonResponse($this->stations->setup());
+        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup(), $context);
     }
 
-    #[Route(path: '/api/_action/ld-ordo/station', name: 'api.action.ld-ordo.station.save', defaults: ['_acl' => ['ld_ordo.admin']], methods: ['POST'])]
+    #[Route(path: '/api/_action/ld-ordo/station', name: 'api.action.ld-ordo.station.save', methods: ['POST'])]
     public function saveStation(Request $request, Context $context): Response
     {
-        return $this->run(fn () => ['id' => $this->stations->saveStation($request->request->all(), $context)]);
+        return $this->run(fn () => ['id' => $this->stations->saveStation($request->request->all(), $context)], $context);
     }
 
-    #[Route(path: '/api/_action/ld-ordo/station/{stationId}/{action}', name: 'api.action.ld-ordo.station.state', requirements: ['action' => 'hide|show|activate|deactivate'], defaults: ['_acl' => ['ld_ordo.admin']], methods: ['POST'])]
+    #[Route(path: '/api/_action/ld-ordo/station/{stationId}/{action}', name: 'api.action.ld-ordo.station.state', requirements: ['action' => 'hide|show|activate|deactivate'], methods: ['POST'])]
     public function stationState(string $stationId, string $action, Request $request, Context $context): Response
     {
-        return $this->run(fn () => $this->stations->setStationState($stationId, $action, $request->request->get('count'), $context));
+        return $this->run(fn () => $this->stations->setStationState($stationId, $action, $request->request->get('count'), $context), $context);
     }
 
-    #[Route(path: '/api/_action/ld-ordo/station/{stationId}', name: 'api.action.ld-ordo.station.delete', defaults: ['_acl' => ['ld_ordo.admin']], methods: ['DELETE'])]
+    #[Route(path: '/api/_action/ld-ordo/station/{stationId}', name: 'api.action.ld-ordo.station.delete', methods: ['DELETE'])]
     public function deleteStation(string $stationId, Context $context): Response
     {
-        return $this->run(fn () => $this->stations->deleteStation($stationId, $context));
+        return $this->run(fn () => $this->stations->deleteStation($stationId, $context), $context);
     }
 
-    #[Route(path: '/api/_action/ld-ordo/workspace', name: 'api.action.ld-ordo.workspace.save', defaults: ['_acl' => ['ld_ordo.admin']], methods: ['POST'])]
+    #[Route(path: '/api/_action/ld-ordo/workspace', name: 'api.action.ld-ordo.workspace.save', methods: ['POST'])]
     public function saveWorkspace(Request $request, Context $context): Response
     {
-        return $this->run(fn () => ['id' => $this->stations->saveWorkspace($request->request->all(), $context)]);
+        return $this->run(fn () => ['id' => $this->stations->saveWorkspace($request->request->all(), $context)], $context);
     }
 
-    #[Route(path: '/api/_action/ld-ordo/workspace/{workspaceId}', name: 'api.action.ld-ordo.workspace.delete', defaults: ['_acl' => ['ld_ordo.admin']], methods: ['DELETE'])]
+    #[Route(path: '/api/_action/ld-ordo/workspace/{workspaceId}', name: 'api.action.ld-ordo.workspace.delete', methods: ['DELETE'])]
     public function deleteWorkspace(string $workspaceId, Context $context): Response
     {
-        return $this->run(fn () => $this->stations->deleteWorkspace($workspaceId, $context));
+        return $this->run(fn () => $this->stations->deleteWorkspace($workspaceId, $context), $context);
     }
 
-    private function run(callable $action): Response
+    #[Route(path: '/api/_action/ld-ordo/role', name: 'api.action.ld-ordo.role.save', methods: ['POST'])]
+    public function saveRole(Request $request, Context $context): Response
     {
+        return $this->run(fn () => ['id' => $this->rights->saveRole($request->request->all(), $context)], $context);
+    }
+
+    #[Route(path: '/api/_action/ld-ordo/roles/apply', name: 'api.action.ld-ordo.roles.apply', methods: ['POST'])]
+    public function applyRoles(Request $request, Context $context): Response
+    {
+        $expansion = $request->request->all('expansion');
+        $required = array_values(array_map('strval', $request->request->all('required')));
+        $roleIds = $request->request->has('roleIds') ? array_values(array_map('strval', $request->request->all('roleIds'))) : null;
+
+        return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context)], $context);
+    }
+
+    /** Einrichten: `ld_ordo.setup`, Übergang `ld_ordo.admin` (5.14.3); Shop-Admin immer. */
+    public static function maySetup(Context $context): bool
+    {
+        $source = $context->getSource();
+
+        return $source instanceof AdminApiSource && ($source->isAdmin() || $source->isAllowed(OrdoAcl::SETUP) || $source->isAllowed(OrdoAcl::ADMIN));
+    }
+
+    private function run(callable $action, Context $context): Response
+    {
+        if (!self::maySetup($context)) {
+            return new JsonResponse(['errors' => [['status' => '403', 'code' => 'FRAMEWORK__MISSING_PRIVILEGE_ERROR', 'title' => 'Forbidden',
+                'detail' => json_encode(['message' => 'Missing privilege', 'missingPrivileges' => [OrdoAcl::SETUP]])]]], Response::HTTP_FORBIDDEN);
+        }
         try {
             $result = $action();
         } catch (\OutOfBoundsException) {

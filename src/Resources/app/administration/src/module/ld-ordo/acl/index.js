@@ -85,6 +85,15 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             ],
             dependencies: ['ld_ordo.viewer'],
         },
+        // Einrichten (Vertrag 1.23, 5.14.3): Stationen, Arbeitsplätze, Rollen und ihre Rechte. Bündelt die Einrichte-Rechte der
+        // Plugins (fehlt ein Plugin, entfällt sein Teil). Nie automatisch aus Arbeitsplätzen. Muss mit OrdoAcl::PRIVILEGES übereinstimmen.
+        setup: {
+            privileges: [
+                'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
+                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+            ],
+            dependencies: ['ld_ordo.viewer', 'ld_ordo.admin', 'ld_proba.admin', 'ld_opus.admin', 'ld_vectura.admin', 'ld_pecunia.admin'],
+        },
         // Ordo Archiv (KONZEPT 8a): Druckdaten lesen und herunterladen, unabhängig vom Auftragsstand
         archive: { privileges: ['ld_ordo_archive_file:read'], dependencies: ['ld_ordo.viewer'] },
         // Stand je Position von Hand setzen, mit Grund (KONZEPT E25, Route POST /position/{id}/stage)

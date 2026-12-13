@@ -51,7 +51,7 @@ class StationTypeRegistry
                 'label' => $match[2],
                 'icon' => null,
                 'configSchema' => [],
-                'privileges' => ['view' => [], 'edit' => []],
+                'privileges' => $this->collect()->getListPrivileges($match[1], $match[2]) ?? ['view' => [], 'edit' => [], 'levels' => []],
                 'orderStates' => [],
                 'workspace' => $match[1],
                 'entry' => $match[2],
