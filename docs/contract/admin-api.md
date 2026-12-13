@@ -2095,7 +2095,7 @@ bleiben unverändert. Migration ab 1795003100 (nur Indizes). **Nur ergänzt.**
   `{key, plugin, label, value (Zahl oder Text), format: number|currency|percent|duration|text, currency? (ISO, bei currency), unit?, state:
   ok|warn|err|muted, hint?, compare?: {value, label, trend: up|down|flat}, rows?: [{label, value, hint?, to?}] (höchstens 5, z. B. „wer hat
   bestellt“), series?: [{label, value}] (höchstens 31, kleines Balkendiagramm), to?: {name, params, query}, privilege?, order?}`.
-  `duration` in Sekunden. `to` ist eine Admin-Route; die Akte als `{name: 'sw.order.detail', params: {id}}`.
+  `duration` in **Sekunden**, `percent` als Prozentzahl (12.5 = „12,5 %“). `to` ist eine Admin-Route; die Akte als `{name: 'sw.order.detail', params: {id}}`.
 - **Abschnitte** (`sections[].key`): `metrics` „Kennzahlen“ (Rolle, oben) und `attention` „Braucht Aufmerksamkeit“; Stationskacheln hängen
   über `stationTiles` an der Zählerkachel der Station (Admin-Design 7.20). `tiles(station)` im Browser (4.0) bleibt und zählt zusätzlich.
 - **Server-Ereignis `ordo.home_tiles.collect`** für alle Plugins (auf den Namen hören, keine Ordo-Klasse): Getter `getScope()` (`overall`/`workspace`),
