@@ -2137,22 +2137,31 @@ Vorschlag A2: eine Station), Seite `ld.ordo.statistics` (`/ordo/statistik`) mit 
 Nur mit `ld_ordo.purchase` + `ld_mensura.purchase`. Plan gegen Ist je Bestellung, Summe und Abweichung je Kunde, Artikel, Material.
 | Route | Recht | Anfrage | Antwort |
 |---|---|---|---|
-| `GET /costing` | wie oben | `?from=&to=&by=order\|customer\|product\|material&onlyDeviation=0\|1` | `{currency, totals{sale, planCost, actualCost, planMargin, actualMargin, actualShare}, rows[{key, label, orderId?, orderNumber?, sale, planCost, actualCost, planMargin, actualMargin, deviation, parts}]}` |
-| `GET /order/{ordoOrderId}/costing` | wie oben | – | eine Bestellung: `{sale, parts[{key, label, plan, actual, actualKind, source, note}], planMargin, actualMargin, lines[…je Position]}` |
+| `GET /costing` | wie oben | `?from=&to=&by=order\|customer\|product\|material&onlyDeviation=0\|1` | `{currency, totals{sale, planCost, actualCost, planMargin, actualMargin, actualShare}, planGroups, rows[{key, label, orderId?, orderNumber?, sale, planCost, actualCost, planMargin, actualMargin, deviation, parts}]}` |
+| `GET /order/{ordoOrderId}/costing` | wie oben | – | eine Bestellung: `{sale, parts[{key, label, plan, actual, actualKind, source, note}], planGroups, planMargin, actualMargin, lines[…je Position, mit `planGroups`]}` |
 **Kostenteile (`parts[].key`) in 1.25:**
 | key | Plan | Ist | `actualKind` |
 |---|---|---|---|
 | `production` (Material, Maschine, Arbeit) | Mensura-Schnappschuss `purchaseTotal` je Position (`ld_mensura_order_line_item`) | = Plan (genaue Ist-Werte erst mit E9/E10) | `plan` |
 | `supplier` | EK der Lieferanten-Positionen aus dem Schnappschuss | Lieferantenrechnung ab Stufe 7 (Pecunia-Rechnungskontrolle), bis dahin = Plan | `plan` bzw. `actual` |
 | `shipping` | Vectura-Schätzung (Rang 4) | Vectura-Ist (höchster Rang < 4) | `actual`/`estimate` |
-| `rework` (Nachproduktion, Reklamation) | 0 | Plan-EK der Position × Ersatzmenge / Menge aus Ordo-Reklamationen (Ausführung „neu produzieren“) und Opus „Ersatz produzieren“ | `actual` |
+| `rework` (Nachproduktion, Reklamation) | 0 | Plan-EK der Position × Ersatzmenge / Menge aus Ordo-Reklamationen (Ausführung „neu produzieren“); Opus-Ersatz außerhalb einer Reklamation folgt (siehe unten) | `actual` |
 - Verkauf = Netto der Positionen plus Versanderlös netto; Ertrag = Verkauf − Kosten. `actualShare` = Anteil der Kosten, die schon Ist sind
   (wie Vecturas Deckung „82 % Ist“).
 - **Vectura** liefert die Versandkosten über einen öffentlichen Lesedienst **`vectura.shipping_costs`** `forOrders(array $orderIds): array` →
-  `{<orderId>: {estimate, actual, best, actualShare, lines[{costType, amount, origin, rank}]}}` (netto, wirft nie). Ohne Vectura fehlt der Teil
-  `shipping` („keine Daten“).
-- **Mensura:** Ordo liest den Plan wie bisher lesend aus `ld_mensura_order_line_item` (`purchaseTotal`, `saleTotal`, `breakdown.purchase`), nur
-  wenn die Tabelle existiert (Vorgehen seit Schritt 5, INTEGRATION „Mensura“).
+  `{<orderId>: {estimate, actual, best, actualShare, lines[{costType, amount, origin, rank}]}}` (netto, wirft nie). Festlegung (Vectura 13.12.):
+  `estimate` = Summe Rang 4, `actual` = Summe Rang < 4 (oder null), `best` = `actual`, sonst `estimate`, `actualShare` = Anteil der Beträge mit Ist;
+  Bestellungen ohne Eintrag fehlen als Schlüssel. Der Dienst ist eine Ergänzung des Vectura-Vertrags (Freigabe dort); Ordo ruft ihn optional
+  (`on-invalid="null"`). Ohne Vectura bzw. ohne Eintrag fehlt der Teil `shipping` („keine Daten“).
+- **Opus-Ersatz:** Ein Ersatz außerhalb einer Ordo-Reklamation (`opus.job.created` mit `kind` ≠ `REKLA`) zählt als `rework`, sobald Opus
+  `quantity` mitliefert (Opus-Vertrag 0.20). `kind = REKLA` ist Ordos eigene Reklamation und wird nicht doppelt gezählt. In 1.25 nur Ordo-Reklamationen.
+- **Mensura:** Ordo liest den Plan wie bisher lesend aus `ld_mensura_order_line_item` (`purchaseTotal`, `breakdown.purchase`), nur
+  wenn die Tabelle existiert (Vorgehen seit Schritt 5, INTEGRATION „Mensura“). **Später** ersetzt Mensuras Lesedienst
+  `mensura.cost_plan::forLineItems` den Direktzugriff (vorgemerkt für Mensuras nächste Bausitzung).
+- **`planGroups`** (Plan-EK nach Gruppen, aus `breakdown.purchase.lines[].key`): `material` = Zeile `material`; `finishing` (Veredelung,
+  Optionen) = `piece` × Menge − `material`, nur wenn `components.items` nicht leer ist, sonst null; `setup` = Zeile `setup`;
+  `other` = `purchaseTotal` − die drei (Staffel, Prozente, Mindestpreis). Die Gruppen ergeben genau `purchaseTotal`. Eine Maschine gibt es im Plan
+  nicht; der Plan-Versand steht nicht im Schnappschuss. `null`, wenn keine Position eine Aufschlüsselung hat.
 - **Kostensätze je Station (§11.5, nur vorbereitet):** `ld_ordo_station.config.costRate = {amount, unit: hour|sqm|piece, validFrom}` (netto).
   Pflege in der Einrichtung, Feld nur mit EK-Recht sichtbar und gespeichert (Speichern ohne EK-Recht lässt den Wert unverändert);
   `stations/mine` und `stations/setup` liefern `costRate` nur mit EK-Recht. **Noch nicht** in die Rechnung einbezogen (braucht E10 Zeiten).
@@ -2173,12 +2182,12 @@ Nur mit `ld_ordo.purchase` + `ld_mensura.purchase`. Plan gegen Ist je Bestellung
 |---|---|---|---|
 | `ordo.statistics` | overview | `ld_ordo.chef` / `ld_ordo.chef` | Chef-Statistik und Nachkalkulation (5.16.5, 5.16.6) |
 
-#### 5.16.9 Was die Partner in Stufe 5 liefern (Abstimmung, **offen**)
+#### 5.16.9 Was die Partner in Stufe 5 liefern (Abstimmung 13.12.: alle zugestimmt)
 | Plugin | Liefert | Ohne das |
 |---|---|---|
-| **Admin-Design** | Vorlage 4.2: `registerFramedRoute`, Ausblenden für Arbeitsplatz-Benutzer (`fullBackend`), „In neuem Fenster öffnen“, `homeEndpoint` mit `sections`/`stationTiles` in `ldd-workspace-home`; Muster „Kontakt-Knöpfe“ in DESIGN.md | Akte wie bisher, Startseite nur Zähler |
-| **Proba** | Kacheln über `ordo.home_tiles.collect` (eigene Sitzung): zu prüfen, wartet auf Kunde, überfällig | nur Ordos „Anfragen“ |
-| **Opus** | Kacheln: Auslastung je Maschine/Arbeitsschritt | nur Ordos „heute fällig“, „angehalten“ |
-| **Vectura** | Kacheln: Abholung wartet, Paketscheine heute; Lesedienst `vectura.shipping_costs` (5.16.6) | ohne Versandkosten in der Nachkalkulation |
-| **Pecunia** | Kacheln: offene Rechnungen, Zahlungseingänge, fällige Mahnungen; `pecunia.customer_dunning` (vorhanden, Pecunia-Vertrag Zahlungsalltag 1.0) | ohne Buchhaltungs-Kennzahlen und Mahnhinweis |
-| **Mensura** | nichts Neues; Bestätigung, dass Ordo `purchaseTotal`/`breakdown.purchase` als Plan liest | – |
+| **Admin-Design** (zugestimmt, Vorlage 4.2.0 275f882) | Vorlage 4.2: `registerFramedRoute`, Ausblenden für Arbeitsplatz-Benutzer (`fullBackend`), „In neuem Fenster öffnen“, `homeEndpoint` mit `sections`/`stationTiles` in `ldd-workspace-home`; Muster „Kontakt-Knöpfe“ in DESIGN.md | Akte wie bisher, Startseite nur Zähler |
+| **Proba** (zugestimmt) | Kacheln über `ordo.home_tiles.collect` (eigene Sitzung): zu prüfen, wartet auf Kunde, überfällig | nur Ordos „Anfragen“ |
+| **Opus** (zugestimmt) | Kacheln: Auslastung je Maschine/Arbeitsschritt; `quantity` in `opus.job.created` (Opus-Vertrag 0.20) | nur Ordos „heute fällig“, „angehalten“ |
+| **Vectura** (zugestimmt; `vectura.shipping_costs` braucht Vecturas eigene Freigabe, Bau nach der Testphase) | Kacheln: Abholung wartet, Paketscheine heute; Lesedienst `vectura.shipping_costs` (5.16.6) | ohne Versandkosten in der Nachkalkulation |
+| **Pecunia** (zugestimmt; `customer_dunning` auf Pecunia-main 1cfa6cd) | Kacheln: offene Rechnungen, Zahlungseingänge, fällige Mahnungen; `pecunia.customer_dunning` (vorhanden, Pecunia-Vertrag Zahlungsalltag 1.0) | ohne Buchhaltungs-Kennzahlen und Mahnhinweis |
+| **Mensura** (über Umgebung bestätigt) | nichts Neues; Ordo liest `purchaseTotal`/`breakdown.purchase`; später `mensura.cost_plan::forLineItems` | – |
