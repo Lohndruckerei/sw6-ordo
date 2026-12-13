@@ -28,6 +28,18 @@ final class TaskRules
     public const COMPLAINT_SUPPLIER_ANSWER = 'complaint_supplier_answer';
     public const COMPLAINT_EXECUTE = 'complaint_execute';
     public const COMPLAINT_REFUND_OPEN = 'complaint_refund_open';
+    /** Stationen Stufe 2 (Vertrag 1.22, 5.13.7): Problem gemeldet (an einen Arbeitsplatz bzw. Bereich), je Meldung. */
+    public const PROBLEM = 'problem';
+    /** „Zurück zum Kundenservice“ (Aktion `back` → `service`), je Position. */
+    public const RETURNED = 'returned';
+    /** Wiedervorlage (E5), je Meldung; Bezug Akte, Position oder Angebot. */
+    public const FOLLOW_UP = 'follow_up';
+    /** Anfrage an die Datenprüfung (5.13.5), je Position höchstens eine offen; `sourceRef` = requestId. */
+    public const ARTWORK_REQUEST = 'artwork_request';
+    /** Datenprüfung hat die Anfrage abgelehnt (5.13.5), an die anfragende Stelle. */
+    public const ARTWORK_REQUEST_DECLINED = 'artwork_request_declined';
+    /** Lagerprüfung „Nicht da“ (5.13.8): nachbestellen oder beim Lieferanten bestellen. */
+    public const STOCK_MISSING = 'stock_missing';
 
     /** Art => zuständiger Bereich (wie AREAS im Arbeitsplatz). */
     public const AREAS = [
@@ -42,7 +54,16 @@ final class TaskRules
         self::COMPLAINT_SUPPLIER_ANSWER => 'service',
         self::COMPLAINT_EXECUTE => 'service',
         self::COMPLAINT_REFUND_OPEN => 'chef',
+        self::PROBLEM => 'service',
+        self::RETURNED => 'service',
+        self::FOLLOW_UP => 'service',
+        self::ARTWORK_REQUEST => 'artwork',
+        self::ARTWORK_REQUEST_DECLINED => 'service',
+        self::STOCK_MISSING => 'service',
     ];
+
+    /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */
+    public const TARGET_AREAS = ['chef', 'service', 'artwork', 'production', 'shipping'];
 
     /** Bereich => Recht, das Aufgaben dieses Bereichs erledigen darf (zusätzlich immer ld_ordo.editor). */
     public const AREA_PRIVILEGES = [
@@ -152,5 +173,22 @@ final class TaskRules
         }
 
         return mb_substr(trim($reason), 0, self::MAX_REASON);
+    }
+
+    /**
+     * Fälligkeit einer Wiedervorlage (E5): Datum oder Zeitpunkt, Pflicht; die Vergangenheit ist erlaubt (sofort fällig).
+     */
+    public static function dueAt(mixed $dueAt): \DateTimeImmutable
+    {
+        if (!\is_string($dueAt) || trim($dueAt) === '') {
+            throw new \DomainException('Bitte angeben, wann die Wiedervorlage fällig ist.');
+        }
+        try {
+            $date = new \DateTimeImmutable(trim($dueAt));
+        } catch (\Exception) {
+            throw new \DomainException('Das Datum der Wiedervorlage ist ungültig.');
+        }
+
+        return $date->setTimezone(new \DateTimeZone('UTC'));
     }
 }

@@ -1,0 +1,346 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Core\Ordo\Path;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber;
+use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
+use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry;
+use Lohndruckerei\Ordo\Service\PositionNumber;
+use Lohndruckerei\Ordo\Service\PositionState;
+use Lohndruckerei\Ordo\Service\TaskRules;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Uuid\Uuid;
+
+/**
+ * Was an Ordos Stationen liegt (Vertrag 1.22, admin-api.md 5.13.8): Zähler für alle Ordo-Stationen in einer Abfrage
+ * (`POST /stations/counts`), Positionen einer Station (`GET /station/{id}/positions`) und das Protokoll über alle Stationen
+ * (`GET /order/{id}/history`, E19). Fremde Stationstypen zählt jedes Plugin selbst (`counts(stations)` im Browser).
+ */
+class StationQueueService
+{
+    public const MAX_LIMIT = 100;
+
+    /** Protokolltypen → Abschnitt, wenn der Eintrag keinen mitbringt. */
+    private const TYPE_SECTIONS = [
+        'goods_in_set' => 'sourcing', 'goods_received' => 'sourcing', 'stock_checked' => 'service',
+        'artwork_request' => 'artwork', 'artwork_request_decided' => 'artwork', 'supplier_order_sent' => 'sourcing',
+        'supplier_order_shipped' => 'shipping', 'payment_cleared' => 'service',
+    ];
+
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly StationService $stationService,
+        private readonly StationTypeRegistry $types,
+        private readonly PositionNumber $positionNumber,
+    ) {
+    }
+
+    /**
+     * Zähler je Station (nur Ordo-Typen und Ordo-Listen); fremde IDs fehlen in der Antwort.
+     *
+     * @param list<string> $stationIds
+     *
+     * @return array<string, array{count: int, warn: int}>
+     */
+    public function counts(array $stationIds): array
+    {
+        $result = [];
+        foreach ($this->ordoStations($stationIds) as $station) {
+            if ($station['typeKey'] === 'ordo.tasks') {
+                $result[$station['id']] = $this->taskCount($station);
+                continue;
+            }
+            $where = $this->where($station);
+            if ($where === null) {
+                continue;
+            }
+            $row = $this->connection->fetchAssociative(
+                'SELECT COUNT(*) AS `count`, COALESCE(SUM(p.`off_path` = 1 OR s.`technical_name` = :hold), 0) AS `warn` ' . $this->from() . ' WHERE ' . $where[0],
+                $where[1] + ['hold' => PositionState::ON_HOLD, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+                $where[2],
+            ) ?: ['count' => 0, 'warn' => 0];
+            $result[$station['id']] = ['count' => (int) $row['count'], 'warn' => (int) $row['warn']];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Positionen einer Ordo-Station, Seite für Seite (älteste Bestellung zuerst). Null, wenn die Station kein Ordo-Typ ist.
+     *
+     * @return array{total: int, positions: list<array<string, mixed>>}|null
+     */
+    public function positions(string $stationId, int $page, int $limit, ?string $term): ?array
+    {
+        $station = $this->ordoStations([$stationId])[0] ?? null;
+        if ($station === null) {
+            return null;
+        }
+        $where = $station['typeKey'] === 'ordo.tasks' ? $this->taskWhere($station) : $this->where($station);
+        if ($where === null) {
+            return ['total' => 0, 'positions' => []];
+        }
+        [$sql, $params, $types] = $where;
+        if ($term !== null && trim($term) !== '') {
+            $sql .= ' AND (o.`order_number` LIKE :term OR li.`label` LIKE :term OR oc.`last_name` LIKE :term OR oc.`company` LIKE :term)';
+            $params['term'] = '%' . addcslashes(trim($term), '%_') . '%';
+        }
+        $params += ['live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'hold' => PositionState::ON_HOLD];
+        $total = (int) $this->connection->fetchOne('SELECT COUNT(*) ' . $this->from() . ' WHERE ' . $sql, $params, $types);
+        $limit = max(1, min(self::MAX_LIMIT, $limit));
+        $offset = max(0, $page - 1) * $limit;
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(p.`id`)) AS `positionId`, LOWER(HEX(p.`ordo_order_id`)) AS `ordoOrderId`, LOWER(HEX(oo.`order_id`)) AS `orderId`,
+                    li.`label`, s.`technical_name` AS `state`, p.`off_path` AS `offPath`, LOWER(HEX(p.`supplier_id`)) AS `supplierId`,
+                    TRIM(CONCAT_WS(\' \', NULLIF(oc.`company`, \'\'), CONCAT_WS(\' \', oc.`first_name`, oc.`last_name`))) AS `customer`,
+                    o.`order_date_time` AS `orderDate` '
+            . $this->from() . ' WHERE ' . $sql . ' ORDER BY o.`order_date_time`, li.`position` LIMIT ' . $limit . ' OFFSET ' . $offset,
+            $params,
+            $types,
+        );
+        $numbers = $this->positionNumber->forPositions(array_column($rows, 'positionId'));
+        $suppliers = $this->supplierNames(array_values(array_filter(array_column($rows, 'supplierId'))));
+
+        return ['total' => $total, 'positions' => array_map(static fn (array $row): array => [
+            'positionId' => $row['positionId'],
+            'ordoOrderId' => $row['ordoOrderId'],
+            'orderId' => $row['orderId'],
+            'positionNumber' => $numbers[$row['positionId']]['positionNumber'] ?? null,
+            'label' => $row['label'],
+            'customer' => $row['customer'] ?: null,
+            'state' => $row['state'],
+            'dueDate' => null,
+            'orderDate' => $row['orderDate'],
+            'offPath' => (bool) $row['offPath'],
+            'supplierName' => $row['supplierId'] ? ($suppliers[$row['supplierId']] ?? null) : null,
+        ], $rows)];
+    }
+
+    /**
+     * Protokoll einer Akte über alle Stationen (E19), neueste zuerst; optional nur eine Position bzw. ein Abschnitt.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function history(string $ordoOrderId, ?string $positionId, ?string $section): array
+    {
+        $params = ['order' => Uuid::fromHexToBytes($ordoOrderId)];
+        $sql = 'SELECT LOWER(HEX(e.`id`)) AS `id`, e.`created_at` AS `at`, e.`type`, LOWER(HEX(e.`position_id`)) AS `positionId`, e.`message`,
+                       e.`payload`, e.`user_name` AS `userName` FROM `ld_ordo_event` e WHERE e.`ordo_order_id` = :order';
+        if ($positionId !== null && Uuid::isValid($positionId)) {
+            $sql .= ' AND (e.`position_id` = :position OR e.`position_id` IS NULL)';
+            $params['position'] = Uuid::fromHexToBytes($positionId);
+        }
+        $rows = $this->connection->fetchAllAssociative($sql . ' ORDER BY e.`created_at` DESC LIMIT 500', $params);
+        $stations = [];
+        foreach ($this->stationService->stations() as $station) {
+            $stations[$station['id']] = $station['name'];
+        }
+        $numbers = $this->positionNumber->forPositions(array_values(array_filter(array_column($rows, 'positionId'))));
+        $entries = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $payload = \is_string($row['payload']) ? (json_decode($row['payload'], true) ?: []) : [];
+            // ein Eintrag je Vorgang (5.13.9): gleiche eventId nur einmal (Weg verlassen gehört zur Aktion)
+            $eventId = \is_string($payload['eventId'] ?? null) ? $payload['eventId'] : null;
+            if ($eventId !== null && $row['type'] === 'path_left' && isset($seen[$eventId])) {
+                continue;
+            }
+            if ($eventId !== null) {
+                $seen[$eventId] = true;
+            }
+            $entrySection = self::section($row['type'], $payload);
+            if ($section !== null && $section !== '' && $entrySection !== $section) {
+                continue;
+            }
+            $stationName = null;
+            foreach ((array) ($payload['stationIds'] ?? []) as $stationId) {
+                $stationName ??= $stations[$stationId] ?? null;
+            }
+            $entries[] = [
+                'id' => $row['id'],
+                'at' => (new \DateTimeImmutable((string) $row['at'], new \DateTimeZone('UTC')))->format(\DATE_ATOM),
+                'type' => $row['type'],
+                'positionId' => $row['positionId'],
+                'positionLabel' => $row['positionId'] !== null ? ($numbers[$row['positionId']]['positionNumber'] ?? null) : null,
+                'section' => $entrySection,
+                'stationName' => $stationName,
+                'plugin' => self::plugin($row['type'], $payload),
+                'actor' => $row['userName'] ?: 'Automatik',
+                'message' => $row['message'],
+                'reason' => \is_string($payload['reason'] ?? null) ? $payload['reason'] : null,
+                'offPath' => (bool) ($payload['offPath'] ?? false),
+                'payload' => $payload,
+            ];
+        }
+
+        return $entries;
+    }
+
+    /** Abschnitt eines Protokolleintrags: mitgebracht, aus dem Zielstatus oder aus dem Typ. */
+    public static function section(string $type, array $payload): ?string
+    {
+        if (\is_string($payload['section'] ?? null) && \in_array($payload['section'], PathRules::SECTIONS, true)) {
+            return $payload['section'];
+        }
+        if ($type === 'state_changed' && \is_string($payload['to'] ?? null)) {
+            foreach (['artwork', 'production', 'shipping'] as $area) {
+                if (\in_array($payload['to'], PositionState::AREAS[$area], true) && $payload['to'] !== PositionState::RELEASED) {
+                    return $area;
+                }
+            }
+            if (\in_array($payload['to'], [PositionState::SHIPPED, PositionState::DELIVERED], true)) {
+                return 'shipping';
+            }
+
+            return $payload['to'] === PositionState::SUPPLIER_ORDERED ? 'sourcing' : 'service';
+        }
+        if (str_starts_with($type, 'opus_')) {
+            return 'production';
+        }
+
+        return self::TYPE_SECTIONS[$type] ?? null;
+    }
+
+    public static function plugin(string $type, array $payload): string
+    {
+        if (\is_string($payload['plugin'] ?? null) && $payload['plugin'] !== '') {
+            return $payload['plugin'];
+        }
+        foreach (['opus', 'proba', 'pecunia', 'vectura'] as $plugin) {
+            if (str_starts_with($type, $plugin . '_') || str_starts_with((string) ($payload['source'] ?? ''), $plugin . '.')) {
+                return $plugin;
+            }
+        }
+
+        return str_starts_with($type, 'supplier_') ? 'lieferlotse' : 'ordo';
+    }
+
+    /**
+     * Bedingung je Ordo-Stationstyp: [SQL, Parameter, Typen] oder null.
+     *
+     * @param array<string, mixed> $station
+     *
+     * @return array{0: string, 1: array<string, mixed>, 2: array<string, mixed>}|null
+     */
+    private function where(array $station): ?array
+    {
+        $config = $station['config'];
+        $open = 's.`technical_name` NOT IN (:finished)';
+        $params = ['finished' => PositionState::FINISHED];
+        $types = ['finished' => ArrayParameterType::STRING];
+        $listPrefix = StationTypeRegistry::LIST_PREFIX . OrdoStationTypesSubscriber::ORDO_ROUTE . '/';
+
+        switch ($station['typeKey']) {
+            case 'ordo.supplier':
+                if (!empty($config['internal'])) {
+                    return [$open . ' AND p.`target` = \'internal\'', $params, $types];
+                }
+                if (!\is_string($config['supplierId'] ?? null) || !Uuid::isValid($config['supplierId'])) {
+                    return null;
+                }
+
+                return [$open . ' AND p.`target` = \'supplier\' AND p.`supplier_id` = :supplier', $params + ['supplier' => Uuid::fromHexToBytes($config['supplierId'])], $types];
+            case 'ordo.order_supplier':
+                $sql = 'p.`target` = \'supplier\' AND s.`technical_name` = :released';
+                $params = ['released' => PositionState::RELEASED];
+                if (\is_string($config['supplierId'] ?? null) && Uuid::isValid($config['supplierId'])) {
+                    $sql .= ' AND p.`supplier_id` = :supplier';
+                    $params['supplier'] = Uuid::fromHexToBytes($config['supplierId']);
+                }
+
+                return [$sql, $params, []];
+            case 'ordo.goods_in':
+                return ['p.`goods_in` IS NOT NULL AND JSON_EXTRACT(p.`goods_in`, \'$.receivedAt\') IS NULL AND s.`technical_name` IN (:waiting)',
+                    ['waiting' => [PositionState::SUPPLIER_ORDERED, PositionState::ON_HOLD]], ['waiting' => ArrayParameterType::STRING]];
+            case 'ordo.stock_check':
+                return [$open . ' AND p.`target` = \'internal\' AND p.`stock_check` IS NULL AND li.`type` = \'product\'
+                    AND JSON_EXTRACT(li.`payload`, \'$.ldMensura.configuration\') IS NULL
+                    AND COALESCE(JSON_EXTRACT(li.`payload`, \'$.ldProba.required\'), CAST(\'false\' AS JSON)) <> CAST(\'true\' AS JSON)', $params, $types];
+            case 'ordo.off_path':
+                return [$open . ' AND p.`off_path` = 1', $params, $types];
+        }
+        if (str_starts_with($station['typeKey'], $listPrefix)) {
+            $area = substr($station['typeKey'], \strlen($listPrefix));
+            $states = $area === 'chef' ? array_values(array_diff(array_keys(PositionState::STATES), PositionState::FINISHED)) : (PositionState::AREAS[$area] ?? []);
+
+            return $states === [] ? null : ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING]];
+        }
+
+        return null;
+    }
+
+    /** @return array{0: string, 1: array<string, mixed>, 2: array<string, mixed>} Positionen mit offener Aufgabe des Arbeitsplatzes */
+    private function taskWhere(array $station): array
+    {
+        [$sql, $params] = $this->taskFilter($station);
+
+        return ['p.`id` IN (SELECT t.`position_id` FROM `ld_ordo_task` t WHERE ' . $sql . ')', $params, []];
+    }
+
+    /** @return array{count: int, warn: int} offene Aufgaben (Warnung: überfällig) */
+    private function taskCount(array $station): array
+    {
+        [$sql, $params] = $this->taskFilter($station);
+        $row = $this->connection->fetchAssociative(
+            'SELECT COUNT(*) AS `count`, COALESCE(SUM(t.`due_at` < UTC_TIMESTAMP(3)), 0) AS `warn` FROM `ld_ordo_task` t WHERE ' . $sql, $params,
+        ) ?: ['count' => 0, 'warn' => 0];
+
+        return ['count' => (int) $row['count'], 'warn' => (int) $row['warn']];
+    }
+
+    /** @return array{0: string, 1: array<string, mixed>} */
+    private function taskFilter(array $station): array
+    {
+        $sql = 't.`status` = :open AND (t.`snoozed_until` IS NULL OR t.`snoozed_until` <= UTC_TIMESTAMP(3))';
+        $params = ['open' => TaskRules::STATUS_OPEN];
+        $workspaceId = $station['config']['workspaceId'] ?? null;
+        if (\is_string($workspaceId) && Uuid::isValid($workspaceId)) {
+            $sql .= ' AND t.`workspace_id` = :workspace';
+            $params['workspace'] = Uuid::fromHexToBytes($workspaceId);
+        }
+
+        return [$sql, $params];
+    }
+
+    private function from(): string
+    {
+        return 'FROM `ld_ordo_position` p
+                INNER JOIN `state_machine_state` s ON s.`id` = p.`state_id`
+                INNER JOIN `ld_ordo_order` oo ON oo.`id` = p.`ordo_order_id`
+                LEFT JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
+                LEFT JOIN `order` o ON o.`id` = oo.`order_id` AND o.`version_id` = :live
+                LEFT JOIN `order_customer` oc ON oc.`order_id` = o.`id` AND oc.`order_version_id` = :live';
+    }
+
+    /**
+     * Ordo-Stationen unter den IDs (aktiv, eigener Typ bzw. Ordo-Liste).
+     *
+     * @param list<string> $ids
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ordoStations(array $ids): array
+    {
+        $ids = array_map('strtolower', array_filter($ids, static fn ($id): bool => \is_string($id) && Uuid::isValid($id)));
+        $listPrefix = StationTypeRegistry::LIST_PREFIX . OrdoStationTypesSubscriber::ORDO_ROUTE . '/';
+
+        return array_values(array_filter($this->stationService->stations(), static fn (array $station): bool => \in_array($station['id'], $ids, true)
+            && (str_starts_with($station['typeKey'], 'ordo.') || str_starts_with($station['typeKey'], $listPrefix))));
+    }
+
+    /** @return array<string, string> */
+    private function supplierNames(array $ids): array
+    {
+        if ($ids === [] || $this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative('SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `id` IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList(array_values(array_unique($ids)))], ['ids' => ArrayParameterType::BINARY]);
+
+        return array_column($rows, 'name', 'id');
+    }
+}

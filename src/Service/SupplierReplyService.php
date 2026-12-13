@@ -281,7 +281,13 @@ class SupplierReplyService
         $notes = [];
         // Teilmengen über alle Versandmeldungen dieser Lieferantenbestellung (24 a, KONZEPT E34)
         $earlier = SupplierReplyRules::earlierQuantities($this->earlierShipments($order), $reply['messageId'] ?? null);
+        $toUs = [];
         foreach ($positions as $lineItemId => $position) {
+            // Wareneingang (Vertrag 1.22, 5.13.8): Ware kommt zu uns – kein „versendet“, keine Sendung an Vectura
+            if ($position['goodsIn'] ?? false) {
+                $toUs[$lineItemId] = $position['id'];
+                continue;
+            }
             $quantity = SupplierReplyRules::shipQuantity($position['state'], $affected['quantities'][$lineItemId] ?? null,
                 $affected['ordered'][$lineItemId] ?? $position['quantity'], $earlier[$lineItemId] ?? 0);
             $quantities[$lineItemId] = ['positionId' => $position['id']] + $quantity;
@@ -316,11 +322,16 @@ class SupplierReplyService
             ], Context::createDefaultContext());
         }
 
-        $groups = SupplierReplyRules::shipmentGroups($reply, $affected);
-        $handover = $this->handOver($order, $reply, $affected, $groups, $rowId);
+        $forCustomer = $affected;
+        $forCustomer['lineItemIds'] = array_values(array_diff($affected['lineItemIds'], array_keys($toUs)));
+        $groups = SupplierReplyRules::shipmentGroups($reply, $forCustomer);
+        $handover = $forCustomer['lineItemIds'] !== [] ? $this->handOver($order, $reply, $forCustomer, $groups, $rowId) : null;
 
         $context = Context::createDefaultContext();
         $note = $reply['note'];
+        if ($toUs !== []) {
+            $notes[] = \sprintf('Ware unterwegs zu uns (Wareneingang): %d Position(en)', \count($toUs));
+        }
         if ($notes !== []) {
             $note = trim(($note !== null && $note !== '' ? $note . ' – ' : '') . implode('; ', $notes));
         }
@@ -330,6 +341,7 @@ class SupplierReplyService
             'positions' => \count($shipped),
             'alreadyShipped' => \count($already),
             'partial' => \count($partialIds),
+            'toUs' => array_values($toUs),
             // ab 24 a: Mengen je Bestellposition (quantity = diese Meldung, total begrenzt, reported ungekürzt, excess, decision)
             'lineItemQuantities' => $quantities,
             'skipped' => $skipped,
@@ -568,7 +580,7 @@ class SupplierReplyService
      *
      * @param list<string> $lineItemIds
      *
-     * @return array<string, array{id: string, state: ?string, quantity: int}>
+     * @return array<string, array{id: string, state: ?string, quantity: int, goodsIn: bool}>
      */
     private function positions(string $ordoOrderId, array $lineItemIds): array
     {
@@ -576,7 +588,8 @@ class SupplierReplyService
             return [];
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(p.`id`)) AS id, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, s.`technical_name` AS state, li.`quantity` AS quantity
+            'SELECT LOWER(HEX(p.`id`)) AS id, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, s.`technical_name` AS state, li.`quantity` AS quantity,
+                    p.`goods_in` IS NOT NULL AS goodsIn
              FROM `ld_ordo_position` p LEFT JOIN `state_machine_state` s ON s.`id` = p.`state_id`
              LEFT JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
              WHERE p.`ordo_order_id` = :order AND p.`order_line_item_id` IN (:items)',
@@ -586,7 +599,7 @@ class SupplierReplyService
         $result = [];
         foreach ($rows as $row) {
             $result[(string) $row['lineItemId']] = ['id' => (string) $row['id'], 'state' => $row['state'] !== null ? (string) $row['state'] : null,
-                'quantity' => max(1, (int) ($row['quantity'] ?? 1))];
+                'quantity' => max(1, (int) ($row['quantity'] ?? 1)), 'goodsIn' => (bool) ($row['goodsIn'] ?? false)];
         }
 
         return $result;

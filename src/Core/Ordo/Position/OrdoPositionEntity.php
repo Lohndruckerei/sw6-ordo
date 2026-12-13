@@ -35,6 +35,13 @@ class OrdoPositionEntity extends Entity
     protected ?string $customerStageSource = null;
     /** @var array<string, mixed>|null */
     protected ?array $reorder = null;
+    protected bool $offPath = false;
+    /** @var array<string, mixed>|null */
+    protected ?array $offPathInfo = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $goodsIn = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $stockCheck = null;
     protected ?string $supplierReference = null;
     protected ?string $supplierReferenceSource = null;
     protected ?string $positionNumber = null;
@@ -88,4 +95,19 @@ class OrdoPositionEntity extends Entity
     public function setPositionNumber(?string $positionNumber): void { $this->positionNumber = $positionNumber; }
     public function getPositionIndex(): ?int { return $this->positionIndex; }
     public function setPositionIndex(?int $positionIndex): void { $this->positionIndex = $positionIndex; }
+
+    public function getOffPath(): bool { return $this->offPath; }
+    public function setOffPath(bool $offPath): void { $this->offPath = $offPath; }
+    /** @return array<string, mixed>|null */
+    public function getOffPathInfo(): ?array { return $this->offPathInfo; }
+    /** @param array<string, mixed>|null $offPathInfo */
+    public function setOffPathInfo(?array $offPathInfo): void { $this->offPathInfo = $offPathInfo; }
+    /** @return array<string, mixed>|null */
+    public function getGoodsIn(): ?array { return $this->goodsIn; }
+    /** @param array<string, mixed>|null $goodsIn */
+    public function setGoodsIn(?array $goodsIn): void { $this->goodsIn = $goodsIn; }
+    /** @return array<string, mixed>|null */
+    public function getStockCheck(): ?array { return $this->stockCheck; }
+    /** @param array<string, mixed>|null $stockCheck */
+    public function setStockCheck(?array $stockCheck): void { $this->stockCheck = $stockCheck; }
 }

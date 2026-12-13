@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Subscriber;
 
 use Lohndruckerei\Ordo\Event\ArchiveDeletedEvent;
+use Lohndruckerei\Ordo\Event\ArtworkRequestEvent;
+use Lohndruckerei\Ordo\Event\GoodsReceivedEvent;
+use Lohndruckerei\Ordo\Event\PathActionEvent;
+use Lohndruckerei\Ordo\Event\PathLeftEvent;
+use Lohndruckerei\Ordo\Event\PathReturnedEvent;
+use Lohndruckerei\Ordo\Event\ProblemReportedEvent;
+use Lohndruckerei\Ordo\Event\StepSkippedEvent;
 use Lohndruckerei\Ordo\Event\ArchiveStoredEvent;
 use Lohndruckerei\Ordo\Event\ComplaintCreatedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintDecidedEvent;
@@ -46,6 +53,14 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ComplaintTransportDamageEvent::class,
         ComplaintReplacementRequestedEvent::class,
         ComplaintReplacementCancelledEvent::class,
+        // Stationen Stufe 2 (Vertrag 1.22, 5.13.6)
+        PathActionEvent::class,
+        PathLeftEvent::class,
+        StepSkippedEvent::class,
+        PathReturnedEvent::class,
+        ArtworkRequestEvent::class,
+        GoodsReceivedEvent::class,
+        ProblemReportedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

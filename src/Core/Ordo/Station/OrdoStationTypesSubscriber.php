@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station;
 
+use Doctrine\DBAL\Connection;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -13,7 +14,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *   Leitstand, Kundenservice, Datenprüfung, Produktion, Versand werden Stationen, S3 a; Rechte vom 12.12. gelten weiter) und die
  *   Fach-Plugins Proba, Opus, Vectura, Pecunia, solange sie das nicht selbst melden und nur, wenn sie aktiv sind.
  * - Übergangstyp `opus.station` mit `config.opusStationIds` (eine oder mehrere Opus-Stationen als eine Ordo-Station), bis Opus
- *   den Typ selbst meldet. Weitere eigene Ordo-Typen (Lieferant, INTERN, Bestellen, Wareneingang …) folgen in Stufe 2.
+ *   den Typ selbst meldet.
+ * - Stufe 2 (Vertrag 1.22, 5.13.8): Ordo-Typen Lieferant/INTERN, Bestellen, Wareneingang, Lagerprüfung, Aufgaben, Weg verlassen mit
+ *   Vorschlägen (A2): je aktivem Lieferanten und INTERN, je eine Station, Aufgaben je Arbeitsplatz.
  *
  * Niedrige Priorität: Meldet ein Plugin denselben Schlüssel selbst, gewinnt seiner.
  */
@@ -32,9 +35,21 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'LdPecunia' => ['ld.pecunia.workspace', 'pecunia'],
     ];
 
+    /** Ordo-Stationstypen (Stufe 2): Schlüssel => [de, en, Icon, Art, Bearbeiten-Recht] */
+    public const TYPES = [
+        'ordo.supplier' => ['Lieferant', 'Supplier', 'regular-truck', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
+        'ordo.order_supplier' => ['Bestellen', 'Order from supplier', 'regular-shopping-cart', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
+        'ordo.goods_in' => ['Wareneingang', 'Goods receipt', 'regular-inbox', StationDefinition::KIND_FLOW, 'ld_ordo.editor'],
+        'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-checkmark-circle', StationDefinition::KIND_FLOW, 'ld_ordo_position:update'],
+        'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-tasks', StationDefinition::KIND_OVERVIEW, 'ld_ordo_position:update'],
+        'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, 'ld_ordo.chef'],
+    ];
+
     /** @param array<string, string> $bundles `%kernel.bundles%` (aktive Plugins) */
-    public function __construct(private readonly array $bundles)
-    {
+    public function __construct(
+        private readonly array $bundles,
+        private readonly ?Connection $connection = null,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -51,6 +66,32 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
             }
         }
 
+        foreach (self::TYPES as $key => [$de, $en, $icon, $kind, $edit]) {
+            $event->addType([
+                'key' => $key,
+                'plugin' => 'ordo',
+                'kind' => $kind,
+                'label' => ['de-DE' => $de, 'en-GB' => $en],
+                'icon' => $icon,
+                'configSchema' => match ($key) {
+                    'ordo.supplier' => [['name' => 'supplierId', 'type' => 'id'], ['name' => 'internal', 'type' => 'bool']],
+                    'ordo.order_supplier' => [['name' => 'supplierId', 'type' => 'id']],
+                    'ordo.tasks' => [['name' => 'workspaceId', 'type' => 'id']],
+                    default => [],
+                },
+                'privileges' => ['view' => ['ld_ordo_position:read'], 'edit' => [$edit]],
+            ]);
+        }
+        $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);
+        foreach ($this->suppliers() as $supplier) {
+            $event->addOffer(['key' => 'ordo.supplier.' . $supplier['id'], 'typeKey' => 'ordo.supplier', 'name' => $supplier['name'],
+                'config' => ['supplierId' => $supplier['id']]]);
+        }
+        foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen'] as $key => $name) {
+            $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
+        }
+        $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);
+
         if (isset($this->bundles['LdOpus'])) {
             $event->addType([
                 'key' => 'opus.station',
@@ -61,6 +102,26 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                 'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
                 'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
             ]);
+        }
+    }
+
+    /** @return list<array{id: string, name: string}> aktive Lieferanten aus LieferLotse (ohne INTERN-Lieferanten); leer ohne LieferLotse */
+    private function suppliers(): array
+    {
+        if ($this->connection === null) {
+            return [];
+        }
+        try {
+            if ($this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
+                return [];
+            }
+            $internal = $this->connection->fetchOne('SHOW COLUMNS FROM `ld_supplier` LIKE ?', ['internal']) !== false ? ' AND `internal` = 0' : '';
+
+            return array_map(static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) $row['name']], $this->connection->fetchAllAssociative(
+                'SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `active` = 1' . $internal . ' ORDER BY `name` LIMIT 100',
+            ));
+        } catch (\Throwable) {
+            return [];
         }
     }
 }

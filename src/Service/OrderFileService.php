@@ -327,6 +327,8 @@ class OrderFileService
                     'to' => $to,
                     'reason' => $reason ?: null,
                     'actor' => $this->user($context)['name'] ?? 'system',
+                    // ab 1.22 (5.13.5): wieder frei nach einer angenommenen Anfrage an die Datenprüfung → Opus beginnt denselben Job ab RIP
+                    'afterArtworkRequest' => $to === PositionState::RELEASED ? $this->acceptedArtworkRequest($positionId, $context) : null,
                     // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
                 ] + ($this->positionNumber?->values($positionId) ?? ['positionNumber' => null, 'positionIndex' => null]), $context);
                 $this->dispatcher->dispatch($event, $event->getName());
@@ -432,6 +434,41 @@ class OrderFileService
         }
 
         return $position;
+    }
+
+    /**
+     * requestId der zuletzt angenommenen Anfrage an die Datenprüfung (Protokoll `artwork_request_decided`), wenn die Position
+     * seitdem noch nicht wieder freigegeben war; sonst null.
+     */
+    private function acceptedArtworkRequest(string $positionId, Context $context): ?string
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('positionId', $positionId))
+            ->addSorting(new \Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting('createdAt', 'DESC'))
+            ->setLimit(30);
+        try {
+            $events = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->eventRepository->search($criteria, $c));
+        } catch (\Throwable) {
+            return null;
+        }
+        $skippedCurrent = false;
+        foreach ($events as $event) {
+            $payload = $event->getPayload() ?? [];
+            if ($event->getType() === 'state_changed' && ($payload['to'] ?? null) === PositionState::RELEASED) {
+                // der gerade protokollierte Wechsel selbst zählt nicht
+                if (!$skippedCurrent) {
+                    $skippedCurrent = true;
+                    continue;
+                }
+
+                return null;
+            }
+            if ($event->getType() === 'artwork_request_decided' && ($payload['decision'] ?? null) === 'accepted') {
+                return \is_string($payload['requestId'] ?? null) ? $payload['requestId'] : null;
+            }
+        }
+
+        return null;
     }
 
     private function orderIdOf(string $ordoOrderId, Context $context): ?string

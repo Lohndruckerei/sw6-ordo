@@ -66,6 +66,10 @@ class OrdoTaskDefinition extends EntityDefinition
             new DateTimeField('done_at', 'doneAt'),
             new IdField('done_by_user_id', 'doneByUserId'),
             new StringField('done_reason', 'doneReason', 500),
+            // Stationen Stufe 2 (Vertrag 1.22, 5.13.7, E5): lose Bezüge ohne Fremdschlüssel
+            new IdField('workspace_id', 'workspaceId'),
+            new IdField('assigned_user_id', 'assignedUserId'),
+            new IdField('offer_id', 'offerId'),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('position', 'position_id', OrdoPositionDefinition::class, 'id', false),
         ]);

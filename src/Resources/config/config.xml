@@ -17,6 +17,20 @@
     </card>
 
     <card>
+        <title>Order path</title>
+        <title lang="de-DE">Auftragsweg</title>
+
+        <input-field type="bool">
+            <name>ordoControlsOrderState</name>
+            <label>Ordo sets the order status</label>
+            <label lang="de-DE">Ordo setzt den Bestellstatus</label>
+            <helpText>On (recommended): Ordo switches the Shopware order status from the positions – "In progress" as soon as the first position is released for production, "Done" when all are shipped, "Cancelled" when all are cancelled. The status fields in the order view are locked. Off: the order status is maintained by hand as before.</helpText>
+            <helpText lang="de-DE">An (empfohlen): Ordo schaltet den Shopware-Bestellstatus aus den Positionen – „In Bearbeitung“, sobald die erste Position für die Produktion frei ist, „Abgeschlossen“, wenn alle versendet sind, „Abgebrochen“, wenn alle storniert sind. Die Statusfelder in der Bestellansicht sind gesperrt. Aus: Den Bestellstatus pflegt ihr wie bisher von Hand.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+    </card>
+
+    <card>
         <title>Quotations</title>
         <title lang="de-DE">Angebote</title>
 

@@ -31,10 +31,18 @@ class TaskTest extends TestCase
 
     public function testFirstStageTypesBelongToService(): void
     {
-        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed', 'payment_open', 'number_range_full', 'complaint_review', 'complaint_supplier_answer', 'complaint_execute', 'complaint_refund_open'], array_keys(TaskRules::AREAS));
+        static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed', 'payment_open', 'number_range_full', 'complaint_review', 'complaint_supplier_answer', 'complaint_execute', 'complaint_refund_open',
+            // ab 1.22 (Stationen Stufe 2, 5.13.7)
+            'problem', 'returned', 'follow_up', 'artwork_request', 'artwork_request_declined', 'stock_missing'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $type => $area) {
             // ab 1.9: „Nummernkreis fast voll“, ab 1.10 „Erstattung offen“ gehen an die Geschäftsführung (Bereich chef)
-            static::assertSame(\in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN], true) ? 'chef' : 'service', $area, $type);
+            // ab 1.22: die Anfrage an die Datenprüfung liegt bei der Datenprüfung
+            $expected = match (true) {
+                \in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN], true) => 'chef',
+                $type === TaskRules::ARTWORK_REQUEST => 'artwork',
+                default => 'service',
+            };
+            static::assertSame($expected, $area, $type);
         }
     }
 

@@ -347,6 +347,108 @@ class TaskService
     }
 
     /**
+     * Aufgabe von Hand bzw. aus einer Aktion (Vertrag 1.22, 5.13.7): Problem, Zurück zum Kundenservice, Wiedervorlage,
+     * Anfrage an die Datenprüfung, Lagerprüfung. Je Meldung eine Aufgabe (eigener Schlüssel), außer `$dedupeKey` ist gesetzt.
+     * `$fields`: area, workspaceId, assignedUserId, offerId, dueAt, sourceRef. Fehler → \DomainException (400).
+     *
+     * @param array<string, mixed> $fields
+     * @param array<string, mixed> $data
+     */
+    public function createManual(string $type, ?string $ordoOrderId, ?string $positionId, array $fields, array $data, ?string $message, Context $context, ?string $dedupeKey = null): string
+    {
+        $id = Uuid::randomHex();
+        $key = $dedupeKey ?? $type . ':' . $id;
+        if ($dedupeKey !== null && ($existing = $this->openId($type, $key)) !== null) {
+            return $existing;
+        }
+        $area = \is_string($fields['area'] ?? null) && \in_array($fields['area'], TaskRules::TARGET_AREAS, true) ? $fields['area'] : TaskRules::area($type);
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->taskRepository->create([[
+            'id' => $id,
+            'type' => $type,
+            'area' => $area,
+            'ordoOrderId' => $ordoOrderId,
+            'positionId' => $positionId,
+            'source' => 'ordo',
+            'sourceRef' => $fields['sourceRef'] ?? null,
+            'status' => TaskRules::STATUS_OPEN,
+            'dedupeKey' => mb_substr($key, 0, 80),
+            'dueAt' => $fields['dueAt'] ?? new \DateTimeImmutable(),
+            'data' => $data === [] ? null : $data,
+            'workspaceId' => $fields['workspaceId'] ?? null,
+            'assignedUserId' => $fields['assignedUserId'] ?? null,
+            'offerId' => $fields['offerId'] ?? null,
+        ]], $c));
+        $ordoOrderId !== null && $this->orderFileService->log($ordoOrderId, 'task_created', $message, [
+            'taskId' => $id,
+            'type' => $type,
+            'area' => $area,
+            'source' => 'ordo',
+            'workspaceId' => $fields['workspaceId'] ?? null,
+            'assignedUserId' => $fields['assignedUserId'] ?? null,
+        ] + $data, $context, $positionId);
+
+        return $id;
+    }
+
+    /**
+     * Offene Aufgabe einer Art an einer Position (z. B. offene Anfrage an die Datenprüfung), sonst null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function openOfPosition(string $type, string $positionId): ?array
+    {
+        if (!Uuid::isValid($positionId)) {
+            return null;
+        }
+
+        return $this->rows('t.`type` = :type AND t.`position_id` = :position AND t.`status` = :open',
+            ['type' => $type, 'position' => Uuid::fromHexToBytes($positionId)])[0] ?? null;
+    }
+
+    /**
+     * Positionen (IDs) mit offener Aufgabe einer Art, für eine Akte.
+     *
+     * @return array<string, array<string, mixed>> positionId => Zeile
+     */
+    public function openByPosition(string $type, string $ordoOrderId): array
+    {
+        $result = [];
+        foreach ($this->rows('t.`type` = :type AND t.`ordo_order_id` = :order AND t.`status` = :open',
+            ['type' => $type, 'order' => Uuid::fromHexToBytes($ordoOrderId)]) as $row) {
+            if ($row['positionId'] !== null) {
+                $result[$row['positionId']] = $row;
+            }
+        }
+
+        return $result;
+    }
+
+    /** Erledigt eine offene Aufgabe automatisch (Anlass weggefallen), z. B. Anfrage an die Datenprüfung entschieden. */
+    public function closeRow(array $row, string $reason): void
+    {
+        $this->close($row, $reason, Context::createDefaultContext(), true);
+    }
+
+    /**
+     * `POST /task/{taskId}/assign` (5.13.7, E5): zuständige Person und Arbeitsplatz setzen bzw. leeren; Rechte wie `done`.
+     */
+    public function assign(string $taskId, ?string $assignedUserId, ?string $workspaceId, bool $workspaceGiven, ?string $reason, Context $context): void
+    {
+        $row = $this->openForUser($taskId, $context);
+        $update = ['id' => $row['id'], 'assignedUserId' => $assignedUserId];
+        if ($workspaceGiven) {
+            $update['workspaceId'] = $workspaceId;
+        }
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->taskRepository->update([$update], $c));
+        $row['ordoOrderId'] !== null && $this->orderFileService->log((string) $row['ordoOrderId'], 'task_assigned', TaskRules::reason($reason), [
+            'taskId' => $row['id'],
+            'type' => $row['type'],
+            'assignedUserId' => $assignedUserId,
+            'workspaceId' => $workspaceGiven ? $workspaceId : null,
+        ], $context, $row['positionId']);
+    }
+
+    /**
      * Akten (ld_ordo_order) einer Shopware-Bestellung.
      *
      * @return list<string>

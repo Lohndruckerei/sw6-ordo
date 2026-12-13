@@ -8,4 +8,6 @@
     <import resource="../../Storefront/Controller/" type="attribute"/>
     <!-- Stationen und Arbeitsplätze (eigener Code-Bereich, später herauslösbar) -->
     <import resource="../../Core/Ordo/Station/Api/" type="attribute"/>
+    <!-- Stationen Stufe 2: Auftragsweg und Aktionen (Vertrag 1.22) -->
+    <import resource="../../Core/Ordo/Path/Api/" type="attribute"/>
 </routes>

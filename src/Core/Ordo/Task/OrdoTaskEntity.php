@@ -28,6 +28,9 @@ class OrdoTaskEntity extends Entity
     protected ?\DateTimeInterface $doneAt = null;
     protected ?string $doneByUserId = null;
     protected ?string $doneReason = null;
+    protected ?string $workspaceId = null;
+    protected ?string $assignedUserId = null;
+    protected ?string $offerId = null;
     protected ?OrdoOrderEntity $ordoOrder = null;
     protected ?OrdoPositionEntity $position = null;
 
@@ -65,4 +68,11 @@ class OrdoTaskEntity extends Entity
     public function setOrdoOrder(?OrdoOrderEntity $ordoOrder): void { $this->ordoOrder = $ordoOrder; }
     public function getPosition(): ?OrdoPositionEntity { return $this->position; }
     public function setPosition(?OrdoPositionEntity $position): void { $this->position = $position; }
+
+    public function getWorkspaceId(): ?string { return $this->workspaceId; }
+    public function setWorkspaceId(?string $workspaceId): void { $this->workspaceId = $workspaceId; }
+    public function getAssignedUserId(): ?string { return $this->assignedUserId; }
+    public function setAssignedUserId(?string $assignedUserId): void { $this->assignedUserId = $assignedUserId; }
+    public function getOfferId(): ?string { return $this->offerId; }
+    public function setOfferId(?string $offerId): void { $this->offerId = $offerId; }
 }

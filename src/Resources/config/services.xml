@@ -650,6 +650,7 @@
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber">
             <argument>%kernel.bundles%</argument>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -661,6 +662,45 @@
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Stationen Stufe 2: Auftragsweg, Aktionen, Stationslisten (Vertrag 1.22, admin-api.md 5.13) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\AssignmentService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument>%kernel.bundles%</argument>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Path\PathSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Subscriber\OrderStateSubscriber">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Path\Api\PathController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

@@ -10,6 +10,7 @@ use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -82,6 +83,11 @@ class OrdoPositionDefinition extends EntityDefinition
             // Auftragsnummer des Lieferanten je Position (F28 a, admin-api.md 1.9, 5.6): schreibt nur SupplierReferenceService
             new StringField('supplier_reference', 'supplierReference', 128),
             new StringField('supplier_reference_source', 'supplierReferenceSource', 16),
+            // Stationen Stufe 2 (Vertrag 1.22, 5.13.8/5.13.9): nur lesen, schreibt nur der Kern (PathService, PathStationService)
+            new BoolField('off_path', 'offPath'),
+            new JsonField('off_path_info', 'offPathInfo'),
+            new JsonField('goods_in', 'goodsIn'),
+            new JsonField('stock_check', 'stockCheck'),
             // „Best.-Nr. - Pos.“ (F27 a, 5.6): ohne Speicherung, beim Lesen gesetzt (PositionNumberSubscriber)
             (new StringField('position_number', 'positionNumber'))->addFlags(new Runtime()),
             (new IntField('position_index', 'positionIndex'))->addFlags(new Runtime()),

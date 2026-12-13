@@ -186,7 +186,8 @@ class StationService
             'icon' => $icon,
             'color' => $color,
             'config' => $config,
-            'hideWhenEmpty' => (bool) ($data['hideWhenEmpty'] ?? $existing['hideWhenEmpty'] ?? false),
+            // Lieferanten-Stationen nur mit offenen Positionen sichtbar (LL-S3 b, Vertrag 1.22, 5.13.8)
+            'hideWhenEmpty' => (bool) ($data['hideWhenEmpty'] ?? $existing['hideWhenEmpty'] ?? $typeKey === 'ordo.supplier'),
             'position' => (int) ($data['position'] ?? $existing['position'] ?? $this->nextPosition('ld_ordo_station')),
         ];
         $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->upsert([$payload], $system));
@@ -300,6 +301,30 @@ class StationService
             throw new \OutOfBoundsException();
         }
         $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->workspaceRepository->delete([['id' => $id]], $system));
+    }
+
+    /**
+     * Eingerichtete Stationen (aktiv, Typ verfügbar), optional nur eines Typs (Stufe 2: Sammeln des Weges, Zähler, Listen).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stations(?string $typeKey = null): array
+    {
+        return array_values(array_filter($this->loadStations(), fn (array $station): bool => $station['active']
+            && ($typeKey === null || $station['typeKey'] === $typeKey) && $this->types->isAvailable($station['typeKey'])));
+    }
+
+    /** @return array<string, mixed>|null eine Station (auch inaktiv) */
+    public function stationById(string $id): ?array
+    {
+        return $this->station($id);
+    }
+
+    /** @return list<array{id: string, name: string}> aktive Arbeitsplätze (Ziel für „Problem melden“, Wiedervorlage) */
+    public function workspaceList(): array
+    {
+        return array_values(array_map(static fn (array $workspace): array => ['id' => $workspace['id'], 'name' => $workspace['name']],
+            array_filter($this->loadWorkspaces(), static fn (array $workspace): bool => $workspace['active'])));
     }
 
     /** @return list<array<string, mixed>> */
@@ -422,6 +447,13 @@ class StationService
         if (isset($type['entry'])) {
             $config['workspace'] = $type['workspace'];
             $config['entry'] = $type['entry'];
+        }
+        if ($type['key'] === 'ordo.supplier') {
+            $supplierId = \is_string($config['supplierId'] ?? null) ? strtolower($config['supplierId']) : null;
+            if (empty($config['internal']) && ($supplierId === null || !Uuid::isValid($supplierId))) {
+                throw new \DomainException('Bitte einen Lieferanten wählen oder „INTERN“ ankreuzen.');
+            }
+            $config = !empty($config['internal']) ? ['internal' => true] + array_diff_key($config, ['supplierId' => 1]) : ['supplierId' => $supplierId] + $config;
         }
         if ($type['key'] === 'opus.station') {
             $ids = array_values(array_unique(array_map(strtolower(...), array_map('strval', (array) ($config['opusStationIds'] ?? [])))));
