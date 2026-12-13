@@ -35,11 +35,11 @@ class RightsRulesTest extends TestCase
     public function testNeverAutomatic(): void
     {
         foreach (['ld_mensura.purchase', 'ld_ordo.purchase', 'ld_proba.admin', 'ld_pecunia.admin', 'ld_ordo.setup', 'ld_pecunia.refund',
-            'ld_ordo.payment_release', 'ld_pecunia.editor', 'acl_role:update', 'user:create', 'acl_user_role:delete', 'integration:read', 'system_config:update',
+            'ld_ordo.payment_release', 'ld_pecunia.editor', 'ld_pecunia.dunning', 'ld_pecunia.payment', 'ld_pecunia.invoice_check', 'acl_role:update', 'user:create', 'acl_user_role:delete', 'integration:read', 'system_config:update',
             'plugin:update', 'Unsinn', ''] as $privilege) {
             self::assertTrue(RightsRules::isNeverAuto($privilege), $privilege);
         }
-        foreach (['ld_ordo.viewer', 'ld_ordo.chef', 'ld_proba.release', 'order:read', 'user:read', 'acl_role:read', 'system_config:read', 'ld_pecunia.dunning'] as $privilege) {
+        foreach (['ld_ordo.viewer', 'ld_ordo.chef', 'ld_proba.release', 'order:read', 'user:read', 'acl_role:read', 'system_config:read', 'ld_pecunia.viewer', 'ld_pecunia.handover'] as $privilege) {
             self::assertSame(false, RightsRules::isNeverAuto($privilege), $privilege);
         }
         $type = ['view' => ['ld_x.viewer'], 'edit' => ['ld_x.worker', 'ld_x.admin', 'ld_x.purchase', 'ld_pecunia.refund'], 'levels' => []];

@@ -46,8 +46,6 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     ];
 
     private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
-    private const PECUNIA_PAYMENT = ['key' => 'payment', 'label' => ['de-DE' => 'Zahlung buchen / Freigabe auf Nachweis', 'en-GB' => 'Book payment / release on proof'], 'privileges' => ['ld_pecunia.payment']];
-    private const PECUNIA_DUNNING = ['key' => 'dunning', 'label' => ['de-DE' => 'Zahlungserinnerung und Mahnung', 'en-GB' => 'Payment reminders and dunning'], 'privileges' => ['ld_pecunia.dunning']];
 
     /**
      * Vorgaben für die Rechte der Stationen „Liste“ (Vertrag 1.23, 5.14.2): Route => Eintrag ('*' = alle) => [Ansehen, Bearbeiten,
@@ -71,10 +69,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ld.opus.workspace' => ['*' => [['ld_opus.viewer'], ['ld_opus.worker'], []]],
         'ld.vectura.dispatch' => ['*' => [['ld_vectura.viewer'], ['ld_vectura.ship'], []]],
         'ld.pecunia.workspace' => [
-            // abgestimmt mit Pecunia 13.12. (Rechte je Funktion 1.0): Bearbeiten = an Buchhaltung übergeben, Funktionen als Zusatzstufen
-            'offen' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], [self::PECUNIA_PAYMENT, self::PECUNIA_DUNNING]],
-            'ueberfaellig' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], [self::PECUNIA_DUNNING]],
-            'erstattungen' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], []],
+            // Pecunia „Rechte je Funktion 1.0“ (freigegeben, main 964bfe5): automatisch nur ansehen/übergeben,
+            // alle Funktionsrechte (payment, dunning, account, export, invoice_check, setup_flow) nur von Hand
             '*' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], []],
         ],
     ];

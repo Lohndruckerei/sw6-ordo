@@ -634,10 +634,12 @@ Woher die Rechte kommen:
 - Jede Station bringt `view`/`edit`/`levels` mit: angemeldete Typen über `addType`, Stationen „Liste“ über **`addListPrivileges`** am Ereignis
   `ordo.station_types.collect`. Bis ein Plugin selbst meldet, gelten Ordos Vorgaben (`OrdoStationTypesSubscriber::LIST_PRIVILEGES`).
 - **Proba:** Bearbeiten = `ld_proba.editor`, Zusatzstufe „Übergeben“ = `ld_proba.release` nur an Prüfen und Ausgang, Archiv nur lesend.
-- **Pecunia** (Rechte je Funktion 1.0): Bearbeiten = `ld_pecunia.handover`, Zusatzstufen `payment`/`dunning`.
+- **Pecunia** (Rechte je Funktion 1.0, freigegeben): Ansehen = `ld_pecunia.viewer`, Bearbeiten = `ld_pecunia.handover`; keine Zusatzstufen.
+  `payment`, `dunning`, `setup_flow`, `account`, `export`, `invoice_check` vergibt der Einrichter von Hand.
 
 Nie automatisch:
-- `*.admin`, `*.purchase`, `ld_ordo.setup`, `ld_pecunia.refund`, `ld_pecunia.setup_flow`, `ld_pecunia.editor`, `ld_ordo.payment_release`;
+- `*.admin`, `*.purchase`, `ld_ordo.setup`, `ld_pecunia.refund`, `ld_pecunia.setup_flow`, `ld_pecunia.editor`, `ld_ordo.payment_release`,
+  Pecunias Funktionsrechte `payment`, `dunning`, `account`, `export`, `invoice_check` (nur von Hand);
 - schreibende Rechte auf Benutzer, Rollen und Einstellungen.
 
 **`ld_ordo.setup`** bündelt die `*.admin` der Plugins.
