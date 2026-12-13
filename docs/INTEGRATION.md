@@ -669,6 +669,23 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
 - **Akte:** Karte „Zahlung und Versand“ (`lo-order-dispatch`) in der Seitenleiste; Statusauswahl der Bestellung bei Ordo-Sperre ausgegraut.
 - Code: `src/Core/Ordo/Shipping/` (`ShippingRules` rein und getestet), `PaymentGateService` (Nachweis), Migration 1795003000.
 
+### Stufe 5 „Startseiten, Statistik, Akte im Rahmen“ (Vertrag 1.25, **Entwurf**, `contract/admin-api.md` 5.16; Abstimmung mit Admin-Design, Proba, Opus, Vectura, Pecunia, Mensura)
+- **Startseiten:** `GET /home?workspaceId=` sammelt Kacheln aller Plugins über das Ereignis `ordo.home_tiles.collect` (ohne Ordo-Klasse, wie
+  `ordo.station_types.collect`); Rollengruppen chef/service/artwork/production/logistics/accounting aus den Stationen der Startseite.
+  Ordo liefert Umsatz, Bestellungen und Warenkörbe heute, Überfälliges, Reklamationen, Weg verlassen, Fälliges, Deadlines, Sammelhinweise,
+  Übergaben. Partner hängen ihre Kacheln in eigenen Sitzungen an. Admin-Design zeigt sie über `homeEndpoint` (Vorlage 4.2).
+- **Chef-Statistik** (`ld.ordo.statistics`, Stationstyp `ordo.statistics`, Recht `ld_ordo.chef`): Umsatz, Liegezeiten je Stand aus
+  `stage_changed`, Weg verlassen (`path_left`), Reklamationen; Zeitraum höchstens 366 Tage.
+- **Nachkalkulation (E3, erster Teil):** Plan = Mensura-Schnappschuss `purchase_total`, Ist = Vectura `vectura.shipping_costs` (lose, optional)
+  und Nachproduktion aus Reklamationen; nur mit EK-Recht (`OrdoAcl::canSeePurchase`), sonst 403. Kostensatz je Station nur gespeichert.
+- **Kontakt (E17):** `lo-contact-buttons` öffnet Outlook (`mailto:`, Betreff „Bestellung N – Pos. X“, drei Textbausteine) und Starface (`tel:`);
+  Shopware verschickt nichts, Ordo protokolliert `contact_mail`/`contact_call`. In der Akte auf `ldd-contact` (ab 4.2).
+- **Akte im Rahmen:** `registerFramedRoute('sw.order.detail', keepTabs: Positionen, Details, Belege)` ab Vorlage 4.2; volle Ansicht nur mit
+  `fullBackend` aus `stations/mine` (Shop-Admin, `ld_ordo.chef`).
+- **Reste Stufe 4:** `stepLabel` in der Sprache des Admin-Benutzers; Mahnhinweis bei neuer Bestellung über `pecunia.customer_dunning`
+  (`high` oder `invoiceBlocked`, Aufgabe `customer_dunning_hint`, keine Sperre).
+- Code: `src/Core/Ordo/Insight/` (`ContactRules`, `CostingRules`, `StatisticsRules` rein und getestet), Admin `module/ld-ordo-insight/`.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

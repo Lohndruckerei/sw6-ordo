@@ -121,6 +121,9 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/shipping.php`. Kernel-Skript ohne Anmeldung:
   Testkunde bestellt 4 Artikel mit Vorkasse, Freigabe auf Nachweis, Teillieferung 3 von 4, Rechnung erst nach der letzten Sendung,
   Bestätigen, Übergabe. Ordnet Vorkasse nur für den Lauf dem Verkaufskanal zu und räumt alles ab (`KEEP=1` lässt es stehen).
+- Stufe 5 (Vertrag 1.25, 5.16) im Shop prüfen: keine Migration (Kostensatz liegt in der Stations-`config`). Startseite je Rolle
+  (`#/ordo/start` mit Test-Zugang über `docker/browser -u <name>`), Chef-Statistik `#/ordo/statistik`, Akte als Arbeitsplatz-Benutzer
+  (ab Vorlage 4.2 ohne Shopware-Menü), Kontakt-Knöpfe (Adresse `mailto:`/`tel:` im Seitentext bzw. Link prüfen, nicht klicken).
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
