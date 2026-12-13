@@ -3,7 +3,6 @@
         "setup": {
             "title": "Stationen und Arbeitsplätze",
             "description": "Stationen einrichten und zu Arbeitsplätzen zusammenstellen",
-            "info": "Lege Stationen an und stelle daraus Arbeitsplätze für deine Rollen zusammen.",
             "infoTitle": "So funktioniert es",
             "infoText": "Eine Station ist eine Liste, an der gearbeitet wird, z. B. „Prüfen“, „RIP“ oder „Mimaki A“. Du legst jede Station einmal an und stellst daraus Arbeitsplätze zusammen, z. B. „Datenprüfung“ mit Prüfen und RIP. Eine Station darf in mehreren Arbeitsplätzen stehen. Jeder Arbeitsplatz bekommt Rollen zum Bearbeiten oder Ansehen.",
             "infoStage": "Stufe 1: Die Rollen steuern nur, wer welchen Arbeitsplatz in der Leiste sieht. Rechte setzt Ordo noch nicht; sie bleiben in Einstellungen → Benutzer & Rechte. Solange kein Arbeitsplatz eingerichtet ist, sieht die Leiste aus wie bisher.",

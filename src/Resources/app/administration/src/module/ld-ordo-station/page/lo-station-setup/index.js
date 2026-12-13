@@ -29,7 +29,6 @@ export default {
     icon="regular-clipboard"
     active="station-setup"
     :heading="$tc('ld-ordo-station.setup.title')"
-    :info="$tc('ld-ordo-station.setup.info')"
 >
     <div class="lo-station-setup__body">
         <ldd-info-card name="station-setup" :title="$tc('ld-ordo-station.setup.infoTitle')">

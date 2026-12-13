@@ -3,7 +3,6 @@
         "setup": {
             "title": "Stations and workplaces",
             "description": "Set up stations and combine them into workplaces",
-            "info": "Create stations and combine them into workplaces for your roles.",
             "infoTitle": "How it works",
             "infoText": "A station is a list people work on, e.g. “Check”, “RIP” or “Mimaki A”. You create each station once and combine stations into workplaces, e.g. “Artwork check” with Check and RIP. A station may be part of several workplaces. Each workplace is assigned to roles for editing or viewing.",
             "infoStage": "Stage 1: roles only control who sees which workplace in the sidebar. Ordo does not set permissions yet; they stay in Settings → Users & permissions. As long as no workplace is set up, the sidebar looks as before.",
