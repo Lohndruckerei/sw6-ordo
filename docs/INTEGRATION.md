@@ -591,6 +591,21 @@ Rechte (Entscheidung des Benutzers 12.12.): Die Rollen von Datenprüfung, Produk
 Ordo-Bereichsrecht (`ld_ordo.artwork`, `production`, `shipping`) und dürfen in der Seitenleiste Notizen schreiben und
 anhalten/fortsetzen; Rollenvorschlag in `contract/admin-api.md` 5.11.4.
 
+## Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf, KONZEPT-STATIONEN Fassung 2, Stufe 1)
+
+Ordo verwaltet Stationen, Arbeitsplätze und ihre Rollen (`contract/admin-api.md` 5.12); die Fach-Plugins liefern Stationstypen.
+Kopplung nur über das Server-Ereignis **`ordo.station_types.collect`** (auf den Namen hören, `addType`, `addOffer`,
+`addListWorkspace` mit einfachen Arrays, keine Ordo-Klasse) und im Browser über Admin-Design 4.0 (`registerStationType`). Fremde IDs
+(Opus-Station, Lieferant) stehen nur in `config` der Station, ohne Fremdschlüssel.
+
+| Plugin | Stufe 1 (ohne eigenen Code) | später selbst |
+|---|---|---|
+| Proba, Vectura, Pecunia | jeder `entries`-Eintrag ist ein Typ „Liste“ `list:<route>/<eintrag>`; Ordo meldet ihre Route | eigene Typen (z. B. Prüfen mit Filter, P3) |
+| Opus | Ordo meldet übergangsweise `opus.station` (`config.opusStationIds`) und schlägt neue Maschinen vor (A2) | Opus meldet `opus.station` selbst (Server und Browser); Ordos Übergang tritt dann zurück |
+| LieferLotse | – | Daten für Ordos Typen Lieferant/INTERN/Bestellen (Stufe 2) |
+
+Ohne Ordo oder ohne eingerichtete Ordo-Arbeitsplätze laufen alle Plugins wie heute (`registerWorkspace` 3.0).
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
