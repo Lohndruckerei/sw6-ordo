@@ -35,7 +35,7 @@ if (typeof design.registerFramedRoute === 'function') {
         workspace: 'ld.ordo.workspace',
         keepTabs: FILE_TABS,
         // Bestellansicht lesen und bearbeiten (Kern-Rechte), dazu wie im Arbeitsplatz Mensura-Einsicht
-        allowedForeign: ['order.viewer', 'order.editor', 'ld_mensura.purchase', 'ld_mensura.viewer'],
+        allowedForeign: ['order.viewer', 'order.editor', 'document.viewer', 'ld_mensura.purchase', 'ld_mensura.viewer'],
         newWindow: true,
         icon: 'regular-shopping-bag',
         label: 'ld-ordo-insight.file.titleShort',
