@@ -648,7 +648,7 @@ Die Auflösung der Schlüssel in Entity-Rechte schickt die Einrichtung mit (`rol
 nimmt die Aufgabe `ld_ordo.role_expiry` stündlich zurück. Code: `src/Core/Ordo/Rights/` (`RightsRules` rein und getestet,
 `RoleRightsService`).
 
-### Stufe 4 „Versand und Zahlungsalltag“ (Vertrag 1.24, Entwurf 2026-12-13, `contract/admin-api.md` 5.15; Abstimmung mit Vectura, Opus, Pecunia)
+### Stufe 4 „Versand und Zahlungsalltag“ (Vertrag 1.24, vom Benutzer freigegeben 2026-12-13, `contract/admin-api.md` 5.15; Abstimmung mit Vectura, Opus, Pecunia)
 Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versendet ist; keine Teilrechnungen.
 
 - **Zahlungstor:** Online und Rechnungskauf laufen automatisch, Vorkasse wartet. „Freigabe auf Nachweis“ (`ld_ordo.payment_release`, nie
