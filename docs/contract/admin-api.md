@@ -1505,6 +1505,14 @@ Fehler wie 1. (`LD_ORDO__INVALID` mit Text für den Benutzer), unbekannte ID →
   (eine Abfrage je Typ, 60-s-Takt). Den Rest (`hideWhenEmpty`, Rechte des Plugins, „Nur ansehen“) entscheidet der Rahmen.
 - Die Fachrechte der Plugins schützen weiter die Daten am Server; eine Station in der Leiste gibt kein Recht.
 
+#### 5.12.4a Anmeldung im Browser (Admin-Design 4.0, DESIGN.md 7.20)
+Nur wenn die Vorlage die Funktionen hat (ab 4.0), sonst nichts: `registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine',
+homeRoute: 'ld.ordo.home' })` (ohne `setupRoute`, die Einrichtung ist schon ein `setup`-Eintrag des Ordo-Arbeitsplatzes); Startseiten
+`ld.ordo.home` = `/ordo/start/:workspaceId?` aus `workspaceHomeRoutes` (Komponente `ldd-workspace-home`, ohne Recht), im Guard offen
+(`routes` des Ordo-Arbeitsplatzes); persönliche Kacheln in `user_config` `ld.ordo.home` bzw. `ld.ordo.home.<workspaceId>`
+(`{ tiles: [stationId] }`, schreibt Admin-Design); `homeTiles` leer = alle Stationen. Nach dem Speichern in der Einrichtung
+`reloadStations()`. Übergangstyp `opus.station` mit `registerStationType` (ein späteres von Opus ersetzt ihn).
+
 #### 5.12.5 Einrichtung (Admin-Modul `ld-ordo-station`, Route `ld.ordo.station.setup`, `/ordo-einrichtung/:tab?`)
 Eintrag „Stationen und Arbeitsplätze“ unter „Einrichtung“ des Ordo-Arbeitsplatzes (nur mit `ld_ordo.admin`). Reiter Stationen
 (Status Aktiv/Ausgeblendet/Abgeschaltet/Plugin nicht aktiv, offene Vorgänge, Arbeitsplätze), Vorschläge (A2: jeder Eintrag ohne
