@@ -1185,7 +1185,9 @@
             "notes": "Notes",
             "noNotes": "No notes yet.",
             "log": "Latest entries",
-            "noLog": "No log entries yet."
+            "noLog": "No log entries yet.",
+            "hintTitle": "How the order file works",
+            "hint": "The order path per position is at the top: ✓ done, ● current, ○ planned. The buttons below apply to the selected position; exceptions such as move or skip need a reason and appear in the log."
         },
         "path": {
             "offPath": "Off path",

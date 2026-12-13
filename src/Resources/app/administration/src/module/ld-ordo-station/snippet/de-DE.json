@@ -194,7 +194,9 @@
             "next": "Weiter",
             "page": "Seite {page} von {pages}",
             "notFound": "Diese Station gibt es nicht mehr oder sie gehört nicht zu Ordo.",
-            "error": "Die Liste konnte nicht geladen werden."
+            "error": "Die Liste konnte nicht geladen werden.",
+            "hintTitle": "So geht’s an der Station",
+            "hint": "Position öffnen (Klick auf die Zeile), prüfen bzw. bearbeiten und mit „Weiterleiten“ quittieren. Stimmt etwas nicht: „Problem melden“ oder „Zurück“, immer mit Grund."
         },
         "roles": {
             "add": "Neue Rolle (von Ordo verwaltet)",

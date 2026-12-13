@@ -1185,7 +1185,9 @@
             "notes": "Notizen",
             "noNotes": "Noch keine Notizen.",
             "log": "Letzte Einträge",
-            "noLog": "Noch keine Einträge im Protokoll."
+            "noLog": "Noch keine Einträge im Protokoll.",
+            "hintTitle": "So geht’s in der Akte",
+            "hint": "Oben steht der Auftragsweg je Position: ✓ erledigt, ● aktuell, ○ geplant. Die Knöpfe darunter gelten für die gewählte Position; Ausnahmen wie Verschieben oder Überspringen brauchen einen Grund und erscheinen im Protokoll."
         },
         "path": {
             "offPath": "Weg verlassen",

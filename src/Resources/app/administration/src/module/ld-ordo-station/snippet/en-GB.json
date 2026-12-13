@@ -194,7 +194,9 @@
             "next": "Next",
             "page": "Page {page} of {pages}",
             "notFound": "This station no longer exists or does not belong to Ordo.",
-            "error": "The list could not be loaded."
+            "error": "The list could not be loaded.",
+            "hintTitle": "How the station works",
+            "hint": "Open a position (click the row), check or work on it and confirm with “Forward”. If something is wrong: “Report problem” or “Back”, always with a reason."
         },
         "roles": {
             "add": "New role (managed by Ordo)",
