@@ -4,7 +4,7 @@ Hier beschreibt der **Kern**, was der **Arbeitsplatz** (Vollbild-Oberfläche unt
 Admin-Routen, Entities über die DAL, Kern-Komponenten und Konstanten. Änderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen (DESIGN der Familie: ../INTEGRATION.md).
 
-Stand: 2026-12-13 · **1.21** (vom Benutzer freigegeben 2026-12-13): Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN Fassung 2): Entities `ld_ordo_station`, `ld_ordo_workspace`, `ld_ordo_workspace_station`, `ld_ordo_workspace_role` (FK nur auf `acl_role`), Server-Ereignis `ordo.station_types.collect` (`addType`, `addOffer`, `addListWorkspace`), Typ „Liste“ `list:<route>/<eintrag>` und Übergangstyp `opus.station`, Admin-Routen `stations/mine`, `stations/setup`, `station`, `workspace`; Rollen in Stufe 1 nur Sichtbarkeit; nur ergänzt (5.12); **1.20** (vom Benutzer freigegeben 2026-12-12): Seitenleiste „Auftrag“ als globaler Admin-Baustein `lo-order-panel` (Props `order-id`, `line-item-id`; Event `changed`) für die Akten von Proba, Opus und Vectura (5.11, Bedienung Runde 2, A2), dazu „Nur ansehen“ und Zähler des Ordo-Arbeitsplatzes (5.11.4, Admin-Design 2.2.0/2.3.0); nur ergänzt, keine neue Route und kein neues Feld, der Baustein nutzt die Routen und Entities dieses Vertrags; **1.19** (vom Benutzer freigegeben 2026-12-11, Fehlerbehebung aus der Generalprobe 11.12., Auftrag 260163): Kundenstand nach der Druckfreigabe und bei neuer Datei (5.2): neuer kundensichtbarer Stand `prepress_approved` „Druckdaten freigegeben“ mit Auslöser `proba.artwork.status_changed` [`approved`] (bisher `prepress_approval`), Migration 1795002600; setzt Ordo den internen Stand `prepress_manual_review`, sieht der Kunde `prepress_check` „Prüfung“ statt des letzten sichtbaren Stands; **1.18** (vom Benutzer freigegeben 2026-12-11, Fehlerbehebung aus der Generalprobe 11.12.): Teilerstattung (`refunded_partially`, z. B. Preisnachlass aus einer Reklamation) gilt am Zahlungstor als bezahlt und nimmt die Klärung nicht mehr zurück (5.3); bei voll erstatteter Zahlung (`refunded`) keine Zahlungserinnerung (5.4); **1.17** (vom Benutzer freigegeben 2026-12-10, nur ergänzt, Quelle Pecunia 0.9.0 main d825a80): Mahnwesen von Pecunia nur lesend in der Akte (5.10): Protokolltypen `dunning_sent`, `dunning_collection`, `invoice_blocked`, `invoice_unblocked` aus `pecunia.dunning.sent|collection` und `pecunia.customer.invoice_blocked|unblocked` (Automatik, ohne doppelte Einträge), lesendes Feld `invoiceBlocked` an `ld_ordo_order` je Kunde (mit `orderNumber` der sperrenden Bestellung); **1.16** (vom Benutzer freigegeben 2026-12-09, nur ergänzt, mit Partnerportal abgestimmt): Kundendienst der Reklamationen (5.7.13): Eingabefehler mit `code` und `field`, `complainable`/`notComplainableReason` je Position in `options`, `create` lehnt nicht reklamierbare Positionen ab (5.7.13a); **1.15** (vom Benutzer freigegeben 2026-12-09, mit Mensura abgestimmt): Angebote in Ordo (KONZEPT E23, Benutzer 09.12. „In Ordo, sofort“): Entity `ld_ordo_offer`, Nummernkreis `ld_ordo_offer`, Store-API `ld-ordo/offer` aus dem Warenkorb und `offer/{code}/restore`, Link zum gespeicherten Warenkorb, PDF ohne Shopware-Dokumentart, Mail `ld_ordo_offer`, Admin-Routen `offers`, Migration 1795002500 (5.9); **1.14** (vom Benutzer freigegeben 2026-12-09, mit LieferLotse abgestimmt; Bau nach der Testphase): Kommunikation in der Akte (KONZEPT E26, LieferLotse-E3b/E3c): Entity `ld_ordo_message`, Eingang über `SupplierMailReceivedEvent`, Ausgang über `SupplierMailService::send`, Routen `messages`, `message`, `message/{id}/assign`, Ereignisse `SupplierMailReceivedEvent`/`SupplierMailSentEvent` von LieferLotse, Aufgaben `mail_unassigned`/`mail_send_failed`, Protokolltypen `message_*` (5.8); **1.13** (Entwurf, nur Namen, Runde 34 a): Statusnamen der Positionen nach dem Begriffsverzeichnis (Admin-Design 7.16): `released` „Für Produktion frei“/“Released for production” (bisher „Freigegeben“), `artwork_rejected` „Neue Daten nötig“/“New files needed” (bisher „Daten fehlerhaft“), `awaiting_approval` „Warten auf Kundenfreigabe“/“Awaiting customer approval” (bisher „Warten auf Freigabe“); technische Schlüssel unverändert, Migration 1795002400 ändert nur unveränderte Vorgaben; wer Namen fest eingebaut hat (Flow, Texte), zieht nach; **1.12** (Entwurf, nur ergänzt, Benutzer 08.12.2026): Zahlungsaufforderung über die Nachrichtenwarteschlange, idempotent mit `paymentRequest.key`, danach einmal die Mail „Zahlungsinformation“ (F30 a, 5.5); Lieferanten-Positionen in einer Vectura-Sendung auf „Komplett versendet“ (V3, 3.); Reklamationsfristen ohne gesetzliche Feiertage, Einstellungen `complaintHolidayRegion` und `complaintExtraHolidays` (F32 a, 5.7.3); **1.11** (Entwurf, nur ergänzt): Statuswechsel aller Positionen einer Akte in einer Anfrage (Runde 26, F31 a): Route `GET /order/{ordoOrderId}/transitions` (2.); die Route je Position bleibt; **1.10** (Entwurf, mit allen Plugins abgestimmt): Reklamationen (Runde 25, F29 a, 5.7): Entität `ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>` (Zähler im Präfix), Beträge netto und brutto, Status von `submitted` bis `resolved` mit Historie, Fristen, Fotos (Upload in Stücken, privat), Kommentare, Mängelrüge und Ersatzbestellung über LieferLotse, Neuproduktion über Opus, Regulierung über Pecunia, Ersatzsendung und Schadensmeldung mit Vectura, Ereignisse `ordo.complaint.*`, Rechte `ld_ordo.complaint`/`ld_ordo.complaint_decide`, Kundendienst `ordo.complaint_customer`; **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
+Stand: 2026-12-13 · **1.22** (**Entwurf**, wartet auf Freigabe des Benutzers): Stationen Stufe 2 „Eine Akte, ein Weg, gleiche Knöpfe“ (5.13): Auftragsweg je Position aus Abschnitten (Server-Ereignis `ordo.position_path.collect`, Route `order/{id}/path`), Aktionen Regelweg/Ausnahmen (`order/{id}/actions`, `position/{id}/action/{key}`, Ausführen beim Eigentümer über `ordo.position_path.execute`), Kennzeichen „Weg verlassen“ (`offPath`, `offPathInfo`), Anfrage an die Datenprüfung (`ordo.artwork.request` / `proba.artwork.request_decided`), Problem melden, Wiedervorlage und Zuständigkeit (`ld_ordo_task` + `workspaceId`, `assignedUserId`, `offerId`), Ordo-Typen Lieferant/INTERN, Bestellen, Wareneingang (`goodsIn`), Lagerprüfung (`stockCheck`), Aufgaben, Weg verlassen; Protokoll über alle Stationen (E19); Akte = Shopware-Bestellansicht mit `lo-order-panel`; Bestellstatus setzt Ordo; Ereignisse `ordo.position.path_action|path_left|step_skipped|path_returned|goods_received`, `ordo.task.problem_reported`; Migrationen ab 1795002800; nur ergänzt; **1.21** (vom Benutzer freigegeben 2026-12-13): Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN Fassung 2): Entities `ld_ordo_station`, `ld_ordo_workspace`, `ld_ordo_workspace_station`, `ld_ordo_workspace_role` (FK nur auf `acl_role`), Server-Ereignis `ordo.station_types.collect` (`addType`, `addOffer`, `addListWorkspace`), Typ „Liste“ `list:<route>/<eintrag>` und Übergangstyp `opus.station`, Admin-Routen `stations/mine`, `stations/setup`, `station`, `workspace`; Rollen in Stufe 1 nur Sichtbarkeit; nur ergänzt (5.12); **1.20** (vom Benutzer freigegeben 2026-12-12): Seitenleiste „Auftrag“ als globaler Admin-Baustein `lo-order-panel` (Props `order-id`, `line-item-id`; Event `changed`) für die Akten von Proba, Opus und Vectura (5.11, Bedienung Runde 2, A2), dazu „Nur ansehen“ und Zähler des Ordo-Arbeitsplatzes (5.11.4, Admin-Design 2.2.0/2.3.0); nur ergänzt, keine neue Route und kein neues Feld, der Baustein nutzt die Routen und Entities dieses Vertrags; **1.19** (vom Benutzer freigegeben 2026-12-11, Fehlerbehebung aus der Generalprobe 11.12., Auftrag 260163): Kundenstand nach der Druckfreigabe und bei neuer Datei (5.2): neuer kundensichtbarer Stand `prepress_approved` „Druckdaten freigegeben“ mit Auslöser `proba.artwork.status_changed` [`approved`] (bisher `prepress_approval`), Migration 1795002600; setzt Ordo den internen Stand `prepress_manual_review`, sieht der Kunde `prepress_check` „Prüfung“ statt des letzten sichtbaren Stands; **1.18** (vom Benutzer freigegeben 2026-12-11, Fehlerbehebung aus der Generalprobe 11.12.): Teilerstattung (`refunded_partially`, z. B. Preisnachlass aus einer Reklamation) gilt am Zahlungstor als bezahlt und nimmt die Klärung nicht mehr zurück (5.3); bei voll erstatteter Zahlung (`refunded`) keine Zahlungserinnerung (5.4); **1.17** (vom Benutzer freigegeben 2026-12-10, nur ergänzt, Quelle Pecunia 0.9.0 main d825a80): Mahnwesen von Pecunia nur lesend in der Akte (5.10): Protokolltypen `dunning_sent`, `dunning_collection`, `invoice_blocked`, `invoice_unblocked` aus `pecunia.dunning.sent|collection` und `pecunia.customer.invoice_blocked|unblocked` (Automatik, ohne doppelte Einträge), lesendes Feld `invoiceBlocked` an `ld_ordo_order` je Kunde (mit `orderNumber` der sperrenden Bestellung); **1.16** (vom Benutzer freigegeben 2026-12-09, nur ergänzt, mit Partnerportal abgestimmt): Kundendienst der Reklamationen (5.7.13): Eingabefehler mit `code` und `field`, `complainable`/`notComplainableReason` je Position in `options`, `create` lehnt nicht reklamierbare Positionen ab (5.7.13a); **1.15** (vom Benutzer freigegeben 2026-12-09, mit Mensura abgestimmt): Angebote in Ordo (KONZEPT E23, Benutzer 09.12. „In Ordo, sofort“): Entity `ld_ordo_offer`, Nummernkreis `ld_ordo_offer`, Store-API `ld-ordo/offer` aus dem Warenkorb und `offer/{code}/restore`, Link zum gespeicherten Warenkorb, PDF ohne Shopware-Dokumentart, Mail `ld_ordo_offer`, Admin-Routen `offers`, Migration 1795002500 (5.9); **1.14** (vom Benutzer freigegeben 2026-12-09, mit LieferLotse abgestimmt; Bau nach der Testphase): Kommunikation in der Akte (KONZEPT E26, LieferLotse-E3b/E3c): Entity `ld_ordo_message`, Eingang über `SupplierMailReceivedEvent`, Ausgang über `SupplierMailService::send`, Routen `messages`, `message`, `message/{id}/assign`, Ereignisse `SupplierMailReceivedEvent`/`SupplierMailSentEvent` von LieferLotse, Aufgaben `mail_unassigned`/`mail_send_failed`, Protokolltypen `message_*` (5.8); **1.13** (Entwurf, nur Namen, Runde 34 a): Statusnamen der Positionen nach dem Begriffsverzeichnis (Admin-Design 7.16): `released` „Für Produktion frei“/“Released for production” (bisher „Freigegeben“), `artwork_rejected` „Neue Daten nötig“/“New files needed” (bisher „Daten fehlerhaft“), `awaiting_approval` „Warten auf Kundenfreigabe“/“Awaiting customer approval” (bisher „Warten auf Freigabe“); technische Schlüssel unverändert, Migration 1795002400 ändert nur unveränderte Vorgaben; wer Namen fest eingebaut hat (Flow, Texte), zieht nach; **1.12** (Entwurf, nur ergänzt, Benutzer 08.12.2026): Zahlungsaufforderung über die Nachrichtenwarteschlange, idempotent mit `paymentRequest.key`, danach einmal die Mail „Zahlungsinformation“ (F30 a, 5.5); Lieferanten-Positionen in einer Vectura-Sendung auf „Komplett versendet“ (V3, 3.); Reklamationsfristen ohne gesetzliche Feiertage, Einstellungen `complaintHolidayRegion` und `complaintExtraHolidays` (F32 a, 5.7.3); **1.11** (Entwurf, nur ergänzt): Statuswechsel aller Positionen einer Akte in einer Anfrage (Runde 26, F31 a): Route `GET /order/{ordoOrderId}/transitions` (2.); die Route je Position bleibt; **1.10** (Entwurf, mit allen Plugins abgestimmt): Reklamationen (Runde 25, F29 a, 5.7): Entität `ld_ordo_complaint` mit Positionen `REKLA[n]_<Best.-Nr. - Pos.>` (Zähler im Präfix), Beträge netto und brutto, Status von `submitted` bis `resolved` mit Historie, Fristen, Fotos (Upload in Stücken, privat), Kommentare, Mängelrüge und Ersatzbestellung über LieferLotse, Neuproduktion über Opus, Regulierung über Pecunia, Ersatzsendung und Schadensmeldung mit Vectura, Ereignisse `ordo.complaint.*`, Rechte `ld_ordo.complaint`/`ld_ordo.complaint_decide`, Kundendienst `ordo.complaint_customer`; **1.9** (Entwurf): Nummern (Runde 24, 5.6): „Best.-Nr. - Pos.“ je Position (`positionNumber`, `positionIndex`, F27 a), Suche `search`, Auftragsnummer des Lieferanten je Position (`supplierReference`, Route `supplier-reference`, F28 a), Bestellnummer mit Jahr (Task `ld_ordo.order_number_year`, Route `order-number-year`, Aufgabe `number_range_full` ohne Auftrag, umg-nummernkreis a); **1.8** (Entwurf): Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, mit Pecunia abgestimmt): Beleg `ld_pecunia_payment_request` nach Bestelleingang bzw. bei geändertem Betrag, Feld `paymentRequest` an der Akte, Route `payment/request`, Protokolltyp `payment_request_created`, Anhang an die Ordo-Zahlungsmails (5.5); **1.7** (Entwurf): „Komplett versendet“ (F25 a): Status `shipped` und Stand `shipping_shipped` heißen „Komplett versendet“/„Fully shipped“ (Migration 1795001800), weitere Pakete ohne Menge nur ins Protokoll (`parcel`, 3.), Route `reset-partially-shipped` (2., 5.2); **1.6** (Entwurf): Lieferanten-Teilmengen über alle Versandmeldungen zusammengezählt, `supplier_order_shipped.lineItemQuantities` (3., Frage 24 a); **1.5** (Entwurf): Teilversand (KONZEPT E34): Stand `shipping_partially_shipped` „Teilweise versendet“ mit Auslöser `ld_vectura.shipment.shipped` [`partial`], Mengen je Position für alle Positionen, Mehrmenge begrenzt (3., 5.2, Regel 7); `payment.methodName` in der Sprache der Bestellung (5.3); **1.4** (Entwurf): Stand je Position – kein Rücksprung nach dem Versand (5.2, Regel 7); **1.3** (Entwurf): Interne Positionen automatisch auf „Versendet“ (KONZEPT E33): Protokolltyp `shipment_reported` (3.), Stände `shipping_collect_waiting` und `shipping_pickup_ready` mit Auslösern `opus.step.collect_waiting` und `opus.shipment.pickup_ready` (Opus-Vertrag 0.12, 5.2); **1.2** (Entwurf): Zahlungserinnerungen bei Vorkasse (KONZEPT E32): Ereignisse `ordo.payment.reminder_due` und `ordo.payment.info_requested`, Routen `payment/remind` und `payment/resend-info`, `reminder` in `GET …/payment`, Felder `paymentReminderLevel`/`paymentReminderAt`, Aufgabe `payment_open`, Protokolltypen `payment_reminder_sent`/`payment_info_sent` (5.4); **1.1**: Zahlungstor bei Vorkasse (KONZEPT E30, mit Proba 0.12 abgestimmt): Lesedienst `ordo.payment_clearance`, Ereignisse `ordo.order.payment_cleared`/`_withdrawn`, Routen `payment`, Recht `ld_ordo.payment_release`, Freigabe-Tor nach E30, Stand „Wartet auf Zahlung“ (5.3); **1.0**: Opus Umleiten (Opus 0.8: `opus.step.rerouted` nur ins Protokoll `opus_rerouted` je Position, kein Stand; Kennzeichen „verlässt den geplanten Weg“ aus dem Protokoll; `eventId` bei `opus.*`, 5.2); **0.9**: Opus-Stände „Wird entgittert“, „Übertragungspapier wird aufgebracht“, „Wird sortiert“ (Produktion, intern, 5.2); **0.8**: Sendungen je Position (LieferLotse 0.20.2 `items[].trackingCodes`, `externalId` `ordo:<replyId>:<n>`, `handover.shipments[]`, `lineItemTracking`); **0.7**: Kennzeichen „Nachbestellung“ (`ld_ordo_position.reorder`, `ld_ordo_order.isReorder`, Proba Q49); **0.6**: Versandmeldungen der Lieferanten an Vectura (`handover`, Aufgabe `shipment_handover_failed`, KONZEPT E27); **0.5**: „Abgeschlossen“ über `ordo.order.completed`, wenn alle Positionen fertig sind (5.2); **0.4**: Statuskatalog und Stand je Position (5.2, KONZEPT E25), mit `ordo.position.state_changed` und Lesedienst fürs Partnerportal; **0.3**: Antworten der Lieferanten (LieferLotse 0.19.0) in `supplier-orders` und Aufgaben; **0.2**: Aufgabenliste 5.1 im Kern umgesetzt; sonst Ist-Stand nach Fahrplan-Schritt 6a (main 4a034a3).
 
 ## 1. Grundsätze
 - Jede Status- und Datenänderung an Aufträgen läuft über die Admin-Routen unten (Protokoll mit Benutzer und Grund),
@@ -1518,3 +1518,202 @@ Eintrag „Stationen und Arbeitsplätze“ unter „Einrichtung“ des Ordo-Arbe
 (Status Aktiv/Ausgeblendet/Abgeschaltet/Plugin nicht aktiv, offene Vorgänge, Arbeitsplätze), Vorschläge (A2: jeder Eintrag ohne
 Station, Opus-Maschinen als `opus.station`, Angebote der Plugins) und Arbeitsplätze (Stationen in Reihenfolge, Rollen mit
 Bearbeiten/Ansehen, „gültig bis“, „von Hand pflegen“). Abschalten nur, wenn leer, sonst Dialog „ausblenden“ (A3).
+
+### 5.13 Stationen Stufe 2 „Eine Akte, ein Weg, gleiche Knöpfe“ (ab 1.22, **Entwurf** 2026-12-13, wartet auf Freigabe des Benutzers)
+Grundlage: `fragenkatalog/KONZEPT-STATIONEN.md` Fassung 2.1 (§4.4, §4.5, §7 Stufe 2, **§11.4 geht vor**), Antworten Runde 35 (F3 a, S1 a,
+P1 c, S-OP-3 c, S-OP-4 a, S2 a, LL-S3 b, F6 c, E5, E19), Admin-Design 4.0 (DESIGN.md 7.20: `ldd-order-path`, `ldd-station-actions`).
+**Nur ergänzt:** alle Routen, Felder, Ereignisse und Bausteine bis 1.21 bleiben, wie sie sind. Migrationen ab 1795002800.
+
+#### 5.13.1 Grundsätze
+| Punkt | Festlegung |
+|---|---|
+| Die Akte | ist die **Shopware-Bestellansicht** (`sw.order.detail`) mit der Ordo-Seitenleiste `lo-order-panel` (5.13.10). Keine zweite Auftragsseite für neue Stationen; Ordos bisherige Akte `lo-order-file` bleibt bis Stufe 5 erreichbar und bekommt dieselbe Leiste |
+| Wer führt den Status | **Ordo** (Positionsstatus `ld_ordo_position.state`). Den Shopware-Bestellstatus setzt nur Ordo (5.13.11) |
+| Der Weg | entsteht aus Ordo-Status, Proba-Stand, Opus-Schritten und Lieferantenbestellung (Konzept 4.4); Ordo **speichert keinen zweiten Fertigungsweg**, er wird bei jeder Anfrage zusammengesetzt (5.13.2) |
+| Wer entscheidet die Knöpfe | **der Server** (5.13.3). Die Leiste zeigt nur, was `actions` liefert; der Server prüft beim Ausführen erneut |
+| Ausführung | Jeder Schritt gehört genau einem Plugin (Proba, Opus, Vectura, sonst Ordo). Ordo nimmt die Aktion an, prüft Regeln und Rechte, lässt den Eigentümer ausführen (5.13.4), protokolliert (E19) und meldet sie (5.13.6) |
+| Allein lauffähig | Fehlt ein Fach-Plugin, setzt Ordo dessen Abschnitt aus dem eigenen Status zusammen und führt die Aktion selbst aus (wie bis 1.21 über `transition/{action}`) |
+
+#### 5.13.2 Auftragsweg (Abschnitte, Schritte, Ereignis `ordo.position_path.collect`)
+**Abschnitte** (`section`, feste Reihenfolge des Regelwegs; „Bereich“ in §11.4):
+| `section` | Eigentümer | Schritte (Beispiel) | ohne Plugin (Ordo aus dem Status) |
+|---|---|---|---|
+| `service` | Ordo | Auftragsannahme (Zahlungstor), Lagerprüfung (nur Handelsware, 5.13.8) | – |
+| `artwork` | Proba | Eingang → Prüfen → Kundenfreigabe → Ausgang | ein Schritt „Datenprüfung“ (`awaiting_artwork` … `awaiting_approval`) |
+| `sourcing` | Ordo | Lieferant „Comdatek“ bzw. „INTERN“, Bestellen, Wareneingang (nur Lieferantenware über uns) | – |
+| `production` | Opus | Schritte des Opus-Jobs (RIP, Mimaki D, Laminieren, Schneiden …) | ein Schritt „Produktion“ (`released` intern, `in_production`) |
+| `shipping` | Vectura | Verpackung → Versand | ein Schritt „Versand“ (`ready_to_ship` … `delivered`) |
+
+Positionen beim Lieferanten haben keinen Abschnitt `production` (außer Wareneingang mit Weiterverarbeitung, 5.13.8).
+
+**Server-Ereignis `ordo.position_path.collect`** (nur der Name, Typ-Hinweis `object`, wie `ordo.station_types.collect`). Ordo verschickt
+es beim Zusammensetzen des Wegs je Position. Lesen: `getPosition()` → `{positionId, lineItemId, orderId, state, target, supplierId,
+goodsIn}`, `getContext()`. Schreiben: `addSteps(string $plugin, string $section, array $steps)`; je Abschnitt gilt die Liste des
+ersten Plugins, das ihn füllt (Ordos Rückfall hört mit Priorität −100).
+
+| Feld eines Schritts | Bedeutung |
+|---|---|
+| `key` | eindeutig je Position, Muster `<plugin>:<id>`, z. B. `opus:step:<stepId>`, `proba:check` |
+| `label` | Text (Sprache des Benutzers) oder `{de-DE, en-GB}` |
+| `state` | `done` ✓, `current` ●, `planned`, `blocked` ⚠ (angehalten/Problem), `skipped` (übersprungen, quittiert) |
+| `at`, `by` | erledigt/übersprungen um, von (Name oder „Automatik“), optional |
+| `hint` | kurzer Zusatz, z. B. „wartet auf Kunde“, Grund des Anhaltens |
+| `stationTypeKey`, `stationRef` | Stationstyp und Bezug (z. B. `opus.station` + Opus-Stations-ID), damit Ordo die Ordo-Station(en) zuordnet |
+| `actions` | was der Eigentümer an diesem Schritt ausführen kann: Teilmenge von `forward`, `back`, `move`, `skip` (5.13.3) |
+| `skippable` | darf übersprungen werden; **im Abschnitt `artwork` ignoriert Ordo `true`** (Prüfung und Freigabe nie, P1 c) |
+
+**Route `GET /order/{ordoOrderId}/path`** (`ld_ordo_position:read`), Antwort:
+```json
+{ "positions": { "<positionId>": {
+    "current": "opus:step:4711",
+    "offPath": { "active": true, "action": "skip", "reason": "Laminieren vergessen", "at": "…", "userName": "Max", "fromStep": "…", "toStep": "…" },
+    "steps": [
+      { "key": "ordo:intake", "section": "service", "plugin": "ordo", "label": "Auftragsannahme", "state": "done", "at": "…", "by": "Automatik",
+        "stationIds": ["…"] },
+      { "key": "proba:check", "section": "artwork", "plugin": "proba", "label": "Prüfen", "state": "done", "stationIds": [] },
+      { "key": "opus:step:4710", "section": "production", "plugin": "opus", "label": "Laminieren", "state": "skipped", "hint": "Laminieren vergessen" },
+      { "key": "opus:step:4711", "section": "production", "plugin": "opus", "label": "Schneiden", "state": "current", "stationIds": ["…"] }
+    ] } } }
+```
+`stationIds` = eingerichtete Ordo-Stationen, die zu diesem Schritt passen (für Sprung und Hervorhebung, `ldd-order-path` `to`). Positionen
+ohne Ordo-Akte fehlen. Fehler eines Plugins beim Sammeln brechen den Weg nicht ab: der Abschnitt kommt dann aus Ordos Rückfall.
+
+#### 5.13.3 Aktionen (Regelweg und Ausnahmen, Konzept 4.5, §11.4)
+**Route `GET /order/{ordoOrderId}/actions`** (`ld_ordo_position:read`): `{positions: {<positionId>: {canEdit, actions: [...]}}}`, eine Anfrage
+für die ganze Akte. Je Aktion `{key, kind: 'rule'|'exception'|'specific', reasonRequired, targets?, options?}`. `canEdit = false` → `actions` leer.
+
+| `key` | Art | Bedeutung | Ziele / Optionen | Grund |
+|---|---|---|---|---|
+| `forward` | Regelweg | aktueller Schritt erledigt und **quittiert**, weiter zum nächsten Schritt des Regelwegs | – | nein |
+| `back` | Regelweg | zurück; **Opus-Job wird angehalten, nicht gelöscht** (F3 a) | `targets`: `artwork` „zur Datenprüfung“ (= Anfrage an Proba, 5.13.5), `service` „zum Kundenservice“ (Position angehalten + Aufgabe `returned`), dazu frühere Schritte **desselben Abschnitts** `step:<key>` | ja |
+| `hold` / `resume` | Regelweg | Position stoppt überall (Ordo `on_hold`, Opus-Schritt `blocked`) bzw. läuft weiter; das Ziel von `resume` rechnet der Server aus (Status vor dem Anhalten, wie 5.11.2) | – | `hold` ja, `resume` ja |
+| `problem` | Regelweg | Aufgabe an einen Arbeitsplatz (5.13.7) | `options`: `workspaces[] {id, name}`, `holdJob` (Häkchen „Job anhalten“, S-OP-3 c) | Text Pflicht |
+| `move` | Ausnahme | verschieben, vor oder zurück, **nur innerhalb des aktuellen Abschnitts** (§11.4); zwischen Abschnitten nur über `forward`, `back`, `reroute` | `targets`: Schritte und passende Stationen desselben Abschnitts | ja |
+| `skip` | Ausnahme | aktuellen Schritt auslassen; er wird als **„übersprungen“ quittiert**, Position geht zum nächsten Schritt | nur wenn `skippable`, **nie im Abschnitt `artwork`**; ganze Abschnitte nur, wo der Regelweg sie auslässt (z. B. Wareneingang → direkt Versand) | ja |
+| `reroute` | Ausnahme | intern ↔ Lieferant umleiten; führt die bestehende Route `assign` bzw. `cancel-redirect/*` aus (Dialog `lo-assignment-modal`) | – | ja (wie bisher) |
+| `return` | Ausnahme | „Zurück auf den Regelweg“: nimmt das Kennzeichen „Weg verlassen“ von Hand weg (nur Chef) | – | ja |
+| `specific` | Fachaktion | **eine** Hauptaktion der Station, Beschriftung vom Eigentümer, z. B. Ordo „Bestellen“, „Geprüft“ (Lagerprüfung), „Eingegangen“ (Wareneingang) | `options.handler` (Name, im Browser vom Stationstyp ausgeführt) | je nach Aktion |
+
+**Route `POST /position/{positionId}/action/{key}`** (`ld_ordo_position:update` + Regel unten), Anfrage `{reason?, target?, holdJob?,
+workspaceId?, text?}`, Antwort `{path}` (Weg der Position wie 5.13.2) bzw. bei `problem` zusätzlich `{taskId}`. Fehler: 400
+`LD_ORDO__INVALID` mit Text (Aktion gerade nicht erlaubt, Grund fehlt, Ziel unbekannt, Eigentümer lehnt ab), 403 ohne Recht, 404.
+
+**Wer darf** (bis Stufe 3 ohne neue Rechte): Shop-Admin und `ld_ordo.chef` immer; sonst `ld_ordo_position:update` **und** das
+Bearbeiten-Recht des Stationstyps des aktuellen Schritts (`privileges.edit` aus `ordo.station_types.collect`, für Ordo-Abschnitte die
+Bereichsrechte wie `OrdoAcl::mayHandle`). Ausnahmen (`move`, `skip`) darf, wer die aktuelle Station bearbeiten darf (Konzept 4.5);
+`return` nur Chef. Stufe 3 ersetzt das durch die Arbeitsplatz-Rechte.
+
+**„Weg verlassen“** (nur `move` und `skip`; `back` gehört zum Regelweg): Position bekommt das
+Kennzeichen (5.13.9), Chip in Listen und Akte, Eintrag im Protokoll. Das Kennzeichen geht weg, sobald die Position an einem Schritt des
+Regelwegs regulär quittiert wird (`forward`) oder per `return`; im Protokoll bleibt es.
+
+#### 5.13.4 Ausführen beim Eigentümer: Server-Ereignis `ordo.position_path.execute`
+Ordo verschickt es (nur der Name) für Schritte, die einem anderen Plugin gehören. Lesen: `getAction()` (`forward`, `back`, `move`, `skip`),
+`getStepKey()`, `getTargetKey()` (bei `back`/`move`), `getReason()`, `getActor()` `{userId, userName}`, `getPosition()` (wie 5.13.2),
+`getContext()`. Antworten: `handled(array $result = [])` bzw. `fail(string $message)` (Text für den Benutzer). Meldet niemand `handled`,
+antwortet die Route mit 400 „Diese Aktion ist gerade nicht möglich.“ Ordo schaltet danach nur den eigenen Status, wenn nötig
+(z. B. letzter Opus-Schritt quittiert → Opus meldet wie heute `opus.job.finished`, daraus wie bisher `ready_to_ship`).
+Für `hold`, `resume`, `back` → `service`/`artwork` und `problem` mit `holdJob` gibt es **kein** `execute`: Ordo schaltet den Status
+(`on_hold` bzw. zurück), die Fach-Plugins reagieren auf die Ereignisse in 5.13.6.
+
+#### 5.13.5 Anfrage an die Datenprüfung (P1 c)
+In die Datenprüfung verschiebt niemand von außen; `back` mit Ziel `artwork` (oder die Route unten) stellt eine **Anfrage an Proba**.
+- Route `POST /position/{positionId}/artwork-request` (wie `back`), Anfrage `{reason}` → `{requestId}`; Position wird angehalten
+  (`on_hold`, Grund „Anfrage an die Datenprüfung: …“), Aufgabe `artwork_request` (Bereich `artwork`, `sourceRef` = `requestId`).
+- Ereignis **`ordo.artwork.request`** (Flow Builder, `getValues()['request']` = `{requestId, positionId, lineItemId, orderId, reason,
+  fromStep, actor, eventId}`). Proba legt die Anfrage in seinen Eingang („Anfragen von außen“) und entscheidet.
+- Antwort von Proba: **`proba.artwork.request_decided`** `{requestId, lineItemId, decision: accepted|declined, note, actor}`.
+  `accepted` → Ordo setzt die Position auf `artwork_check` (Automatik, Grund aus `note`), Opus-Job bleibt angehalten, bis Proba wieder
+  freigibt (wie beim Datentausch heute); `declined` → Ordo setzt fort (Status vor dem Anhalten) und gibt der anfragenden Stelle eine
+  Aufgabe `artwork_request_declined` mit `note`. Aufgabe `artwork_request` wird in beiden Fällen erledigt.
+- Ohne Proba: Ordo setzt die Position direkt auf `artwork_check` (eigener Bereich Datenprüfung), Grund Pflicht.
+
+#### 5.13.6 Ereignisse (Flow Builder, `ScalarValuesAware`, `getValues()['path']`)
+| Ereignis | Wann | Werte (zusätzlich `positionId`, `lineItemId`, `orderId`, `actor`, `reason`, `eventId`) |
+|---|---|---|
+| `ordo.position.path_action` | nach jeder Aktion aus 5.13.3 | `action`, `fromStep`, `toStep`, `section`, `offPath` (bool), `holdJob` |
+| `ordo.position.path_left` | Kennzeichen „Weg verlassen“ gesetzt (`move`, `skip`) | `action`, `fromStep`, `toStep` |
+| `ordo.position.step_skipped` | Schritt als übersprungen quittiert | `stepKey`, `plugin`, `section` |
+| `ordo.position.path_returned` | Kennzeichen weg (`forward` auf dem Regelweg oder `return`) | `how` (`forward`/`manual`) |
+| `ordo.artwork.request` | 5.13.5 | `request` |
+| `ordo.position.goods_received` | Wareneingang quittiert (5.13.8) | `next` (`production`/`shipping`) |
+| `ordo.task.problem_reported` | Problem gemeldet (5.13.7) | `taskId`, `workspaceId`, `text`, `holdJob` |
+
+**Anhalten und Fortsetzen für Opus** (F3 a, S-OP-3 c): Opus hört auf das bestehende `ordo.position.state_changed`:
+`to = on_hold` → laufender bzw. nächster Schritt `blocked` (Grund aus `reason`, Kennung „von Ordo angehalten“); `from = on_hold` →
+nur die so blockierten Schritte wieder frei. **Nie** abbrechen; abgebrochen wird weiter nur bei `cancelled` und Umleiten.
+
+#### 5.13.7 Problem melden, Wiedervorlage und Zuständigkeit (S-OP-3 c, E5)
+`ld_ordo_task` (5.1) bekommt neue Felder (nur lesen): `workspaceId` (Ordo-Arbeitsplatz, an den die Aufgabe geht; leer = Bereich wie bisher),
+`assignedUserId` (zuständige Person, E5), `offerId` (Angebot, E5). Neue `type`: `problem`, `returned` („zurück zum Kundenservice“),
+`follow_up` (Wiedervorlage), `artwork_request`, `artwork_request_declined`, `stock_missing` (5.13.8). Sichtbar ist eine Aufgabe mit
+`workspaceId` für alle, die den Arbeitsplatz bearbeiten oder ansehen, und immer für Chef; `area` bleibt zusätzlich gesetzt (Rückfall ohne
+eingerichtete Arbeitsplätze).
+| Route | Recht | Anfrage | Antwort |
+|---|---|---|---|
+| `POST /position/{positionId}/problem` | wie `action/problem` | `{text, workspaceId?, area?, holdJob}` (Text Pflicht; ohne beides: Kundenservice) | `{taskId}`; mit `holdJob` zusätzlich `on_hold` |
+| `POST /follow-up` | Ordo-Bearbeiten-Recht (`ld_ordo_position:update`) | `{ordoOrderId? \| positionId? \| offerId?, dueAt, text, assignedUserId?, workspaceId?}` (genau ein Bezug, `dueAt` Pflicht) | `{taskId}` |
+| `POST /task/{taskId}/assign` | wie `task/{id}/done` | `{assignedUserId \| null, workspaceId?, reason?}` | 204 |
+`done` und `snooze` wie bisher. Protokolltypen `problem_reported`, `follow_up_set`, `task_assigned`.
+
+#### 5.13.8 Ordo-Stationstypen (Server `ordo.station_types.collect`, Browser `registerStationType`)
+| `key` | `kind` | Was liegt dort | Fachaktion | Vorschläge (A2) |
+|---|---|---|---|---|
+| `ordo.supplier` | flow | offene Positionen mit diesem Ziel: `config.supplierId` (Lieferant aus LieferLotse) oder `config.internal: true` (**INTERN**); Vorgabe `hideWhenEmpty: true` (LL-S3 b) | – | je aktivem Lieferanten und INTERN |
+| `ordo.order_supplier` | flow | „Bestellen“: Lieferanten-Positionen nach der Freigabe ohne aktive Lieferantenbestellung; optional `config.supplierId` | „Bestellen“ (bestehende Route `supplier/{id}/preview|send`) | eine Station |
+| `ordo.goods_in` | flow | „Wareneingang“: Lieferantenware, die über uns läuft (Feld `goodsIn`, Weg legt der Kundenservice fest, S-OP-4 a) | „Eingegangen“ → `next` `production` (Weiterverarbeitung, Opus legt den Job an) oder `shipping` (`ready_to_ship`; Opus legt wie bei Artikeln ohne Druck einen Job „nur Verpackung“ an) | eine Station |
+| `ordo.stock_check` | flow | „Lagerprüfung“: Handelsware (ohne Mensura-Konfiguration, ohne Druckdaten) mit Ziel intern, noch nicht geprüft | „Geprüft“ (Häkchen, F6 c) bzw. „Nicht da“ → Aufgabe `stock_missing` an den Kundenservice (nachbestellen oder beim Lieferanten bestellen); **kein Tor**, der Auftrag wartet nicht | eine Station |
+| `ordo.tasks` | overview | Aufgaben und Wiedervorlagen des Arbeitsplatzes (`config.workspaceId`, leer = der Arbeitsplatz, aus dem geöffnet) | – | eine je Arbeitsplatz |
+| `ordo.off_path` | overview | Positionen mit „Weg verlassen“ (Liste für den Chef) | `return` | eine Station |
+
+Felder an `ld_ordo_position` (nur lesen, schreibt der Kern): `goodsIn` (JSON oder `null`: `{next, reason, at, userId, userName,
+receivedAt?, receivedBy?}`) und `stockCheck` (JSON oder `null`: `{result: ok|missing, note, at, userId, userName}`).
+| Route | Recht | Anfrage | Antwort |
+|---|---|---|---|
+| `POST /position/{positionId}/goods-in` | `ld_ordo.editor` | `{next: production\|shipping\|null, reason}` (`null` = wieder direkt an den Kunden) | `{goodsIn}`; 400 bei interner Position oder schon versendet |
+| `POST /position/{positionId}/stock-check` | `ld_ordo_position:update` + Bereich `service` | `{result, note?}` | `{stockCheck}` |
+| `POST /stations/counts` | angemeldeter Admin-Benutzer | `{stationIds[]}` (nur Ordo-Typen) | `{<stationId>: {count, warn}}` – eine Abfrage für alle |
+| `GET /station/{stationId}/positions?page=&limit=&term=` | `ld_ordo_position:read` | – | `{total, positions[] {positionId, ordoOrderId, orderId, positionNumber, label, customer, state, dueDate, offPath, supplierName}}` |
+
+**Lieferantenware über uns:** Ist `goodsIn` gesetzt, schaltet eine Versandmeldung des Lieferanten (`supplier_order_shipped`) die Position
+**nicht** auf `shipped` und übergibt keine Sendung an Vectura (kein Kunden-Paket); Ordo protokolliert „Ware unterwegs zu uns“ und die
+Position liegt im Wareneingang. Quittieren → `ordo.position.goods_received`, Status `in_production` bzw. `ready_to_ship`.
+
+#### 5.13.9 Kennzeichen „Weg verlassen“ und Protokoll (E19)
+Felder an `ld_ordo_position` (nur lesen): `offPath` (bool, Filter `equals offPath true`) und `offPathInfo` (JSON oder `null`, letzte Ausnahme:
+`{action, reason, fromStep, toStep, at, userId, userName}`).
+**Protokoll über alle Stationen:** `GET /order/{ordoOrderId}/history?positionId=&section=` (`ld_ordo_event:read`) → `{entries[] {id, at,
+type, positionId, positionLabel, section, stationName, plugin, actor (Name oder „Automatik“), message, reason, offPath}}`, neueste zuerst.
+Quelle ist `ld_ordo_event` (Ordo führt die `opus.*`, `proba.*`, `pecunia.*`-Einträge schon); `section`/`stationName` aus dem Weg.
+Neue Protokolltypen: `path_forwarded`, `path_back`, `path_moved`, `path_skipped`, `path_left`, `path_returned`, `artwork_request`,
+`artwork_request_decided`, `goods_in_set`, `goods_received`, `stock_checked`, `problem_reported`, `follow_up_set`, `task_assigned`,
+`order_state_synced`.
+
+#### 5.13.10 Akte und Leiste im Browser (`lo-order-panel` erweitert, nur ergänzt)
+`lo-order-panel` (5.11) zeigt ab 1.22 je Position den **Auftragsweg** (`ldd-order-path`) und für die gewählte Position die **Aktionsleiste**
+(`ldd-station-actions`, Knöpfe aus `GET …/actions`), dazu „Problem melden“, Wiedervorlage und das Protokoll (E19). Damit haben die Akten von
+Proba, Opus und Vectura dieselben Knöpfe, ohne eigenen Code. Neue optionale Props: `station-id` (geöffnete Station, für Hervorhebung und
+Vorauswahl), `compact` (nur Weg und Knöpfe). Event `changed` meldet zusätzlich `forward`, `back`, `move`, `skip`, `problem`, `follow_up`,
+`return`, `specific` (gleiche Form `{action, positionId}`).
+**Shopware-Bestellansicht:** Ordo hängt `lo-order-panel` als rechte Spalte in `sw-order-detail` (alle Reiter) ein; Stationslisten öffnen die
+Position dort (`sw.order.detail` mit `?ordoPosition=<positionId>&station=<id>&ws=<id>`). Arbeitsplatz-Benutzer erreichen sie nach dem
+Muster DESIGN.md 7.12 (`allowedForeign: ['order.viewer']`, Route offen); das Rollenrecht `order.viewer` vergibt Stufe 3.
+
+#### 5.13.11 Shopware-Status setzt nur Ordo (§11.4)
+- **Bestellstatus** (`order.state`): Ordo schaltet über die Zustandsmaschine `open` → `in_progress` (erste Position nach der Annahme
+  freigegeben oder in Arbeit), → `completed` mit `ordo.order.completed`, → `cancelled`, wenn alle Positionen storniert sind. Protokoll
+  `order_state_synced`. Einstellung `ordoControlsOrderState` (Vorgabe an). Shopwares Mails an diesen Übergängen bleiben, wie im Flow Builder
+  eingestellt.
+- **Lieferstatus** (`order_delivery.state`): setzt weiter Vectura aus den Sendungen (Vectura `DeliveryStateUpdater`), als Ausführender für
+  Ordo; ohne Vectura setzt Ordo ihn aus `shipped`/Teilversand der Positionen.
+- **Zahlstatus**: unverändert (Zahlungsanbieter, Buchhaltung, `payment/mark-paid`).
+- In der Bestellansicht sperrt Ordo die Statusfelder für Bestell- und Lieferstatus (Hinweis „Den Status führt Ordo“, Link zur Seitenleiste);
+  Shop-Admin kann über das Menü „trotzdem ändern“ (mit Grund, Protokoll), damit nichts festhängt.
+
+#### 5.13.12 Was die Partner in Stufe 2 liefern (Abstimmung)
+| Plugin | Liefert | Ohne das |
+|---|---|---|
+| **Proba** | `addSteps('proba', 'artwork', …)` (Eingang, Prüfen, Kundenfreigabe, Ausgang; `skippable: false`); `execute` für `forward`/`back`/`move` im Abschnitt; Anfragen `ordo.artwork.request` annehmen und mit `proba.artwork.request_decided` beantworten; eigene Stationstypen (Prüfen mit Filter, Auffangstation P3) | Ordo-Rückfall „Datenprüfung“, Anfrage = direkt `artwork_check` |
+| **Opus** | `addSteps('opus', 'production', …)` aus dem Job (Status `done`/`in_progress`/`waiting`/`blocked`/`skipped`); `execute` für `forward` (Schritt fertig), `back`/`move` (innerhalb des Jobs), `skip` (`skipped`); Anhalten/Fortsetzen über `ordo.position.state_changed` (5.13.6); Job zu `ordo.position.goods_received`; `opus.station` selbst melden | Ordo-Rückfall „Produktion“ |
+| **LieferLotse** | nichts Pflicht. Ordo liest Lieferanten (`ld_supplier`, `internal`) und die Antworten wie bisher | – |
+| **Vectura** | optional `addSteps('vectura', 'shipping', …)` (Verpackung, Versand) | Ordo-Rückfall „Versand“ |

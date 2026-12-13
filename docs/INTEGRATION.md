@@ -606,6 +606,15 @@ Kopplung nur über das Server-Ereignis **`ordo.station_types.collect`** (auf den
 
 Ohne Ordo oder ohne eingerichtete Ordo-Arbeitsplätze laufen alle Plugins wie heute (`registerWorkspace` 3.0).
 
+### Stufe 2 „Eine Akte, ein Weg, gleiche Knöpfe“ (Vertrag 1.22, **Entwurf** 2026-12-13, `contract/admin-api.md` 5.13)
+Kopplung wieder nur über Namen: Ordo setzt den **Auftragsweg** je Position aus Abschnitten zusammen (`service`, `artwork`, `sourcing`,
+`production`, `shipping`); die Fach-Plugins füllen ihren Abschnitt über das Server-Ereignis **`ordo.position_path.collect`**
+(`addSteps`) und führen Aktionen an ihren Schritten über **`ordo.position_path.execute`** aus (`handled`/`fail`). Ordo prüft Regeln und
+Rechte, protokolliert und meldet `ordo.position.path_action`, `path_left`, `step_skipped`, `path_returned`. In die Datenprüfung nur als
+Anfrage: `ordo.artwork.request` → Proba antwortet `proba.artwork.request_decided`. Anhalten/Fortsetzen: Opus blockiert bzw. gibt frei
+auf `ordo.position.state_changed` (`on_hold`), nie abbrechen (F3 a). Wareneingang: `ordo.position.goods_received` (`next`
+`production`/`shipping`) → Opus legt den Job an. Ohne ein Fach-Plugin setzt Ordo dessen Abschnitt aus dem eigenen Status zusammen.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
