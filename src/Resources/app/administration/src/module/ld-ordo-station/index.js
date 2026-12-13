@@ -32,13 +32,17 @@ Module.register('ld-ordo-station', {
             props: { default: (route) => ({ tab: route.params.tab || null }) },
             meta: { privilege: 'ld_ordo.admin' },
         },
+        // Startseiten (A1 c, Komponente ldd-workspace-home aus Admin-Design 4.0): /ordo/start/:workspaceId?, jeder angemeldete Benutzer
+        ...(typeof design.workspaceHomeRoutes === 'function' ? design.workspaceHomeRoutes({ path: '/ordo/start' }) : {}),
     },
 });
+
+export const HOME_ROUTE = 'ld.ordo.station.home';
 
 export const SETUP_ROUTE = 'ld.ordo.station.setup';
 
 if (typeof design.registerStationNav === 'function') {
-    design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', setupRoute: SETUP_ROUTE });
+    design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', homeRoute: HOME_ROUTE, setupRoute: SETUP_ROUTE });
 }
 
 /**
