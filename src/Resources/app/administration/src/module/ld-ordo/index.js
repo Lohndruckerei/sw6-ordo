@@ -1,6 +1,7 @@
 import './acl';
 import './mixin/lo-edit';
 import './ordo.scss';
+import * as design from '../../ld-admin-design/workspace';
 import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
 import { AREAS } from './constants';
 import { navAreas, navCriteria, navEntries, navNotices, navSummary } from './page/lo-workspace/nav';
@@ -81,6 +82,9 @@ Shopware.Module.register('ld-ordo', {
             fileName: 'workspaceOrder',
             fileProp: 'ordoOrderId',
         }),
+        // Startseiten der Stationen (Vertrag 1.21, A1 c): ld.ordo.home (/ordo/start/:workspaceId?), Komponente ldd-workspace-home,
+        // ohne Recht (die Arbeitsplätze filtert der Server). Nur mit Admin-Design 4.0.
+        ...(typeof design.workspaceHomeRoutes === 'function' ? design.workspaceHomeRoutes({ path: '/ordo/start' }) : {}),
     },
 
     navigation: [
@@ -108,7 +112,7 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
