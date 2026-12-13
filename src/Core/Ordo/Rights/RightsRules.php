@@ -17,7 +17,7 @@ final class RightsRules
     public const BASE_KEYS = ['ld_ordo.viewer'];
 
     /** Schlüssel, die nie automatisch kommen (zusätzlich zu `*.purchase` und `*.admin`). */
-    public const NEVER_KEYS = ['ld_ordo.setup', 'ld_pecunia.refund', 'ld_ordo.payment_release'];
+    public const NEVER_KEYS = ['ld_ordo.setup', 'ld_pecunia.refund', 'ld_pecunia.editor', 'ld_pecunia.setup_flow', 'ld_ordo.payment_release'];
 
     /** Entities, auf die Ordo nie automatisch ein Recht setzt (Zugänge, Plugins). */
     public const NEVER_ENTITIES = ['user_access_key', 'integration', 'integration_role', 'app', 'plugin'];

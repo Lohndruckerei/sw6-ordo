@@ -114,7 +114,7 @@ try {
     check('Produktion: Opus Werker, kein Proba-Bearbeiten', $opus === null || ($has('production', 'ld_opus.worker') && !$has('production', 'ld_proba.editor')));
     check('Logistik: Versand Ordo + Vectura', $has('logistics', 'ld_ordo.shipping') && $has('logistics', 'ld_vectura.ship'));
     check('Kundenservice: Service bearbeiten, Proba nur ansehen', $has('service', 'ld_ordo.service') && $has('service', 'ld_proba.viewer') && !$has('service', 'ld_proba.editor'));
-    check('Buchhaltung: Pecunia ansehen, nie Erstattung', $has('accounting', 'ld_pecunia.viewer') && !$has('accounting', 'ld_pecunia.refund'));
+    check('Buchhaltung: Pecunia ansehen + übergeben, nie Erstattung', $has('accounting', 'ld_pecunia.viewer') && $has('accounting', 'ld_pecunia.handover') && !$has('accounting', 'ld_pecunia.refund'));
     check('Chef: Leitstand', $has('chef', 'ld_ordo.chef'));
     check('Pflichtrechte drin', $has('artwork', 'language:read'));
     foreach ($p as $key => $list) {

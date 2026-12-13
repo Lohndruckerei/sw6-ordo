@@ -45,6 +45,10 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
     ];
 
+    private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
+    private const PECUNIA_PAYMENT = ['key' => 'payment', 'label' => ['de-DE' => 'Zahlung buchen / Freigabe auf Nachweis', 'en-GB' => 'Book payment / release on proof'], 'privileges' => ['ld_pecunia.payment']];
+    private const PECUNIA_DUNNING = ['key' => 'dunning', 'label' => ['de-DE' => 'Zahlungserinnerung und Mahnung', 'en-GB' => 'Payment reminders and dunning'], 'privileges' => ['ld_pecunia.dunning']];
+
     /**
      * Vorgaben für die Rechte der Stationen „Liste“ (Vertrag 1.23, 5.14.2): Route => Eintrag ('*' = alle) => [Ansehen, Bearbeiten,
      * Zusatzstufen]. Gelten, bis das Plugin selbst `addListPrivileges` meldet (Ordo hört mit Priorität −100).
@@ -58,11 +62,21 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
             'shipping' => [['ld_ordo.viewer'], ['ld_ordo.shipping'], []],
         ],
         'ld.proba.workspace' => [
-            '*' => [['ld_proba.viewer'], ['ld_proba.editor'], [['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']]]],
+            // abgestimmt mit Proba 13.12.: Übergeben nur an Prüfen und Ausgang, Archiv nur lesend
+            'pruefung' => [['ld_proba.viewer'], ['ld_proba.editor'], [self::PROBA_HANDOVER]],
+            'ausgang' => [['ld_proba.viewer'], ['ld_proba.editor'], [self::PROBA_HANDOVER]],
+            'archiv' => [['ld_proba.viewer'], [], []],
+            '*' => [['ld_proba.viewer'], ['ld_proba.editor'], []],
         ],
         'ld.opus.workspace' => ['*' => [['ld_opus.viewer'], ['ld_opus.worker'], []]],
         'ld.vectura.dispatch' => ['*' => [['ld_vectura.viewer'], ['ld_vectura.ship'], []]],
-        'ld.pecunia.workspace' => ['*' => [['ld_pecunia.viewer'], [], []]],
+        'ld.pecunia.workspace' => [
+            // abgestimmt mit Pecunia 13.12. (Rechte je Funktion 1.0): Bearbeiten = an Buchhaltung übergeben, Funktionen als Zusatzstufen
+            'offen' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], [self::PECUNIA_PAYMENT, self::PECUNIA_DUNNING]],
+            'ueberfaellig' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], [self::PECUNIA_DUNNING]],
+            'erstattungen' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], []],
+            '*' => [['ld_pecunia.viewer'], ['ld_pecunia.handover'], []],
+        ],
     ];
 
     /** @param array<string, string> $bundles `%kernel.bundles%` (aktive Plugins) */

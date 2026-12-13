@@ -35,7 +35,7 @@ class RightsRulesTest extends TestCase
     public function testNeverAutomatic(): void
     {
         foreach (['ld_mensura.purchase', 'ld_ordo.purchase', 'ld_proba.admin', 'ld_pecunia.admin', 'ld_ordo.setup', 'ld_pecunia.refund',
-            'ld_ordo.payment_release', 'acl_role:update', 'user:create', 'acl_user_role:delete', 'integration:read', 'system_config:update',
+            'ld_ordo.payment_release', 'ld_pecunia.editor', 'acl_role:update', 'user:create', 'acl_user_role:delete', 'integration:read', 'system_config:update',
             'plugin:update', 'Unsinn', ''] as $privilege) {
             self::assertTrue(RightsRules::isNeverAuto($privilege), $privilege);
         }
