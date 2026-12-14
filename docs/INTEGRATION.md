@@ -681,10 +681,17 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
 - **Kontakt (E17):** `lo-contact-buttons` öffnet Outlook (`mailto:`, Betreff „Bestellung N – Pos. X“, drei Textbausteine) und Starface (`tel:`);
   Shopware verschickt nichts, Ordo protokolliert `contact_mail`/`contact_call`. In der Akte auf `ldd-contact` (ab 4.2).
 - **Akte im Rahmen:** `registerFramedRoute('sw.order.detail', keepTabs: Positionen, Details, Belege)` ab Vorlage 4.2; volle Ansicht nur mit
-  `fullBackend` aus `stations/mine` (Shop-Admin, `ld_ordo.chef`).
+  `fullBackend` aus `stations/mine` (Shop-Admin; bis 1.26 auch `ld_ordo.chef`).
 - **Reste Stufe 4:** `stepLabel` in der Sprache des Admin-Benutzers; Mahnhinweis bei neuer Bestellung über `pecunia.customer_dunning`
   (`high` oder `invoiceBlocked`, Aufgabe `customer_dunning_hint`, keine Sperre).
 - Code: `src/Core/Ordo/Insight/` (`ContactRules`, `CostingRules`, `StatisticsRules` rein und getestet), Admin `module/ld-ordo-insight/`.
+
+### Welle 1 „Korrekturen vor dem Neuaufbau“ (Vertrag 1.27, Entwurf 2026-12-14, `contract/admin-api.md` 5.18)
+- **Zahlung:** „Als bezahlt markieren“ nur Chef oder Buchhaltung (`ld_pecunia.payment`), Bruch vom Benutzer freigegeben 14.12.; eine
+  Zahlstatus-Zuordnung (5.3.1) für Ordo, Pecunia und Partnerportal; Teilzahlung öffnet das Tor nicht und wird beim Nachweis nicht überschrieben.
+- **Rahmen:** `fullBackend` nur Shop-Admin; Einrichtung nur `ld_ordo.setup`; Stationslisten im Arbeitsplatz-Rahmen; „Akte öffnen“ = Ordo-Akte.
+- **Rechnung am Ende:** `invoice/retry`, Aufgabe `invoice_failed` schließt bei neuer Rechnung automatisch.
+- **Startseiten:** Wareneingang und Teillieferungen = Logistik; Gesamt-Startseite des Chefs nur Chef-Kacheln.
 
 ### Stufe 6 „Kundenservice“ (Vertrag 1.26, Entwurf 2026-12-14, `contract/admin-api.md` 5.17; Abstimmung mit Pecunia, Vectura, Proba, Partnerportal, Theme, Admin-Design)
 - **Angebote (E6):** Station `ordo.offers_open` „Angebote offen / nachfassen“, Wiedervorlage über `follow-up` mit `offerId` (optional automatisch,
