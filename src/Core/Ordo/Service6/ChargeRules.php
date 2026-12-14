@@ -90,6 +90,14 @@ final class ChargeRules
     }
 
     /** Hat Pecunia „Rechnung schon da“ gemeldet (Code oder Text `invoice_exists`)? */
+    /** Antwort von Pecunia `charge()`: `invoice_exists` bzw. `already_paid` = nicht gebucht, sonst null (gebucht). */
+    public static function refusal(mixed $result): ?string
+    {
+        $status = \is_array($result) && \is_string($result['status'] ?? null) ? $result['status'] : null;
+
+        return \in_array($status, ['invoice_exists', 'already_paid'], true) ? $status : null;
+    }
+
     public static function isInvoiceExists(\Throwable $e): bool
     {
         $code = method_exists($e, 'getErrorCode') ? (string) $e->getErrorCode() : (string) $e->getCode();

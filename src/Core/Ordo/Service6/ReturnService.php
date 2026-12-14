@@ -226,7 +226,7 @@ class ReturnService
             $label = [
                 'shipmentId' => self::str($result['shipmentId'] ?? null), 'carrier' => self::str($result['carrier'] ?? null),
                 'trackingCode' => self::str($result['trackingCode'] ?? null), 'documentId' => self::str($result['documentId'] ?? null),
-                'mediaId' => null, 'createdAt' => (new \DateTimeImmutable())->format(\DATE_ATOM), 'manual' => false,
+                'mediaId' => self::str($result['mediaId'] ?? null), 'createdAt' => (new \DateTimeImmutable())->format(\DATE_ATOM), 'manual' => false,
             ];
             $this->labelSent($row, $label, $context);
 
@@ -383,7 +383,9 @@ class ReturnService
     public function onPecunia(string $name, array $values, Context $context): void
     {
         $id = \is_string($values['complaintId'] ?? null) ? strtolower($values['complaintId']) : (\is_string($values['returnId'] ?? null) ? strtolower($values['returnId']) : null);
-        if ($id === null || !Uuid::isValid($id) || !$this->exists($id)) {
+        // Pecunia gibt `caseType` mit (Zusage 14.12.); fehlt es (ältere Pecunia), entscheidet die ID in ld_ordo_return.
+        $caseType = \is_string($values['caseType'] ?? null) ? $values['caseType'] : null;
+        if ($id === null || ($caseType !== null && $caseType !== 'return') || !Uuid::isValid($id) || !$this->exists($id)) {
             return;
         }
         if ($name === 'pecunia.complaint.settled') {

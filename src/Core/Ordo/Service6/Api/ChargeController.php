@@ -43,7 +43,9 @@ class ChargeController extends AbstractController
         } catch (\OutOfBoundsException $e) {
             return new JsonResponse(['errors' => [['code' => 'ORDO__NOT_FOUND', 'detail' => $e->getMessage()]]], Response::HTTP_NOT_FOUND);
         } catch (ChargeInvoiceExistsException $e) {
-            return new JsonResponse(['errors' => [['code' => ChargeService::INVOICE_EXISTS, 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
+            $code = $e->reason === ChargeInvoiceExistsException::ALREADY_PAID ? ChargeService::ALREADY_PAID : ChargeService::INVOICE_EXISTS;
+
+            return new JsonResponse(['errors' => [['code' => $code, 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
         } catch (\DomainException|\InvalidArgumentException $e) {
             return new JsonResponse(['errors' => [['code' => 'LD_ORDO__INVALID', 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
         }

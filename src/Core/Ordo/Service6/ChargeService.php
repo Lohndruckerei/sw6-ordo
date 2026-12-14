@@ -29,6 +29,7 @@ class ChargeService
 {
     public const CONFIG = 'LdOrdo.config.';
     public const INVOICE_EXISTS = 'LD_ORDO__INVOICE_EXISTS';
+    public const ALREADY_PAID = 'LD_ORDO__ALREADY_PAID';
 
     public function __construct(
         private readonly Connection $connection,
@@ -84,7 +85,7 @@ class ChargeService
             throw new \InvalidArgumentException('Die Bezugsposition gehört nicht zu dieser Bestellung.');
         }
         if ($this->invoiceExists($order['orderId'])) {
-            throw new ChargeInvoiceExistsException('Rechnung schon erstellt – an die Buchhaltung übergeben? Die Nachberechnung wird nicht gebucht.');
+            throw new ChargeInvoiceExistsException(ChargeInvoiceExistsException::INVOICE_EXISTS);
         }
         $taxRate = $clean['taxRate'] ?? $this->defaultTaxRate($order['orderId'], $clean['lineItemId']);
         $gross = ChargeRules::gross($clean['amountNet'], $taxRate);
@@ -117,13 +118,22 @@ class ChargeService
         if ($this->pecunia !== null && method_exists($this->pecunia, 'charge')) {
             try {
                 $result = $this->pecunia->charge($id, $order['orderId'], $clean['label'], $clean['amountNet'], $taxRate, $clean['lineItemId'], $clean['reason'], $context);
+                // Pecunia (14.12.): Array mit `status` charged | invoice_exists | already_paid; Ausnahmen nur bei echten Fehlern.
+                $refused = ChargeRules::refusal($result);
+                if ($refused !== null) {
+                    $this->connection->delete('ld_ordo_charge', ['id' => Uuid::fromHexToBytes($id)]);
+
+                    throw new ChargeInvoiceExistsException($refused);
+                }
                 $lineItemId = \is_array($result) && \is_string($result['lineItemId'] ?? null) ? strtolower($result['lineItemId']) : null;
                 $status = ChargeRules::STATUS_BOOKED;
+            } catch (ChargeInvoiceExistsException $e) {
+                throw $e;
             } catch (\Throwable $e) {
                 if (ChargeRules::isInvoiceExists($e)) {
                     $this->connection->delete('ld_ordo_charge', ['id' => Uuid::fromHexToBytes($id)]);
 
-                    throw new ChargeInvoiceExistsException('Rechnung schon erstellt – an die Buchhaltung übergeben? Die Nachberechnung wird nicht gebucht.');
+                    throw new ChargeInvoiceExistsException(ChargeInvoiceExistsException::INVOICE_EXISTS);
                 }
                 $status = ChargeRules::STATUS_FAILED;
                 $error = mb_substr($e->getMessage(), 0, 1000);

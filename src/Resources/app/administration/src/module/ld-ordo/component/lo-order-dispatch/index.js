@@ -358,9 +358,9 @@ export default {
         },
 
         /** Nachberechnung bei vorhandener Rechnung: Übergabekorb mit vorbefülltem Text (5.17.4). */
-        onChargeHandover(text) {
+        onChargeHandover(text, topic = 'other') {
             this.openModal('handover');
-            this.topic = 'other';
+            this.topic = topic;
             this.text = text;
         },
 

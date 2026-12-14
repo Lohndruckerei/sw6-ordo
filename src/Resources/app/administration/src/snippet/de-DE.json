@@ -1436,7 +1436,7 @@
             "only": "Nur nach Absprache mit dem Kunden – nie automatisch. Die Absprache und der Grund stehen danach im Protokoll der Akte.",
             "right": "Dafür brauchst du das Recht „Nachberechnen“ (vergibt der Einrichter).",
             "invoiceExists": "Die Rechnung ist schon erstellt. Übergib die Nachberechnung an die Buchhaltung.",
-            "invoiceTitle": "Rechnung schon erstellt",
+            "invoiceTitle": "Nicht gebucht – an die Buchhaltung übergeben",
             "handover": "An Buchhaltung übergeben",
             "handoverText": "Nachberechnung nach Rechnung: {label}, {amount} netto. Grund: {reason}",
             "kind": "Art",

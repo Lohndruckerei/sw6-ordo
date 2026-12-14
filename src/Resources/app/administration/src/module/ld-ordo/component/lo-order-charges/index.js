@@ -88,7 +88,7 @@ export default {
     },
 
     data() {
-        return { charges: [], invoiceExists: false, rate: 60, maxNet: 500, pecunia: false, error: null, form: null, saving: false, invoiceError: null };
+        return { charges: [], invoiceExists: false, rate: 60, maxNet: 500, pecunia: false, error: null, form: null, saving: false, invoiceError: null, handoverTopic: 'other' };
     },
 
     computed: {
@@ -173,8 +173,10 @@ export default {
                 this.load();
                 this.$emit('changed');
             } catch (error) {
-                if (error?.response?.data?.errors?.[0]?.code === 'LD_ORDO__INVOICE_EXISTS') {
+                const code = error?.response?.data?.errors?.[0]?.code;
+                if (['LD_ORDO__INVOICE_EXISTS', 'LD_ORDO__ALREADY_PAID'].includes(code)) {
                     this.invoiceError = this.errorText(error);
+                    this.handoverTopic = code === 'LD_ORDO__ALREADY_PAID' ? 'payment' : 'other';
                 } else {
                     this.createNotificationError({ message: this.errorText(error) });
                 }
@@ -184,7 +186,7 @@ export default {
         },
         handover() {
             const f = this.form;
-            this.$emit('handover', this.$tc('ld-ordo.charges.handoverText', 0, { label: f.label, amount: this.currency(f.amountNet), reason: f.reason }));
+            this.$emit('handover', this.$tc('ld-ordo.charges.handoverText', 0, { label: f.label, amount: this.currency(f.amountNet), reason: f.reason }), this.handoverTopic);
             this.form = null;
         },
         state(status) {

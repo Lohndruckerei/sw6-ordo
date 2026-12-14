@@ -1436,7 +1436,7 @@
             "only": "Only after agreement with the customer – never automatic. The agreement and the reason are logged in the order file.",
             "right": "You need the permission “Charge additionally” (granted by the setup admin).",
             "invoiceExists": "The invoice has already been created. Hand the charge over to accounting.",
-            "invoiceTitle": "Invoice already created",
+            "invoiceTitle": "Not booked – hand over to accounting",
             "handover": "Hand over to accounting",
             "handoverText": "Additional charge after invoice: {label}, {amount} net. Reason: {reason}",
             "kind": "Kind",

@@ -62,4 +62,12 @@ class ChargeRulesTest extends TestCase
         self::assertTrue(ChargeRules::isInvoiceExists(new \RuntimeException('invoice_exists')));
         self::assertSame(false, ChargeRules::isInvoiceExists(new \RuntimeException('timeout')));
     }
+
+    public function testRefusal(): void
+    {
+        self::assertSame(null, \Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeRules::refusal(['status' => 'charged', 'lineItemId' => 'ab']));
+        self::assertSame(null, \Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeRules::refusal(null));
+        self::assertSame('invoice_exists', \Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeRules::refusal(['status' => 'invoice_exists']));
+        self::assertSame('already_paid', \Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeRules::refusal(['status' => 'already_paid']));
+    }
 }
