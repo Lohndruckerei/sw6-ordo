@@ -44,11 +44,11 @@ class TaskTest extends TestCase
             // ab 1.22: die Anfrage an die Datenprüfung liegt bei der Datenprüfung
             $expected = match (true) {
                 \in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN, TaskRules::RETURN_REFUND_OPEN], true) => 'chef',
-                // ab 1.26: Rücksendeschein bei der Logistik, Nachberechnung von Hand bei der Buchhaltung
+                // ab 1.26: Rücksendeschein bei der Logistik
                 $type === TaskRules::RETURN_LABEL => 'shipping',
                 $type === TaskRules::ARTWORK_REQUEST => 'artwork',
                 // ab 1.24: Nachweis-Frist und Übergabekorb liegen bei der Buchhaltung
-                \in_array($type, [TaskRules::PAYMENT_PROOF_OVERDUE, TaskRules::ACCOUNTING_HANDOVER, TaskRules::CHARGE_MANUAL], true) => 'accounting',
+                \in_array($type, [TaskRules::PAYMENT_PROOF_OVERDUE, TaskRules::ACCOUNTING_HANDOVER], true) => 'accounting',
                 default => 'service',
             };
             static::assertSame($expected, $area, $type);

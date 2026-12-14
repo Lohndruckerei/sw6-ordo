@@ -21,7 +21,7 @@ final class RightsRules
      * Pecunia „Rechte je Funktion 1.0“ nur der Einrichter von Hand; automatisch gibt es dort nur viewer und handover.
      */
     public const NEVER_KEYS = [
-        'ld_ordo.setup', 'ld_ordo.payment_release',
+        'ld_ordo.setup', 'ld_ordo.payment_release', 'ld_ordo.charge',
         'ld_pecunia.refund', 'ld_pecunia.editor', 'ld_pecunia.setup_flow',
         'ld_pecunia.payment', 'ld_pecunia.dunning', 'ld_pecunia.account', 'ld_pecunia.export', 'ld_pecunia.invoice_check',
     ];

@@ -78,6 +78,8 @@ export default {
                 </span>
                 <sw-help-text :text="$tc('ld-ordo.dispatch.handover.help')" />
             </div>
+            <!-- ab 1.26 (5.17.4): Nachberechnungen, bei vorhandener Rechnung Übergabe an die Buchhaltung -->
+            <lo-order-charges :ordo-order-id="ordoOrderId" @changed="$emit('changed')" @handover="onChargeHandover" />
         </template>
     </div>
 
@@ -353,6 +355,13 @@ export default {
             this.files = [];
             this.amount = null;
             this.topic = 'refund';
+        },
+
+        /** Nachberechnung bei vorhandener Rechnung: Übergabekorb mit vorbefülltem Text (5.17.4). */
+        onChargeHandover(text) {
+            this.openModal('handover');
+            this.topic = 'other';
+            this.text = text;
         },
 
         closeModal() {

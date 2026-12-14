@@ -103,5 +103,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         // Reklamationen (Vertrag 1.10, 5.7.12): bearbeiten bzw. entscheiden (ohne Betragsgrenze)
         complaint: { privileges: [], dependencies: ['ld_ordo.viewer'] },
         complaint_decide: { privileges: [], dependencies: ['ld_ordo.viewer', 'ld_ordo.complaint'] },
+        // Stufe 6 (5.17.4): Datenservice nachberechnen, nie automatisch
+        charge: { privileges: [], dependencies: ['ld_ordo.viewer'] },
     },
 });

@@ -113,6 +113,31 @@
     </card>
 
     <card>
+        <title>Additional charges (data service)</title>
+        <title lang="de-DE">Nachberechnung (Datenservice)</title>
+
+        <input-field type="float">
+            <name>dataServiceRate</name>
+            <label>Data service rate (€ net per hour)</label>
+            <label lang="de-DE">Stundensatz Datenservice (€ netto)</label>
+            <helpText>Suggestion in the dialog „Charge additionally“: minutes × rate, rounded up to 0.50 €. You can always change the amount. Example: 60 → 20 minutes = 20.00 €.</helpText>
+            <helpText lang="de-DE">Vorschlag im Dialog „Nachberechnen“: Minuten × Stundensatz, auf 0,50 € aufgerundet. Der Betrag bleibt änderbar. Beispiel: 60 → 20 Minuten = 20,00 €.</helpText>
+            <defaultValue>60</defaultValue>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="float">
+            <name>chargeMaxNet</name>
+            <label>Charge at most (€ net)</label>
+            <label lang="de-DE">Nachberechnung höchstens (€ netto)</label>
+            <helpText>Protection against typing errors: a single additional charge may not exceed this amount. Example: 500 → 5,000 € is rejected.</helpText>
+            <helpText lang="de-DE">Schutz vor Tippfehlern: Eine einzelne Nachberechnung darf diesen Betrag nicht übersteigen. Beispiel: 500 → 5.000 € wird abgelehnt.</helpText>
+            <defaultValue>500</defaultValue>
+            <min>1</min>
+        </input-field>
+    </card>
+
+    <card>
         <title>Customer inquiries</title>
         <title lang="de-DE">Kundenanfragen</title>
 

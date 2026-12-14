@@ -1427,6 +1427,52 @@
                 "done": "Teillieferung freigegeben.",
                 "requested": "Anfrage an den Kundenservice gesendet."
             }
+        },
+        "charges": {
+            "title": "Nachberechnungen",
+            "help": "Zusatzaufwand wie Datenservice nur nach Absprache mit dem Kunden nachberechnen. Die Position kommt über Pecunia in die Bestellung und damit in die eine Rechnung am Ende.",
+            "empty": "Keine Nachberechnungen.",
+            "button": "Nachberechnen",
+            "only": "Nur nach Absprache mit dem Kunden – nie automatisch. Die Absprache und der Grund stehen danach im Protokoll der Akte.",
+            "right": "Dafür brauchst du das Recht „Nachberechnen“ (vergibt der Einrichter).",
+            "invoiceExists": "Die Rechnung ist schon erstellt. Übergib die Nachberechnung an die Buchhaltung.",
+            "invoiceTitle": "Rechnung schon erstellt",
+            "handover": "An Buchhaltung übergeben",
+            "handoverText": "Nachberechnung nach Rechnung: {label}, {amount} netto. Grund: {reason}",
+            "kind": "Art",
+            "kindHelp": "Datenservice für Arbeit an Druckdaten, sonst „Sonstiges“. Beispiel: Beschnitt ergänzt → Datenservice.",
+            "kinds": {
+                "data_service": "Datenservice",
+                "other": "Sonstiges"
+            },
+            "label": "Text der Position",
+            "labelHelp": "So steht es in der Bestellung und auf der Rechnung. Beispiel: „Datenservice: Beschnitt ergänzt“.",
+            "labelDefault": "Datenservice: ",
+            "minutes": "Minuten",
+            "minutesHelp": "Optional: rechnet mit dem Stundensatz ({rate}) einen Vorschlag für den Betrag. Beispiel: 20 Minuten.",
+            "amount": "Betrag (€ netto)",
+            "amountHelp": "Netto, die Steuer kommt aus der Bestellung dazu. Höchstens {max}. Beispiel: 20,00.",
+            "agreement": "Mit dem Kunden abgesprochen",
+            "agreementHelp": "Pflicht: Wie hast du die Nachberechnung mit dem Kunden abgesprochen? Beispiel: Telefon.",
+            "agreementNote": "Mit wem / Notiz",
+            "agreementNoteHelp": "Optional, für Rückfragen. Beispiel: „mit Frau Muster, 14.12.“.",
+            "reason": "Grund (intern)",
+            "reasonHelp": "Sieht nur das Team. Beispiel: „Druckdaten ohne Beschnitt, 3 mm ergänzt“.",
+            "withoutPecunia": "Pecunia ist nicht aktiv: Ordo legt eine Aufgabe an, die Position ergänzt du von Hand in der Bestellung.",
+            "save": "Nachberechnen",
+            "saved": "Nachberechnung gespeichert.",
+            "net": "netto",
+            "agreed": "{how} abgesprochen, {user}, {at}",
+            "channels": {
+                "phone": "Telefonisch",
+                "mail": "Per Mail",
+                "in_person": "Persönlich"
+            },
+            "status": {
+                "booked": "Gebucht",
+                "manual": "Von Hand ergänzen",
+                "failed": "Fehler – von Hand ergänzen"
+            }
         }
     },
     "global": {
@@ -1456,7 +1502,8 @@
                 "stage": "Stand je Position von Hand setzen",
                 "payment_release": "Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden",
                 "complaint": "Reklamationen bearbeiten (anlegen, kommentieren, Mängelrüge, Rückfrage, ausführen, abschließen)",
-                "complaint_decide": "Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze)"
+                "complaint_decide": "Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze)",
+                "charge": "Datenservice und Zusatzaufwand nachberechnen (nur nach Absprache mit dem Kunden, nie automatisch)"
             }
         }
     },

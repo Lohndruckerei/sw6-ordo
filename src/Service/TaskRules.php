@@ -91,7 +91,7 @@ final class TaskRules
         self::INVOICE_FAILED => 'service',
         self::CUSTOMER_DUNNING_HINT => 'service',
         self::CUSTOMER_INQUIRY => 'service',
-        self::CHARGE_MANUAL => 'accounting',
+        self::CHARGE_MANUAL => 'service',
         self::DATA_SERVICE_SUGGESTED => 'service',
         self::RETURN_REVIEW => 'service',
         self::RETURN_LABEL => 'shipping',

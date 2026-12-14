@@ -36,6 +36,8 @@ final class OrdoAcl
     public const COMPLAINT = 'ld_ordo.complaint';
     /** Reklamationen entscheiden und wieder öffnen (ohne Betragsgrenze), setzt COMPLAINT voraus. */
     public const COMPLAINT_DECIDE = 'ld_ordo.complaint_decide';
+    /** Datenservice nachberechnen (Vertrag 1.26, 5.17.4): nur von Hand nach Absprache mit dem Kunden; nie automatisch. */
+    public const CHARGE = 'ld_ordo.charge';
     /** Lesen der Reklamationen (in VIEWER). */
     public const COMPLAINT_READ = [
         'ld_ordo_complaint:read', 'ld_ordo_complaint_position:read', 'ld_ordo_complaint_comment:read',
@@ -87,12 +89,13 @@ final class OrdoAcl
         self::PAYMENT_RELEASE => [],
         self::COMPLAINT => [],
         self::COMPLAINT_DECIDE => [],
+        self::CHARGE => [],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */
     public const ROLES = [
         'Ordo – Chef' => ['Leitstand mit allen Arbeitsbereichen, Kennzahlen und EK/Marge (EK nur mit Mensura).',
-            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
+            [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE, self::CHARGE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Zahlungstor, Reklamationen bearbeiten und entscheiden, Notizen.',
             [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
         'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',

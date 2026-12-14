@@ -880,5 +880,27 @@
                 <argument type="service" id="service_container"/>
             </call>
         </service>
+
+        <!-- Nachberechnung (E20, 5.17.4): Pecunia lose -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Pecunia\Service\Charge\OrderChargeService" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeService"/>
+            <argument type="service" id="logger"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\Api\ChargeController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
     </services>
 </container>

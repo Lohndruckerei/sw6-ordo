@@ -1427,6 +1427,52 @@
                 "done": "Partial delivery released.",
                 "requested": "Request sent to customer service."
             }
+        },
+        "charges": {
+            "title": "Additional charges",
+            "help": "Charge extra work such as data service only after agreeing it with the customer. The item is added to the order via Pecunia and thus to the one final invoice.",
+            "empty": "No additional charges.",
+            "button": "Charge additionally",
+            "only": "Only after agreement with the customer – never automatic. The agreement and the reason are logged in the order file.",
+            "right": "You need the permission “Charge additionally” (granted by the setup admin).",
+            "invoiceExists": "The invoice has already been created. Hand the charge over to accounting.",
+            "invoiceTitle": "Invoice already created",
+            "handover": "Hand over to accounting",
+            "handoverText": "Additional charge after invoice: {label}, {amount} net. Reason: {reason}",
+            "kind": "Kind",
+            "kindHelp": "Data service for work on print files, otherwise “Other”. Example: bleed added → Data service.",
+            "kinds": {
+                "data_service": "Data service",
+                "other": "Other"
+            },
+            "label": "Item text",
+            "labelHelp": "As shown in the order and on the invoice. Example: “Data service: bleed added”.",
+            "labelDefault": "Data service: ",
+            "minutes": "Minutes",
+            "minutesHelp": "Optional: suggests the amount using the hourly rate ({rate}). Example: 20 minutes.",
+            "amount": "Amount (€ net)",
+            "amountHelp": "Net, tax is added from the order. At most {max}. Example: 20.00.",
+            "agreement": "Agreed with the customer",
+            "agreementHelp": "Required: how did you agree the charge with the customer? Example: Phone.",
+            "agreementNote": "With whom / note",
+            "agreementNoteHelp": "Optional, for queries. Example: “with Ms Muster, 14 Dec”.",
+            "reason": "Reason (internal)",
+            "reasonHelp": "Only the team sees it. Example: “Print files without bleed, 3 mm added”.",
+            "withoutPecunia": "Pecunia is not active: Ordo creates a task and you add the item manually in the order.",
+            "save": "Charge",
+            "saved": "Additional charge saved.",
+            "net": "net",
+            "agreed": "{how} agreed, {user}, {at}",
+            "channels": {
+                "phone": "By phone",
+                "mail": "By mail",
+                "in_person": "In person"
+            },
+            "status": {
+                "booked": "Booked",
+                "manual": "Add manually",
+                "failed": "Error – add manually"
+            }
         }
     },
     "global": {
@@ -1456,7 +1502,8 @@
                 "stage": "Set the stage of an item manually",
                 "payment_release": "Release payment, withdraw release, mark as paid, send payment reminder",
                 "complaint": "Edit complaints (create, comment, notify supplier, request information, execute, close)",
-                "complaint_decide": "Decide and reopen complaints (no amount limit)"
+                "complaint_decide": "Decide and reopen complaints (no amount limit)",
+                "charge": "Charge data service and extra work additionally (only after agreement with the customer, never automatic)"
             }
         }
     },
