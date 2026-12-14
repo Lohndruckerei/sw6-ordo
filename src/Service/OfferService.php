@@ -48,8 +48,14 @@ class OfferService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly OrderFileService $orderFileService,
         private readonly LoggerInterface $logger,
+        private readonly ?TaskService $tasks = null,
     ) {
     }
+
+    /** Stufe 6 (Vertrag 1.26, 5.17.2): Gründe für „Erledigt ohne Bestellung“. */
+    public const CLOSE_REASONS = ['lost', 'no_response', 'replaced', 'other'];
+    public const CONFIG_FOLLOW_UP_DAYS = 'LdOrdo.config.offerFollowUpDays';
+    public const CONFIG_OPEN_GRACE_DAYS = 'LdOrdo.config.offerOpenGraceDays';
 
     public function active(?string $salesChannelId): bool
     {
@@ -123,6 +129,7 @@ class OfferService
             'customer_id' => $customer !== null ? Uuid::fromHexToBytes($customer->getId()) : null,
             'customer_group_id' => Uuid::fromHexToBytes($context->getCurrentCustomerGroup()->getId()),
             'email' => $email,
+            'customer_name' => $customer !== null ? self::customerName($customer->getCompany(), $customer->getFirstName(), $customer->getLastName()) : null,
             'source' => $source,
             'status' => OfferRules::STATUS_CREATED,
             'positions' => self::json($content['positions']),
@@ -299,6 +306,7 @@ class OfferService
                     'status' => OfferRules::STATUS_ORDERED,
                     'ordered_at' => self::utc($now),
                 ]);
+                $this->tasks?->resolveByRef(TaskRules::FOLLOW_UP, 'offer', $offerId, 'Angebot bestellt');
                 $ordoOrderId = $this->connection->fetchOne('SELECT LOWER(HEX(id)) FROM ld_ordo_order WHERE order_id = :order', ['order' => Uuid::fromHexToBytes($orderId)]);
                 if (\is_string($ordoOrderId) && $ordoOrderId !== '') {
                     $this->orderFileService->log($ordoOrderId, 'offer_ordered', 'Aus Angebot ' . $offer['number'], ['offerId' => $offerId, 'number' => $offer['number']], $context);
@@ -314,7 +322,7 @@ class OfferService
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, limit: int}
      */
-    public function list(?string $term, ?string $status, int $page, int $limit): array
+    public function list(?string $term, ?string $status, int $page, int $limit, bool $open = false, bool $followUpDue = false, ?string $sort = null): array
     {
         $page = max(1, $page);
         $limit = min(200, max(1, $limit));
@@ -327,23 +335,43 @@ class OfferService
         }
         $today = self::today();
         if ($status === OfferRules::STATUS_EXPIRED) {
-            $where[] = "o.status <> 'ordered' AND o.valid_until < :today";
+            $where[] = "o.status NOT IN ('ordered', 'closed') AND o.valid_until < :today";
             $params['today'] = $today;
         } elseif (\is_string($status) && \in_array($status, OfferRules::STATUSES, true)) {
             $where[] = 'o.status = :status';
             $params['status'] = $status;
-            if ($status !== OfferRules::STATUS_ORDERED) {
+            if ($status !== OfferRules::STATUS_ORDERED && $status !== OfferRules::STATUS_CLOSED) {
                 $where[] = 'o.valid_until >= :today';
                 $params['today'] = $today;
             }
         }
+        $followUp = "(SELECT MIN(t.due_at) FROM ld_ordo_task t WHERE t.offer_id = o.id AND t.type = 'follow_up' AND t.status = 'open')";
+        if ($open) {
+            // offen (5.17.2): erstellt mit Mail, gesendet, geöffnet; abgelaufene noch `offerOpenGraceDays` Tage
+            $where[] = "o.status IN ('created', 'sent', 'opened') AND o.email IS NOT NULL AND o.valid_until >= :grace";
+            $grace = $this->config->get(self::CONFIG_OPEN_GRACE_DAYS);
+            $params['grace'] = (new \DateTimeImmutable($today))->modify('-' . (is_numeric($grace) ? max(0, (int) $grace) : 30) . ' days')->format('Y-m-d');
+        }
+        if ($followUpDue) {
+            $where[] = $followUp . ' <= :nowUtc';
+            $params['nowUtc'] = self::utc(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        }
+        $order = match ($sort) {
+            'followUpAt' => 'ISNULL(follow_up_at), follow_up_at, o.valid_until',
+            'validUntil' => 'o.valid_until, o.created_at DESC',
+            'date' => 'o.created_at DESC',
+            default => $open ? 'ISNULL(follow_up_at), follow_up_at, o.valid_until' : 'o.created_at DESC',
+        };
         $from = 'FROM ld_ordo_offer o LEFT JOIN customer c ON c.id = o.customer_id WHERE ' . implode(' AND ', $where);
         $total = (int) $this->connection->fetchOne('SELECT COUNT(*) ' . $from, $params);
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(o.id)) AS id, o.number, o.offer_date, o.valid_until, o.status, o.email, o.source, o.net_total, o.gross_total,
                     LOWER(HEX(o.customer_id)) AS customer_id, c.customer_number, c.first_name, c.last_name, c.company,
-                    LOWER(HEX(o.order_id)) AS order_id, o.sent_at, o.opened_at, o.ordered_at, o.created_at, JSON_UNQUOTE(JSON_EXTRACT(o.content, \'$.currency\')) AS currency '
-            . $from . ' ORDER BY o.created_at DESC LIMIT ' . $limit . ' OFFSET ' . (($page - 1) * $limit),
+                    LOWER(HEX(o.order_id)) AS order_id, o.sent_at, o.opened_at, o.ordered_at, o.created_at, JSON_UNQUOTE(JSON_EXTRACT(o.content, \'$.currency\')) AS currency,
+                    o.customer_name, o.closed_reason, o.closed_note, o.closed_at, o.closed_by, ' . $followUp . ' AS follow_up_at,
+                    (SELECT LOWER(HEX(t.id)) FROM ld_ordo_task t WHERE t.offer_id = o.id AND t.type = \'follow_up\' AND t.status = \'open\' ORDER BY t.due_at LIMIT 1) AS follow_up_task_id,
+                    (SELECT od.order_number FROM `order` od WHERE od.id = o.order_id AND od.version_id = UNHEX(\'' . Defaults::LIVE_VERSION . '\')) AS order_number '
+            . $from . ' ORDER BY ' . $order . ' LIMIT ' . $limit . ' OFFSET ' . (($page - 1) * $limit),
             $params,
         );
 
@@ -371,6 +399,12 @@ class OfferService
             'order_id' => $row['order_id'] !== null ? Uuid::fromBytesToHex($row['order_id']) : null,
             'sent_at' => $row['sent_at'], 'opened_at' => $row['opened_at'], 'ordered_at' => $row['ordered_at'], 'created_at' => $row['created_at'],
             'currency' => $content['currency'] ?? null,
+            'customer_name' => $row['customer_name'] ?? null, 'closed_reason' => $row['closed_reason'] ?? null,
+            'closed_note' => $row['closed_note'] ?? null, 'closed_at' => $row['closed_at'] ?? null, 'closed_by' => $row['closed_by'] ?? null,
+            'follow_up_at' => ($followUp = $this->tasks?->openByRef(TaskRules::FOLLOW_UP, 'offer', Uuid::fromBytesToHex($row['id']))[0] ?? null) !== null
+                ? $this->connection->fetchOne('SELECT due_at FROM ld_ordo_task WHERE id = :id', ['id' => Uuid::fromHexToBytes($followUp['id'])]) : null,
+            'follow_up_task_id' => $followUp['id'] ?? null,
+            'order_number' => \is_string($orderNumber) ? $orderNumber : null,
         ], self::today()) + [
             'orderNumber' => \is_string($orderNumber) ? $orderNumber : null,
             'language' => $content['language'] ?? null,
@@ -431,6 +465,9 @@ class OfferService
             'sent_at' => self::utc($now),
             'status' => $status === OfferRules::STATUS_CREATED ? OfferRules::STATUS_SENT : $status,
         ] : []);
+        if ($sent && !$resend) {
+            $this->scheduleFollowUp($id, (string) ($offer['number'] ?? ''));
+        }
 
         return $sent;
     }
@@ -596,7 +633,131 @@ class OfferService
             'openedAt' => self::atom($row['opened_at']),
             'orderedAt' => self::atom($row['ordered_at']),
             'createdAt' => self::atom($row['created_at']),
+            // Stufe 6 (5.17.2)
+            'customerName' => ($row['customer_name'] ?? null) ?: ($row['company'] ?? null ?: ($name !== '' ? $name : null)),
+            'totalNet' => (float) $row['net_total'],
+            'expired' => (string) $row['valid_until'] < $today && $row['status'] !== OfferRules::STATUS_ORDERED,
+            'closedReason' => $row['closed_reason'] ?? null,
+            'closedNote' => $row['closed_note'] ?? null,
+            'closedAt' => self::atom($row['closed_at'] ?? null),
+            'closedBy' => $row['closed_by'] ?? null,
+            'followUpAt' => self::atom($row['follow_up_at'] ?? null),
+            'followUpTaskId' => $row['follow_up_task_id'] ?? null,
+            'orderNumber' => $row['order_number'] ?? null,
         ];
+    }
+
+    /**
+     * Angebot erledigt ohne Bestellung (5.17.2): Grund Pflicht, `note` Pflicht bei `other`; offene Wiedervorlagen werden erledigt.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function close(string $id, mixed $reason, mixed $note, Context $context): ?array
+    {
+        $row = $this->row($id);
+        if ($row === null) {
+            return null;
+        }
+        $note = \is_string($note) ? mb_substr(trim($note), 0, 1000) : '';
+        if (!\is_string($reason) || !\in_array($reason, self::CLOSE_REASONS, true)) {
+            throw new OfferException(400, 'LD_ORDO__INVALID', 'Bitte einen Grund wählen.');
+        }
+        if ($reason === 'other' && $note === '') {
+            throw new OfferException(400, 'LD_ORDO__INVALID', 'Bitte kurz beschreiben, warum das Angebot erledigt ist.');
+        }
+        if ($row['status'] === OfferRules::STATUS_ORDERED) {
+            throw new OfferException(400, 'LD_ORDO__INVALID', 'Das Angebot ist schon bestellt.');
+        }
+        $user = $this->orderFileService->userName($context) ?? 'admin';
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $this->appendHistory($id, OfferRules::historyEntry('closed', $now, $user, ['reason' => $reason, 'note' => $note]), [
+            'status' => 'closed', 'closed_reason' => $reason, 'closed_note' => $note !== '' ? $note : null,
+            'closed_at' => self::utc($now), 'closed_by' => $user,
+        ]);
+        $this->tasks?->resolveByRef(TaskRules::FOLLOW_UP, 'offer', $id, 'Angebot erledigt');
+
+        return $this->detail($id);
+    }
+
+    /** Wieder öffnen: Status `opened`, wenn der Kunde es geöffnet hatte, sonst `sent` bzw. `created`. @return array<string, mixed>|null */
+    public function reopen(string $id, mixed $note, Context $context): ?array
+    {
+        $row = $this->row($id);
+        if ($row === null) {
+            return null;
+        }
+        if ($row['status'] !== 'closed') {
+            throw new OfferException(400, 'LD_ORDO__INVALID', 'Das Angebot ist nicht erledigt.');
+        }
+        $status = $row['opened_at'] !== null ? OfferRules::STATUS_OPENED : ($row['sent_at'] !== null ? OfferRules::STATUS_SENT : OfferRules::STATUS_CREATED);
+        $this->appendHistory($id, OfferRules::historyEntry('reopened', new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
+            $this->orderFileService->userName($context) ?? 'admin', ['note' => \is_string($note) ? mb_substr(trim($note), 0, 1000) : null]), [
+            'status' => $status, 'closed_reason' => null, 'closed_note' => null, 'closed_at' => null, 'closed_by' => null,
+        ]);
+
+        return $this->detail($id);
+    }
+
+    /**
+     * Angebote, aus denen Positionen einer Bestellung stammen (5.17.2, Payload `ldOrdoOffer`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forOrder(string $orderId): array
+    {
+        if (!Uuid::isValid($orderId)) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT LOWER(HEX(o.id)) AS id, o.number, o.offer_date, o.valid_until, o.net_total,
+                    GROUP_CONCAT(LOWER(HEX(li.id))) AS line_item_ids
+               FROM order_line_item li
+               JOIN ld_ordo_offer o ON o.id = UNHEX(REPLACE(JSON_UNQUOTE(JSON_EXTRACT(li.payload, '$.ldOrdoOffer.offerId')), '-', ''))
+              WHERE li.order_id = :order AND li.version_id = :live AND JSON_EXTRACT(li.payload, '$.ldOrdoOffer.offerId') IS NOT NULL
+              GROUP BY o.id ORDER BY o.number",
+            ['order' => Uuid::fromHexToBytes(strtolower($orderId)), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => $row['id'], 'number' => $row['number'], 'date' => $row['offer_date'], 'validUntil' => $row['valid_until'],
+            'totalNet' => (float) $row['net_total'], 'lineItemIds' => array_values(array_filter(explode(',', (string) $row['line_item_ids']))),
+        ], $rows);
+    }
+
+    /** Bestellung einer Akte (`ld_ordo_order.order_id`), sonst null. */
+    public function orderIdOfFile(string $ordoOrderId): ?string
+    {
+        if (!Uuid::isValid($ordoOrderId)) {
+            return null;
+        }
+        $orderId = $this->connection->fetchOne('SELECT LOWER(HEX(order_id)) FROM ld_ordo_order WHERE id = :id', ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
+
+        return \is_string($orderId) && $orderId !== '' ? $orderId : null;
+    }
+
+    /** Wiedervorlage nach dem ersten Versand, wenn `offerFollowUpDays` > 0 (5.17.2). */
+    private function scheduleFollowUp(string $id, string $number): void
+    {
+        $days = $this->config->get(self::CONFIG_FOLLOW_UP_DAYS);
+        if ($this->tasks === null || !is_numeric($days) || (int) $days <= 0 || $this->tasks->openByRef(TaskRules::FOLLOW_UP, 'offer', $id) !== []) {
+            return;
+        }
+        try {
+            $this->tasks->createManual(TaskRules::FOLLOW_UP, null, null, [
+                'offerId' => $id,
+                'dueAt' => new \DateTimeImmutable('+' . (int) $days . ' days'),
+            ], ['text' => 'Angebot ' . $number . ' nachfassen', 'offerNumber' => $number, 'automatic' => true], null, Context::createDefaultContext());
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Wiedervorlage zum Angebot nicht angelegt', ['offer' => $number, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    private static function customerName(?string $company, ?string $firstName, ?string $lastName): ?string
+    {
+        $company = trim((string) $company);
+        $name = $company !== '' ? $company : trim(trim((string) $firstName) . ' ' . trim((string) $lastName));
+
+        return $name !== '' ? mb_substr($name, 0, 255) : null;
     }
 
     /** Empfänger nur bei angemeldetem Kunden mit Konto (Gastkonten zählen nicht): Rechnungsadresse. @return array<string, mixed>|null */

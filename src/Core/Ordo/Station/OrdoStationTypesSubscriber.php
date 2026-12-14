@@ -49,10 +49,15 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.partial_delivery' => ['Teillieferungen', 'Partial deliveries', 'regular-truck', StationDefinition::KIND_OVERVIEW, ['ld_ordo.service']],
         // Stationen Stufe 5 (Vertrag 1.25, 5.16.8): Chef-Statistik mit Nachkalkulation (EK-Teil nur mit EK-Recht)
         'ordo.statistics' => ['Statistik', 'Statistics', 'regular-chart-bar', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
+        // Stationen Stufe 6 (Vertrag 1.26, 5.17): eigene Seiten statt Positionslisten
+        'ordo.offers_open' => ['Angebote nachfassen', 'Quotations to follow up', 'regular-file-text', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
+        'ordo.returns' => ['Retouren', 'Returns', 'regular-undo', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
+        'ordo.inquiries' => ['Kundenanfragen', 'Customer inquiries', 'regular-comments', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
     ];
 
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer). */
-    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.chef']];
+    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.chef'],
+        'ordo.returns' => ['ld_ordo.complaint']];
 
     /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */
     public const PECUNIA_FALLBACK = [
@@ -142,7 +147,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         }
         foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen',
             'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen',
-            'ordo.statistics' => 'Statistik'] as $key => $name) {
+            'ordo.statistics' => 'Statistik', 'ordo.offers_open' => 'Angebote nachfassen', 'ordo.returns' => 'Retouren',
+            'ordo.inquiries' => 'Kundenanfragen'] as $key => $name) {
             $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
         }
         $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);

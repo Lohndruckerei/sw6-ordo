@@ -98,6 +98,19 @@ Shopware.Module.register('ld-ordo', {
             coreRoute: true,
             meta: { privilege: 'ld_ordo.chef' },
         },
+        // Stationen Stufe 6 (Vertrag 1.26, 5.17): eigene Seiten der Stationen ordo.offers_open, ordo.inquiries, ordo.returns, Textbausteine
+        'offers-open': {
+            component: 'lo-offers-open',
+            path: '/ordo/angebote',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.viewer' },
+        },
+        'text-templates': {
+            component: 'lo-text-templates',
+            path: '/ordo/textbausteine',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.setup' },
+        },
     },
 
     navigation: [
@@ -125,7 +138,7 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
@@ -146,7 +159,11 @@ function setupEntries() {
     const acl = Shopware.Service('acl');
 
     return acl?.can('ld_ordo.setup') || acl?.can('ld_ordo.admin')
-        ? [{ name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } }]
+        ? [
+            { name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } },
+            // Stufe 6 (Vertrag 1.26, 5.17.3): Textbausteine für den Knopf „Mail“
+            { name: 'text-templates', label: 'ld-ordo-service.templates.title', icon: 'regular-envelope', setup: true, to: { name: 'ld.ordo.text-templates' } },
+        ]
         : [];
 }
 

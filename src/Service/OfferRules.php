@@ -25,7 +25,9 @@ final class OfferRules
     public const STATUS_OPENED = 'opened';
     public const STATUS_ORDERED = 'ordered';
     public const STATUS_EXPIRED = 'expired';
-    public const STATUSES = [self::STATUS_CREATED, self::STATUS_SENT, self::STATUS_OPENED, self::STATUS_ORDERED, self::STATUS_EXPIRED];
+    /** Stufe 6 (Vertrag 1.26, 5.17.2): erledigt ohne Bestellung, mit Grund. */
+    public const STATUS_CLOSED = 'closed';
+    public const STATUSES = [self::STATUS_CREATED, self::STATUS_SENT, self::STATUS_OPENED, self::STATUS_ORDERED, self::STATUS_EXPIRED, self::STATUS_CLOSED];
 
     public const SOURCE_CART = 'cart';
     public const SOURCE_CONFIGURATION = 'configuration';
@@ -202,7 +204,7 @@ final class OfferRules
     /** Status für die Anzeige: offen und abgelaufen = `expired` (bestellt bleibt bestellt). */
     public static function effectiveStatus(string $status, string $validUntil, string $today): string
     {
-        if ($status === self::STATUS_ORDERED) {
+        if ($status === self::STATUS_ORDERED || $status === self::STATUS_CLOSED) {
             return $status;
         }
 

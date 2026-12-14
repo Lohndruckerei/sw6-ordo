@@ -619,6 +619,7 @@
             <argument type="service" id="shopware.filesystem.private"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Controller\Store\OfferStoreController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
@@ -796,6 +797,7 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\TextTemplateService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -824,6 +826,22 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Stationen Stufe 6 (Vertrag 1.26, 5.17): Textbausteine, Nachberechnung, Retouren, Kundenanfragen -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\OrdoTextTemplateDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_text_template"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\TextTemplateService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\Api\CustomerServiceController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\TextTemplateService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

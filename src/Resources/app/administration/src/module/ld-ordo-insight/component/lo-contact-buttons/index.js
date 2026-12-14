@@ -1,40 +1,48 @@
 import api, { openExternal } from '../../insight-api';
 import { errorText } from '../../../ld-ordo-station/station-api';
-import { mailtoHref, telHref } from '../../../../ld-admin-design/contact';
+import * as contactHelpers from '../../../../ld-admin-design/contact';
 import './lo-contact-buttons.scss';
 
 const { Mixin } = Shopware;
+
+const { mailtoHref, telHref } = contactHelpers;
+
+/**
+ * Plan für `mailto:` (Vorlage 4.3 `mailtoPlan`): zu lang → ohne Text, voller Text für die Zwischenablage. Ältere Vorlage: wie bisher.
+ * @returns {{ href: string|null, clipboard: string|null }}
+ */
+export function mailPlan(to, subject, body) {
+    if (typeof contactHelpers.mailtoPlan === 'function') {
+        return contactHelpers.mailtoPlan({ to, subject, body });
+    }
+
+    return { href: mailtoHref({ to, subject, body }), clipboard: null };
+}
 
 /**
  * Persönliche Kommunikation (E17, Vertrag 1.25, admin-api.md 5.16.3; Admin-Design 4.2, DESIGN.md 7.24): Hülle um `ldd-contact`.
  * Lädt Mail, Telefon und Betreff „Bestellung 10023 – Pos. 2“ von Ordo; „Mail“ öffnet Outlook (`mailto:`), „Anrufen“ Starface (`tel:`).
  * Shopware verschickt nichts; Ordo trägt nur „Mail geöffnet“ bzw. „Anruf gestartet“ ins Protokoll ein. Global registriert.
  *
- * Props: `order-id` (Shopware-Bestellung, Pflicht), `line-item-id` (Position, für den Betreff), `compact` (nur Icons, Daten erst beim
+ * Ab Stufe 6 (Vertrag 1.26, 5.17.3): gepflegte Textbausteine mit eigenem Betreff, `context`/`context-id` für Angebot, Anfrage, Reklamation,
+ * Retoure; ist der Text für Outlook zu lang, öffnet die Mail ohne Text und der Text liegt in der Zwischenablage.
+ *
+ * Props: `order-id` (Shopware-Bestellung, Pflicht ohne `context-id`), `line-item-id` (Position, für den Betreff), `compact` (nur Icons, Daten erst beim
  * Klick – für Listen, Ausnahme in DESIGN.md 7.24 mit `mailtoHref`/`telHref` und Klasse `ldd-contact__button`).
  */
 export default {
     template: `
 <span class="lo-contact-buttons" :class="{ 'is--compact': compact }" @click.stop>
     <template v-if="!compact">
+        <!-- ab Vorlage 4.3 (DESIGN.md 7.25): Menü der Bausteine und Zwischenablage in ldd-contact -->
         <ldd-contact
             :email="contact?.email || null"
             :phone="contact?.phone || null"
             :name="contact?.name || ''"
             :subject="contact?.subject || ''"
+            :templates="templates"
             @contact="onContact"
         />
-        <sw-context-button
-            v-if="templates.length"
-            class="lo-contact-buttons__templates"
-            :disabled="!contact?.email"
-            :title="$tc('ld-ordo-insight.contact.templates')"
-            icon="regular-chevron-down-xs"
-        >
-            <sw-context-menu-item v-for="template in templates" :key="template.key" @click="mail(template)">
-                {{ template.label }}
-            </sw-context-menu-item>
-        </sw-context-button>
     </template>
     <span v-else class="ldd-contact is--compact">
         <button
@@ -67,9 +75,12 @@ export default {
     emits: ['logged'],
 
     props: {
-        orderId: { type: String, required: true },
+        orderId: { type: String, default: null },
         lineItemId: { type: String, default: null },
         compact: { type: Boolean, default: false },
+        // Stufe 6 (Vertrag 1.26, 5.17.3): Bezug statt Bestellung, z. B. context="offer" context-id="<Angebot>"
+        context: { type: String, default: 'order' },
+        contextId: { type: String, default: null },
     },
 
     data() {
@@ -77,6 +88,9 @@ export default {
     },
 
     computed: {
+        isOrder() {
+            return !this.context || this.context === 'order' || !this.contextId;
+        },
         templates() {
             return this.contact?.templates || [];
         },
@@ -103,6 +117,9 @@ export default {
         lineItemId() {
             this.reset();
         },
+        contextId() {
+            this.reset();
+        },
     },
 
     created() {
@@ -123,7 +140,8 @@ export default {
 
         load() {
             if (!this.pending) {
-                this.pending = api.contact(this.orderId, this.lineItemId).then((contact) => {
+                const request = this.isOrder ? api.contact(this.orderId, this.lineItemId) : api.contactFor(this.context, this.contextId);
+                this.pending = request.then((contact) => {
                     this.contact = contact;
                     this.loaded = true;
 
@@ -146,7 +164,13 @@ export default {
             this.busy = true;
             try {
                 const contact = await this.load();
-                const href = mailtoHref({ to: contact.email, subject: contact.subject, body: template?.body || '' });
+                const plan = mailPlan(contact.email, template?.subject || contact.subject, template?.body || '');
+                const href = plan.href;
+                // Zu lang für Outlook (5.17.3): ohne Text öffnen, Text in die Zwischenablage
+                if (href && plan.clipboard) {
+                    await Promise.resolve(navigator.clipboard?.writeText(plan.clipboard)).catch(() => null);
+                    this.createNotificationInfo({ message: this.$tc('ld-ordo-insight.contact.clipboard') });
+                }
                 if (!href) {
                     this.createNotificationWarning({ message: this.$tc('ld-ordo-insight.contact.noEmail') });
 
@@ -183,15 +207,18 @@ export default {
             }
         },
 
-        onContact({ kind }) {
-            this.log(kind === 'mail' ? 'mail' : 'call', null);
+        onContact({ kind, template }) {
+            this.log(kind === 'mail' ? 'mail' : 'call', template || null);
         },
 
         log(channel, template) {
             if (!this.acl.can('ld_ordo_event:create')) {
                 return;
             }
-            api.contactLog(this.orderId, { channel, lineItemId: this.lineItemId, template }).then(() => {
+            const request = this.isOrder
+                ? api.contactLog(this.orderId, { channel, lineItemId: this.lineItemId, template })
+                : api.contactLogFor({ context: this.context, id: this.contextId, channel, template });
+            request.then(() => {
                 this.$emit('logged', { channel, template });
             }).catch(() => null);
         },

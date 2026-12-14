@@ -45,6 +45,12 @@ export default {
             <div>
                 <strong class="lo-order-panel__number">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</strong>
                 <div class="ldd-muted">{{ customerName }}</div>
+                <!-- ab 1.26 (5.17.2, E6): Angebot → Auftrag -->
+                <div v-if="offers.length" class="lo-order-panel__offers">
+                    <router-link v-for="offer in offers" :key="offer.id" :to="{ name: 'ld.ordo.offers-open', query: { term: offer.number } }" :title="$tc('ld-ordo-service.offers.fromOfferHelp')">
+                        <ldd-chip color="c2" icon="regular-file-text" :label="$tc('ld-ordo-service.offers.fromOffer', 0, { number: offer.number })" />
+                    </router-link>
+                </div>
                 <!-- ab 1.25 (5.16.3, E17): persönliche Kommunikation über Outlook und Starface -->
                 <lo-contact-buttons v-if="hasContactButtons" class="lo-order-panel__contact" :order-id="orderId" :line-item-id="lineItemId" />
             </div>
@@ -225,6 +231,8 @@ export default {
             // Auftragsweg geladen (Route aus 1.22 vorhanden): dann ersetzen dessen Knöpfe Anhalten/Fortsetzen
             pathReady: false,
             pathAvailable: true,
+            // ab 1.26 (5.17.2): Angebote, aus denen Positionen stammen
+            offers: [],
         };
     },
 
@@ -366,6 +374,7 @@ export default {
                 }
                 this.file = result.first() || null;
                 this.loaded = true;
+                this.loadOffers();
                 await this.loadTransitions(requestId);
             } catch {
                 if (requestId === this.requestId) {
@@ -376,6 +385,22 @@ export default {
                     this.isLoading = false;
                 }
             }
+        },
+
+        /** Angebot → Auftrag (Vertrag 1.26, 5.17.2); ohne Route (älterer Kern) bleibt die Liste leer. */
+        loadOffers() {
+            if (!this.file?.id) {
+                this.offers = [];
+
+                return;
+            }
+            this.httpClient.get(`/_action/ld-ordo/order/${this.file.id}/offers`, {
+                headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+            }).then((response) => {
+                this.offers = response.data?.offers || [];
+            }).catch(() => {
+                this.offers = [];
+            });
         },
 
         /** Erlaubte Wechsel aller Positionen in einer Anfrage (Vertrag 1.11); nur mit Schreibrecht, sonst keine Knöpfe. */

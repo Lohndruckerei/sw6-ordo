@@ -61,7 +61,10 @@
             "paymentProof": "Zahlung auf Nachweis",
             "handover": "Übergabe Buchhaltung",
             "partialDelivery": "Teillieferungen",
-            "statistics": "Statistik"
+            "statistics": "Statistik",
+            "offersOpen": "Angebote nachfassen",
+            "inquiries": "Kundenanfragen",
+            "returns": "Retouren"
         },
         "stations": {
             "add": "Station anlegen",

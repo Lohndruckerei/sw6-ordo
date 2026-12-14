@@ -423,6 +423,37 @@ class TaskService
         return $result;
     }
 
+    /**
+     * Offene Aufgaben einer Art mit Bezug auf ein Angebot (`offer`, Spalte `offer_id`) bzw. auf `source_ref` (`source`), Stufe 6.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function openByRef(string $type, string $field, string $value): array
+    {
+        if ($field === 'offer') {
+            return Uuid::isValid($value) ? $this->rows('t.`type` = :type AND t.`offer_id` = :ref AND t.`status` = :open',
+                ['type' => $type, 'ref' => Uuid::fromHexToBytes(strtolower($value))]) : [];
+        }
+
+        return $this->rows('t.`type` = :type AND t.`source_ref` = :ref AND t.`status` = :open', ['type' => $type, 'ref' => $value]);
+    }
+
+    /** Erledigt alle offenen Aufgaben aus openByRef() automatisch; gibt die Anzahl zurück. */
+    public function resolveByRef(string $type, string $field, string $value, string $reason): int
+    {
+        $count = 0;
+        try {
+            foreach ($this->openByRef($type, $field, $value) as $row) {
+                $this->close($row, $reason, Context::createDefaultContext(), true);
+                ++$count;
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Aufgaben konnten nicht automatisch erledigt werden.', ['type' => $type, 'ref' => $value, 'exception' => $e->getMessage()]);
+        }
+
+        return $count;
+    }
+
     /** Erledigt eine offene Aufgabe automatisch (Anlass weggefallen), z. B. Anfrage an die Datenprüfung entschieden. */
     public function closeRow(array $row, string $reason): void
     {

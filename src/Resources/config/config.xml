@@ -90,6 +90,26 @@
             <defaultValue>14</defaultValue>
             <min>1</min>
         </input-field>
+
+        <input-field type="int">
+            <name>offerFollowUpDays</name>
+            <label>Automatic follow-up after (days)</label>
+            <label lang="de-DE">Automatische Wiedervorlage nach (Tagen)</label>
+            <helpText>0 = off (default): you mark quotations for follow-up yourself. Otherwise Ordo creates a follow-up for customer service this many days after the quotation mail; it is done automatically when the customer orders or the quotation is closed. Example: 5 → quotation sent on Monday, follow-up on Saturday.</helpText>
+            <helpText lang="de-DE">0 = aus (Vorgabe): Sie kennzeichnen Angebote selbst zur Wiedervorlage. Sonst legt Ordo so viele Tage nach der Angebotsmail eine Wiedervorlage für den Kundenservice an; sie erledigt sich, wenn der Kunde bestellt oder das Angebot erledigt wird. Beispiel: 5 → Angebot am Montag verschickt, Wiedervorlage am Samstag.</helpText>
+            <defaultValue>0</defaultValue>
+            <min>0</min>
+        </input-field>
+
+        <input-field type="int">
+            <name>offerOpenGraceDays</name>
+            <label>Show expired quotations for (days)</label>
+            <label lang="de-DE">Abgelaufene Angebote noch zeigen (Tage)</label>
+            <helpText>How long an expired, not ordered quotation stays in the list „Quotations to follow up“. Example: 30 → a quotation valid until 01.12. is shown until 31.12.</helpText>
+            <helpText lang="de-DE">Wie lange ein abgelaufenes, nicht bestelltes Angebot in der Liste „Angebote nachfassen“ bleibt. Beispiel: 30 → ein Angebot gültig bis 01.12. erscheint bis 31.12.</helpText>
+            <defaultValue>30</defaultValue>
+            <min>0</min>
+        </input-field>
     </card>
 
     <card>

@@ -37,6 +37,9 @@ class OfferController extends AbstractController
             \is_string($status) && $status !== '' ? $status : null,
             $request->query->getInt('page', 1),
             $request->query->getInt('limit', 25),
+            $request->query->getBoolean('open'),
+            $request->query->getBoolean('followUpDue'),
+            \is_string($sort = $request->query->get('sort')) && $sort !== '' ? $sort : null,
         ));
     }
 
@@ -67,6 +70,40 @@ class OfferController extends AbstractController
     {
         try {
             $offer = $this->offers->resend($id, $request->request->get('email'), $context);
+        } catch (OfferException $e) {
+            return new JsonResponse(['errors' => [['code' => 'LD_ORDO__INVALID', 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
+        }
+
+        return $offer === null ? new JsonResponse(null, Response::HTTP_NOT_FOUND) : new JsonResponse($offer);
+    }
+
+    /** Stufe 6 (Vertrag 1.26, 5.17.2): erledigt ohne Bestellung, mit Grund. */
+    #[Route(path: '/api/_action/ld-ordo/offer/{id}/close', name: 'api.action.ld-ordo.offer.close', defaults: ['_acl' => [OrdoAcl::SERVICE]], methods: ['POST'])]
+    public function close(string $id, Request $request, Context $context): Response
+    {
+        return $this->guard(fn () => $this->offers->close($id, $request->request->get('reason'), $request->request->get('note'), $context));
+    }
+
+    #[Route(path: '/api/_action/ld-ordo/offer/{id}/reopen', name: 'api.action.ld-ordo.offer.reopen', defaults: ['_acl' => [OrdoAcl::SERVICE]], methods: ['POST'])]
+    public function reopen(string $id, Request $request, Context $context): Response
+    {
+        return $this->guard(fn () => $this->offers->reopen($id, $request->request->get('note'), $context));
+    }
+
+    /** Angebote, aus denen Positionen der Bestellung stammen (Angebot → Auftrag in der Akte). */
+    #[Route(path: '/api/_action/ld-ordo/order/{ordoOrderId}/offers', name: 'api.action.ld-ordo.order.offers', defaults: ['_acl' => ['ld_ordo_order:read']], methods: ['GET'])]
+    public function orderOffers(string $ordoOrderId): Response
+    {
+        $orderId = $this->offers->orderIdOfFile($ordoOrderId);
+
+        return $orderId === null ? new JsonResponse(null, Response::HTTP_NOT_FOUND) : new JsonResponse(['offers' => $this->offers->forOrder($orderId)]);
+    }
+
+    /** @param callable(): (array<string, mixed>|null) $action */
+    private function guard(callable $action): Response
+    {
+        try {
+            $offer = $action();
         } catch (OfferException $e) {
             return new JsonResponse(['errors' => [['code' => 'LD_ORDO__INVALID', 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
         }

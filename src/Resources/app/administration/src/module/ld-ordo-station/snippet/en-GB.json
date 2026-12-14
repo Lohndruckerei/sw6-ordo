@@ -61,7 +61,10 @@
             "paymentProof": "Payment on proof",
             "handover": "Accounting handover",
             "partialDelivery": "Partial deliveries",
-            "statistics": "Statistics"
+            "statistics": "Statistics",
+            "offersOpen": "Quotations to follow up",
+            "inquiries": "Customer inquiries",
+            "returns": "Returns"
         },
         "stations": {
             "add": "Add station",

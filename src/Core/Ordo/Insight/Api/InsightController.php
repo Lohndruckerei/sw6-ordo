@@ -47,7 +47,7 @@ class InsightController extends AbstractController
     {
         $lineItemId = $request->query->get('lineItemId');
 
-        return $this->run(fn () => $this->contact->forOrder($orderId, \is_string($lineItemId) && $lineItemId !== '' ? $lineItemId : null));
+        return $this->run(fn () => $this->contact->forOrder($orderId, \is_string($lineItemId) && $lineItemId !== '' ? $lineItemId : null, $context));
     }
 
     #[Route(path: self::PREFIX . '/order/{orderId}/contact-log', name: 'api.action.ld-ordo.order.contact-log', defaults: ['_acl' => ['ld_ordo_event:create']], methods: ['POST'])]

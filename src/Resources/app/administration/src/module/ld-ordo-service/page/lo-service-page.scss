@@ -1,0 +1,120 @@
+// Seiten der Stationen Stufe 6 (Vertrag 1.26, 5.17): Angebote, Anfragen, Retouren, Textbausteine
+.lo-service-page__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.lo-service-page__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+
+    th {
+        text-align: left;
+        font-weight: 600;
+        padding: 8px;
+        border-bottom: 1px solid var(--ldd-off-dot);
+    }
+
+    td {
+        padding: 8px;
+        vertical-align: top;
+        border-bottom: 1px solid var(--ldd-off-bg);
+    }
+
+    tbody tr {
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            background: var(--ldd-off-bg);
+        }
+
+        &.is--selected {
+            box-shadow: inset 3px 0 0 var(--ldd-brand);
+            background: var(--ldd-off-bg);
+        }
+    }
+
+    td > .ldd-chip {
+        margin-left: 6px;
+    }
+}
+
+.lo-service-page__actions {
+    white-space: nowrap;
+    text-align: right;
+
+    .lo-contact-buttons {
+        margin-right: 8px;
+    }
+
+    a {
+        color: var(--ldd-brand);
+    }
+}
+
+.lo-service-page__path {
+    padding: 12px;
+    border: 1px solid var(--ldd-off-dot);
+    border-radius: 6px;
+}
+
+.lo-service-page__pages {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+}
+
+.lo-service-page__table {
+    tbody tr {
+        cursor: default;
+    }
+
+    .is--number {
+        text-align: right;
+        white-space: nowrap;
+    }
+}
+
+.lo-service-page__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.lo-service-page__grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 2fr;
+    gap: 16px;
+}
+
+.lo-service-page__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    button {
+        text-align: left;
+        padding: 8px 10px;
+        border: 1px solid var(--ldd-off-dot);
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+
+        &.is--active {
+            box-shadow: inset 3px 0 0 var(--ldd-brand);
+            background: var(--ldd-off-bg);
+        }
+    }
+}
+
+.lo-service-page__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}

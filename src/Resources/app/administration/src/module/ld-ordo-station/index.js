@@ -119,6 +119,10 @@ export const ORDO_TYPES = {
     'ordo.partial_delivery': { icon: 'regular-truck', kind: 'overview', editPrivilege: 'ld_ordo.service' },
     // Stationen Stufe 5 (Vertrag 1.25, 5.16.8): Chef-Statistik, eigene Seite statt Stationsliste, ohne Zähler
     'ordo.statistics': { icon: 'regular-chart-bar', kind: 'overview', editPrivilege: 'ld_ordo.chef', privilege: 'ld_ordo.chef', route: 'ld.ordo.statistics' },
+    // Stationen Stufe 6 (Vertrag 1.26, 5.17): eigene Seiten, Zähler über stations/counts (countable)
+    'ordo.offers_open': { icon: 'regular-file-text', kind: 'flow', editPrivilege: 'ld_ordo.service', privilege: 'ld_ordo.viewer', route: 'ld.ordo.offers-open', countable: true },
+    'ordo.inquiries': { icon: 'regular-comments', kind: 'flow', editPrivilege: 'ld_ordo.service', privilege: 'ld_ordo.viewer', route: 'ld.ordo.inquiries', countable: true },
+    'ordo.returns': { icon: 'regular-undo', kind: 'flow', editPrivilege: 'ld_ordo.complaint', privilege: 'ld_ordo.complaint', route: 'ld.ordo.returns', countable: true },
 };
 
 if (typeof design.registerStationType === 'function') {
@@ -156,7 +160,7 @@ if (typeof design.registerStationType === 'function') {
             privilege: type.privilege || 'ld_ordo_position:read',
             editPrivilege: type.editPrivilege,
             list: (station) => (type.route ? { name: type.route } : { name: QUEUE_ROUTE, params: { stationId: station.id } }),
-            counts: type.route ? (stations) => Promise.resolve(Object.fromEntries(stations.map((station) => [station.id, { count: null }]))) : counts,
+            counts: type.route && !type.countable ? (stations) => Promise.resolve(Object.fromEntries(stations.map((station) => [station.id, { count: null }]))) : counts,
         });
     });
 }

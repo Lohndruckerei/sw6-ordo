@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Insight;
 
+use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService;
@@ -149,6 +150,22 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
         );
         $event->addTile(['key' => 'follow_ups_today', 'plugin' => 'ordo', 'label' => $t('Wiedervorlagen heute', 'Follow-ups today'), 'value' => $followUps,
             'state' => $followUps > 0 ? 'warn' : 'muted', 'order' => 14, 'to' => ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'service']]]);
+
+        // Stufe 6 (Vertrag 1.26, 5.17): Angebote nachfassen, offene Anfragen, offene Retouren (Tabellen ab Migration 1795003200 ff.)
+        foreach ([
+            ['offers_follow_up', 'Angebote nachfassen', 'Quotations to follow up', 'ordo.offers_open', 'ld.ordo.offers-open', 15],
+            ['inquiries_open', 'Offene Kundenanfragen', 'Open customer inquiries', 'ordo.inquiries', 'ld.ordo.inquiries', 16],
+            ['returns_open', 'Offene Retouren', 'Open returns', 'ordo.returns', 'ld.ordo.returns', 17],
+        ] as [$key, $de, $en, $type, $route, $order]) {
+            try {
+                $value = (int) $this->connection->fetchOne(StationQueueService::SERVICE6_COUNTS[$type][$key === 'offers_follow_up' ? 1 : 0]);
+                $warn = $key === 'offers_follow_up' ? $value : (int) $this->connection->fetchOne(StationQueueService::SERVICE6_COUNTS[$type][1]);
+            } catch (\Throwable) {
+                continue;
+            }
+            $event->addTile(['key' => $key, 'plugin' => 'ordo', 'label' => $t($de, $en), 'value' => $value,
+                'state' => $warn > 0 ? 'warn' : ($value > 0 ? 'ok' : 'muted'), 'order' => $order, 'to' => ['name' => $route]]);
+        }
     }
 
     private function logistics(HomeTilesCollectEvent $event, \DateTimeImmutable $today, \Closure $t): void

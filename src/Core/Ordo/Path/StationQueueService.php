@@ -47,12 +47,47 @@ class StationQueueService
      *
      * @return array<string, array{count: int, warn: int}>
      */
+    /**
+     * Stufe 6 (Vertrag 1.26, 5.17): Stationen mit eigener Seite (keine Positionen); [Anzahl, Warnung] als SQL.
+     */
+    public const SERVICE6_COUNTS = [
+        'ordo.offers_open' => [
+            "SELECT COUNT(*) FROM ld_ordo_offer o WHERE o.status IN ('created', 'sent', 'opened') AND o.email IS NOT NULL AND o.valid_until >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)",
+            "SELECT COUNT(DISTINCT t.offer_id) FROM ld_ordo_task t WHERE t.type = 'follow_up' AND t.status = 'open' AND t.offer_id IS NOT NULL AND t.due_at <= UTC_TIMESTAMP(3)",
+        ],
+        'ordo.returns' => [
+            "SELECT COUNT(*) FROM ld_ordo_return WHERE state IN ('requested', 'approved', 'label_sent', 'received', 'decided')",
+            "SELECT COUNT(*) FROM ld_ordo_return WHERE state IN ('requested', 'received')",
+        ],
+        'ordo.inquiries' => [
+            "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status IN ('open', 'in_progress')",
+            "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status = 'open' AND callback_requested = 1",
+        ],
+    ];
+
+    /** @return array{count: int|null, warn: int} */
+    private function service6Count(string $typeKey): array
+    {
+        try {
+            return [
+                'count' => (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][0]),
+                'warn' => (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][1]),
+            ];
+        } catch (\Throwable) {
+            return ['count' => null, 'warn' => 0];
+        }
+    }
+
     public function counts(array $stationIds): array
     {
         $result = [];
         foreach ($this->ordoStations($stationIds) as $station) {
             if ($station['typeKey'] === 'ordo.tasks') {
                 $result[$station['id']] = $this->taskCount($station);
+                continue;
+            }
+            if (isset(self::SERVICE6_COUNTS[$station['typeKey']])) {
+                $result[$station['id']] = $this->service6Count($station['typeKey']);
                 continue;
             }
             $where = $this->where($station);
