@@ -1574,7 +1574,10 @@
                 "artwork": "Artwork check",
                 "production": "Production",
                 "shipping": "Shipping",
-                "sourcing": "Sourcing"
+                "sourcing": "Sourcing",
+                "order": "Order",
+                "prepress": "Pre-press",
+                "done": "Done"
             },
             "offPathPeriod": "Left in period",
             "offPathOpen": "Still off path",

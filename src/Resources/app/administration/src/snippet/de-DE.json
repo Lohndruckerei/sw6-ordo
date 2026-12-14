@@ -1574,7 +1574,10 @@
                 "artwork": "Datenprüfung",
                 "production": "Produktion",
                 "shipping": "Versand",
-                "sourcing": "Beschaffung"
+                "sourcing": "Beschaffung",
+                "order": "Auftrag",
+                "prepress": "Druckvorstufe",
+                "done": "Abgeschlossen"
             },
             "offPathPeriod": "Im Zeitraum verlassen",
             "offPathOpen": "Jetzt noch neben dem Weg",
