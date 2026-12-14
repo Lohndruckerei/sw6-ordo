@@ -17,12 +17,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 class ArtworkSubscriber implements EventSubscriberInterface
 {
     /**
-     * Ereignisse laut INTEGRATION.md (auch noch nicht ausgelöste, sie schaden nicht). `status_changed` kommt bei jedem
-     * Statuswechsel in Proba; die übrigen bleiben, weil die Reihenfolge nicht garantiert ist und ältere Proba-Stände
-     * `status_changed` noch nicht kennen.
+     * Ereignisse, die Proba wirklich auslöst. `status_changed` kommt bei jedem Statuswechsel in Proba; die übrigen bleiben, weil die
+     * Reihenfolge nicht garantiert ist. `uploaded`, `quick_checked` und `checked` löst Proba nie aus (Welle 1 O15, entfernt).
      */
     public const EVENTS = [
-        'proba.artwork.status_changed', 'proba.artwork.uploaded', 'proba.artwork.quick_checked', 'proba.artwork.checked', 'proba.artwork.rejected',
+        'proba.artwork.status_changed', 'proba.artwork.rejected',
         'proba.artwork.question', 'proba.artwork.approval_requested', 'proba.artwork.awaiting', 'proba.artwork.received',
         'proba.artwork.approved', 'proba.artwork.released', 'proba.artwork.superseded',
         // Aufgabenliste (E7): Akte notfalls anlegen, bevor TaskSubscriber die Aufgabe anlegt

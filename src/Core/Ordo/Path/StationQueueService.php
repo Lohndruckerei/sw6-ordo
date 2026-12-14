@@ -81,6 +81,7 @@ class StationQueueService
     public function counts(array $stationIds): array
     {
         $result = [];
+        $batch = [];
         foreach ($this->ordoStations($stationIds) as $station) {
             if ($station['typeKey'] === 'ordo.tasks') {
                 $result[$station['id']] = $this->taskCount($station);
@@ -91,15 +92,53 @@ class StationQueueService
                 continue;
             }
             $where = $this->where($station);
-            if ($where === null) {
-                continue;
+            if ($where !== null) {
+                $batch[$station['id']] = $where;
             }
-            $row = $this->connection->fetchAssociative(
-                'SELECT COUNT(*) AS `count`, COALESCE(SUM(p.`off_path` = 1 OR s.`technical_name` = :hold), 0) AS `warn` ' . $this->from() . ' WHERE ' . $where[0],
-                $where[1] + ['hold' => PositionState::ON_HOLD, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
-                $where[2],
-            ) ?: ['count' => 0, 'warn' => 0];
-            $result[$station['id']] = ['count' => (int) $row['count'], 'warn' => (int) $row['warn']];
+        }
+
+        return $result + $this->countBatch($batch);
+    }
+
+    /**
+     * Welle 1 O14 (Code-Prüfung 4.5): alle Positions-Stationen in EINER Abfrage zählen (je Station zwei SUM über CASE) statt einer
+     * COUNT-Abfrage je Station. Die Parameter jeder Station bekommen ein eigenes Präfix.
+     *
+     * @param array<string, array{0: string, 1: array<string, mixed>, 2: array<string, mixed>}> $batch Station-ID => where()
+     *
+     * @return array<string, array{count: int, warn: int}>
+     */
+    private function countBatch(array $batch): array
+    {
+        if ($batch === []) {
+            return [];
+        }
+        $select = [];
+        $params = ['hold' => PositionState::ON_HOLD, 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)];
+        $types = [];
+        $index = 0;
+        $aliases = [];
+        foreach ($batch as $stationId => [$sql, $stationParams, $stationTypes]) {
+            $prefix = 's' . $index . '_';
+            $sql = (string) preg_replace_callback('/(?<![:\w]):([a-zA-Z_][a-zA-Z0-9_]*)/', static fn (array $m): string => ':' . $prefix . $m[1], $sql);
+            foreach ($stationParams as $name => $value) {
+                $params[$prefix . $name] = $value;
+                if (isset($stationTypes[$name])) {
+                    $types[$prefix . $name] = $stationTypes[$name];
+                }
+            }
+            $select[] = \sprintf('COALESCE(SUM(CASE WHEN %1$s THEN 1 ELSE 0 END), 0) AS `c%2$d`, COALESCE(SUM(CASE WHEN (%1$s) AND (p.`off_path` = 1 OR s.`technical_name` = :hold) THEN 1 ELSE 0 END), 0) AS `w%2$d`', $sql, $index);
+            $aliases[$index] = $stationId;
+            ++$index;
+        }
+        try {
+            $row = $this->connection->fetchAssociative('SELECT ' . implode(', ', $select) . ' ' . $this->from(), $params, $types) ?: [];
+        } catch (\Throwable) {
+            return array_map(static fn (): array => ['count' => null, 'warn' => 0], $batch);
+        }
+        $result = [];
+        foreach ($aliases as $i => $stationId) {
+            $result[$stationId] = ['count' => (int) ($row['c' . $i] ?? 0), 'warn' => (int) ($row['w' . $i] ?? 0)];
         }
 
         return $result;
@@ -295,6 +334,14 @@ class StationQueueService
     }
 
     /**
+     * Interne Lagerware, die noch auf die Lagerprüfung wartet (Artikel ohne Konfiguration und ohne Druckdaten). Steht nur in der Station
+     * Lagerprüfung, INTERN zeigt sie erst nach der Prüfung (Welle 1 O14).
+     */
+    private const STOCK_PENDING = 'p.`target` = \'internal\' AND p.`stock_check` IS NULL AND COALESCE(li.`type`, \'\') = \'product\'
+                    AND JSON_EXTRACT(li.`payload`, \'$.ldMensura.configuration\') IS NULL
+                    AND COALESCE(JSON_EXTRACT(li.`payload`, \'$.ldProba.required\'), CAST(\'false\' AS JSON)) <> CAST(\'true\' AS JSON)';
+
+    /**
      * Bedingung je Ordo-Stationstyp: [SQL, Parameter, Typen] oder null.
      *
      * @param array<string, mixed> $station
@@ -312,7 +359,8 @@ class StationQueueService
         switch ($station['typeKey']) {
             case 'ordo.supplier':
                 if (!empty($config['internal'])) {
-                    return [$open . ' AND p.`target` = \'internal\'', $params, $types];
+                    // Welle 1 O14: was noch in die Lagerprüfung gehört, steht dort und nicht zusätzlich in INTERN
+                    return [$open . ' AND p.`target` = \'internal\' AND NOT (' . self::STOCK_PENDING . ')', $params, $types];
                 }
                 if (!\is_string($config['supplierId'] ?? null) || !Uuid::isValid($config['supplierId'])) {
                     return null;
@@ -332,9 +380,7 @@ class StationQueueService
                 return ['p.`goods_in` IS NOT NULL AND JSON_EXTRACT(p.`goods_in`, \'$.receivedAt\') IS NULL AND s.`technical_name` IN (:waiting)',
                     ['waiting' => [PositionState::SUPPLIER_ORDERED, PositionState::ON_HOLD]], ['waiting' => ArrayParameterType::STRING]];
             case 'ordo.stock_check':
-                return [$open . ' AND p.`target` = \'internal\' AND p.`stock_check` IS NULL AND li.`type` = \'product\'
-                    AND JSON_EXTRACT(li.`payload`, \'$.ldMensura.configuration\') IS NULL
-                    AND COALESCE(JSON_EXTRACT(li.`payload`, \'$.ldProba.required\'), CAST(\'false\' AS JSON)) <> CAST(\'true\' AS JSON)', $params, $types];
+                return [$open . ' AND ' . self::STOCK_PENDING, $params, $types];
             case 'ordo.off_path':
                 return [$open . ' AND p.`off_path` = 1', $params, $types];
             // Stationen Stufe 4 (Vertrag 1.24, 5.15.9): je Auftrag, gezeigt werden seine offenen Positionen

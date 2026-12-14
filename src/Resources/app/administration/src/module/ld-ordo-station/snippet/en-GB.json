@@ -121,7 +121,7 @@
             "shortName": "Short name",
             "shortNameHelp": "Short form for narrow sidebars and the order path, max. 16 characters, e.g. “RIP” or “Mim A”.",
             "icon": "Icon",
-            "iconHelp": "Name of a Meteor icon, e.g. “regular-print” or “regular-file-search”. Empty = the plugin’s icon.",
+            "iconHelp": "Name of a Meteor icon, e.g. “regular-printer” or “regular-file-search”. Empty = the plugin’s icon.",
             "color": "Colour",
             "colorHelp": "Colour of the icon, e.g. cyan for all printers. For orientation only, no meaning.",
             "kind": "Kind",

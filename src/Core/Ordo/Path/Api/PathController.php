@@ -125,7 +125,8 @@ class PathController extends AbstractController
             PathService::text($request->request->get('note'), PathService::MAX_REASON), $context)]);
     }
 
-    #[Route(path: self::PREFIX . '/stations/counts', name: 'api.action.ld-ordo.stations.counts', methods: ['POST'])]
+    // Welle 1 O14 (Code-Prüfung 4.4): Zahlen nur mit Leserecht auf Positionen
+    #[Route(path: self::PREFIX . '/stations/counts', name: 'api.action.ld-ordo.stations.counts', defaults: ['_acl' => ['ld_ordo_position:read']], methods: ['POST'])]
     public function counts(Request $request): Response
     {
         $ids = $request->request->all()['stationIds'] ?? [];

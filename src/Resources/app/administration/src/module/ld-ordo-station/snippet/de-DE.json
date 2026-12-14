@@ -121,7 +121,7 @@
             "shortName": "Kurzname",
             "shortNameHelp": "Kurz für schmale Leisten und den Auftragsweg, höchstens 16 Zeichen, z. B. „RIP“ oder „Mim A“.",
             "icon": "Symbol",
-            "iconHelp": "Name eines Meteor-Symbols, z. B. „regular-print“ oder „regular-file-search“. Leer = Symbol des Plugins.",
+            "iconHelp": "Name eines Meteor-Symbols, z. B. „regular-printer“ oder „regular-file-search“. Leer = Symbol des Plugins.",
             "color": "Farbe",
             "colorHelp": "Farbe des Symbols, z. B. Cyan für alle Druckmaschinen. Nur zur Orientierung, keine Bedeutung.",
             "kind": "Art",

@@ -74,7 +74,7 @@ export default {
                 <dt>{{ $tc('ld-ordo.payment.reminderLevel') }}</dt>
                 <dd>
                     {{ reminderLevelText }}
-                    <div class="ldd-muted">{{ $tc(reminder.automatic ? 'ld-ordo.payment.automaticOn' : 'ld-ordo.payment.automaticOff') }}</div>
+                    <div class="ldd-muted">{{ $tc(reminder.automatic ? (canOpenSettings ? 'ld-ordo.payment.automaticOnSetup' : 'ld-ordo.payment.automaticOn') : 'ld-ordo.payment.automaticOff') }}</div>
                 </dd>
                 <dt>{{ $tc('ld-ordo.payment.reminderNext') }}</dt>
                 <dd>{{ reminderNextText }}</dd>
@@ -213,6 +213,10 @@ export default {
                 return true;
             }
             return !hasPecunia() && this.canRelease;
+        },
+        /** Welle 1 O15: Hinweis auf die Plugin-Einstellungen nur für Benutzer, die sie öffnen dürfen. */
+        canOpenSettings() {
+            return this.acl.can('system.plugin_maintain') || this.acl.can('system_config:update');
         },
         /** Erinnerung, Zahlungsinformation, Zahlungsaufforderung: Kundenservice, Buchhaltung und Chef. */
         canRemind() {
