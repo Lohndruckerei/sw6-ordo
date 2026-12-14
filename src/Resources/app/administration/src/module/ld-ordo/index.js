@@ -36,6 +36,7 @@ Shopware.Component.register('lo-order-complaints', () => import('./component/lo-
 Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
 Shopware.Component.register('lo-order-dispatch', () => import('./component/lo-order-dispatch'));
 Shopware.Component.register('lo-order-charges', () => import('./component/lo-order-charges'));
+Shopware.Component.register('lo-order-returns', () => import('./component/lo-order-returns'));
 Shopware.Component.register('lo-partial-delivery-modal', () => import('./component/lo-partial-delivery-modal'));
 // Stationen Stufe 2 (Vertrag 1.22, 5.13.10): Auftragsweg mit Knöpfen in der Seitenleiste und der Shopware-Bestellansicht
 Shopware.Component.register('lo-order-path', () => import('./component/lo-order-path'));
@@ -106,6 +107,12 @@ Shopware.Module.register('ld-ordo', {
             coreRoute: true,
             meta: { privilege: 'ld_ordo.viewer' },
         },
+        returns: {
+            component: 'lo-returns',
+            path: '/ordo/retouren',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.complaint' },
+        },
         inquiries: {
             component: 'lo-inquiries',
             path: '/ordo/anfragen',
@@ -145,7 +152,7 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.text-templates'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

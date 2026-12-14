@@ -169,3 +169,16 @@
         border-bottom: 1px solid var(--ldd-off-bg);
     }
 }
+
+.lo-service-page__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.lo-return-detail__action {
+    padding: 12px;
+    margin: 12px 0;
+    border: 1px solid var(--ldd-off-dot);
+    border-radius: 6px;
+}

@@ -138,6 +138,19 @@
     </card>
 
     <card>
+        <title>Returns</title>
+        <title lang="de-DE">Retouren</title>
+
+        <input-field type="textarea">
+            <name>returnAddress</name>
+            <label>Return address</label>
+            <label lang="de-DE">Rücksendeadresse</label>
+            <helpText>Shown in the mail „Return accepted“ when the customer sends the goods without a label from us. Example: Lohndruckerei, Returns, Musterstraße 1, 72070 Tübingen.</helpText>
+            <helpText lang="de-DE">Steht in der Mail „Retoure angenommen“, wenn der Kunde ohne unseren Rücksendeschein schickt. Beispiel: Lohndruckerei, Retouren, Musterstraße 1, 72070 Tübingen.</helpText>
+        </input-field>
+    </card>
+
+    <card>
         <title>Customer inquiries</title>
         <title lang="de-DE">Kundenanfragen</title>
 

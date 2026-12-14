@@ -23,6 +23,15 @@ export default {
     inquiry: (id) => http().get(`/_action/ld-ordo/inquiry/${id}`, headers()).then(data),
     createInquiry: (body) => http().post('/_action/ld-ordo/inquiry', body, headers()).then(data),
     inquiryState: (id, body) => http().post(`/_action/ld-ordo/inquiry/${id}/state`, body, headers()).then(data),
+    inquiryReturn: (id, body) => http().post(`/_action/ld-ordo/inquiry/${id}/return`, body, headers()).then(data),
+    // Retouren (5.17.5)
+    returns: (params) => http().get('/_action/ld-ordo/returns', headers(params)).then(data),
+    returnDetail: (id) => http().get(`/_action/ld-ordo/return/${id}`, headers()).then(data),
+    orderReturns: (ordoOrderId) => http().get(`/_action/ld-ordo/order/${ordoOrderId}/returns`, headers()).then((response) => response.data.returns || []),
+    returnOptions: (orderId) => http().get(`/_action/ld-ordo/return-options/${orderId}`, headers()).then((response) => response.data.positions || []),
+    createReturn: (body) => http().post('/_action/ld-ordo/return', body, headers()).then(data),
+    returnAction: (id, action, body = {}) => http().post(`/_action/ld-ordo/return/${id}/${action}`, body, headers()).then(data),
+    returnLabelUpload: (id, form) => http().post(`/_action/ld-ordo/return/${id}/label-upload`, form, headers()).then(data),
 };
 
 /** Datei aus einem Blob herunterladen (PDF). */

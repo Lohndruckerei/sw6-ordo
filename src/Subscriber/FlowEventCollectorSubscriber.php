@@ -74,6 +74,12 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         \Lohndruckerei\Ordo\Event\InquiryAnsweredEvent::class,
         \Lohndruckerei\Ordo\Event\InquiryClosedEvent::class,
         \Lohndruckerei\Ordo\Event\OrderChargeAddedEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnCreatedEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnApprovedEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnLabelSentEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnReceivedEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnDecidedEvent::class,
+        \Lohndruckerei\Ordo\Event\ReturnResolvedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

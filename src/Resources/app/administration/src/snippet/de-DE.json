@@ -1919,6 +1919,108 @@
                 "offer": "Angebot",
                 "return": "Rücksendung",
                 "other": "Sonstiges"
+            },
+            "returnLinked": "Retoure angelegt – zu den Retouren"
+        },
+        "returns": {
+            "title": "Retouren",
+            "one": "Retoure",
+            "info": "Rücksendungen von Kunden: annehmen, Rücksendeschein verschicken, Eingang erfassen, entscheiden und erstatten. Den Schein erstellt Vectura, die Gutschrift Pecunia; ohne sie geht alles von Hand über Aufgaben.",
+            "hintTitle": "So läuft eine Retoure",
+            "hint": "Angelegt → angenommen (Schein automatisch, von Hand oder Kunde schickt selbst) → Schein beim Kunden → Ware eingegangen (Zustand) → entschieden → erledigt. Beispiel: Widerruf eines Standardartikels → annehmen, Schein über Vectura, nach Eingang „ganz erstatten“.",
+            "cardHelp": "Rücksendungen dieser Bestellung. Individuell gefertigte Ware ist vom Widerruf ausgeschlossen – dann nur Kulanz oder Reklamation.",
+            "search": "Retoure, Bestellnummer oder Kunde suchen …",
+            "tabs": {
+                "open": "Offen",
+                "received": "Eingegangen",
+                "decided": "Entschieden",
+                "resolved": "Erledigt",
+                "all": "Alle"
+            },
+            "emptyTitle": "Keine Retouren",
+            "emptyText": "In dieser Ansicht gibt es gerade keine Retouren. Anlegen kannst du sie in der Akte oder aus einer Kundenanfrage.",
+            "colOrder": "Bestellung",
+            "colPositions": "Positionen",
+            "colState": "Status",
+            "open": "Öffnen",
+            "create": "Retoure anlegen",
+            "createSave": "Retoure anlegen",
+            "created": "Retoure {number} angelegt.",
+            "loadError": "Retouren konnten nicht geladen werden.",
+            "saveError": "Die Änderung wurde nicht gespeichert.",
+            "reason": "Grund",
+            "reasonHelp": "Warum kommt die Ware zurück? Beispiel: Kunde widerruft den Kauf eines Kugelschreibers → Widerruf.",
+            "reasons": {
+                "withdrawal": "Widerruf",
+                "wrong_delivery": "Falschlieferung",
+                "complaint": "Aus Reklamation",
+                "goodwill": "Kulanz",
+                "other": "Sonstiges"
+            },
+            "position": "Position",
+            "available": "Möglich",
+            "quantity": "Menge",
+            "quantityHelp": "Möglich ist die versendete Menge minus das, was schon zurückgemeldet ist. Nicht versendete Positionen stehen auf 0.",
+            "custom": "individuell",
+            "customHint": "Individuell gefertigt – vom Widerruf ausgeschlossen; nur Kulanz oder Reklamation. Du kannst die Retoure trotzdem anlegen.",
+            "note": "Notiz",
+            "noteHelp": "Für das Team und den Verlauf. Beispiel: „Kunde bringt die Ware selbst vorbei“.",
+            "reasonText": "Begründung",
+            "label": "Rücksendeschein",
+            "labelAuto": "über Vectura",
+            "labelManual": "von Hand",
+            "labelMode": "Rücksendeschein",
+            "labelModeHelp": "Automatisch: Vectura erstellt den Schein und Ordo schickt ihn per Mail. Von Hand: du lädst ihn danach hoch. Ohne: der Kunde schickt selbst an die Rücksendeadresse.",
+            "labelModes": {
+                "auto": "Automatisch über Vectura",
+                "manual": "Von Hand hochladen",
+                "none": "Ohne Schein (Kunde schickt selbst)"
+            },
+            "file": "Rücksendeschein (PDF oder PNG, bis 5 MB)",
+            "carrier": "Versanddienst",
+            "carrierHelp": "Optional, steht in der Mail. Beispiel: DHL.",
+            "tracking": "Sendungsnummer",
+            "trackingHelp": "Optional, steht in der Mail. Beispiel: 00340434161234567890.",
+            "receipt": "Eingang",
+            "condition": "Zustand der Ware",
+            "conditionHelp": "Wie ist die Ware angekommen? Beispiel: Karton eingedrückt, Ware heil → in Ordnung.",
+            "conditions": {
+                "ok": "In Ordnung",
+                "damaged": "Beschädigt",
+                "incomplete": "Unvollständig"
+            },
+            "resolution": "Ergebnis",
+            "resolutionHelp": "Erstattungen bucht Pecunia als Gutschrift. Beispiel: Ware unbenutzt zurück → ganz erstatten.",
+            "resolutions": {
+                "refund_full": "Ganz erstatten",
+                "refund_partial": "Teilweise erstatten",
+                "replacement": "Ersatz",
+                "none": "Nichts erstatten"
+            },
+            "amountNet": "Betrag (€ netto)",
+            "amountNetHelp": "Entweder Betrag oder Prozent. Beispiel: 20,00.",
+            "percent": "Prozent",
+            "percentHelp": "Entweder Prozent oder Betrag. Beispiel: 30.",
+            "settlement": "Gutschrift",
+            "states": {
+                "requested": "Angelegt",
+                "approved": "Angenommen",
+                "label_sent": "Schein verschickt",
+                "received": "Eingegangen",
+                "decided": "Entschieden",
+                "resolved": "Erledigt",
+                "rejected": "Abgelehnt",
+                "cancelled": "Abgebrochen"
+            },
+            "actions": {
+                "approve": "Annehmen",
+                "upload": "Schein hochladen",
+                "received": "Eingang erfassen",
+                "decide": "Entscheiden",
+                "settle": "Erstattung anstoßen",
+                "resolved": "Abschließen",
+                "rejected": "Ablehnen",
+                "cancelled": "Abbrechen"
             }
         }
     }

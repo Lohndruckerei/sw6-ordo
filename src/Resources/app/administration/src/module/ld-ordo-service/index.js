@@ -5,3 +5,6 @@
 Shopware.Component.register('lo-offers-open', () => import('./page/lo-offers-open'));
 Shopware.Component.register('lo-text-templates', () => import('./page/lo-text-templates'));
 Shopware.Component.register('lo-inquiries', () => import('./page/lo-inquiries'));
+Shopware.Component.register('lo-returns', () => import('./page/lo-returns'));
+Shopware.Component.register('lo-return-detail', () => import('./component/lo-return-detail'));
+Shopware.Component.register('lo-return-create', () => import('./component/lo-return-create'));

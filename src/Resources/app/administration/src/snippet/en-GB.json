@@ -1919,6 +1919,108 @@
                 "offer": "Quotation",
                 "return": "Return",
                 "other": "Other"
+            },
+            "returnLinked": "Return created – go to returns"
+        },
+        "returns": {
+            "title": "Returns",
+            "one": "Return",
+            "info": "Customer returns: accept, send the return label, record receipt, decide and refund. Vectura creates the label, Pecunia the credit note; without them everything runs manually via tasks.",
+            "hintTitle": "How a return works",
+            "hint": "Created → accepted (label automatic, manual or customer sends themselves) → label with customer → goods received (condition) → decided → done. Example: withdrawal of a standard item → accept, label via Vectura, after receipt “refund in full”.",
+            "cardHelp": "Returns of this order. Custom-made goods are excluded from withdrawal – then only goodwill or complaint.",
+            "search": "Search return, order number or customer …",
+            "tabs": {
+                "open": "Open",
+                "received": "Received",
+                "decided": "Decided",
+                "resolved": "Done",
+                "all": "All"
+            },
+            "emptyTitle": "No returns",
+            "emptyText": "There are no returns in this view right now. You can create them in the order file or from a customer inquiry.",
+            "colOrder": "Order",
+            "colPositions": "Items",
+            "colState": "Status",
+            "open": "Open",
+            "create": "Create return",
+            "createSave": "Create return",
+            "created": "Return {number} created.",
+            "loadError": "Returns could not be loaded.",
+            "saveError": "The change was not saved.",
+            "reason": "Reason",
+            "reasonHelp": "Why are the goods coming back? Example: customer withdraws from buying a pen → Withdrawal.",
+            "reasons": {
+                "withdrawal": "Withdrawal",
+                "wrong_delivery": "Wrong delivery",
+                "complaint": "From complaint",
+                "goodwill": "Goodwill",
+                "other": "Other"
+            },
+            "position": "Item",
+            "available": "Possible",
+            "quantity": "Quantity",
+            "quantityHelp": "Possible is the shipped quantity minus what has already been returned. Items not shipped show 0.",
+            "custom": "custom-made",
+            "customHint": "Custom-made – excluded from withdrawal; only goodwill or complaint. You can still create the return.",
+            "note": "Note",
+            "noteHelp": "For the team and the history. Example: “Customer brings the goods in person”.",
+            "reasonText": "Reason",
+            "label": "Return label",
+            "labelAuto": "via Vectura",
+            "labelManual": "manual",
+            "labelMode": "Return label",
+            "labelModeHelp": "Automatic: Vectura creates the label and Ordo mails it. Manual: you upload it afterwards. None: the customer sends to the return address themselves.",
+            "labelModes": {
+                "auto": "Automatic via Vectura",
+                "manual": "Upload manually",
+                "none": "No label (customer sends themselves)"
+            },
+            "file": "Return label (PDF or PNG, up to 5 MB)",
+            "carrier": "Carrier",
+            "carrierHelp": "Optional, shown in the mail. Example: DHL.",
+            "tracking": "Tracking number",
+            "trackingHelp": "Optional, shown in the mail. Example: 00340434161234567890.",
+            "receipt": "Receipt",
+            "condition": "Condition of the goods",
+            "conditionHelp": "How did the goods arrive? Example: box dented, goods fine → OK.",
+            "conditions": {
+                "ok": "OK",
+                "damaged": "Damaged",
+                "incomplete": "Incomplete"
+            },
+            "resolution": "Result",
+            "resolutionHelp": "Refunds are booked by Pecunia as a credit note. Example: goods returned unused → refund in full.",
+            "resolutions": {
+                "refund_full": "Refund in full",
+                "refund_partial": "Refund partially",
+                "replacement": "Replacement",
+                "none": "No refund"
+            },
+            "amountNet": "Amount (€ net)",
+            "amountNetHelp": "Either amount or percent. Example: 20.00.",
+            "percent": "Percent",
+            "percentHelp": "Either percent or amount. Example: 30.",
+            "settlement": "Credit note",
+            "states": {
+                "requested": "Created",
+                "approved": "Accepted",
+                "label_sent": "Label sent",
+                "received": "Received",
+                "decided": "Decided",
+                "resolved": "Done",
+                "rejected": "Rejected",
+                "cancelled": "Cancelled"
+            },
+            "actions": {
+                "approve": "Accept",
+                "upload": "Upload label",
+                "received": "Record receipt",
+                "decide": "Decide",
+                "settle": "Trigger refund",
+                "resolved": "Complete",
+                "rejected": "Reject",
+                "cancelled": "Cancel"
             }
         }
     }

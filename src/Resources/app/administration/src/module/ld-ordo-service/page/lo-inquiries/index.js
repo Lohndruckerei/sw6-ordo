@@ -160,9 +160,15 @@ export default {
         </ul>
         <template #modal-footer>
             <lo-contact-buttons v-if="hasContactButtons" context="inquiry" :context-id="detail.id" @logged="openDetail(detail)" />
+            <mt-button v-if="detail.orderId && canReturn && !detail.returnId" size="small" variant="secondary" @click="returnFor = detail">
+                {{ $tc('ld-ordo-service.returns.create') }}
+            </mt-button>
+            <router-link v-if="detail.returnId" :to="{ name: 'ld.ordo.returns' }">{{ $tc('ld-ordo-service.inquiries.returnLinked') }}</router-link>
             <mt-button variant="secondary" size="small" @click="detail = null">{{ $tc('global.default.close') }}</mt-button>
         </template>
     </sw-modal>
+
+    <lo-return-create v-if="returnFor" :order-id="returnFor.orderId" :inquiry-id="returnFor.id" @close="returnFor = null" @created="onReturnCreated" />
 
     <sw-modal v-if="answerFor" :title="$tc('ld-ordo-service.inquiries.answerTitle', 0, { number: answerFor.item.number })" variant="small" @modal-close="answerFor = null">
         <mt-select
@@ -234,7 +240,7 @@ export default {
         return {
             items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', topic: null,
             loading: false, loaded: false, error: null, saving: false,
-            detail: null, answerFor: null, answerChannel: null, answerNote: '', createForm: null,
+            detail: null, answerFor: null, returnFor: null, answerChannel: null, answerNote: '', createForm: null,
             searchTimer: null,
         };
     },
@@ -242,6 +248,9 @@ export default {
     computed: {
         canEdit() {
             return this.acl.can('ld_ordo.service') || this.acl.can('ld_ordo.editor');
+        },
+        canReturn() {
+            return this.acl.can('ld_ordo.complaint');
         },
         hasContactButtons() {
             return Shopware.Component.getComponentRegistry().has('lo-contact-buttons');
@@ -359,6 +368,11 @@ export default {
             } catch (error) {
                 this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
             }
+        },
+        onReturnCreated() {
+            const id = this.returnFor.id;
+            this.returnFor = null;
+            this.openDetail({ id });
         },
         openCreate() {
             this.createForm = { channel: 'phone', orderId: null, topic: null, message: '', name: '', email: '', phone: '', callbackRequested: false };
