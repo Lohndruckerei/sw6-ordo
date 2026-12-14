@@ -118,6 +118,10 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
 
         foreach (self::LIST_PRIVILEGES as $route => $entries) {
             foreach ($entries as $entry => [$view, $edit, $levels]) {
+                // Welle 1 O6: Kundenservice übergibt Rechnungsfälle an die Buchhaltung (Übergabekorb, Pecunia `handover`)
+                if ($route === self::ORDO_ROUTE && $entry === 'service' && isset($this->bundles['LdPecunia'])) {
+                    $edit[] = 'ld_pecunia.handover';
+                }
                 $event->addListPrivileges(['route' => $route, 'entry' => $entry === '*' ? null : $entry, 'view' => $view, 'edit' => $edit, 'levels' => $levels]);
             }
         }

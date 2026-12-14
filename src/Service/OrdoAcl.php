@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 
 /**
@@ -136,6 +137,36 @@ final class OrdoAcl
     }
 
     /** EK/Marge: eigenes Recht und das Mensura-Recht (INTEGRATION.md). Nie in die Store-API. */
+    /**
+     * Wer eine Zahlung endgültig auf „bezahlt“ setzt bzw. einen Nachweis bestätigt (ab 1.27, Welle 1 O4): Chef oder Buchhaltung
+     * (`ld_pecunia.payment`); ohne Pecunia Chef oder `ld_ordo.payment_release`.
+     *
+     * @return list<string>
+     */
+    public static function bookPaymentPrivileges(bool $pecunia): array
+    {
+        return $pecunia ? [self::CHEF, 'ld_pecunia.payment'] : [self::CHEF, self::PAYMENT_RELEASE];
+    }
+
+    /**
+     * Eines der Rechte genügt; Shop-Admin und Automatik (kein Admin-Benutzer) immer.
+     *
+     * @param list<string> $privileges
+     */
+    public static function requireAny(Context $context, array $privileges): void
+    {
+        $source = $context->getSource();
+        if (!$source instanceof AdminApiSource || $source->isAdmin()) {
+            return;
+        }
+        foreach ($privileges as $privilege) {
+            if ($source->isAllowed($privilege)) {
+                return;
+            }
+        }
+        throw new MissingPrivilegeException($privileges);
+    }
+
     public static function canSeePurchase(Context $context): bool
     {
         $source = $context->getSource();

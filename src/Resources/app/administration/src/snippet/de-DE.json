@@ -535,7 +535,7 @@
             "nextNoneFinal": "keine (letzte Erinnerung gesendet, Aufgabe „Zahlung klären“ beim Kundenservice)",
             "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (für Produktion frei oder weiter):",
             "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
-            "noRight": "Für die Knöpfe fehlt dir das Recht „Zahlung freigeben, Freigabe zurücknehmen, als bezahlt markieren, Zahlungserinnerung senden“ (Ordo, zusätzliche Rechte). Bitte den Administrator, es deiner Rolle zuzuweisen (z. B. Chef oder Kundenservice).",
+            "noRight": "Die Zahlung bearbeiten Kundenservice (freigeben, auch auf Nachweis), Buchhaltung und Chef (als bezahlt markieren). Deiner Rolle fehlt dafür das Recht.",
             "reasonRequired": "Grund (Pflicht)",
             "reasonOptional": "Grund (optional)",
             "states": {
@@ -573,10 +573,10 @@
                 },
                 "markPaid": {
                     "button": "Als bezahlt markieren",
-                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt den Auftrag frei. Beispiel: Der Kunde schickt den Überweisungsbeleg, das Geld ist aber noch nicht gebucht.",
+                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt den Auftrag frei. Nur Buchhaltung und Chef. Beispiel: Die Überweisung ist auf dem Konto eingegangen. Liegt nur ein Beleg des Kunden vor, gibt der Kundenservice „auf Nachweis“ frei.",
                     "confirm": "Die Zahlung wird in Shopware auf „Bezahlt“ gesetzt. Das löst die Flows für Zahlungseingang aus und lässt sich nur in Shopware wieder ändern. Wirklich als bezahlt markieren?",
-                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Überweisungsbeleg per Mail vom 05.12. liegt vor“.",
-                    "reasonPlaceholder": "z. B. Überweisungsbeleg per Mail liegt vor",
+                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Zahlungseingang Sparkasse 05.12.“.",
+                    "reasonPlaceholder": "z. B. Zahlungseingang Sparkasse 05.12.",
                     "submit": "Als bezahlt markieren",
                     "done": "Zahlung als bezahlt markiert."
                 },
@@ -1304,7 +1304,8 @@
                     "invoice_open": "Rechnungskauf, Rechnung offen",
                     "awaiting": "Wartet auf Zahlung",
                     "proof_unconfirmed": "Nachweis, unbestätigt",
-                    "released_manual": "Von Hand freigegeben"
+                    "released_manual": "Von Hand freigegeben",
+                    "paid_partially": "Teilweise bezahlt"
                 },
                 "proof": "Zahlungsnachweis",
                 "proofBy": "Freigegeben am {at} von {user}",

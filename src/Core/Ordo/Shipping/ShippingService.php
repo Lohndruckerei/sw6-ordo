@@ -544,7 +544,7 @@ class ShippingService
     {
         $this->connection->update('ld_ordo_order', [
             'partial_deliveries' => json_encode(array_values($partials), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
-            'updated_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            'updated_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
         ], ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
     }
 

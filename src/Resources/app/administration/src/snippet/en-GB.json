@@ -535,7 +535,7 @@
             "nextNoneFinal": "none (final reminder sent, task \"Clarify payment\" with customer service)",
             "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released for production or further):",
             "withdrawBlocked": "No longer possible: {positions} is already past the gate.",
-            "noRight": "You lack the permission \"Release payment, withdraw release, mark as paid, send payment reminder\" (Ordo, additional permissions) for these buttons. Ask the administrator to assign it to your role (e.g. boss or customer service).",
+            "noRight": "Payments are handled by customer service (release, also on proof), accounting and the boss (mark as paid). Your role lacks the permission.",
             "reasonRequired": "Reason (required)",
             "reasonOptional": "Reason (optional)",
             "states": {
@@ -573,10 +573,10 @@
                 },
                 "markPaid": {
                     "button": "Mark as paid",
-                    "help": "Sets the payment to \"Paid\" in Shopware (with history, order status and flows like any payment) and releases the order. Example: the customer sends the transfer receipt but the money is not booked yet.",
+                    "help": "Sets the payment to \"Paid\" in Shopware (with history, order status and flows like any payment) and releases the order. Accounting and boss only. Example: the transfer has arrived on the account. If only a receipt from the customer exists, customer service releases \"on proof\".",
                     "confirm": "The payment will be set to \"Paid\" in Shopware. This triggers the payment flows and can only be changed back in Shopware. Mark as paid?",
-                    "reasonHelp": "Written to the order log. Example: \"Transfer receipt by mail from 5 Dec\".",
-                    "reasonPlaceholder": "e.g. transfer receipt received by mail",
+                    "reasonHelp": "Written to the order log. Example: \"Payment received at bank on 5 Dec\".",
+                    "reasonPlaceholder": "e.g. payment received at bank on 5 Dec",
                     "submit": "Mark as paid",
                     "done": "Payment marked as paid."
                 },
@@ -1304,7 +1304,8 @@
                     "invoice_open": "Invoice purchase, invoice open",
                     "awaiting": "Awaiting payment",
                     "proof_unconfirmed": "Proof, unconfirmed",
-                    "released_manual": "Released manually"
+                    "released_manual": "Released manually",
+                    "paid_partially": "Partially paid"
                 },
                 "proof": "Payment proof",
                 "proofBy": "Released on {at} by {user}",

@@ -24,6 +24,13 @@ const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
  * Knöpfe nur mit Recht ld_ordo.payment_release (sonst deaktiviert mit Hinweis); jede Aktion fragt vorher nach,
  * Freigeben, Zurücknehmen und „Als bezahlt markieren“ nur mit Grund. Der Server prüft alles noch einmal.
  */
+/** Pecunia installiert (Buchhaltung bucht Zahlungen, Recht `ld_pecunia.payment`)? */
+function hasPecunia() {
+    const bundles = Shopware.Context?.app?.config?.bundles || {};
+
+    return Object.prototype.hasOwnProperty.call(bundles, 'LdPecunia');
+}
+
 export default {
     template: `
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
@@ -125,7 +132,7 @@ export default {
             </mt-banner>
         </div>
 
-        <mt-banner v-if="!canRelease && visibleActions.length" variant="info" class="lo-payment-gate__noright">
+        <mt-banner v-if="gate.payment && !paymentDone && !visibleActions.length" variant="info" class="lo-payment-gate__noright">
             {{ $tc('ld-ordo.payment.noRight') }}
         </mt-banner>
 
@@ -135,7 +142,7 @@ export default {
                     <mt-button
                         :variant="action.primary ? 'primary' : 'secondary'"
                         size="small"
-                        :disabled="!canRelease || isBusy || action.disabled"
+                        :disabled="isBusy || action.disabled"
                         @click="open(action.key)"
                     >
                         {{ $tc('ld-ordo.payment.actions.' + action.key + '.button') }}
@@ -196,6 +203,20 @@ export default {
     computed: {
         canRelease() {
             return this.loCanEdit && this.acl.can('ld_ordo.payment_release');
+        },
+        /**
+         * Welle 1 O4 (Vertrag 1.27, 5.3, Bruch vom Benutzer freigegeben 14.12.): „Als bezahlt markieren“ nur Chef oder Buchhaltung
+         * (`ld_pecunia.payment`; ohne Pecunia wie bisher `ld_ordo.payment_release`). Der Kundenservice gibt nur frei (auch auf Nachweis).
+         */
+        canBook() {
+            if (this.acl.can('ld_ordo.chef') || this.acl.can('ld_pecunia.payment')) {
+                return true;
+            }
+            return !hasPecunia() && this.canRelease;
+        },
+        /** Erinnerung, Zahlungsinformation, Zahlungsaufforderung: Kundenservice, Buchhaltung und Chef. */
+        canRemind() {
+            return this.canRelease || this.canBook;
         },
         canReadDocument() {
             return this.acl.can('document:read');
@@ -282,12 +303,13 @@ export default {
             if (!gate?.payment) {
                 return [];
             }
-            const noRight = this.canRelease ? null : this.$tc('sw-privileges.tooltip.warning');
+            // Welle 1 O12: Knöpfe ohne Recht ausblenden statt grau
+            const noRight = null;
             const actions = [];
-            if (!gate.cleared) {
+            if (!gate.cleared && this.canRelease) {
                 actions.push({ key: 'release', primary: true, tooltip: noRight });
             }
-            if (gate.release) {
+            if (gate.release && this.canRelease) {
                 const blocked = !gate.withdrawable;
                 actions.push({
                     key: 'withdraw',
@@ -295,16 +317,16 @@ export default {
                     tooltip: noRight || (blocked ? this.$tc('ld-ordo.payment.withdrawBlocked', 0, { positions: this.blockingText }) : null),
                 });
             }
-            if (!this.paymentDone) {
-                actions.push({ key: 'markPaid', tooltip: noRight });
+            if (!this.paymentDone && this.canBook) {
+                actions.push({ key: 'markPaid', primary: !this.canRelease, tooltip: noRight });
             }
-            if (!gate.cleared) {
+            if (!gate.cleared && this.canRemind) {
                 actions.push({ key: 'remind', tooltip: noRight });
             }
-            if (!this.paymentDone) {
+            if (!this.paymentDone && this.canRemind) {
                 actions.push({ key: 'resendInfo', tooltip: noRight });
             }
-            if (!this.paymentDone && this.showRequest) {
+            if (!this.paymentDone && this.showRequest && this.canRemind) {
                 actions.push({ key: 'request', tooltip: noRight });
             }
             return actions;

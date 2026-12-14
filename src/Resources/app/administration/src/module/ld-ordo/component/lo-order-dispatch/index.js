@@ -3,7 +3,7 @@ import './lo-order-dispatch.scss';
 const { Mixin } = Shopware;
 
 /** Zahlstatus (Vertrag 1.24, 5.15.2) → Status-Baustein (Wort + Icon, DESIGN.md 3). */
-const PAYMENT_STATES = { paid: 'ok', invoice_open: 'ok', proof_unconfirmed: 'warn', released_manual: 'warn', awaiting: 'warn' };
+const PAYMENT_STATES = { paid: 'ok', invoice_open: 'ok', proof_unconfirmed: 'warn', released_manual: 'warn', awaiting: 'warn', paid_partially: 'warn' };
 
 /** Themen des Übergabekorbs (5.15.8). */
 const TOPICS = ['refund', 'credit', 'payment', 'dunning', 'other'];

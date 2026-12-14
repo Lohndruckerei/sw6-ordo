@@ -45,6 +45,25 @@ final class ArtworkGate
      */
     public const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
 
+    /** Teilzahlung (z. B. aus Pecunias OP-Liste): Tor bleibt zu, Anzeige „teilweise bezahlt“, Erinnerung läuft weiter (ab 1.27). */
+    public const PAYMENT_PARTIAL = ['paid_partially'];
+
+    /**
+     * Eine Zuordnung „Zahlstatus“ für alle Plugins (ab Vertrag 1.27, admin-api.md 5.3.1, Welle 1 O7): Shopware-Zustand von
+     * `order_transaction` → `paid` (bezahlt, öffnet das Tor), `partial`, `refunded`, `failed` oder `open`. Pecunia und Partnerportal
+     * lesen dieselbe Tabelle. „Nachweis, unbestätigt“ ist kein Shopware-Zustand, sondern ein Ordo-Kennzeichen (5.15.2).
+     */
+    public static function paymentGroup(?string $state): string
+    {
+        return match (true) {
+            \in_array($state, self::PAYMENT_DONE, true) => 'paid',
+            \in_array($state, self::PAYMENT_PARTIAL, true) => 'partial',
+            $state === 'refunded' => 'refunded',
+            \in_array($state, self::PAYMENT_BLOCKED, true) => 'failed',
+            default => 'open',
+        };
+    }
+
     /**
      * Zahlungsstatus, die auch bei Zahlarten ohne Zahlungseingang (E29) das Tor schließen: gescheitert, storniert,
      * voll erstattet, zurückgebucht (z. B. Rücklastschrift). Teilerstattet gilt als bezahlt (PAYMENT_DONE, Vertrag 1.18).

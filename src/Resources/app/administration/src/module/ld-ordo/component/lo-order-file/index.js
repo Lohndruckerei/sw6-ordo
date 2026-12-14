@@ -1,4 +1,5 @@
 import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
+import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
 import { eventMethods } from './events';
 
@@ -352,7 +353,7 @@ export default {
             criteria.getAssociation('positions').addAssociation('stateMachineState').addAssociation('orderLineItem').addAssociation('stage');
             criteria.getAssociation('events').setLimit(200);
             try {
-                this.file = (await this.repository.search(criteria)).first();
+                this.file = (await this.repository.search(criteria, await languageContext())).first();
                 this.$emit('loaded', this.file);
                 this.reloadKey += 1;
                 await Promise.all([this.loadTransitions(), this.loadAssignments()]);

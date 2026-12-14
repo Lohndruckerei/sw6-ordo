@@ -1,5 +1,6 @@
 import api from '../../station-api';
 import { urgency } from '../../../ld-ordo/page/lo-workspace/queue';
+import { AREAS } from '../../../ld-ordo/constants';
 
 import './lo-station-queue.scss';
 
@@ -8,7 +9,7 @@ const LIMIT = 25;
 
 /**
  * Liste einer Ordo-Station (Vertrag 1.22, admin-api.md 5.13.6/5.13.10): Positionen aus `GET /station/{id}/positions`, je Zeile Auftrag,
- * Kunde, Position, Status und „Weg verlassen“; Klick öffnet die Akte (Shopware-Bestellansicht) mit `?ordoPosition=&station=`.
+ * Kunde, Position, Status und „Weg verlassen“; Klick öffnet die Ordo-Akte im Arbeitsplatz (`ld.ordo.workspaceOrder`, Welle 1 O2) mit `?position=&station=`.
  * Darunter Weg und Knöpfe der gewählten Position (`lo-order-path` kompakt), damit man in der Liste weiterleiten kann.
  * Route `ld.ordo.station.queue` im Ordo-Rahmen; die Station markiert der Rahmen über `stationId`.
  */
@@ -251,7 +252,11 @@ export default {
                 query.ws = this.workspaceId;
             }
 
-            return { name: 'sw.order.detail', params: { id: item.orderId }, query };
+            // Welle 1 O2: Ordo-Akte im Arbeitsplatz (dort liegen „An Lieferant senden“ und die Zahlung), nicht die Shopware-Bestellung;
+            // die braucht order:read, das Arbeitsplatz-Rollen und der Chefin fehlt
+            const area = Object.keys(AREAS).find((name) => Shopware.Service('acl').can(AREAS[name].privilege)) || 'service';
+
+            return { name: 'ld.ordo.workspaceOrder', params: { area, id: item.ordoOrderId }, query: { ...query, position: item.positionId } };
         },
 
         stateName(state) {

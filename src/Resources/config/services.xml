@@ -485,6 +485,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
+            <argument>%kernel.bundles%</argument>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

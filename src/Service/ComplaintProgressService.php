@@ -339,6 +339,6 @@ class ComplaintProgressService
 
     private static function now(): string
     {
-        return (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
     }
 }

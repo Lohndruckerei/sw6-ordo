@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Shipping;
 
+use Lohndruckerei\Ordo\Service\ArtworkGate;
 use Lohndruckerei\Ordo\Service\PositionState;
 
 /**
@@ -31,6 +32,8 @@ final class ShippingRules
     public const STATUS_AWAITING = 'awaiting';
     public const STATUS_PROOF = 'proof_unconfirmed';
     public const STATUS_MANUAL = 'released_manual';
+    /** Teilzahlung eingegangen, Tor noch zu (ab 1.27, ArtworkGate::paymentGroup). */
+    public const STATUS_PARTIAL = 'paid_partially';
 
     public const HANDOVER_TOPICS = ['refund', 'credit', 'payment', 'dunning', 'other'];
 
@@ -207,17 +210,19 @@ final class ShippingRules
     public static function paymentStatus(array $clearance, ?array $proof): string
     {
         $state = (string) ($clearance['payment']['state'] ?? '');
-        if (\in_array($state, ['paid', 'authorized', 'refunded_partially'], true)) {
+        if (ArtworkGate::paymentGroup($state) === 'paid') {
             return self::STATUS_PAID;
         }
 
-        return match ($clearance['reason'] ?? null) {
+        $status = match ($clearance['reason'] ?? null) {
             'deferred_method' => self::STATUS_INVOICE_OPEN,
             'proof_release' => self::STATUS_PROOF,
             'manual_release' => self::STATUS_MANUAL,
             null => ($clearance['cleared'] ?? false) ? self::STATUS_PAID : self::STATUS_AWAITING,
             default => self::STATUS_PAID,
         };
+
+        return $status === self::STATUS_AWAITING && ArtworkGate::paymentGroup($state) === 'partial' ? self::STATUS_PARTIAL : $status;
     }
 
     /** Nachweis länger als `$days` Tage unbestätigt und noch nicht gemeldet? `$days` 0 = aus. */

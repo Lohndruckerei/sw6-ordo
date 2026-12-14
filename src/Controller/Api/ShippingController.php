@@ -158,7 +158,7 @@ class ShippingController extends AbstractController
     /** @return list<string> */
     private function confirmPrivileges(): array
     {
-        return isset($this->bundles['LdPecunia']) ? [OrdoAcl::CHEF, 'ld_pecunia.payment'] : [OrdoAcl::CHEF, OrdoAcl::PAYMENT_RELEASE];
+        return OrdoAcl::bookPaymentPrivileges(isset($this->bundles['LdPecunia']));
     }
 
     /** @param list<string> $privileges eines davon genügt; Shop-Admin und Automatik immer */

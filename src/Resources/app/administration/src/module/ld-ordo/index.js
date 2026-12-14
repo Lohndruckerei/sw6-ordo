@@ -151,8 +151,9 @@ registerWorkspace({
     editPrivilege: 'ld_ordo_position:update',
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
-    // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.text-templates'],
+    // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter;
+    // ld.ordo.station.queue = Listen der Ordo-Stationen (Welle 1 O1: fehlte, der Wächter schickte Arbeitsplatz-Rollen auf /ordo/start)
+    routes: ['ld.ordo.list', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

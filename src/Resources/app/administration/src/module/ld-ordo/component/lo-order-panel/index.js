@@ -1,4 +1,5 @@
 import { AREAS, positionNumber, positionTitle, stateLabel } from '../../constants';
+import { languageContext } from '../../service/admin-language';
 import { eventMethods } from '../lo-order-file/events';
 import { visibleAreas } from '../../page/lo-workspace/areas';
 import { workspaces } from '../../../../ld-admin-design/workspace';
@@ -371,7 +372,7 @@ export default {
                 criteria.getAssociation('events').addSorting(Criteria.sort('createdAt', 'DESC')).setLimit(200);
             }
             try {
-                const result = await this.repositoryFactory.create('ld_ordo_order').search(criteria);
+                const result = await this.repositoryFactory.create('ld_ordo_order').search(criteria, await languageContext());
                 if (requestId !== this.requestId) {
                     return;
                 }

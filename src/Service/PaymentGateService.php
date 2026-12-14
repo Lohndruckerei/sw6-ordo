@@ -343,7 +343,7 @@ class PaymentGateService
     /** @param array<string, array<string, mixed>|null> $values Spalte => JSON-Wert */
     private function write(string $ordoOrderId, array $values): void
     {
-        $data = ['updated_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT)];
+        $data = ['updated_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(Defaults::STORAGE_DATE_TIME_FORMAT)];
         foreach ($values as $column => $value) {
             $data[$column] = $value === null ? null : json_encode($value, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
         }
@@ -415,7 +415,14 @@ class PaymentGateService
             'confirmNote' => $note !== '' ? mb_substr($note, 0, 1000) : null] + $proof;
         $this->write($ordoOrderId, ['payment_proof' => $proof]);
         $payment = $state['payment'];
-        if ($payment !== null && !\in_array($payment['state'], ArtworkGate::PAYMENT_DONE, true)) {
+        // ab 1.27 (Welle 1 O7): eine Teilzahlung (`paid_partially`, z. B. aus der OP-Liste) nicht stillschweigend auf `paid` setzen;
+        // den Rest bucht die Buchhaltung mit „Als bezahlt markieren“
+        $partial = $payment !== null && ArtworkGate::paymentGroup($payment['state']) === 'partial';
+        if ($partial) {
+            $proof['confirmNote'] = trim(($proof['confirmNote'] ?? '') . ' (Zahlung nur teilweise eingegangen, Zahlstatus bleibt „teilweise bezahlt“)');
+            $this->write($ordoOrderId, ['payment_proof' => $proof]);
+        }
+        if ($payment !== null && !$partial && !\in_array($payment['state'], ArtworkGate::PAYMENT_DONE, true)) {
             try {
                 $this->stateMachineRegistry->transition(new Transition('order_transaction', $payment['transactionId'], 'paid', 'stateId'), $context);
             } catch (\Throwable $e) {

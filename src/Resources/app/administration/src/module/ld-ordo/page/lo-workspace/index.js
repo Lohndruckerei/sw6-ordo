@@ -369,7 +369,15 @@ export default {
             return areas.length || !this.acl.can('ld_ordo.viewer') ? areas : ['service'];
         },
         activeArea() {
-            return this.allowedAreas.includes(this.area) ? this.area : (this.allowedAreas[0] || null);
+            if (this.allowedAreas.includes(this.area)) {
+                return this.area;
+            }
+            // Welle 1 O5: Eine Station kann einen von einem Fach-Arbeitsplatz ersetzten Bereich gezielt öffnen (z. B. „Versandvorbereitung“
+            // = `list:ld.ordo.workspace/shipping`). Mit dem Bereichsrecht zeigt sie diesen Bereich, nicht die Kundenservice-Sicht.
+            if (this.area && AREAS[this.area] && this.acl.can(AREAS[this.area].privilege)) {
+                return this.area;
+            }
+            return this.allowedAreas[0] || null;
         },
         areaStates() {
             return this.activeArea ? AREAS[this.activeArea].states : [];
