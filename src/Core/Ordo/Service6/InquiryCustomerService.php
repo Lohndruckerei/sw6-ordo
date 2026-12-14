@@ -54,7 +54,7 @@ class InquiryCustomerService
         $lang = $this->lang($context);
         $salesChannelId = \is_string($input['salesChannelId'] ?? null) ? $input['salesChannelId'] : null;
         if (!$this->inquiries->active($salesChannelId)) {
-            throw new InquiryInputException($lang === 'en' ? 'Inquiries are currently not possible online. Please call us.' : 'Anfragen sind gerade nicht online möglich. Bitte ruf uns an.', InquiryInputException::INACTIVE);
+            throw new InquiryInputException($lang === 'en' ? 'Inquiries are currently not possible online. Please call us.' : 'Anfragen sind gerade nicht online möglich. Bitte rufen Sie uns an.', InquiryInputException::INACTIVE);
         }
         $origin = \is_string($input['origin'] ?? null) && \in_array($input['origin'], InquiryRules::ORIGINS, true) ? $input['origin'] : 'storefront';
         $clean = InquiryRules::validate($input, $lang);
@@ -63,7 +63,7 @@ class InquiryCustomerService
         $customerId = \is_string($actor['customerId'] ?? null) && \in_array(strtolower($actor['customerId']), $this->ids($customerIds), true) ? strtolower($actor['customerId']) : ($this->ids($customerIds)[0] ?? null);
         $email = \is_string($input['email'] ?? null) ? $input['email'] : $this->customerEmail($customerId);
         if ($this->inquiries->rateLimited($customerId, $email)) {
-            throw new InquiryInputException($lang === 'en' ? 'Too many inquiries in a short time. Please call us.' : 'Zu viele Anfragen in kurzer Zeit. Bitte ruf uns an.', InquiryInputException::TOO_MANY);
+            throw new InquiryInputException($lang === 'en' ? 'Too many inquiries in a short time. Please call us.' : 'Zu viele Anfragen in kurzer Zeit. Bitte rufen Sie uns an.', InquiryInputException::TOO_MANY);
         }
         $id = $this->inquiries->create($clean, [
             'channel' => $origin, 'orderId' => $orderId, 'customerId' => $customerId, 'email' => $email,
@@ -86,20 +86,20 @@ class InquiryCustomerService
     {
         $lang = $this->lang($context);
         if (!$this->inquiries->active($salesChannelId)) {
-            throw new InquiryInputException($lang === 'en' ? 'Inquiries are currently not possible online. Please call us.' : 'Anfragen sind gerade nicht online möglich. Bitte ruf uns an.', InquiryInputException::INACTIVE);
+            throw new InquiryInputException($lang === 'en' ? 'Inquiries are currently not possible online. Please call us.' : 'Anfragen sind gerade nicht online möglich. Bitte rufen Sie uns an.', InquiryInputException::INACTIVE);
         }
         $email = \is_string($input['email'] ?? null) ? trim($input['email']) : '';
         if ($email === '' || filter_var($email, \FILTER_VALIDATE_EMAIL) === false) {
-            throw new InquiryInputException($lang === 'en' ? 'Please enter a valid e-mail address.' : 'Bitte gib eine gültige E-Mail-Adresse an.', $email === '' ? InquiryInputException::REQUIRED : InquiryInputException::INVALID_VALUE, 'email');
+            throw new InquiryInputException($lang === 'en' ? 'Please enter a valid e-mail address.' : 'Bitte geben Sie eine gültige E-Mail-Adresse an.', $email === '' ? InquiryInputException::REQUIRED : InquiryInputException::INVALID_VALUE, 'email');
         }
         $name = \is_string($input['name'] ?? null) ? trim($input['name']) : '';
         if ($name === '') {
-            throw new InquiryInputException($lang === 'en' ? 'Please enter your name.' : 'Bitte gib deinen Namen an.', InquiryInputException::REQUIRED, 'name');
+            throw new InquiryInputException($lang === 'en' ? 'Please enter your name.' : 'Bitte geben Sie Ihren Namen an.', InquiryInputException::REQUIRED, 'name');
         }
         $clean = InquiryRules::validate($input, $lang);
         $clean['lineItemId'] = null;
         if ($this->inquiries->rateLimited(null, $email)) {
-            throw new InquiryInputException($lang === 'en' ? 'Too many inquiries in a short time. Please call us.' : 'Zu viele Anfragen in kurzer Zeit. Bitte ruf uns an.', InquiryInputException::TOO_MANY);
+            throw new InquiryInputException($lang === 'en' ? 'Too many inquiries in a short time. Please call us.' : 'Zu viele Anfragen in kurzer Zeit. Bitte rufen Sie uns an.', InquiryInputException::TOO_MANY);
         }
         $orderId = $this->inquiries->guestOrder(
             \is_string($input['orderNumber'] ?? null) ? $input['orderNumber'] : null,

@@ -58,7 +58,7 @@ final class InquiryRules
         $message = \is_string($input['message'] ?? null) ? trim(str_replace("\r\n", "\n", $input['message'])) : '';
         if (mb_strlen($message) < self::MIN_MESSAGE) {
             throw new InquiryInputException(
-                $en ? 'Please describe your request in at least 10 characters.' : 'Bitte beschreibe dein Anliegen mit mindestens 10 Zeichen.',
+                $en ? 'Please describe your request in at least 10 characters.' : 'Bitte beschreiben Sie Ihr Anliegen mit mindestens 10 Zeichen.',
                 $message === '' ? InquiryInputException::REQUIRED : InquiryInputException::MESSAGE_TOO_SHORT,
                 'message'
             );
@@ -69,7 +69,7 @@ final class InquiryRules
         $callback = filter_var($input['callbackRequested'] ?? false, \FILTER_VALIDATE_BOOLEAN);
         $phone = self::text($input['phone'] ?? null, 80);
         if ($callback && $phone === null) {
-            throw new InquiryInputException($en ? 'Please enter a phone number for the call back.' : 'Bitte gib für den Rückruf eine Telefonnummer an.', InquiryInputException::REQUIRED, 'phone');
+            throw new InquiryInputException($en ? 'Please enter a phone number for the call back.' : 'Bitte geben Sie für den Rückruf eine Telefonnummer an.', InquiryInputException::REQUIRED, 'phone');
         }
         if ($phone !== null && preg_match('/^[0-9+()\/\s.\-]{4,80}$/', $phone) !== 1) {
             throw new InquiryInputException($en ? 'Invalid phone number.' : 'Ungültige Telefonnummer.', InquiryInputException::INVALID_VALUE, 'phone');
@@ -157,17 +157,17 @@ final class InquiryRules
             case 'status':
                 return $progress === null || $positions === [] ? null : ['type' => 'progress', 'url' => null,
                     'text' => $en ? 'The current status of every item is shown in your order. It is updated as soon as something changes.'
-                        : 'Den aktuellen Stand jeder Position siehst du direkt in deiner Bestellung. Er wird aktualisiert, sobald sich etwas ändert.'];
+                        : 'Den aktuellen Stand jeder Position sehen Sie direkt in Ihrer Bestellung. Er wird aktualisiert, sobald sich etwas ändert.'];
             case 'artwork':
                 $links = $action(CustomerProgress::ACTIONS[CustomerProgress::ARTWORK_MISSING] ?? 'upload');
 
                 return $links === [] ? null : ['type' => 'upload', 'links' => $links,
-                    'text' => $en ? 'You can upload new print files for these items yourself.' : 'Neue Druckdaten für diese Positionen kannst du selbst hochladen.'];
+                    'text' => $en ? 'You can upload new print files for these items yourself.' : 'Neue Druckdaten für diese Positionen können Sie selbst hochladen.'];
             case 'approval':
                 $links = $action(CustomerProgress::ACTIONS[CustomerProgress::APPROVAL_NEEDED] ?? 'approve');
 
                 return $links === [] ? null : ['type' => 'approve', 'links' => $links,
-                    'text' => $en ? 'These items are waiting for your approval. You can approve them directly.' : 'Diese Positionen warten auf deine Freigabe. Du kannst sie direkt freigeben.'];
+                    'text' => $en ? 'These items are waiting for your approval. You can approve them directly.' : 'Diese Positionen warten auf Ihre Freigabe. Sie können sie direkt freigeben.'];
             case 'shipment':
                 $links = [];
                 foreach ($positions as $p) {
@@ -178,13 +178,13 @@ final class InquiryRules
                 $links = array_values(array_map('unserialize', array_unique(array_map('serialize', $links))));
 
                 return $links === [] ? null : ['type' => 'tracking', 'links' => $links,
-                    'text' => $en ? 'Your shipment can be tracked here.' : 'Deine Sendung kannst du hier verfolgen.'];
+                    'text' => $en ? 'Your shipment can be tracked here.' : 'Ihre Sendung können Sie hier verfolgen.'];
             case 'pickup':
                 return $pickupInfo === null || trim($pickupInfo) === '' ? null : ['type' => 'pickup', 'text' => trim($pickupInfo)];
             case 'offer':
                 return ['type' => 'offer', 'url' => null,
                     'text' => $en ? 'You can create a quotation as PDF yourself: configure the product, put it in the cart and choose “Create quotation”.'
-                        : 'Ein Angebot kannst du dir selbst als PDF erstellen: Produkt einstellen, in den Warenkorb legen und „Angebot erstellen“ wählen.'];
+                        : 'Ein Angebot können Sie selbst als PDF erstellen: Produkt einstellen, in den Warenkorb legen und „Angebot erstellen“ wählen.'];
             default:
                 return null;
         }
