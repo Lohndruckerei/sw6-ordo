@@ -188,6 +188,6 @@ class ArchiveTest extends TestCase
         // Welle 1 O4 (Bruch vom Benutzer freigegeben 14.12.): „bezahlt“ nur Chef oder Buchhaltung; ohne Pecunia wie bisher
         static::assertSame([OrdoAcl::CHEF, 'ld_pecunia.payment'], OrdoAcl::bookPaymentPrivileges(true));
         static::assertSame([OrdoAcl::CHEF, OrdoAcl::PAYMENT_RELEASE], OrdoAcl::bookPaymentPrivileges(false));
-        static::assertNotContains(OrdoAcl::PAYMENT_RELEASE, OrdoAcl::bookPaymentPrivileges(true));
+        static::assertSame(false, \in_array(OrdoAcl::PAYMENT_RELEASE, OrdoAcl::bookPaymentPrivileges(true), true));
     }
 }
