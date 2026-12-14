@@ -54,29 +54,32 @@ export default {
                 </dd>
             </dl>
             <div class="lo-order-panel__actions">
-                <span v-if="payment.paymentStatus === 'awaiting'" v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canProof }">
-                    <mt-button size="small" variant="primary" :disabled="!canProof" @click="openModal('proof')">
+                <!-- Welle 1 O12: Knöpfe ohne Recht ausblenden statt grau -->
+                <span v-if="payment.paymentStatus === 'awaiting' && canProof">
+                    <mt-button size="small" variant="primary" @click="openModal('proof')">
                         <mt-icon name="regular-file-signature" size="14px" /> {{ $tc('ld-ordo.dispatch.payment.proofButton') }}
                     </mt-button>
                 </span>
-                <template v-if="proof && proof.status === 'unconfirmed'">
-                    <span v-tooltip="{ message: $tc('ld-ordo.dispatch.payment.confirmRight'), disabled: canConfirm }">
-                        <mt-button size="small" variant="secondary" :disabled="!canConfirm" @click="openModal('confirm')">
+                <template v-if="proof && proof.status === 'unconfirmed' && canConfirm">
+                    <span>
+                        <mt-button size="small" variant="primary" @click="openModal('confirm')">
                             {{ $tc('ld-ordo.dispatch.payment.confirmButton') }}
                         </mt-button>
                     </span>
-                    <span v-tooltip="{ message: $tc('ld-ordo.dispatch.payment.confirmRight'), disabled: canConfirm }">
-                        <mt-button size="small" variant="secondary" :disabled="!canConfirm" @click="openModal('reject')">
+                    <span>
+                        <mt-button size="small" variant="secondary" @click="openModal('reject')">
                             {{ $tc('ld-ordo.dispatch.payment.rejectButton') }}
                         </mt-button>
                     </span>
                 </template>
-                <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandover }">
-                    <mt-button size="small" variant="secondary" :disabled="!canHandover" @click="openModal('handover')">
-                        <mt-icon name="regular-inbox" size="14px" /> {{ $tc('ld-ordo.dispatch.handover.button') }}
-                    </mt-button>
-                </span>
-                <sw-help-text :text="$tc('ld-ordo.dispatch.handover.help')" />
+                <template v-if="canHandover">
+                    <span>
+                        <mt-button size="small" variant="secondary" @click="openModal('handover')">
+                            <mt-icon name="regular-inbox" size="14px" /> {{ $tc('ld-ordo.dispatch.handover.button') }}
+                        </mt-button>
+                    </span>
+                    <sw-help-text :text="$tc('ld-ordo.dispatch.handover.help')" />
+                </template>
             </div>
             <!-- ab 1.26 (5.17.4): Nachberechnungen, bei vorhandener Rechnung Übergabe an die Buchhaltung -->
             <lo-order-charges :ordo-order-id="ordoOrderId" @changed="$emit('changed')" @handover="onChargeHandover" />
@@ -108,7 +111,7 @@ export default {
             </ul>
             <p v-else class="ldd-muted">{{ $tc('ld-ordo.dispatch.shipping.noPartials') }}</p>
 
-            <div class="lo-order-panel__actions">
+            <div v-if="canRequestPartial" class="lo-order-panel__actions">
                 <span v-tooltip="{ message: partialTooltip, disabled: !partialTooltip }">
                     <mt-button size="small" variant="secondary" :disabled="!!partialTooltip" @click="partialOpen = true">
                         <mt-icon name="regular-truck" size="14px" /> {{ $tc(canPartial ? 'ld-ordo.dispatch.shipping.partialButton' : 'ld-ordo.dispatch.shipping.requestButton') }}
@@ -116,7 +119,8 @@ export default {
                 </span>
             </div>
 
-            <mt-banner v-if="shipping.bundleHint?.length" variant="info" class="lo-order-dispatch__bundle">
+            <!-- Welle 1 O12: Sammelhinweis nur für die Logistik -->
+            <mt-banner v-if="shipping.bundleHint?.length && isLogistics" variant="info" class="lo-order-dispatch__bundle">
                 {{ $tc('ld-ordo.dispatch.shipping.bundle', shipping.bundleHint.length, { count: shipping.bundleHint.length }) }}
                 <ul>
                     <li v-for="hint in shipping.bundleHint" :key="hint.orderId">
@@ -289,6 +293,9 @@ export default {
         },
         canPartial() {
             return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_ordo.editor') || this.acl.can('ld_ordo.service');
+        },
+        isLogistics() {
+            return this.acl.can('ld_ordo.shipping') || this.acl.can('ld_vectura.ship');
         },
         canRequestPartial() {
             return this.canPartial || this.acl.can('ld_ordo.shipping') || this.acl.can('ld_vectura.ship');

@@ -49,6 +49,23 @@ export default {
             </div>
         </section>
 
+        <!-- Welle 1 O12: dieselben Knöpfe wie in den Stationen an fester Stelle unter dem Kopf: Hauptschritt, Zurück, Problem melden,
+             Wiedervorlage (lo-order-path) und Mail/Anrufen; je Position, ohne Auswahl die erste offene -->
+        <mt-card v-if="pathPosition" class="lo-order-file__path" position-identifier="lo-order-file-path" :title="$tc('ld-ordo.detail.pathTitle', 0, { number: number(pathPosition) })">
+            <template #headerRight>
+                <lo-contact-buttons v-if="hasContactButtons" compact :order-id="order?.id" :line-item-id="pathPosition.orderLineItemId || null" />
+            </template>
+            <lo-order-path
+                :key="'path-' + pathPosition.id + '-' + reloadKey"
+                :ordo-order-id="ordoOrderId"
+                :position-id="pathPosition.id"
+                :position="pathPosition"
+                :station-id="$route?.query?.station || null"
+                compact
+                @changed="load"
+            />
+        </mt-card>
+
         <lo-payment-gate
             :key="'payment-' + reloadKey"
             :ordo-order-id="ordoOrderId"
@@ -286,6 +303,19 @@ export default {
             return Object.fromEntries((this.file?.positions || []).map((position) => [position.orderLineItemId, this.number(position)]));
         },
         /** Position für den Sprung in andere Arbeitsplätze: die angesprungene (Suche, Einsprung), sonst keine. */
+        /** Position für die Wegknöpfe: die gewählte, sonst die erste noch offene, sonst die erste. */
+        pathPosition() {
+            const positions = this.positions;
+            const closed = ['shipped', 'delivered', 'cancelled', 'completed'];
+
+            return this.jumpPosition
+                || positions.find((position) => !closed.includes(position.stateMachineState?.technicalName))
+                || positions[0]
+                || null;
+        },
+        hasContactButtons() {
+            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
+        },
         jumpPosition() {
             return this.focusPositionId ? (this.file?.positions || []).find((position) => position.id === this.focusPositionId) || null : null;
         },

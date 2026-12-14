@@ -39,6 +39,7 @@
             }
         },
         "detail": {
+            "pathTitle": "Nächster Schritt · Position {number}",
             "title": "Auftrag {number}",
             "openOrder": "Bestellung in Shopware öffnen",
             "summary": "Überblick",

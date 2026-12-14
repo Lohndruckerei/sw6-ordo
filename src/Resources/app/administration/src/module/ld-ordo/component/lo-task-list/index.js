@@ -1,3 +1,4 @@
+import { DATE_INPUT_FORMAT } from '../lo-complaint-file/complaint';
 import { AREAS, positionNumber } from '../../constants';
 
 const { Mixin } = Shopware;
@@ -69,6 +70,7 @@ export default {
             v-if="pending.mode === 'snooze'"
             v-model="until"
             date-type="datetime"
+            :format="dateInputFormat + ' HH:mm'"
             :label="$tc('ld-ordo.taskList.until')"
             :help-text="$tc('ld-ordo.taskList.untilHelp')"
             required
@@ -105,6 +107,10 @@ export default {
     },
 
     computed: {
+        /** Welle 1 O13: Datum per Tastatur tippbar („08.12.2026“), unabhängig von der Admin-Sprache. */
+        dateInputFormat() {
+            return DATE_INPUT_FORMAT;
+        },
         hasContactButtons() {
             return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
         },

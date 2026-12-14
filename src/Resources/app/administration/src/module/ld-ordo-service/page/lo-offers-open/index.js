@@ -1,3 +1,4 @@
+import { DATE_INPUT_FORMAT } from '../../../ld-ordo/component/lo-complaint-file/complaint';
 import api, { day, download, isDue } from '../../service-api';
 import { errorText } from '../../../ld-ordo-station/station-api';
 import '../lo-service-page.scss';
@@ -100,6 +101,7 @@ export default {
         <mt-datepicker
             v-model="followUpAt"
             date-type="date"
+            :format="dateInputFormat"
             required
             :label="$tc('ld-ordo-service.offers.followUpAt')"
             :help-text="$tc('ld-ordo-service.offers.followUpAtHelp')"
@@ -155,6 +157,10 @@ export default {
     },
 
     computed: {
+        /** Welle 1 O13: Datum per Tastatur tippbar („08.12.2026“), unabhängig von der Admin-Sprache. */
+        dateInputFormat() {
+            return DATE_INPUT_FORMAT;
+        },
         canEdit() {
             return this.acl.can('ld_ordo.service') || this.acl.can('ld_ordo.editor');
         },

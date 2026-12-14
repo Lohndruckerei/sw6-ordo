@@ -1,3 +1,4 @@
+import { DATE_INPUT_FORMAT } from '../lo-complaint-file/complaint';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, pathSteps, targetOptions } from './path';
@@ -127,6 +128,7 @@ export default {
             <mt-datepicker
                 v-model="followUp.dueAt"
                 date-type="date"
+                :format="dateInputFormat"
                 :label="$tc('ld-ordo.path.followUpDue')"
                 :help-text="$tc('ld-ordo.path.followUpDueHelp')"
                 required
@@ -212,6 +214,10 @@ export default {
     },
 
     computed: {
+        /** Welle 1 O13: Datum per Tastatur tippbar („08.12.2026“), unabhängig von der Admin-Sprache. */
+        dateInputFormat() {
+            return DATE_INPUT_FORMAT;
+        },
         locale() {
             return Shopware.Store.get('session')?.currentLocale || 'de-DE';
         },

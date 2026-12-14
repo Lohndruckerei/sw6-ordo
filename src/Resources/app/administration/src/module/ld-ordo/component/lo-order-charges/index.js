@@ -31,7 +31,8 @@ export default {
         </li>
     </ul>
     <p v-else class="ldd-muted">{{ $tc('ld-ordo.charges.empty') }}</p>
-    <div class="lo-order-panel__actions">
+    <!-- Welle 1 O12: ohne Recht kein Knopf (statt grau) -->
+    <div v-if="canCharge" class="lo-order-panel__actions">
         <span v-tooltip="{ message: tooltip, disabled: !tooltip }">
             <mt-button size="small" variant="secondary" :disabled="!!tooltip" @click="open">
                 <mt-icon name="regular-receipt" size="14px" /> {{ $tc('ld-ordo.charges.button') }}
