@@ -130,6 +130,9 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   (Recht `ld_ordo.setup`); in der Akte Karte „Retouren“ und „Nachberechnen“ (Recht `ld_ordo.charge`, nie automatisch) in „Zahlung und
   Versand“. Store-API: `POST /store-api/ld-ordo/inquiry` (Gast) und `/account/inquiry…`; Eingangsmail im MailCatcher. Ohne Pecunia bzw.
   Vectura laufen Nachberechnung, Schein und Erstattung als Aufgaben von Hand – so auch testen.
+  Kernel-Skript ohne Anmeldung: `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/service.php`
+  (Anfrage im Konto und als Gast, Antwort, Nachberechnung, Retoure bis „erledigt“, drei Retouren-Mails im MailCatcher; `KEEP=1`
+  lässt die Daten stehen, `MAILS=0` überspringt das Warten auf die Mails).
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.

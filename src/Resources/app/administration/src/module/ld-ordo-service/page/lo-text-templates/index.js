@@ -153,7 +153,7 @@ export default {
             return TOKENS.map(([key, example]) => ({ key, label: this.$tc(`ld-ordo-service.templates.tokens.${key}`), example }));
         },
         localeTabs() {
-            return [{ key: 'de-DE', label: 'Deutsch' }, { key: 'en-GB', label: 'English' }];
+            return [{ name: 'de-DE', icon: 'regular-globe', label: 'Deutsch' }, { name: 'en-GB', icon: 'regular-globe', label: 'English' }];
         },
         contextOptions() {
             return CONTEXTS.map((value) => ({ value, label: this.$tc(`ld-ordo-service.templates.context.${value}`) }));

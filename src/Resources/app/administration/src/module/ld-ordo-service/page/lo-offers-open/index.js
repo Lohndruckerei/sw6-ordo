@@ -166,11 +166,11 @@ export default {
         },
         tabs() {
             return [
-                { key: 'open', label: this.$tc('ld-ordo-service.offers.tabOpen') },
-                { key: 'due', label: this.$tc('ld-ordo-service.offers.tabDue') },
-                { key: 'closed', label: this.$tc('ld-ordo-service.offers.tabClosed') },
-                { key: 'ordered', label: this.$tc('ld-ordo-service.offers.tabOrdered') },
-                { key: 'all', label: this.$tc('ld-ordo-service.offers.tabAll') },
+                { name: 'open', icon: 'regular-file-text', label: this.$tc('ld-ordo-service.offers.tabOpen') },
+                { name: 'due', icon: 'regular-clock', label: this.$tc('ld-ordo-service.offers.tabDue') },
+                { name: 'closed', icon: 'regular-times-circle', label: this.$tc('ld-ordo-service.offers.tabClosed') },
+                { name: 'ordered', icon: 'regular-shopping-bag', label: this.$tc('ld-ordo-service.offers.tabOrdered') },
+                { name: 'all', icon: 'regular-list', label: this.$tc('ld-ordo-service.offers.tabAll') },
             ];
         },
         reasonOptions() {
@@ -190,7 +190,7 @@ export default {
 
     methods: {
         day(value) {
-            return day(value, Shopware.State.get('session').currentLocale || 'de-DE');
+            return day(value, Shopware.Store.get('session')?.currentLocale || 'de-DE');
         },
         isDue,
         isClosed(item) {

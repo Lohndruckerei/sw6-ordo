@@ -164,7 +164,7 @@ export default {
 
     methods: {
         day(value) {
-            return day(value, Shopware.State.get('session').currentLocale || 'de-DE');
+            return day(value, Shopware.Store.get('session')?.currentLocale || 'de-DE');
         },
         currency(value) {
             return value === null || value === undefined ? '–' : Shopware.Utils.format.currency(Number(value), 'EUR');

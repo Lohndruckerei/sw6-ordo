@@ -259,7 +259,8 @@ export default {
             return Math.max(1, Math.ceil(this.total / this.limit));
         },
         tabs() {
-            return ['open', 'answered', 'closed', 'all'].map((key) => ({ key, label: this.$tc(`ld-ordo-service.inquiries.tabs.${key}`) }));
+            const icons = { open: 'regular-inbox', answered: 'regular-comments', closed: 'regular-archive', all: 'regular-list' };
+            return Object.keys(icons).map((name) => ({ name, icon: icons[name], label: this.$tc(`ld-ordo-service.inquiries.tabs.${name}`) }));
         },
         topicOptions() {
             return TOPICS.map((value) => ({ value, label: this.$tc(`ld-ordo-service.inquiries.topics.${value}`) }));
@@ -290,7 +291,7 @@ export default {
 
     methods: {
         day(value) {
-            return day(value, Shopware.State.get('session').currentLocale || 'de-DE');
+            return day(value, Shopware.Store.get('session')?.currentLocale || 'de-DE');
         },
         short(text) {
             const value = String(text || '');
