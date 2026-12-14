@@ -500,7 +500,7 @@
             "title": "Payment",
             "info": {
                 "title": "Payment gate and payment reminders",
-                "text": "With prepayment, the artwork check only starts once the payment is cleared: payment received, payment method \"pays later\" (e.g. invoice) or released by hand. Until then, positions are \"Awaiting payment\". Ordo reminds the customer automatically (default after 3 and 7 days) and creates the task \"Clarify payment\" after the last reminder. Example: a regular customer sends the transfer receipt – \"Mark as paid\" sets the payment to \"Paid\" in Shopware and releases the order."
+                "text": "With prepayment, the artwork check only starts once the payment is cleared: payment received, payment method \"pays later\" (e.g. invoice) or released by hand. Until then, positions are \"Awaiting payment\". Ordo reminds the customer automatically (default after 3 and 7 days) and creates the task \"Clarify payment\" after the last reminder. Example: a regular customer sends the transfer receipt – customer service releases \"on proof\"; once the money has arrived, accounting sets the payment to \"Paid\" with \"Mark as paid\"."
             },
             "loadError": "The payment status could not be loaded. Reload the page; if that does not help, ask the administrator to check the logs.",
             "error": "The action failed. Please reload the page and try again.",

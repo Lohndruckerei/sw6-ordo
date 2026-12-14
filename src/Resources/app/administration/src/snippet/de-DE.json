@@ -500,7 +500,7 @@
             "title": "Zahlung",
             "info": {
                 "title": "Zahlungstor und Zahlungserinnerungen",
-                "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Ordo erinnert den Kunden automatisch (Vorgabe nach 3 und 7 Tagen) und legt nach der letzten Erinnerung die Aufgabe „Zahlung klären“ an. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – „Als bezahlt markieren“ setzt die Zahlung in Shopware auf „Bezahlt“ und gibt den Auftrag frei."
+                "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Ordo erinnert den Kunden automatisch (Vorgabe nach 3 und 7 Tagen) und legt nach der letzten Erinnerung die Aufgabe „Zahlung klären“ an. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – der Kundenservice gibt „auf Nachweis“ frei; ist das Geld auf dem Konto, setzt die Buchhaltung mit „Als bezahlt markieren“ die Zahlung auf „Bezahlt“."
             },
             "loadError": "Der Zahlungsstand konnte nicht geladen werden. Seite neu laden; hilft das nicht, den Administrator bitten, die Logs zu prüfen.",
             "error": "Die Aktion ist fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
