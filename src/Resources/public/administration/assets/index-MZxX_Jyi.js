@@ -1,4 +1,4 @@
-import{h as v}from"./help-CEap9YvL.js";import{o as b,w as m,i as y}from"./ld-ordo-Dcd1NbGD.js";const k=["light","dark","system"],S={template:`
+import{h as v}from"./help-CEap9YvL.js";import{o as b,w as m,i as y}from"./ld-ordo-B2sz0O26.js";const k=["light","dark","system"],S={template:`
 <div class="ldd-workspace-frame" :class="[lddDesignClass, { 'is--collapsed': railCollapsed, 'ldd-help-mode': lddHelpMode }]">
     <nav
         class="ldd-workspace-frame__rail"

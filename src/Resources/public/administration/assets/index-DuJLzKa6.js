@@ -1,4 +1,4 @@
-import{a as r}from"./station-api-BdpNq-2P.js";import{u as n}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:u}=Shopware,c=25,p={template:`
+import{a as r}from"./station-api-BdpNq-2P.js";import{u as n}from"./ld-ordo-B2sz0O26.js";const{Mixin:u}=Shopware,c=25,p={template:`
 <ldd-workspace-frame
     class="lo-station-queue"
     route="ld.ordo.workspace"

@@ -1,4 +1,4 @@
-import{W as o}from"./ld-ordo-Dcd1NbGD.js";const l={template:`
+import{W as o}from"./ld-ordo-B2sz0O26.js";const l={template:`
 <nav v-if="targets.length" class="ldd-workplace-jump" :aria-label="$tc('ldd-design.workplaceJump.label')">
     <a
         v-for="target in targets"

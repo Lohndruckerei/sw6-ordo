@@ -1,4 +1,4 @@
-import{a as i,e as r}from"./station-api-BdpNq-2P.js";import{a3 as h,a4 as f,a5 as m,a6 as v,w as c,a7 as b,A as y,a8 as g,a9 as w}from"./ld-ordo-Dcd1NbGD.js";import{b as $,s as k,n as p}from"./rights-model-D4kzcYSq.js";const{Mixin:u}=Shopware,S=["stations","offers","workspaces","rollen"],x={active:{state:"ok",label:"ld-ordo-station.state.active"},hidden:{state:"warn",label:"ld-ordo-station.state.hidden"},off:{state:"off",label:"ld-ordo-station.state.off"},missing:{state:"err",label:"ld-ordo-station.state.missing"}},I={template:`
+import{a as i,e as r}from"./station-api-BdpNq-2P.js";import{a3 as h,a4 as f,a5 as m,a6 as v,w as c,a7 as b,A as y,a8 as g,a9 as w}from"./ld-ordo-B2sz0O26.js";import{b as $,s as k,n as p}from"./rights-model-D4kzcYSq.js";const{Mixin:u}=Shopware,S=["stations","offers","workspaces","rollen"],x={active:{state:"ok",label:"ld-ordo-station.state.active"},hidden:{state:"warn",label:"ld-ordo-station.state.hidden"},off:{state:"off",label:"ld-ordo-station.state.off"},missing:{state:"err",label:"ld-ordo-station.state.missing"}},I={template:`
 <ldd-workspace-frame
     class="lo-station-setup"
     route="ld.ordo.workspace"

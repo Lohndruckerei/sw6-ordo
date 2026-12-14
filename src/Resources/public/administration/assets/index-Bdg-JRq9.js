@@ -1,4 +1,4 @@
-import{r as l,b as p}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:d}=Shopware,h={template:`
+import{r as l,b as p}from"./ld-ordo-B2sz0O26.js";const{Mixin:d}=Shopware,h={template:`
 <sw-modal :title="$tc('ld-ordo.shippingReset.title')" variant="small" class="lo-shipping-reset-modal" @modal-close="close">
     <p>{{ $tc('ld-ordo.shippingReset.text', 0, { position: label }) }}</p>
     <mt-banner variant="attention" :title="$tc('ld-ordo.shippingReset.warningTitle')">

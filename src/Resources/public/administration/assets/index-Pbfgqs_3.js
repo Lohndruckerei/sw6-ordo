@@ -1,4 +1,4 @@
-import{a as d,e as m}from"./station-api-BdpNq-2P.js";import{a6 as s,aa as r,ab as l,ac as p}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:a}=Shopware,c=["","brand","c1","c2","c3","c4"],h={template:`
+import{a as d,e as m}from"./station-api-BdpNq-2P.js";import{a6 as s,aa as r,ab as l,ac as p}from"./ld-ordo-B2sz0O26.js";const{Mixin:a}=Shopware,c=["","brand","c1","c2","c3","c4"],h={template:`
 <sw-modal :class="lddDesignClass" class="lo-station-modal" :title="station ? $tc('ld-ordo-station.modal.editTitle') : $tc('ld-ordo-station.modal.addTitle')" @modal-close="$emit('close')">
     <mt-select
         v-if="!station"

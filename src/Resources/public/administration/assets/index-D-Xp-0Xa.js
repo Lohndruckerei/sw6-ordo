@@ -1,4 +1,4 @@
-import{d as g,c as f,r as p,n as w,e as c,f as v,u as y,b as $,s as I,g as S,h as A,p as _,j as T,k as F,l as R,w as m,A as u,v as O}from"./ld-ordo-Dcd1NbGD.js";import{n as L,i as k,c as N}from"./scan-BIlm7BLf.js";const{Mixin:x}=Shopware,{Criteria:r}=Shopware.Data,C={template:`
+import{d as g,c as f,r as p,n as w,e as c,f as v,u as y,b as $,s as I,g as S,h as A,p as _,j as T,k as F,l as R,w as m,A as u,v as O}from"./ld-ordo-B2sz0O26.js";import{n as L,i as k,c as N}from"./scan-BIlm7BLf.js";const{Mixin:x}=Shopware,{Criteria:r}=Shopware.Data,C={template:`
 <ldd-workspace-frame
     class="lo-workspace"
     route="ld.ordo.workspace"

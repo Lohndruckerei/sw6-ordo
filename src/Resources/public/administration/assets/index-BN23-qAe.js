@@ -1,4 +1,4 @@
-import{N as u,r as f,z as h,Q as r,R as n,U as b,V as $,m as v,P as g,t as a,X as y,Y as x,Z as T}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:R}=Shopware,{Criteria:I}=Shopware.Data,_=["resume","resolve","reopen","decide"],q={template:`
+import{N as u,r as f,z as h,Q as r,R as n,U as b,V as $,m as v,P as g,t as a,X as y,Y as x,Z as T}from"./ld-ordo-B2sz0O26.js";const{Mixin:R}=Shopware,{Criteria:I}=Shopware.Data,_=["resume","resolve","reopen","decide"],q={template:`
 <sw-modal :title="$tc('ld-ordo.complaint.actions.' + action + '.title')" variant="default" @modal-close="$emit('close')">
     <p class="lo-complaint-action__intro">{{ $tc('ld-ordo.complaint.actions.' + action + '.text', 0, { number: complaint.number }) }}</p>
 

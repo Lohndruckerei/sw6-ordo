@@ -1,4 +1,4 @@
-import{a as s,e as a}from"./station-api-BdpNq-2P.js";import{ad as n,a4 as r}from"./ld-ordo-Dcd1NbGD.js";import{l as d}from"./rights-model-D4kzcYSq.js";const{Mixin:i}=Shopware,v={template:`
+import{a as s,e as a}from"./station-api-BdpNq-2P.js";import{ad as n,a4 as r}from"./ld-ordo-B2sz0O26.js";import{l as d}from"./rights-model-D4kzcYSq.js";const{Mixin:i}=Shopware,v={template:`
 <mt-card class="lo-station-workspace" :title="form.name || $tc('ld-ordo-station.workspaces.new')">
     <template #headerRight>
         <ldd-status v-if="workspace.id" :state="form.active ? 'ok' : 'off'" :label="$tc(form.active ? 'ld-ordo-station.workspaces.active' : 'ld-ordo-station.workspaces.inactive')" />

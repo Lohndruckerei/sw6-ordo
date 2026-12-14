@@ -1,4 +1,4 @@
-import{_ as d,r,z as a,Q as n,$ as s,m as p,a0 as c,t as l,a1 as m,Z as h}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:u}=Shopware,b={template:`
+import{_ as d,r,z as a,Q as n,$ as s,m as p,a0 as c,t as l,a1 as m,Z as h}from"./ld-ordo-B2sz0O26.js";const{Mixin:u}=Shopware,b={template:`
 <sw-modal :title="$tc('ld-ordo.complaint.create.title')" variant="large" @modal-close="$emit('close')">
     <sw-skeleton v-if="!options" />
     <template v-else>

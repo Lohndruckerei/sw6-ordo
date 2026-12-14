@@ -1,4 +1,4 @@
-import{x as m,m as s,y as p,z as a,D as u,E as d,t as l,G as h,H as f,I as b,J as v,K as y,q as $,L as g}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:c}=Shopware,_=["submittedAt","supplierNotifiedAt","supplierDecidedAt","reviewStartedAt","decidedAt","executionStartedAt","resolvedAt"],A={template:`
+import{x as m,m as s,y as p,z as a,D as u,E as d,t as l,G as h,H as f,I as b,J as v,K as y,q as $,L as g}from"./ld-ordo-B2sz0O26.js";const{Mixin:c}=Shopware,_=["submittedAt","supplierNotifiedAt","supplierDecidedAt","reviewStartedAt","decidedAt","executionStartedAt","resolvedAt"],A={template:`
 <div class="lo-complaint-file">
     <sw-skeleton v-if="!complaint && isLoading" />
     <sw-empty-state

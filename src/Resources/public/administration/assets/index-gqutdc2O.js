@@ -1,4 +1,4 @@
-import{b as o}from"./ld-ordo-Dcd1NbGD.js";const{Mixin:c}=Shopware,p={template:`
+import{b as o}from"./ld-ordo-B2sz0O26.js";const{Mixin:c}=Shopware,p={template:`
 <sw-modal :title="$tc(cancel ? 'ld-ordo.cancel.title' : 'ld-ordo.assignment.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc(cancel ? 'ld-ordo.cancel.text' : 'ld-ordo.assignment.text', { position: positionTitle(position) }) }}</p>
     <template v-if="cancel">

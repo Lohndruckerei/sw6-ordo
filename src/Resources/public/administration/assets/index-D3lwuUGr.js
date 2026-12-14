@@ -1,4 +1,4 @@
-import{w as a}from"./ld-ordo-Dcd1NbGD.js";const l={template:`
+import{w as a}from"./ld-ordo-B2sz0O26.js";const l={template:`
 <ldd-workspace-frame
     :route="homeRoute"
     :title="pageTitle"
