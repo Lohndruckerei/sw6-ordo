@@ -13,4 +13,13 @@ echo "== Frontend-Regeln (node --test)"
 node --no-warnings --test tests/Frontend/
 echo "== Dienste (services.xml gegen Konstruktoren)"
 php .github/scripts/check-services.php
+echo "== Routen (jeder Controller-Ordner in routes.xml eingebunden)"
+MISSING=0
+for f in $(grep -rl --include='*Controller.php' '#\[Route' src); do
+    dir="$(dirname "$f")"
+    case "$dir" in src/Controller/*|src/Controller) dir=src/Controller ;; src/Storefront/Controller*) dir=src/Storefront/Controller ;; esac
+    rel="../../${dir#src/}/"
+    if ! grep -q "resource=\"$rel\"" src/Resources/config/routes.xml; then echo "Nicht in routes.xml: $rel ($f)"; MISSING=1; fi
+done
+[ "$MISSING" = 0 ] || { echo "Routen fehlen in src/Resources/config/routes.xml"; exit 1; }
 echo "✓ Alle Prüfungen bestanden."
