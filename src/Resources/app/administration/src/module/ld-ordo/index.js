@@ -6,6 +6,8 @@ import './extension/sw-order-detail';
 import * as design from '../../ld-admin-design/workspace';
 import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
 import { AREAS } from './constants';
+// Welle 1 O3: Chefin startet im Leitstand
+import './chef-start';
 import { navAreas, navCriteria, navEntries, navNotices, navSummary } from './page/lo-workspace/nav';
 
 // ldd-info-card und ldd-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)

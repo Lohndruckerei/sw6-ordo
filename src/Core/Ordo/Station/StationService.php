@@ -149,11 +149,9 @@ class StationService
             ];
         }
 
-        // ab 1.25 (5.16.2) volle Shopware-Ansicht, ab 1.27 (Welle 1 O3) nur noch für den Shop-Admin: Die Chefin sieht alle Arbeitsplätze,
-        // startet aber im Arbeitsplatz-Rahmen (Leitstand) statt im Shopware-Dashboard
-        $fullBackend = $source instanceof AdminApiSource && $source->isAdmin();
-
-        return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes), 'fullBackend' => $fullBackend];
+        // ab 1.25 (5.16.2): volle Shopware-Ansicht nur für Shop-Admin und Chef (KONZEPT-STATIONEN §11.4); sonst blendet der Rahmen die
+        // Shopware-Oberfläche aus. Den Start der Chefin im Leitstand (Welle 1 O3) macht die Administration (chef-start.js), nicht dieses Feld.
+        return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes), 'fullBackend' => $everything];
     }
 
     /**
