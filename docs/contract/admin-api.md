@@ -2279,7 +2279,7 @@ aus Arbeitsplätzen, wie `payment_release`; Chef und Shop-Admin immer).
 
 | Route | Recht | Anfrage | Antwort |
 |---|---|---|---|
-| `GET /order/{ordoOrderId}/charges` | `ld_ordo_order:read` | – | `{charges[], invoiceExists, rate}` (`rate` = Einstellung `dataServiceRate`, € netto je Stunde, Vorschlag) |
+| `GET /order/{ordoOrderId}/charges` | `ld_ordo_order:read` | – | `{charges[], invoiceExists, rate, maxNet, pecunia}` (`rate` = Einstellung `dataServiceRate`, € netto je Stunde, Vorschlag; `pecunia` = Buchung möglich) |
 | `POST /order/{ordoOrderId}/charge` | `ld_ordo.charge` | `{kind, label, lineItemId?, minutes?, amountNet, taxRate?, reason, agreement}`; `amountNet` > 0 und ≤ Einstellung `chargeMaxNet` (Vorgabe 500); `taxRate` leer = Steuersatz der Bezugsposition bzw. höchster der Bestellung | `{charge}`; Protokoll `charge_added`; Ereignis `ordo.order.charge_added` |
 
 - **Ausführung über Pecunia** (Dienst `Lohndruckerei\Pecunia\Service\Charge\OrderChargeService`, lose, `on-invalid="null"`):
@@ -2295,8 +2295,9 @@ aus Arbeitsplätzen, wie `payment_release`; Chef und Shop-Admin immer).
 - **Auslöser aus der Datenprüfung (optional, Proba):** `proba.artwork.data_service_suggested` `{lineItemId, orderId, minutes?, note, actor,
   eventId}` → Ordo legt die Aufgabe `data_service_suggested` (Bereich `service`) „Datenservice mit dem Kunden abstimmen“ mit Knopf
   „Nachberechnen“ an. Proba berechnet nichts. Ohne Proba-Meldung: Aktion in der Akte jederzeit.
-- **Akte:** Aktion „Nachberechnen“ im Menü der Kopfkarte bzw. der Position (Dialog: Art, Text, Minuten × Stundensatz oder Betrag, Absprache
-  mit dem Kunden als Pflicht, Grund); Liste der Nachberechnungen in der Karte „Zahlung und Versand“.
+- **Akte:** Knopf „Nachberechnen“ mit Liste der Nachberechnungen in der Karte „Zahlung und Versand“ (Dialog: Art, Text, Minuten ×
+  Stundensatz oder Betrag, Absprache mit dem Kunden als Pflicht, Grund). Rechnung schon da: Fehler `LD_ORDO__INVOICE_EXISTS` (400), der
+  Dialog öffnet den Übergabekorb mit vorbefülltem Text.
 
 #### 5.17.5 Retouren (E14, Ordo-Anteil)
 Die Retoure ist ein **Vorgang an der Akte**, verwandt mit der Reklamation (5.7): eigene Entity, gleiche Rechte, gleiche Regulierung über Pecunia.
@@ -2319,13 +2320,14 @@ erfasst) → `decided` (Ergebnis festgelegt) → `resolved` (Erstattung erledigt
 | `GET /returns?state=&term=` | `ld_ordo.complaint` | – | Liste |
 | `GET /return/{id}` | `ld_ordo.complaint` | – | Retoure mit Verlauf |
 | `GET /order/{ordoOrderId}/returns` | `ld_ordo_order:read` | – | Retouren der Akte (Karte in der Seitenleiste) |
+| `GET /return-options/{orderId}` | `ld_ordo.complaint` | – | `{positions[{orderLineItemId, positionNumber, label, quantity (versendet), returned, custom}]}` für den Dialog „Retoure anlegen“ |
 | `POST /return` | `ld_ordo.complaint` | `{orderId, positions[{orderLineItemId, quantity}], reason, note?, complaintId?, inquiryId?}`; Menge ≤ versendete minus schon zurückgemeldete | Retoure `requested`; Aufgabe `return_review` |
 | `POST /return/{id}/approve` | `ld_ordo.complaint` | `{label: auto\|manual\|none, note?}` | `auto` ruft Vectura (unten); `manual` erwartet den Schein über `label-upload`; `none` = Kunde schickt selbst |
 | `POST /return/{id}/label-upload` | `ld_ordo.complaint` | Datei (PDF/PNG, ≤ 5 MB, privater Medienordner „Ordo Retouren“) | `label_sent`, Mail „Rücksendeschein“ |
 | `POST /return/{id}/received` | `ld_ordo.complaint` | `{condition, note?, receivedAt?}` | `received` (ohne Vectura bzw. Eingang von Hand) |
 | `POST /return/{id}/decide` | `ld_ordo.complaint_decide` | `{resolution, amountNet? \| percent?, note}` | `decided`; bei `refund_*` Regulierung über Pecunia |
 | `POST /return/{id}/settle` | `ld_ordo.complaint_decide` | – | Regulierung erneut anstoßen (idempotent) |
-| `POST /return/{id}/state` | `ld_ordo.complaint` | `{state: rejected\|cancelled, reason}` | Retoure |
+| `POST /return/{id}/state` | `ld_ordo.complaint` | `{state: rejected\|cancelled\|resolved, reason}` (`resolved` nur aus `decided`: von Hand abschließen, z. B. ohne Pecunia) | Retoure |
 
 - **Rücksendeschein über Vectura** (Dienst `vectura.return_label`, lose): `create(array $request, Context $context): array` mit
   `{returnId, returnNumber, orderId, positions[{orderLineItemId, quantity}], addressId (Lieferadresse der Bestellung), note}` →
@@ -2374,14 +2376,15 @@ möglich** („Trotzdem persönlich fragen“), Telefon und Mail stehen immer da
 **Store-API 0.4** (`store-api.yaml`): `GET /store-api/ld-ordo/account/inquiry/options?orderId=`, `POST /store-api/ld-ordo/account/inquiry`,
 `GET /store-api/ld-ordo/account/inquiries` (angemeldet, dieselbe Logik), **Gäste** `POST /store-api/ld-ordo/inquiry` mit `email`, `name` Pflicht
 und optional `orderNumber` + `orderEmail` (nur wenn beides zu einer Bestellung passt, wird sie verknüpft; sonst ohne Bestellung, keine
-Auskunft über fremde Bestellungen). Schutz: höchstens 5 Anfragen je Stunde je Sitzung bzw. Mail-Adresse (429). Storefront: Seitenerweiterung
+Auskunft über fremde Bestellungen). Schutz: höchstens 5 Anfragen je Stunde je Kunde bzw. Mail-Adresse (429 `LD_ORDO__INQUIRY_TOO_MANY`);
+Formular abgeschaltet (`inquiryActive` aus): 503 `LD_ORDO__INQUIRY_INACTIVE`, `options.active` = false. Storefront: Seitenerweiterung
 `ldOrdoInquiry` (`options`) an der Bestell-Detailseite, damit Theme ohne Kontext-Token rendern kann (wie `ldOrdoProgress`).
 
 | Route (Admin) | Recht | Anfrage | Antwort |
 |---|---|---|---|
 | `GET /inquiries?status=&topic=&term=` | `ld_ordo.viewer` | – | Liste |
 | `GET /inquiry/{id}` | `ld_ordo.viewer` | – | Anfrage mit Selbstbedienungs-Hinweis, Auftragsstand und Protokoll |
-| `POST /inquiry` | `ld_ordo.service` | `{orderId?, lineItemId?, topic, message, channel: mail\|phone\|manual, email?, name?, phone?}` | Anfrage (für Mails und Anrufe, die der Kundenservice erfasst) |
+| `POST /inquiry` | `ld_ordo.service` | `{orderId?, lineItemId?, topic, message, channel: mail\|phone\|manual, email?, name?, phone?, callbackRequested?}`; ohne Bestellung Mail oder Telefon Pflicht | Anfrage (für Mails und Anrufe, die der Kundenservice erfasst; keine Eingangsmail) |
 | `POST /inquiry/{id}/state` | `ld_ordo.service` | `{status, answerChannel?, note?}` (`answered`/`closed` → `answerChannel` Pflicht) | Anfrage; erledigt die Aufgabe bei `answered`/`closed` |
 | `POST /inquiry/{id}/return` | `ld_ordo.complaint` | wie `POST /return` | Retoure (Thema `return`) |
 
@@ -2392,11 +2395,13 @@ Auskunft über fremde Bestellungen). Schutz: höchstens 5 Anfragen je Stunde je 
 - **Mail-Eingang:** Ordo liest kein Kundenpostfach (5.8.5 Teil B später); Mails erfasst der Kundenservice über `POST /inquiry` (`channel` `mail`).
 - **Station `ordo.inquiries`** (`flow`, `ld_ordo.viewer` / `ld_ordo.service`): offene Anfragen, Rückrufe zuerst; Kontakt-Knöpfe mit Baustein
   `inquiry_answer`; **Kachel** `ordo.inquiries_open`.
-- Einstellungen: `inquiryActive` (Vorgabe an), `inquiryPhone`, `inquiryHours` (Anzeige „Mo–Fr 8–17 Uhr“), `inquiryAnswerHours`, `pickupInfo`.
+- Einstellungen: `inquiryActive` (Vorgabe an), `inquiryPhone`, `inquiryHours` (Anzeige „Mo–Fr 8–17 Uhr“), `inquiryAnswerHours`, `pickupInfo`;
+  für Retouren `returnAddress` (Mail „Retoure angenommen“ ohne Schein). `options` liefert zusätzlich `active` und `limits{messageMin, messageMax}`.
 
 #### 5.17.7 Neue Aufgaben, Protokolltypen, Stationstypen
 - **Aufgaben** (`ld_ordo_task.type`): `charge_manual`, `data_service_suggested`, `return_review`, `return_label`, `return_decide`,
-  `return_refund_open`, `customer_inquiry`; Wiedervorlagen für Angebote bleiben `follow_up` mit `offerId`.
+  `return_refund_open`, `customer_inquiry`; Wiedervorlagen für Angebote bleiben `follow_up` mit `offerId`. Bereiche: `return_label` bei
+  `shipping`, `return_refund_open` bei `chef` (wie `complaint_refund_open`), alle übrigen bei `service`.
 - **Protokoll:** `charge_added`, `charge_failed`, `return_created`, `return_state_changed`, `return_settled`, `inquiry_created`,
   `inquiry_state_changed`, `offer_closed`, `offer_reopened`, `contact_mail`/`contact_call` jetzt auch für Angebot, Anfrage und Retoure.
 - **Stationstypen:** `ordo.offers_open`, `ordo.returns`, `ordo.inquiries` (je eine Station als Vorschlag, A2). **Recht** `ld_ordo.charge` neu
