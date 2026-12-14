@@ -178,7 +178,8 @@ final class StatisticsRules
             if ($area === 'chef' || \in_array($key, ['ordo.off_path', 'ordo.statistics'], true)) {
                 $groups['chef'] = true;
             }
-            if ($area === 'service' || \in_array($key, ['ordo.stock_check', 'ordo.supplier', 'ordo.order_supplier', 'ordo.goods_in', 'ordo.partial_delivery'], true)) {
+            // Welle 1 O11: Wareneingang und Teillieferungen gehören zur Logistik, nicht zum Kundenservice (keine Umsatz-Kacheln im Versand)
+            if ($area === 'service' || \in_array($key, ['ordo.stock_check', 'ordo.supplier', 'ordo.order_supplier'], true)) {
                 $groups['service'] = true;
             }
             if ($area === 'artwork' || $plugin === 'proba') {
@@ -187,7 +188,7 @@ final class StatisticsRules
             if ($area === 'production' || $key === 'opus.station') {
                 $groups['production'] = true;
             }
-            if ($area === 'shipping' || $plugin === 'vectura' || $key === 'ordo.goods_in') {
+            if ($area === 'shipping' || $plugin === 'vectura' || \in_array($key, ['ordo.goods_in', 'ordo.partial_delivery'], true)) {
                 $groups['logistics'] = true;
             }
             if ($plugin === 'pecunia' || \in_array($key, ['ordo.handover', 'ordo.payment_proof'], true)) {

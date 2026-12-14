@@ -52,6 +52,11 @@ class HomeService
         $source = $context->getSource();
         $chef = $source instanceof AdminApiSource && ($source->isAdmin() || $context->isAllowed(OrdoAcl::CHEF));
         $groups = StatisticsRules::roleGroups(array_values($stations), $chef);
+        // Welle 1 O11 (bis zu den Widgets, §11.11): Die Gesamt-Startseite der Chefin zeigt nur die Chef-Kacheln; die Bereichskacheln stehen
+        // auf den Startseiten der einzelnen Arbeitsplätze. Sonst kamen über 30 Kacheln zusammen.
+        if ($chef && $workspaceId === null && \in_array('chef', $groups, true)) {
+            $groups = ['chef'];
+        }
         $zone = $this->statistics->zone($context);
 
         $event = new HomeTilesCollectEvent($workspaceId === null ? 'overall' : 'workspace', $workspaceId, array_values($stations), $groups,

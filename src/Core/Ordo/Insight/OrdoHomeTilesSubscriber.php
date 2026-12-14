@@ -65,15 +65,16 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
         }
         if (isset($groups['production'])) {
             [$dueToday, $late] = $this->due([PositionState::RELEASED, PositionState::IN_PRODUCTION], $today);
+            // Welle 1 O11: in den Bereichen nur „heute fällig“; Überfälliges zeigt eine Kachel (Chef) bzw. der Hinweis
             $event->addTile(['key' => 'production_due_today', 'plugin' => 'ordo', 'label' => $t('Heute fällig (Produktion)', 'Due today (production)'),
-                'value' => $dueToday, 'state' => $late > 0 ? 'warn' : 'ok', 'order' => 40,
-                'hint' => $late > 0 ? $t($late . ' schon überfällig', $late . ' already overdue') : null]);
+                'value' => $dueToday, 'state' => $dueToday > 0 ? 'warn' : 'ok', 'order' => 40,
+                'hint' => !isset($groups['chef']) && $late > 0 ? $t($late . ' schon überfällig', $late . ' already overdue') : null]);
             $held = $this->countPositions([PositionState::ON_HOLD]);
             $event->addTile(['key' => 'on_hold', 'plugin' => 'ordo', 'label' => $t('Angehalten', 'On hold'), 'value' => $held,
                 'state' => $held > 0 ? 'warn' : 'muted', 'order' => 41], null, $held > 0 ? HomeTilesCollectEvent::SECTION_ATTENTION : HomeTilesCollectEvent::SECTION_METRICS);
         }
         if (isset($groups['logistics'])) {
-            $this->logistics($event, $today, $t);
+            $this->logistics($event, $today, $t, isset($groups['chef']));
         }
         if (isset($groups['accounting'])) {
             $this->accounting($event, $t);
@@ -95,9 +96,23 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
             'hint' => $t($month['count'] . ' Bestellungen', $month['count'] . ' orders'),
             'to' => ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'revenue']]]);
 
+        // Welle 1 O11: eine Kachel „Überfällig“ mit Aufteilung nach Bereich statt dreier ähnlicher Kacheln
         $overdue = $this->overdue($today);
+        $byArea = [];
+        if ($overdue > 0) {
+            foreach (['artwork' => ['Datenprüfung', 'Artwork'], 'production' => ['Produktion', 'Production'], 'shipping' => ['Versand', 'Shipping']] as $area => [$deName, $enName]) {
+                $late = $this->due(PositionState::AREAS[$area], $today)[1];
+                if ($late > 0) {
+                    $byArea[] = ['label' => $t($deName, $enName), 'value' => $late];
+                }
+            }
+            $rest = $overdue - array_sum(array_column($byArea, 'value'));
+            if ($rest > 0) {
+                $byArea[] = ['label' => $t('Kundenservice und übrige', 'Customer service and other'), 'value' => $rest];
+            }
+        }
         $event->addTile(['key' => 'overdue', 'plugin' => 'ordo', 'label' => $t('Überfällige Positionen', 'Overdue positions'), 'value' => $overdue,
-            'state' => $overdue > 0 ? 'err' : 'ok', 'order' => 2, 'privilege' => OrdoAcl::CHEF,
+            'state' => $overdue > 0 ? 'err' : 'ok', 'order' => 2, 'privilege' => OrdoAcl::CHEF, 'rows' => $byArea,
             'to' => ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'chef']]], null, HomeTilesCollectEvent::SECTION_ATTENTION);
 
         $complaints = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM `ld_ordo_complaint` WHERE `state` <> :resolved', ['resolved' => ComplaintRules::RESOLVED]);
@@ -168,9 +183,11 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
         }
     }
 
-    private function logistics(HomeTilesCollectEvent $event, \DateTimeImmutable $today, \Closure $t): void
+    private function logistics(HomeTilesCollectEvent $event, \DateTimeImmutable $today, \Closure $t, bool $chef = false): void
     {
+        // Welle 1 O11: mit der Chef-Kachel „Überfällig“ zählt hier nur heute fällig
         [$dueToday, $late] = $this->due(null, $today);
+        $late = $chef ? 0 : $late;
         $event->addTile(['key' => 'deadlines_today', 'plugin' => 'ordo', 'label' => $t('Deadlines heute', 'Deadlines today'), 'value' => $dueToday,
             'state' => $late > 0 ? 'err' : ($dueToday > 0 ? 'warn' : 'ok'), 'order' => 50,
             'hint' => $late > 0 ? $t($late . ' überfällig', $late . ' overdue') : $t('noch nicht versendet', 'not shipped yet')],

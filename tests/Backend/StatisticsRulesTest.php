@@ -67,11 +67,14 @@ class StatisticsRulesTest extends TestCase
     {
         self::assertSame(['chef'], StatisticsRules::roleGroups([], true));
         self::assertSame([], StatisticsRules::roleGroups([], false));
-        self::assertSame(['service', 'artwork', 'logistics', 'accounting'], StatisticsRules::roleGroups([
+        // Welle 1 O11: Wareneingang = Logistik, nicht Kundenservice
+        self::assertSame(['artwork', 'logistics', 'accounting'], StatisticsRules::roleGroups([
             ['typeKey' => 'ordo.goods_in'],
             ['typeKey' => 'proba.check', 'plugin' => 'proba'],
             ['typeKey' => 'ordo.payment_proof'],
         ], false));
+        self::assertSame(['logistics'], StatisticsRules::roleGroups([['typeKey' => 'ordo.partial_delivery']], false));
+        self::assertSame(['service'], StatisticsRules::roleGroups([['typeKey' => 'ordo.stock_check'], ['typeKey' => 'ordo.order_supplier']], false));
         self::assertSame(['chef', 'production'], StatisticsRules::roleGroups([
             ['typeKey' => 'list:ld.ordo.workspace/production'], ['typeKey' => 'ordo.statistics'],
         ], false));
