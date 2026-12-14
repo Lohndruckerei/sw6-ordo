@@ -2021,7 +2021,9 @@
                 "resolved": "Abschließen",
                 "rejected": "Ablehnen",
                 "cancelled": "Abbrechen"
-            }
+            },
+            "fromComplaint": "Rücksendung anfordern",
+            "fromComplaintHelp": "Legt eine Retoure mit Bezug auf diese Reklamation an (Grund „Aus Reklamation“); Rücksendeschein und Eingang laufen dann über die Retoure."
         }
     }
 }

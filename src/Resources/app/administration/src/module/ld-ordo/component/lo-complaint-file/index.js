@@ -80,7 +80,19 @@ export default {
                 >
                     {{ $tc('ld-ordo.complaint.actions.update.button') }}
                 </mt-button>
+                <!-- ab 1.26 (5.17.5): Rücksendung anfordern → Retoure mit Bezug auf die Reklamation -->
+                <mt-button
+                    v-if="complaint.orderId && returnAvailable && !['resolved', 'rejected'].includes(complaint.state)"
+                    size="small"
+                    variant="secondary"
+                    :disabled="!acl.can('ld_ordo.complaint')"
+                    :title="$tc('ld-ordo-service.returns.fromComplaintHelp')"
+                    @click="returnOpen = true"
+                >
+                    {{ $tc('ld-ordo-service.returns.fromComplaint') }}
+                </mt-button>
             </div>
+            <lo-return-create v-if="returnOpen" :order-id="complaint.orderId" :complaint-id="complaint.id" @close="returnOpen = false" @created="returnOpen = false" />
         </section>
 
         <mt-banner v-if="complaint.state === 'waiting_for_customer'" variant="info" class="lo-complaint-file__banner">
@@ -304,6 +316,7 @@ export default {
     data() {
         return {
             complaint: null,
+            returnOpen: false,
             isLoading: true,
             isSaving: false,
             pending: null,
@@ -319,6 +332,10 @@ export default {
     },
 
     computed: {
+        /** Stufe 6 (Retouren) geladen? */
+        returnAvailable() {
+            return Shopware.Component.getComponentRegistry().has('lo-return-create');
+        },
         canEdit() {
             return this.loCanEdit && this.acl.can('ld_ordo.complaint');
         },
