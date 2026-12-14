@@ -11,6 +11,8 @@ echo "== Arbeitsplatz-Regeln (node --test)"
 TZ=Europe/Berlin node --no-warnings --test tests/Arbeitsplatz/
 echo "== Frontend-Regeln (node --test)"
 node --no-warnings --test tests/Frontend/
+echo "== Vorlagen (Vue-Compiler)"
+node .github/scripts/check-templates.cjs
 echo "== Dienste (services.xml gegen Konstruktoren)"
 php .github/scripts/check-services.php
 echo "== Routen (jeder Controller-Ordner in routes.xml eingebunden)"

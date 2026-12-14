@@ -15,6 +15,7 @@ export default {
 <ldd-workspace-frame
     class="lo-statistics"
     route="ld.ordo.workspace"
+    active="statistics"
     :title="$tc('ld-ordo.workspace.title')"
     icon="regular-chart-bar"
     :heading="$tc('ld-ordo-insight.statistics.title')"
@@ -295,7 +296,7 @@ export default {
                 v-if="!data.rows.length"
                 :headline="$tc('ld-ordo-insight.costing.empty')"
                 :description="$tc('ld-ordo-insight.costing.emptyText')"
-                icon="regular-calculator"
+                icon="regular-money-bill"
             />
             <table v-else class="lo-statistics__table">
                 <thead><tr>
@@ -355,7 +356,7 @@ export default {
             ];
 
             return this.purchase
-                ? [...items, { name: 'costing', label: this.$tc('ld-ordo-insight.statistics.tabs.costing'), icon: 'regular-calculator' }]
+                ? [...items, { name: 'costing', label: this.$tc('ld-ordo-insight.statistics.tabs.costing'), icon: 'regular-money-bill' }]
                 : items;
         },
         groupOptions() {

@@ -21,8 +21,9 @@ const { Criteria } = Shopware.Data;
 export default {
     template: `
 <section class="lo-order-panel" :aria-label="$tc('ld-ordo.panel.label')">
+    <ldd-help-hint v-if="canRead" :title="$tc('ld-ordo.panel.hintTitle')">{{ $tc('ld-ordo.panel.hint') }}</ldd-help-hint>
+
     <p v-if="!canRead" class="ldd-muted">{{ $tc('ld-ordo.panel.noAccess') }}</p>
-    <ldd-help-hint v-else :title="$tc('ld-ordo.panel.hintTitle')">{{ $tc('ld-ordo.panel.hint') }}</ldd-help-hint>
 
     <sw-skeleton v-else-if="isLoading && !loaded" />
 
