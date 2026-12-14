@@ -113,6 +113,54 @@
     </card>
 
     <card>
+        <title>Customer inquiries</title>
+        <title lang="de-DE">Kundenanfragen</title>
+
+        <input-field type="bool">
+            <name>inquiryActive</name>
+            <label>Inquiry form active</label>
+            <label lang="de-DE">Anfrageformular aktiv</label>
+            <helpText>On: customers can send an inquiry from their order (and guests via the contact form); it becomes a task for customer service. Phone and e-mail are always shown next to it. Off: the form shows only phone and e-mail. Example: switch off during company holidays.</helpText>
+            <helpText lang="de-DE">An: Kunden können aus ihrer Bestellung eine Anfrage schicken (Gäste über das Kontaktformular); sie wird zur Aufgabe für den Kundenservice. Telefon und Mail stehen immer daneben. Aus: Das Formular zeigt nur Telefon und Mail. Beispiel: während der Betriebsferien ausschalten.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+
+        <input-field type="text">
+            <name>inquiryPhone</name>
+            <label>Phone number for customers</label>
+            <label lang="de-DE">Telefonnummer für Kunden</label>
+            <helpText>Shown next to every inquiry form and in the confirmation mail – personal contact always stays possible. Example: 07071 123456.</helpText>
+            <helpText lang="de-DE">Steht neben jedem Anfrageformular und in der Eingangsmail – der persönliche Kontakt bleibt immer möglich. Beispiel: 07071 123456.</helpText>
+        </input-field>
+
+        <input-field type="text">
+            <name>inquiryHours</name>
+            <label>Phone hours</label>
+            <label lang="de-DE">Telefonzeiten</label>
+            <helpText>Free text shown next to the phone number. Example: Mon–Fri 8 am–5 pm.</helpText>
+            <helpText lang="de-DE">Freitext neben der Telefonnummer. Beispiel: Mo–Fr 8–17 Uhr.</helpText>
+        </input-field>
+
+        <input-field type="int">
+            <name>inquiryAnswerHours</name>
+            <label>Answer within (working hours)</label>
+            <label lang="de-DE">Antwort innerhalb (Arbeitsstunden)</label>
+            <helpText>Due date of the task „Customer inquiry“; only Monday to Friday counts. The confirmation mail names this date. Example: 24 → inquiry on Friday 10 am, due Monday 10 am.</helpText>
+            <helpText lang="de-DE">Fälligkeit der Aufgabe „Kundenanfrage“; es zählen nur Montag bis Freitag. Die Eingangsmail nennt dieses Datum. Beispiel: 24 → Anfrage Freitag 10 Uhr, fällig Montag 10 Uhr.</helpText>
+            <defaultValue>24</defaultValue>
+            <min>1</min>
+        </input-field>
+
+        <input-field type="textarea">
+            <name>pickupInfo</name>
+            <label>Pickup information</label>
+            <label lang="de-DE">Hinweis zur Abholung</label>
+            <helpText>Shown to customers who ask about pickup, before they send the inquiry. Empty = no hint. Example: Pickup Mon–Fri 9 am–4 pm, Musterstraße 1, please bring the order number.</helpText>
+            <helpText lang="de-DE">Sehen Kunden, die nach der Abholung fragen, bevor sie die Anfrage abschicken. Leer = kein Hinweis. Beispiel: Abholung Mo–Fr 9–16 Uhr, Musterstraße 1, bitte Bestellnummer mitbringen.</helpText>
+        </input-field>
+    </card>
+
+    <card>
         <title>Release gate</title>
         <title lang="de-DE">Freigabe-Tor</title>
 

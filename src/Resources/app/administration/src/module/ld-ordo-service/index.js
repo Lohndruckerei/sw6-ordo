@@ -4,3 +4,4 @@
  */
 Shopware.Component.register('lo-offers-open', () => import('./page/lo-offers-open'));
 Shopware.Component.register('lo-text-templates', () => import('./page/lo-text-templates'));
+Shopware.Component.register('lo-inquiries', () => import('./page/lo-inquiries'));

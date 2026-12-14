@@ -410,7 +410,14 @@
                 "partial_delivery_request": "Decide on partial delivery request",
                 "partial_delivery_charge": "Charge shipping costs of partial delivery",
                 "invoice_failed": "Invoice after last shipment not created – create manually",
-                "customer_dunning_hint": "Customer has open dunning – check before release"
+                "customer_dunning_hint": "Customer has open dunning – check before release",
+                "customer_inquiry": "Answer customer inquiry",
+                "charge_manual": "Book additional charge manually",
+                "data_service_suggested": "Charge data service?",
+                "return_review": "Review return",
+                "return_label": "Create return label",
+                "return_decide": "Decide on return",
+                "return_refund_open": "Refund for return open"
             }
         },
         "eventDetails": {
@@ -1774,6 +1781,97 @@
                 "returnNumber": "Return no.",
                 "userName": "your name",
                 "shopName": "Shop"
+            }
+        },
+        "inquiries": {
+            "title": "Customer inquiries",
+            "info": "Questions from your customers' accounts and the contact form land here, together with calls and mails you record. Every inquiry is a task with a due date; answers are given personally by phone or Outlook.",
+            "hintTitle": "How to work through inquiries",
+            "hint": "Call-backs are at the top. Call or write using the buttons next to the inquiry (template “Answer to inquiry”), then choose “Answered” and say how you answered. Example: customer asks about shipping → give the tracking number on the phone → Answered, channel “Phone”.",
+            "search": "Search inquiry, name, mail or order number …",
+            "create": "Record inquiry",
+            "createSave": "Create inquiry",
+            "created": "Inquiry {number} created.",
+            "allTopics": "All topics",
+            "tabs": {
+                "open": "Open",
+                "answered": "Answered",
+                "closed": "Closed",
+                "all": "All"
+            },
+            "emptyTitle": "No inquiries",
+            "emptyText": "There are no customer inquiries in this view right now. New inquiries appear here automatically.",
+            "colNumber": "Inquiry",
+            "colCustomer": "Customer",
+            "colTopic": "Topic",
+            "colMessage": "Message",
+            "colState": "Status",
+            "colDue": "Due",
+            "colOrder": "Order",
+            "order": "Order {number}",
+            "callback": "Call back",
+            "actions": "Actions",
+            "details": "View details",
+            "toProgress": "In progress",
+            "toAnswered": "Answered",
+            "toClosed": "Close",
+            "reopen": "Reopen",
+            "answerTitle": "Complete inquiry {number}",
+            "answerChannel": "How was it answered?",
+            "answerChannelHelp": "Used to see which questions the shop could answer by itself in future. Example: tracking number given on the phone → Phone.",
+            "note": "Internal note",
+            "noteHelp": "Only the team sees it, never the customer. Example: “Promised delivery on 18 Dec”.",
+            "history": "History",
+            "selfServiceTitle": "The customer could have seen this themselves",
+            "selfServiceShown": "(The hint was shown before sending.)",
+            "channel": "Received via",
+            "channelHelp": "How the inquiry came in. Example: customer calls → Phone.",
+            "orderHelp": "Optional. With an order the inquiry also appears in the order file. Example: 10023.",
+            "topicHelp": "What it is about; the self-service hint depends on it. Example: “Shipment” for “Where is my parcel?”.",
+            "messageHelp": "The request in your own words, at least 10 characters. Example: “Customer wants to split the delivery to two addresses.”",
+            "name": "Name",
+            "nameHelp": "Customer name without an order. Example: Erika Muster.",
+            "email": "E-mail",
+            "emailHelp": "Without an order enter mail or phone so you can answer. Example: erika@example.com.",
+            "phone": "Phone",
+            "phoneHelp": "For call-backs. Example: 0711 123456.",
+            "callbackRequested": "Call back requested",
+            "callbackHelp": "Call-backs are at the top of the list and the task title starts with “Call back:”.",
+            "loadError": "Inquiries could not be loaded.",
+            "saveError": "The change was not saved.",
+            "status": {
+                "open": "Open",
+                "in_progress": "In progress",
+                "answered": "Answered",
+                "closed": "Closed"
+            },
+            "answers": {
+                "phone": "Phone",
+                "mail": "Mail",
+                "self_service": "Self-service",
+                "none": "No answer needed"
+            },
+            "channels": {
+                "storefront": "Shop",
+                "account": "Customer account",
+                "portal": "Partner portal",
+                "mail": "Mail",
+                "phone": "Phone",
+                "manual": "Manual"
+            },
+            "topics": {
+                "status": "Order status",
+                "artwork": "New artwork",
+                "approval": "Approval",
+                "shipment": "Shipment",
+                "pickup": "Pickup",
+                "split": "Split / partial delivery",
+                "change": "Change",
+                "cancel": "Cancellation",
+                "feasibility": "Feasibility",
+                "offer": "Quotation",
+                "return": "Return",
+                "other": "Other"
             }
         }
     }

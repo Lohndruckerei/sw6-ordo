@@ -105,6 +105,12 @@ Shopware.Module.register('ld-ordo', {
             coreRoute: true,
             meta: { privilege: 'ld_ordo.viewer' },
         },
+        inquiries: {
+            component: 'lo-inquiries',
+            path: '/ordo/anfragen',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.viewer' },
+        },
         'text-templates': {
             component: 'lo-text-templates',
             path: '/ordo/textbausteine',
@@ -138,7 +144,7 @@ registerWorkspace({
     privilegePrefix: 'ld_ordo.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter
-    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.text-templates'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

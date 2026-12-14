@@ -846,5 +846,39 @@
                 <argument type="service" id="service_container"/>
             </call>
         </service>
+
+        <!-- Kundenanfragen (E21, 5.17.6), öffentlich als ordo.inquiry_customer -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\CustomerProgressLoader"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryCustomerService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryService"/>
+        </service>
+        <service id="ordo.inquiry_customer" alias="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryCustomerService" public="true"/>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryPageSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryCustomerService"/>
+            <argument type="service" id="logger"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\Api\InquiryController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\Api\InquiryStoreController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryCustomerService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
     </services>
 </container>

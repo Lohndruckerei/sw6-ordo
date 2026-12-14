@@ -92,7 +92,7 @@ class ContactService
             case 'inquiry':
                 $row = $this->tableRow('SELECT LOWER(HEX(`order_id`)) AS orderId, `number`, `topic`, `email`, `name`, `phone`, LOWER(HEX(`line_item_id`)) AS lineItemId FROM `ld_ordo_inquiry` WHERE `id` = :id', $bytes);
                 if ($row !== null && ($row['orderId'] ?? null) === null) {
-                    return $this->forInquiryWithoutOrder($row, $context);
+                    return $this->forInquiryWithoutOrder($row, $context, strtolower($id));
                 }
                 $extra = $row !== null ? ['inquiryTopic' => InquiryTopic::label((string) $row['topic'], 'de')] : null;
                 break;
@@ -133,14 +133,14 @@ class ContactService
     }
 
     /** @param array<string, mixed> $row @return array<string, mixed> */
-    private function forInquiryWithoutOrder(array $row, ?Context $context): array
+    private function forInquiryWithoutOrder(array $row, ?Context $context, string $id): array
     {
         $lang = 'de';
         $phone = $row['phone'] !== null && trim((string) $row['phone']) !== '' ? trim((string) $row['phone']) : null;
         $email = filter_var((string) $row['email'], \FILTER_VALIDATE_EMAIL) !== false ? (string) $row['email'] : null;
 
         return [
-            'inquiryId' => null,
+            'inquiryId' => $id,
             'email' => $email,
             'name' => (string) $row['name'],
             'company' => null,

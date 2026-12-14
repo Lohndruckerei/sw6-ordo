@@ -36,15 +36,19 @@ class TaskTest extends TestCase
             'problem', 'returned', 'follow_up', 'artwork_request', 'artwork_request_declined', 'stock_missing',
             // ab 1.24 (Stationen Stufe 4, 5.15)
             'payment_proof_overdue', 'payment_proof_rejected', 'accounting_handover', 'partial_delivery_request', 'partial_delivery_charge',
-            'invoice_failed', 'customer_dunning_hint'], array_keys(TaskRules::AREAS));
+            'invoice_failed', 'customer_dunning_hint',
+            // ab 1.26 (Stationen Stufe 6, 5.17.7)
+            'customer_inquiry', 'charge_manual', 'data_service_suggested', 'return_review', 'return_label', 'return_decide', 'return_refund_open'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $type => $area) {
             // ab 1.9: „Nummernkreis fast voll“, ab 1.10 „Erstattung offen“ gehen an die Geschäftsführung (Bereich chef)
             // ab 1.22: die Anfrage an die Datenprüfung liegt bei der Datenprüfung
             $expected = match (true) {
-                \in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN], true) => 'chef',
+                \in_array($type, [TaskRules::NUMBER_RANGE_FULL, TaskRules::COMPLAINT_REFUND_OPEN, TaskRules::RETURN_REFUND_OPEN], true) => 'chef',
+                // ab 1.26: Rücksendeschein bei der Logistik, Nachberechnung von Hand bei der Buchhaltung
+                $type === TaskRules::RETURN_LABEL => 'shipping',
                 $type === TaskRules::ARTWORK_REQUEST => 'artwork',
                 // ab 1.24: Nachweis-Frist und Übergabekorb liegen bei der Buchhaltung
-                \in_array($type, [TaskRules::PAYMENT_PROOF_OVERDUE, TaskRules::ACCOUNTING_HANDOVER], true) => 'accounting',
+                \in_array($type, [TaskRules::PAYMENT_PROOF_OVERDUE, TaskRules::ACCOUNTING_HANDOVER, TaskRules::CHARGE_MANUAL], true) => 'accounting',
                 default => 'service',
             };
             static::assertSame($expected, $area, $type);

@@ -18,6 +18,11 @@ export default {
     saveTextTemplate: (body) => http().post('/_action/ld-ordo/text-template', body, headers()).then(data),
     deleteTextTemplate: (id) => http().delete(`/_action/ld-ordo/text-template/${id}`, headers()),
     previewTextTemplate: (body) => http().post('/_action/ld-ordo/text-template/preview', body, headers()).then(data),
+    // Kundenanfragen (5.17.6)
+    inquiries: (params) => http().get('/_action/ld-ordo/inquiries', headers(params)).then(data),
+    inquiry: (id) => http().get(`/_action/ld-ordo/inquiry/${id}`, headers()).then(data),
+    createInquiry: (body) => http().post('/_action/ld-ordo/inquiry', body, headers()).then(data),
+    inquiryState: (id, body) => http().post(`/_action/ld-ordo/inquiry/${id}/state`, body, headers()).then(data),
 };
 
 /** Datei aus einem Blob herunterladen (PDF). */

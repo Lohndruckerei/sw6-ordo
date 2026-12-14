@@ -52,6 +52,14 @@ final class TaskRules
     public const INVOICE_FAILED = 'invoice_failed';
     /** Hinweis bei Mahnstand/Rechnungskauf-Sperre (5.15.11), keine Sperre. */
     public const CUSTOMER_DUNNING_HINT = 'customer_dunning_hint';
+    /** Stationen Stufe 6 (Vertrag 1.26, 5.17.7): Kundenanfrage (`sourceRef` = Anfrage-ID), Nachberechnung, Retouren. */
+    public const CUSTOMER_INQUIRY = 'customer_inquiry';
+    public const CHARGE_MANUAL = 'charge_manual';
+    public const DATA_SERVICE_SUGGESTED = 'data_service_suggested';
+    public const RETURN_REVIEW = 'return_review';
+    public const RETURN_LABEL = 'return_label';
+    public const RETURN_DECIDE = 'return_decide';
+    public const RETURN_REFUND_OPEN = 'return_refund_open';
 
     /** Bereich Buchhaltung: erledigen dürfen Chef und wer eines dieser Pecunia-Rechte hat (ohne Pecunia: ld_ordo.editor). */
     public const ACCOUNTING_PRIVILEGES = ['ld_pecunia.payment', 'ld_pecunia.refund', 'ld_pecunia.dunning'];
@@ -82,6 +90,13 @@ final class TaskRules
         self::PARTIAL_DELIVERY_CHARGE => 'service',
         self::INVOICE_FAILED => 'service',
         self::CUSTOMER_DUNNING_HINT => 'service',
+        self::CUSTOMER_INQUIRY => 'service',
+        self::CHARGE_MANUAL => 'accounting',
+        self::DATA_SERVICE_SUGGESTED => 'service',
+        self::RETURN_REVIEW => 'service',
+        self::RETURN_LABEL => 'shipping',
+        self::RETURN_DECIDE => 'service',
+        self::RETURN_REFUND_OPEN => 'chef',
     ];
 
     /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */

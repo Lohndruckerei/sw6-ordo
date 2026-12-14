@@ -410,7 +410,14 @@
                 "partial_delivery_request": "Anfrage Teillieferung entscheiden",
                 "partial_delivery_charge": "Versandkosten der Teillieferung nachberechnen",
                 "invoice_failed": "Rechnung nach der letzten Sendung nicht erstellt – von Hand erstellen",
-                "customer_dunning_hint": "Kunde hat offene Mahnungen – vor Freigabe prüfen"
+                "customer_dunning_hint": "Kunde hat offene Mahnungen – vor Freigabe prüfen",
+                "customer_inquiry": "Kundenanfrage beantworten",
+                "charge_manual": "Nachberechnung von Hand buchen",
+                "data_service_suggested": "Datenservice nachberechnen?",
+                "return_review": "Retoure prüfen",
+                "return_label": "Rücksendeschein erstellen",
+                "return_decide": "Retoure entscheiden",
+                "return_refund_open": "Erstattung der Retoure offen"
             }
         },
         "eventDetails": {
@@ -1774,6 +1781,97 @@
                 "returnNumber": "Retourennr.",
                 "userName": "dein Name",
                 "shopName": "Shop"
+            }
+        },
+        "inquiries": {
+            "title": "Kundenanfragen",
+            "info": "Hier landen Fragen deiner Kunden aus dem Kundenkonto, dem Kontaktformular und die Anrufe und Mails, die du erfasst. Jede Anfrage ist eine Aufgabe mit Frist; geantwortet wird persönlich per Telefon oder Outlook.",
+            "hintTitle": "So arbeitest du die Anfragen ab",
+            "hint": "Rückrufe stehen oben. Ruf an oder schreib über die Knöpfe neben der Anfrage (Baustein „Antwort auf Anfrage“), dann „Beantwortet“ wählen und angeben, wie du geantwortet hast. Beispiel: Kunde fragt nach dem Versand → Sendungsnummer am Telefon nennen → Beantwortet, Weg „Telefon“.",
+            "search": "Anfrage, Name, Mail oder Bestellnummer suchen …",
+            "create": "Anfrage erfassen",
+            "createSave": "Anfrage anlegen",
+            "created": "Anfrage {number} angelegt.",
+            "allTopics": "Alle Themen",
+            "tabs": {
+                "open": "Offen",
+                "answered": "Beantwortet",
+                "closed": "Geschlossen",
+                "all": "Alle"
+            },
+            "emptyTitle": "Keine Anfragen",
+            "emptyText": "In dieser Ansicht gibt es gerade keine Kundenanfragen. Neue Anfragen erscheinen hier automatisch.",
+            "colNumber": "Anfrage",
+            "colCustomer": "Kunde",
+            "colTopic": "Thema",
+            "colMessage": "Nachricht",
+            "colState": "Status",
+            "colDue": "Fällig",
+            "colOrder": "Bestellung",
+            "order": "Bestellung {number}",
+            "callback": "Rückruf",
+            "actions": "Aktionen",
+            "details": "Details ansehen",
+            "toProgress": "In Bearbeitung",
+            "toAnswered": "Beantwortet",
+            "toClosed": "Schließen",
+            "reopen": "Wieder öffnen",
+            "answerTitle": "Anfrage {number} abschließen",
+            "answerChannel": "Wie wurde geantwortet?",
+            "answerChannelHelp": "Für die Auswertung, welche Fragen der Shop künftig selbst beantworten könnte. Beispiel: Sendungsnummer am Telefon genannt → Telefon.",
+            "note": "Interne Notiz",
+            "noteHelp": "Sieht nur das Team, nie der Kunde. Beispiel: „Liefertermin 18.12. zugesagt“.",
+            "history": "Verlauf",
+            "selfServiceTitle": "Das hätte der Kunde selbst sehen können",
+            "selfServiceShown": "(Der Hinweis wurde ihm vor dem Absenden gezeigt.)",
+            "channel": "Eingang",
+            "channelHelp": "Wie die Anfrage hereinkam. Beispiel: Kunde ruft an → Telefon.",
+            "orderHelp": "Optional. Mit Bestellung landet die Anfrage auch in der Akte. Beispiel: 10023.",
+            "topicHelp": "Worum es geht; danach richtet sich der Hinweis zur Selbstbedienung. Beispiel: „Sendung“ für „Wo ist mein Paket?“.",
+            "messageHelp": "Anliegen in eigenen Worten, mindestens 10 Zeichen. Beispiel: „Kunde möchte die Lieferung auf zwei Adressen aufteilen.“",
+            "name": "Name",
+            "nameHelp": "Name des Kunden ohne Bestellung. Beispiel: Erika Muster.",
+            "email": "E-Mail",
+            "emailHelp": "Ohne Bestellung Mail oder Telefon angeben, damit du antworten kannst. Beispiel: erika@example.com.",
+            "phone": "Telefon",
+            "phoneHelp": "Für Rückrufe. Beispiel: 0711 123456.",
+            "callbackRequested": "Rückruf gewünscht",
+            "callbackHelp": "Rückrufe stehen in der Liste oben und tragen „Rückruf:“ im Aufgabentitel.",
+            "loadError": "Anfragen konnten nicht geladen werden.",
+            "saveError": "Die Änderung wurde nicht gespeichert.",
+            "status": {
+                "open": "Offen",
+                "in_progress": "In Bearbeitung",
+                "answered": "Beantwortet",
+                "closed": "Geschlossen"
+            },
+            "answers": {
+                "phone": "Telefon",
+                "mail": "Mail",
+                "self_service": "Selbstbedienung",
+                "none": "Keine Antwort nötig"
+            },
+            "channels": {
+                "storefront": "Shop",
+                "account": "Kundenkonto",
+                "portal": "Partnerportal",
+                "mail": "Mail",
+                "phone": "Telefon",
+                "manual": "Von Hand"
+            },
+            "topics": {
+                "status": "Auftragsstand",
+                "artwork": "Neue Druckdaten",
+                "approval": "Freigabe",
+                "shipment": "Sendung",
+                "pickup": "Abholung",
+                "split": "Aufteilung / Teillieferung",
+                "change": "Änderung",
+                "cancel": "Storno",
+                "feasibility": "Machbarkeit",
+                "offer": "Angebot",
+                "return": "Rücksendung",
+                "other": "Sonstiges"
             }
         }
     }
