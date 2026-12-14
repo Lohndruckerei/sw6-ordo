@@ -107,6 +107,16 @@ final class OrdoAcl
     ];
 
     /**
+     * Zusatzrollen (Runde 36, S6-1 c): einzelne Rechte, die der Einrichter je Benutzer zusätzlich zur Arbeitsrolle vergibt.
+     * Werden nur angelegt, wenn der Name noch fehlt (Migration1795003600ChargeRole); nie automatisch aus Arbeitsplätzen.
+     */
+    public const ADDON_ROLES = [
+        'Ordo – Nachberechnen' => ['Zusatzrolle: Datenservice nachberechnen, nur nach Absprache mit dem Kunden. Einzelnen Benutzern '
+            . 'zusätzlich zu ihrer Arbeitsrolle geben (Benutzer bearbeiten → Rollen). Chef und Shop-Admin dürfen es immer.',
+            [self::VIEWER, self::CHARGE]],
+    ];
+
+    /**
      * Darf der Benutzer eine Position im Status $state weiterschalten? Automatik und Konsole immer;
      * Leitstand-Bearbeiter (Chef, Kundenservice) immer; sonst nur der Bereich, in dem die Position liegt.
      */

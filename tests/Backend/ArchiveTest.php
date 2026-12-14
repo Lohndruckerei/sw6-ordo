@@ -169,4 +169,17 @@ class ArchiveTest extends TestCase
             static::assertSame(false, \in_array(OrdoAcl::COMPLAINT_DECIDE, OrdoAcl::ROLES[$name][1], true), $name);
         }
     }
+
+    /** Runde 36, S6-1 c: Nachberechnen als Zusatzrolle je Benutzer; der Chef behält es, sonst keine Arbeitsrolle. */
+    public function testChargeAddonRole(): void
+    {
+        static::assertSame([OrdoAcl::VIEWER, OrdoAcl::CHARGE], OrdoAcl::ADDON_ROLES['Ordo – Nachberechnen'][1]);
+        static::assertContains(OrdoAcl::CHARGE, OrdoAcl::ROLES['Ordo – Chef'][1]);
+        foreach (OrdoAcl::ROLES as $name => [, $keys]) {
+            if ($name !== 'Ordo – Chef') {
+                static::assertSame(false, \in_array(OrdoAcl::CHARGE, $keys, true), $name);
+            }
+        }
+        static::assertContains('ld_ordo.charge', OrdoAcl::expand([OrdoAcl::VIEWER, OrdoAcl::CHARGE]));
+    }
 }

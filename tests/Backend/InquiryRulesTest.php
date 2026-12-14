@@ -100,7 +100,16 @@ class InquiryRulesTest extends TestCase
         self::assertSame(1, \count($tracking['links'] ?? []));
         self::assertSame('Your shipment can be tracked here.', $tracking['text'] ?? null);
         self::assertSame(null, InquiryRules::selfService('pickup', $progress, '  '));
-        self::assertSame('Mo–Fr 9–16 Uhr', InquiryRules::selfService('pickup', null, ' Mo–Fr 9–16 Uhr ')['text'] ?? null);
+        // Runde 36, S6-3 b: Abholhinweis nur, wenn alles abholbereit ist
+        self::assertSame(null, InquiryRules::selfService('pickup', null, 'Mo–Fr 9–16 Uhr'));
+        self::assertSame(null, InquiryRules::selfService('pickup', $progress, 'Mo–Fr 9–16 Uhr'));
+        $ready = ['stage' => 'in_production', 'customerStage' => ['technicalName' => 'shipping_pickup_ready']];
+        $notReady = ['stage' => 'in_production', 'customerStage' => ['technicalName' => 'production_printing']];
+        self::assertSame('Mo–Fr 9–16 Uhr', InquiryRules::selfService('pickup', ['positions' => [$ready, ['stage' => 'cancelled', 'customerStage' => null]]], ' Mo–Fr 9–16 Uhr ')['text'] ?? null);
+        self::assertSame(null, InquiryRules::selfService('pickup', ['positions' => [$ready, $notReady]], 'Mo–Fr 9–16 Uhr'));
+        self::assertSame(null, InquiryRules::selfService('pickup', ['positions' => [$ready, ['stage' => 'in_production', 'customerStage' => null]]], 'x'));
+        self::assertSame(true, InquiryRules::pickupReady([$ready, ['stage' => 'shipped', 'customerStage' => null]]));
+        self::assertSame(false, InquiryRules::pickupReady([['stage' => 'shipped', 'customerStage' => null]]));
         self::assertSame('offer', InquiryRules::selfService('offer', null, null)['type'] ?? null);
         self::assertSame(null, InquiryRules::selfService('cancel', $progress, 'x'));
     }

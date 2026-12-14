@@ -180,7 +180,9 @@ final class InquiryRules
                 return $links === [] ? null : ['type' => 'tracking', 'links' => $links,
                     'text' => $en ? 'Your shipment can be tracked here.' : 'Ihre Sendung können Sie hier verfolgen.'];
             case 'pickup':
-                return $pickupInfo === null || trim($pickupInfo) === '' ? null : ['type' => 'pickup', 'text' => trim($pickupInfo)];
+                // Runde 36, S6-3 b: nur, wenn alles abholbereit ist (Vertrag 5.17.6 „wenn abholbereit“)
+                return $pickupInfo === null || trim($pickupInfo) === '' || !self::pickupReady($positions) ? null
+                    : ['type' => 'pickup', 'text' => trim($pickupInfo)];
             case 'offer':
                 return ['type' => 'offer', 'url' => null,
                     'text' => $en ? 'You can create a quotation as PDF yourself: configure the product, put it in the cart and choose “Create quotation”.'
@@ -188,6 +190,29 @@ final class InquiryRules
             default:
                 return null;
         }
+    }
+
+    /**
+     * Abholbereit: Jede Position, die noch kommt, steht auf dem Kundenstand `shipping_pickup_ready`; stornierte und schon
+     * versendete bzw. zugestellte Positionen zählen nicht mit. Mindestens eine Position muss abholbereit sein.
+     *
+     * @param list<array<string, mixed>> $positions
+     */
+    public static function pickupReady(array $positions): bool
+    {
+        $ready = 0;
+        foreach ($positions as $p) {
+            $stage = $p['stage'] ?? null;
+            if (\in_array($stage, [CustomerProgress::CANCELLED, CustomerProgress::SHIPPED, CustomerProgress::DELIVERED], true)) {
+                continue;
+            }
+            if (($p['customerStage']['technicalName'] ?? null) !== 'shipping_pickup_ready') {
+                return false;
+            }
+            ++$ready;
+        }
+
+        return $ready > 0;
     }
 
     private static function text(mixed $value, int $max): ?string
