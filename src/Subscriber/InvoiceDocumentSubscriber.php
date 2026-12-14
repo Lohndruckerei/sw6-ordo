@@ -8,7 +8,6 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService;
 use Psr\Log\LoggerInterface;
-use Shopware\Core\Checkout\Document\DocumentEvents;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -28,7 +27,7 @@ class InvoiceDocumentSubscriber implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
-        return [DocumentEvents::DOCUMENT_WRITTEN_EVENT => 'onDocumentWritten'];
+        return ['document.written' => 'onDocumentWritten'];
     }
 
     public function onDocumentWritten(EntityWrittenEvent $event): void

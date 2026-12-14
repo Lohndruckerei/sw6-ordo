@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingRules;
+use Lohndruckerei\Ordo\Service\ArtworkGate;
 use Lohndruckerei\Ordo\Service\PaymentClearance;
 use Lohndruckerei\Ordo\Service\TaskRules;
 use PHPUnit\Framework\TestCase;
@@ -117,6 +118,20 @@ class ShippingRulesTest extends TestCase
         static::assertSame('paid', $status(['state' => 'paid'] + $open, ['status' => 'confirmed'] + $proof));
         static::assertSame('invoice_open', $status(['deferred' => true] + $open, null));
         static::assertSame('released_manual', $status($open, null, ['at' => 'x']));
+        // Welle 1 O7: Teilzahlung öffnet das Tor nicht, Anzeige „teilweise bezahlt“
+        static::assertSame('paid_partially', $status(['state' => 'paid_partially'] + $open, null));
+        static::assertSame('proof_unconfirmed', $status(['state' => 'paid_partially'] + $open, $proof));
+    }
+
+    public function testPaymentGroup(): void
+    {
+        // Welle 1 O7 (Vertrag 1.27, 5.3.1): eine Zuordnung für alle Plugins
+        foreach (['paid' => 'paid', 'authorized' => 'paid', 'refunded_partially' => 'paid', 'paid_partially' => 'partial', 'refunded' => 'refunded',
+            'failed' => 'failed', 'cancelled' => 'failed', 'chargeback' => 'failed', 'open' => 'open', 'in_progress' => 'open', 'reminded' => 'open',
+            'unconfirmed' => 'open'] as $state => $group) {
+            static::assertSame($group, ArtworkGate::paymentGroup($state), $state);
+        }
+        static::assertSame('open', ArtworkGate::paymentGroup(null));
     }
 
     public function testProofOverdue(): void
