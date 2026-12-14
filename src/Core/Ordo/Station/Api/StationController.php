@@ -17,7 +17,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Stationen und Arbeitsplätze (Vertrag 1.21, admin-api.md 5.12) und ihre Rechte (Vertrag 1.23, 5.14). Einrichtung mit
- * `ld_ordo.setup`, als Übergang bis zum Testtag auch `ld_ordo.admin` (5.14.3); `stations/mine` für jeden angemeldeten
+ * `ld_ordo.setup` (5.14.3; das Übergangsrecht `ld_ordo.admin` entfällt ab 1.27, Welle 1 O10); `stations/mine` für jeden angemeldeten
  * Admin-Benutzer (der Rahmen von Admin-Design 4.0 fragt beim Laden).
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
@@ -87,12 +87,12 @@ class StationController extends AbstractController
         return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context)], $context);
     }
 
-    /** Einrichten: `ld_ordo.setup`, Übergang `ld_ordo.admin` (5.14.3); Shop-Admin immer. */
+    /** Einrichten: `ld_ordo.setup` (5.14.3, ab 1.27 ohne Übergang `ld_ordo.admin`); Shop-Admin immer. */
     public static function maySetup(Context $context): bool
     {
         $source = $context->getSource();
 
-        return $source instanceof AdminApiSource && ($source->isAdmin() || $source->isAllowed(OrdoAcl::SETUP) || $source->isAllowed(OrdoAcl::ADMIN));
+        return $source instanceof AdminApiSource && ($source->isAdmin() || $source->isAllowed(OrdoAcl::SETUP));
     }
 
     private function run(callable $action, Context $context): Response

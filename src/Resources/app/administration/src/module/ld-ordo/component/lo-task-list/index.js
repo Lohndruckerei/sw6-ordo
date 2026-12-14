@@ -33,8 +33,18 @@ export default {
             <div class="lo-task-list__buttons">
                 <!-- ab 1.25 (5.16.3, E17): Kunde zur Aufgabe per Mail/Telefon -->
                 <lo-contact-buttons v-if="hasContactButtons && task.ordoOrder?.orderId" compact :order-id="task.ordoOrder.orderId" :line-item-id="task.position?.orderLineItemId || null" />
+                <!-- Welle 1 O9: Rechnung erneut erstellen; die Aufgabe schließt dann von selbst -->
+                <mt-button
+                    v-if="task.type === 'invoice_failed' && canHandle(task) && task.ordoOrderId"
+                    size="small"
+                    variant="primary"
+                    :is-loading="retrying === task.id"
+                    @click="retryInvoice(task)"
+                >
+                    {{ $tc('ld-ordo.taskList.retryInvoice') }}
+                </mt-button>
                 <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandle(task) }">
-                    <mt-button size="small" variant="primary" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
+                    <mt-button size="small" :variant="task.type === 'invoice_failed' ? 'secondary' : 'primary'" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
                         {{ $tc('ld-ordo.taskList.done') }}
                     </mt-button>
                 </span>
@@ -91,7 +101,7 @@ export default {
     },
 
     data() {
-        return { tasks: [], pending: null, reason: '', until: null, isBusy: false };
+        return { tasks: [], pending: null, reason: '', until: null, isBusy: false, retrying: null };
     },
 
     computed: {
@@ -213,6 +223,30 @@ export default {
                 });
             } finally {
                 this.isBusy = false;
+            }
+        },
+
+        async retryInvoice(task) {
+            const httpClient = Shopware.Application.getContainer('init').httpClient;
+            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            this.retrying = task.id;
+            try {
+                const { data } = await httpClient.post(`/_action/ld-ordo/order/${task.ordoOrderId}/invoice/retry`, {}, { headers });
+                if (data?.invoiceDocumentId) {
+                    this.createNotificationSuccess({ message: data.message || this.$tc('ld-ordo.taskList.retryInvoiceDone') });
+                } else {
+                    this.createNotificationError({ message: this.$tc('ld-ordo.taskList.retryInvoiceFailed') });
+                }
+                await this.load();
+                this.$emit('changed');
+            } catch (error) {
+                this.createNotificationError({
+                    message: error?.response?.status === 403
+                        ? this.$tc('ld-ordo.taskList.error403')
+                        : (error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.taskList.error')),
+                });
+            } finally {
+                this.retrying = null;
             }
         },
 

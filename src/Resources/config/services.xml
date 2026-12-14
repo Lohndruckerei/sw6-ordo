@@ -142,6 +142,13 @@
             </call>
         </service>
 
+        <!-- Welle 1 O9: Aufgabe „Rechnung nicht erstellt“ schließt, sobald eine Rechnung entsteht -->
+        <service id="Lohndruckerei\Ordo\Subscriber\InvoiceDocumentSubscriber">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService"/>
+            <argument type="service" id="logger"/>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Subscriber\TaskSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
         </service>

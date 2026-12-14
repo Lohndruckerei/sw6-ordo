@@ -278,6 +278,38 @@ class ShippingService
         ], $context));
     }
 
+    /**
+     * Welle 1 O9: „Rechnung erneut erstellen“ an der Aufgabe `invoice_failed` (Vertrag 1.27, 5.15.6). Gibt es schon eine Rechnung, wird keine
+     * zweite erstellt und die Aufgabe geschlossen. Scheitert es wieder, bleibt die Aufgabe offen (mit neuer Fehlermeldung).
+     *
+     * @return array{invoiceDocumentId: ?string, message: ?string}
+     */
+    public function retryInvoice(string $ordoOrderId, Context $context): array
+    {
+        $file = $this->file($ordoOrderId);
+        [$invoiceId, $note] = $this->createInvoice($ordoOrderId, $file['orderId'], $context);
+        if ($invoiceId === null && $note === null) {
+            throw new \InvalidArgumentException('Rechnungen lassen sich hier nicht erstellen (Belegdienst fehlt).');
+        }
+
+        return ['invoiceDocumentId' => $invoiceId, 'message' => $note];
+    }
+
+    /** Aufgabe „Rechnung nicht erstellt“ schließen, sobald eine Rechnung zur Bestellung existiert (O9). */
+    public function invoiceDone(string $ordoOrderId): void
+    {
+        $this->tasks->resolve(TaskRules::INVOICE_FAILED, $ordoOrderId, null, 'Rechnung vorhanden', null, 'invoice:' . $ordoOrderId);
+    }
+
+    /** Ordo-Akte zu einer Shopware-Bestellung, sonst null. */
+    public function ordoOrderIdOf(string $orderId): ?string
+    {
+        $id = Uuid::isValid($orderId) ? $this->connection->fetchOne('SELECT LOWER(HEX(`id`)) FROM `ld_ordo_order` WHERE `order_id` = :order',
+            ['order' => Uuid::fromHexToBytes(strtolower($orderId))]) : false;
+
+        return \is_string($id) ? $id : null;
+    }
+
     /** @return array{0: ?string, 1: ?string} Beleg-ID und Text fürs Protokoll */
     private function createInvoice(string $ordoOrderId, string $orderId, Context $context): array
     {
@@ -287,6 +319,8 @@ class ShippingService
             ['order' => Uuid::fromHexToBytes($orderId), 'types' => self::INVOICE_TYPES], ['types' => ArrayParameterType::STRING]
         );
         if ($existing !== false) {
+            $this->invoiceDone($ordoOrderId);
+
             return [(string) $existing, 'Rechnung war schon vorhanden, keine zweite erstellt'];
         }
         if ($this->documentGenerator === null) {
@@ -304,6 +338,7 @@ class ShippingService
                 $number = $this->connection->fetchOne('SELECT `document_number` FROM `document` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($document->getId())]);
                 $text = 'Rechnung ' . (\is_string($number) && $number !== '' ? $number . ' ' : '') . 'erstellt (eine Rechnung am Ende)';
                 $this->orderFileService->log($ordoOrderId, 'invoice_created', $text, ['documentId' => $document->getId(), 'documentNumber' => $number, 'type' => $type, 'documentDate' => $date], Context::createDefaultContext());
+                $this->invoiceDone($ordoOrderId);
 
                 return [$document->getId(), $text];
             }
@@ -313,7 +348,7 @@ class ShippingService
             $this->logger->error('Ordo: Rechnung am Ende nicht erstellt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
             $this->orderFileService->log($ordoOrderId, 'invoice_failed', 'Rechnung nicht erstellt: ' . $e->getMessage(), ['type' => $type], Context::createDefaultContext());
             $this->tasks->raise(TaskRules::INVOICE_FAILED, $ordoOrderId, null, 'ordo', null, ['error' => mb_substr($e->getMessage(), 0, 500)], null,
-                'Rechnung nach der letzten Sendung nicht erstellt – bitte in der Bestellung von Hand erstellen.', 'invoice:' . $ordoOrderId);
+                'Rechnung nach der letzten Sendung nicht erstellt – mit „Rechnung erneut erstellen“ an der Aufgabe nachholen.', 'invoice:' . $ordoOrderId);
 
             return [null, 'Rechnung nicht erstellt'];
         }

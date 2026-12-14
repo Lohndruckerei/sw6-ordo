@@ -35,7 +35,7 @@ Module.register('ld-ordo-station', {
             path: '/ordo-einrichtung/:tab?',
             coreRoute: true,
             props: { default: (route) => ({ tab: route.params.tab || null }) },
-            meta: { privilege: 'ld_ordo.admin' },
+            meta: { privilege: 'ld_ordo.setup' },
         },
         // Liste einer Ordo-Station (Vertrag 1.22, 5.13.10): Lieferant/INTERN, Bestellen, Wareneingang, Lagerprüfung, Aufgaben, Weg verlassen
         queue: {

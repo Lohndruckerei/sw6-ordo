@@ -97,6 +97,17 @@ class ShippingController extends AbstractController
 
     // ------------------------------------------------------------------ Freigabe auf Nachweis (5.15.2)
 
+    /** Welle 1 O9 (Vertrag 1.27, 5.15.6): Rechnung erneut erstellen (Aufgabe „Rechnung nicht erstellt“); Kundenservice, Buchhaltung, Chef. */
+    #[Route(path: self::PREFIX . '/order/{ordoOrderId}/invoice/retry', name: 'api.action.ld-ordo.order.invoice.retry', defaults: ['_acl' => ['ld_ordo_order:read']], methods: ['POST'])]
+    public function invoiceRetry(string $ordoOrderId, Context $context): Response
+    {
+        return $this->run(function () use ($ordoOrderId, $context): array {
+            $this->allowAny($context, [OrdoAcl::SERVICE, OrdoAcl::EDITOR, ...OrdoAcl::bookPaymentPrivileges(isset($this->bundles['LdPecunia']))]);
+
+            return $this->shipping->retryInvoice($ordoOrderId, $context);
+        });
+    }
+
     #[Route(path: self::PREFIX . '/order/{ordoOrderId}/payment/proof', name: 'api.action.ld-ordo.order.payment.proof', defaults: ['_acl' => [OrdoAcl::PAYMENT_RELEASE]], methods: ['POST'])]
     public function proof(string $ordoOrderId, Request $request, Context $context): Response
     {

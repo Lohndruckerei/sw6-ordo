@@ -17,7 +17,7 @@ const STATE = {
 
 /**
  * Einrichtung der Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN §7, Vertrag 1.21, admin-api.md 5.12) und
- * Stufe 3 „Rechte“ (Vertrag 1.23, 5.14). Recht `ld_ordo.setup`, Übergang `ld_ordo.admin`. Stationen aus vorhandenen Einträgen anlegen,
+ * Stufe 3 „Rechte“ (Vertrag 1.23, 5.14). Recht `ld_ordo.setup`. Stationen aus vorhandenen Einträgen anlegen,
  * Vorschläge (A2), Arbeitsplätze zusammenstellen (eine Station darf in mehreren stehen, F2), Abschalten nur wenn leer, sonst
  * ausblenden (A3); Reiter „Rollen“. Nach jedem Speichern übernimmt die Seite die Alltagsrechte in die Rollen „von Ordo verwaltet“
  * (`roles/apply` mit der Auflösung der Schlüssel aus Shopwares Rechtedienst). Läuft im Ordo-Rahmen unter „Einrichtung“.

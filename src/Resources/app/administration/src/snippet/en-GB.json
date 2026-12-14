@@ -409,7 +409,7 @@
                 "accounting_handover": "Handover to accounting",
                 "partial_delivery_request": "Decide on partial delivery request",
                 "partial_delivery_charge": "Charge shipping costs of partial delivery",
-                "invoice_failed": "Invoice after last shipment not created – create manually",
+                "invoice_failed": "Invoice after last shipment not created – \"Create invoice again\"",
                 "customer_dunning_hint": "Customer has open dunning – check before release",
                 "customer_inquiry": "Answer customer inquiry",
                 "charge_manual": "Book additional charge manually",
@@ -688,6 +688,9 @@
             "error": "The search failed. Please try again."
         },
         "taskList": {
+            "retryInvoice": "Create invoice again",
+            "retryInvoiceDone": "Invoice created, task done.",
+            "retryInvoiceFailed": "Invoice still not created. The reason is in the task and the order log.",
             "title": "{count} open task | {count} open tasks",
             "help": "Everything here needs a person. If the cause goes away (e.g. payment received), the task disappears by itself. Example: \"Number range almost full\" – check the \"Order\" number range under Settings → Number ranges.",
             "noOrder": "no order",

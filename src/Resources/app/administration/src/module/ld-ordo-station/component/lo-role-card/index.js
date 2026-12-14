@@ -3,7 +3,7 @@ import { groupKeys, keyLabel } from '../../rights-model';
 
 /**
  * Karte „Ordo“ in Shopwares Rolle (Vertrag 1.23, admin-api.md 5.14.7): von Ordo verwaltet oder von Hand gepflegt, „Diese Rolle bekommt
- * dadurch: …“ und ein Link in die Einrichtung. Nur mit `ld_ordo.setup` (Übergang `ld_ordo.admin`), nur lesend.
+ * dadurch: …“ und ein Link in die Einrichtung. Nur mit `ld_ordo.setup`, nur lesend.
  */
 export default {
     template: `

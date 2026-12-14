@@ -168,12 +168,12 @@ registerWorkspace({
 
 /**
  * Einrichtung der Stationen, Arbeitsplätze und Rollen (Vertrag 1.21, 5.12; 1.23, 5.14.3) unter „Einrichtung“ des Ordo-Arbeitsplatzes;
- * Recht `ld_ordo.setup`, als Übergang auch `ld_ordo.admin`.
+ * Recht `ld_ordo.setup` (Übergang `ld_ordo.admin` entfällt, Welle 1 O10).
  */
 function setupEntries() {
     const acl = Shopware.Service('acl');
 
-    return acl?.can('ld_ordo.setup') || acl?.can('ld_ordo.admin')
+    return acl?.can('ld_ordo.setup')
         ? [
             { name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } },
             // Stufe 6 (Vertrag 1.26, 5.17.3): Textbausteine für den Knopf „Mail“

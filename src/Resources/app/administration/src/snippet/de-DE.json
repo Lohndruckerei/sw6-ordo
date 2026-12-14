@@ -409,7 +409,7 @@
                 "accounting_handover": "Übergabe an die Buchhaltung",
                 "partial_delivery_request": "Anfrage Teillieferung entscheiden",
                 "partial_delivery_charge": "Versandkosten der Teillieferung nachberechnen",
-                "invoice_failed": "Rechnung nach der letzten Sendung nicht erstellt – von Hand erstellen",
+                "invoice_failed": "Rechnung nach der letzten Sendung nicht erstellt – „Rechnung erneut erstellen“",
                 "customer_dunning_hint": "Kunde hat offene Mahnungen – vor Freigabe prüfen",
                 "customer_inquiry": "Kundenanfrage beantworten",
                 "charge_manual": "Nachberechnung von Hand buchen",
@@ -688,6 +688,9 @@
             "error": "Die Suche ist fehlgeschlagen. Bitte erneut versuchen."
         },
         "taskList": {
+            "retryInvoice": "Rechnung erneut erstellen",
+            "retryInvoiceDone": "Rechnung erstellt, Aufgabe erledigt.",
+            "retryInvoiceFailed": "Rechnung wieder nicht erstellt. Der Grund steht in der Aufgabe und im Protokoll der Akte.",
             "title": "{count} offene Aufgabe | {count} offene Aufgaben",
             "help": "Was hier steht, braucht einen Menschen. Erledigt sich der Anlass (z. B. Zahlung eingegangen), verschwindet die Aufgabe von selbst. Beispiel: „Nummernkreis fast voll“ – Nummernkreis „Bestellung“ unter Einstellungen → Nummernkreise prüfen.",
             "noOrder": "ohne Auftrag",

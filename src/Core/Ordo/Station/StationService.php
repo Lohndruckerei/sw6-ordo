@@ -17,7 +17,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (Vertrag 1.21 Entwurf, admin-api.md 5.12).
  *
- * - `setup()` / `save*()` / `delete*()`: Einrichtung (Recht `ld_ordo.setup`, Übergang `ld_ordo.admin`, Vertrag 1.23 5.14.3).
+ * - `setup()` / `save*()` / `delete*()`: Einrichtung (Recht `ld_ordo.setup`, Vertrag 1.23 5.14.3).
  * - `mine()`: Arbeitsplätze und Stationen des angemeldeten Benutzers für den Rahmen von Admin-Design 4.0.
  *
  * Rollen wirken hier als **Sichtbarkeit**; die Rechte daraus setzt ab Stufe 3 RoleRightsService (5.14). Die Daten schützen weiter die
