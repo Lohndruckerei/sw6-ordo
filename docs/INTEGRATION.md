@@ -686,6 +686,18 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
   (`high` oder `invoiceBlocked`, Aufgabe `customer_dunning_hint`, keine Sperre).
 - Code: `src/Core/Ordo/Insight/` (`ContactRules`, `CostingRules`, `StatisticsRules` rein und getestet), Admin `module/ld-ordo-insight/`.
 
+### Stufe 6 „Kundenservice“ (Vertrag 1.26, Entwurf 2026-12-14, `contract/admin-api.md` 5.17; Abstimmung mit Pecunia, Vectura, Proba, Partnerportal, Theme, Admin-Design)
+- **Angebote (E6):** Station `ordo.offers_open` „Angebote offen / nachfassen“, Wiedervorlage über `follow-up` mit `offerId` (optional automatisch,
+  `offerFollowUpDays`), Status `closed` mit Grund, Angebot → Auftrag als Chip in der Akte. PDF bleibt in Ordo, Mensura liefert nur Preise.
+- **Textbausteine (E17):** `ld_ordo_text_template`, pflegbar unter `ld_ordo.setup`, Platzhalter (Anrede, Bestell-/Positionsnummer, Kunde,
+  Angebot, Mitarbeiter); `lo-contact-buttons` für Akte, Angebot, Anfrage, Reklamation, Retoure. Shopware verschickt weiter nur Routine-Mails.
+- **Datenservice nachberechnen (E20):** nur von Hand mit dokumentierter Absprache, Recht `ld_ordo.charge`; Pecunia `OrderChargeService::charge`
+  legt die Position vor der Rechnung an (eine Rechnung am Ende); optional Vorschlag aus Proba `proba.artwork.data_service_suggested`.
+- **Retouren (E14):** `ld_ordo_return` (`RT-{n}`) an der Akte; Rücksendeschein und Eingang über Vectura (`vectura.return_label`,
+  `vectura.return.received`), Gutschrift/Erstattung über Pecunia `settle` (`caseType` `return`). Ohne Partner: von Hand.
+- **Kundenanfragen (E21):** `ld_ordo_inquiry` (`AF-{n}`) als Aufgabe `customer_inquiry`; Dienst `ordo.inquiry_customer` (Partnerportal),
+  Store-API 0.4 und Seitenerweiterung `ldOrdoInquiry` (Theme); Selbstbedienungs-Hinweise, Telefon und persönliche Antwort immer sichtbar.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

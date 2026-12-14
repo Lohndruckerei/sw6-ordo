@@ -1,19 +1,64 @@
 openapi: 3.1.0
 info:
   title: Ordo Store-API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Vertrag zwischen Ordo-Backend (Sitzung „Ordo Backend“) und -Frontend (Sitzung „Ordo Frontend“), später auch
     Partnerportal. 0.1 (Entwurf, 2026-11-30): Auftragsstand je Position im Kundenkonto (KONZEPT E9).
     0.2 (Entwurf, 2026-12-03): letzter kundensichtbarer Stand je Position (`customerStage`, KONZEPT E25).
     0.3 (Entwurf, 2026-12-06): Reklamationen im Kundenkonto (F29, 29-1 a), dieselbe Logik wie der Dienst
     `ordo.complaint_customer` (admin-api.md 5.7.13); Felder und Grenzen dort.
+    0.4 (Entwurf, 2026-12-14): Kundenanfragen (KONZEPT-STATIONEN E21, admin-api.md 5.17.6) mit Selbstbedienungs-Hinweisen;
+    dieselbe Logik wie der Dienst `ordo.inquiry_customer`. Telefon und persönliche Antwort sind immer Teil der Antwort (`contact`).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key` und `sw-context-token` eines angemeldeten Kunden.
     Im Shop liest das Frontend dieselben Daten aus der Seitenerweiterung `ldOrdoProgress` (siehe README.md),
     weil Shopware 6.7 den Kontext-Token nicht an HTML/JS herausgibt.
 servers:
   - url: /store-api
 paths:
+  /ld-ordo/account/inquiry/options:
+    get:
+      summary: Themen, Selbstbedienungs-Hinweise und Kontakt für eine Anfrage (angemeldet)
+      operationId: ordoInquiryOptions
+      parameters:
+        - { name: orderId, in: query, required: false, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: '{topics[{key, label, selfService{type, text, url?, links?} | null}], positions[{lineItemId, positionNumber, label}], contact{phone, phoneDial, email, hours}}'
+        '404': { description: Bestellung gehört nicht dem Kunden }
+  /ld-ordo/account/inquiry:
+    post:
+      summary: Anfrage stellen (angemeldet); wird zur Aufgabe im Kundenservice
+      operationId: ordoInquiryCreate
+      description: |
+        Body {orderId?, lineItemId?, topic, message (10–5000), callbackRequested?, phone?, callbackTime?, selfServiceShown?}.
+        topic: status|artwork|approval|shipment|pickup|split|change|cancel|feasibility|offer|return|other.
+        400 mit errors[{code, detail, source{pointer}}] bei Eingabefehlern; 429 ab 5 Anfragen je Stunde.
+      responses:
+        '200': { description: 'Kundenansicht {id, number, orderNumber, topic, status, createdAt, contact}' }
+        '400': { description: Eingabefehler }
+        '429': { description: zu viele Anfragen }
+  /ld-ordo/account/inquiries:
+    get:
+      summary: Eigene Anfragen (Status open|answered|closed)
+      operationId: ordoInquiryList
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200': { description: '{items[{id, number, orderNumber, topic, status, createdAt}], total}' }
+  /ld-ordo/inquiry:
+    post:
+      summary: Anfrage als Gast
+      operationId: ordoInquiryGuest
+      description: |
+        Body {email, name, phone?, topic, message, callbackRequested?, callbackTime?, orderNumber?, orderEmail?}.
+        Eine Bestellung wird nur verknüpft, wenn orderNumber und orderEmail zusammenpassen; die Antwort verrät nie, ob eine
+        Bestellung existiert. 429 ab 5 Anfragen je Stunde je Sitzung bzw. Mail-Adresse.
+      responses:
+        '200': { description: '{number, contact}' }
+        '400': { description: Eingabefehler }
+        '429': { description: zu viele Anfragen }
   /ld-ordo/account/order/{orderId}/progress:
     get:
       summary: Auftragsstand einer Bestellung des angemeldeten Kunden
