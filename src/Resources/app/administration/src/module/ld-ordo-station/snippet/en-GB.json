@@ -60,7 +60,8 @@
             "offPath": "Off path",
             "paymentProof": "Payment on proof",
             "handover": "Accounting handover",
-            "partialDelivery": "Partial deliveries"
+            "partialDelivery": "Partial deliveries",
+            "statistics": "Statistics"
         },
         "stations": {
             "add": "Add station",
@@ -129,7 +130,20 @@
             "saved": "Station “{name}” saved.",
             "supplier": "Supplier",
             "supplierHelp": "Who the station is for: a supplier or INTERNAL (own production). Example: “Flyer Print Ltd”.",
-            "orderSupplierHelp": "Optional: only orders with this supplier; empty = all suppliers."
+            "orderSupplierHelp": "Optional: only orders with this supplier; empty = all suppliers.",
+            "costRate": "Cost rate (for post-calculation)",
+            "costRateAmount": "Net amount",
+            "costRateAmountHelp": "Cost of this station per unit, e.g. €45 per hour for a Mimaki",
+            "costRateUnit": "Unit",
+            "costRateUnitHelp": "What the amount refers to, e.g. hour for machines, m² for laminating",
+            "costRateUnits": {
+                "hour": "per hour",
+                "sqm": "per m²",
+                "piece": "per piece"
+            },
+            "costRateValidFrom": "Valid from",
+            "costRateValidFromHelp": "When the rate starts, e.g. 01/01/2027; empty = now",
+            "costRateNote": "Prepared only: post-calculation uses the rate once time tracking exists. Visible with purchase permission only."
         },
         "workspaces": {
             "add": "Add workplace",

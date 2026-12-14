@@ -38,7 +38,7 @@ class StationController extends AbstractController
     #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', methods: ['GET'])]
     public function setup(Context $context): Response
     {
-        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup(), $context);
+        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup($context), $context);
     }
 
     #[Route(path: '/api/_action/ld-ordo/station', name: 'api.action.ld-ordo.station.save', methods: ['POST'])]

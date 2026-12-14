@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PaymentGateService;
 use Lohndruckerei\Ordo\Service\PaymentReminderService;
@@ -27,6 +28,7 @@ class PaymentController extends AbstractController
         private readonly PaymentGateService $paymentGate,
         private readonly PaymentReminderService $reminders,
         private readonly ?PaymentRequestService $paymentRequests = null,
+        private readonly ?DunningHintService $dunningHints = null,
     ) {
     }
 
@@ -38,7 +40,9 @@ class PaymentController extends AbstractController
     )]
     public function view(string $ordoOrderId, Context $context): Response
     {
-        return $this->run(fn (): array => $this->paymentGate->view($ordoOrderId, $context));
+        // ab 1.25 (5.16.7): Mahnstand des Kunden aus Pecunia (oder null) für den Hinweis in der Seitenleiste
+        return $this->run(fn (): array => $this->paymentGate->view($ordoOrderId, $context)
+            + ['dunning' => $this->dunningHints?->forOrdoOrder($ordoOrderId)]);
     }
 
     #[Route(

@@ -60,7 +60,8 @@
             "offPath": "Weg verlassen",
             "paymentProof": "Zahlung auf Nachweis",
             "handover": "Übergabe Buchhaltung",
-            "partialDelivery": "Teillieferungen"
+            "partialDelivery": "Teillieferungen",
+            "statistics": "Statistik"
         },
         "stations": {
             "add": "Station anlegen",
@@ -129,7 +130,20 @@
             "saved": "Station „{name}“ gespeichert.",
             "supplier": "Lieferant",
             "supplierHelp": "Für wen die Station ist: ein Lieferant oder INTERN (eigene Produktion). Beispiel: „Flyerdruck GmbH“.",
-            "orderSupplierHelp": "Optional: nur Bestellungen bei diesem Lieferanten; leer = alle Lieferanten."
+            "orderSupplierHelp": "Optional: nur Bestellungen bei diesem Lieferanten; leer = alle Lieferanten.",
+            "costRate": "Kostensatz (für die Nachkalkulation)",
+            "costRateAmount": "Betrag netto",
+            "costRateAmountHelp": "Kosten dieser Station je Einheit, z. B. 45 € je Stunde für eine Mimaki",
+            "costRateUnit": "Einheit",
+            "costRateUnitHelp": "Wofür der Betrag gilt, z. B. Stunde für Maschinen, m² für Laminieren",
+            "costRateUnits": {
+                "hour": "je Stunde",
+                "sqm": "je m²",
+                "piece": "je Stück"
+            },
+            "costRateValidFrom": "Gültig ab",
+            "costRateValidFromHelp": "Ab wann der Satz gilt, z. B. 01.01.2027; leer = sofort",
+            "costRateNote": "Nur vorbereitet: Die Nachkalkulation rechnet den Satz erst mit der Zeiterfassung ein. Sichtbar nur mit EK-Recht."
         },
         "workspaces": {
             "add": "Arbeitsplatz anlegen",

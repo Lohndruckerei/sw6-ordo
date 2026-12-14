@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
@@ -394,9 +395,11 @@ class ShippingService
      *
      * @return array<string, array<string, mixed>>
      */
-    public function forOrders(array $orderIds): array
+    public function forOrders(array $orderIds, ?Context $context = null): array
     {
         try {
+            // ab 1.25 (5.16.7): Stand in der Sprache des Admin-Benutzers, ohne Kontext Systemsprache
+            $language = $this->userLanguageId($context);
             $orderIds = \array_slice(array_values(array_unique(array_filter(array_map('strtolower', $orderIds), [Uuid::class, 'isValid']))), 0, 200);
             if ($orderIds === []) {
                 return [];
@@ -409,7 +412,7 @@ class ShippingService
             $result = [];
             foreach ($files as $orderId => $ordoOrderId) {
                 $file = $this->file((string) $ordoOrderId);
-                $positions = $this->positions((string) $ordoOrderId);
+                $positions = $this->positions((string) $ordoOrderId, $language);
                 $states = array_column($positions, 'state');
                 $clearance = $this->clearance->evaluate((string) $orderId);
                 $active = array_values(array_filter($positions, static fn (array $p): bool => $p['state'] !== PositionState::CANCELLED));
@@ -440,6 +443,29 @@ class ShippingService
 
     // ------------------------------------------------------------------ Hilfen
 
+    /**
+     * Sprache des Admin-Benutzers (Locale des Benutzers → Sprache mit dieser Locale), sonst Sprache des Kontexts; null = Systemsprache.
+     */
+    private function userLanguageId(?Context $context): ?string
+    {
+        if ($context === null) {
+            return null;
+        }
+        $source = $context->getSource();
+        if ($source instanceof AdminApiSource && $source->getUserId() !== null && Uuid::isValid($source->getUserId())) {
+            $id = $this->connection->fetchOne(
+                'SELECT LOWER(HEX(l.`id`)) FROM `user` u JOIN `language` l ON l.`locale_id` = u.`locale_id` WHERE u.`id` = :id
+                 ORDER BY l.`id` = :system DESC LIMIT 1',
+                ['id' => Uuid::fromHexToBytes($source->getUserId()), 'system' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+            );
+            if (\is_string($id) && $id !== '') {
+                return $id;
+            }
+        }
+
+        return $context->getLanguageId();
+    }
+
     /** @return array{orderId: string, partials: list<array<string, mixed>>} */
     private function file(string $ordoOrderId): array
     {
@@ -456,11 +482,11 @@ class ShippingService
     }
 
     /** @return list<array{positionId: string, lineItemId: string, label: ?string, quantity: int, state: string, positionNumber: ?string, dueDate: ?string}> */
-    private function positions(string $ordoOrderId): array
+    private function positions(string $ordoOrderId, ?string $languageId = null): array
     {
         $rows = $this->connection->fetchAllAssociative(
             "SELECT LOWER(HEX(p.`id`)) AS positionId, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId, li.`label`, li.`quantity`, s.`technical_name` AS state,
-                    COALESCE(stt.`name`, st.`technical_name`) AS stand,
+                    COALESCE(stu.`name`, stt.`name`, st.`technical_name`) AS stand,
                     JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, '$.ldDeliveryDate')) AS lineDate,
                     JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, '$.ld_delivery_date')) AS orderDate
              FROM `ld_ordo_position` p
@@ -470,9 +496,11 @@ class ShippingService
              LEFT JOIN `order` o ON o.`id` = oo.`order_id` AND o.`version_id` = :live
              LEFT JOIN `ld_ordo_stage` st ON st.`id` = p.`stage_id`
              LEFT JOIN `ld_ordo_stage_translation` stt ON stt.`ld_ordo_stage_id` = st.`id` AND stt.`language_id` = :lang
+             LEFT JOIN `ld_ordo_stage_translation` stu ON stu.`ld_ordo_stage_id` = st.`id` AND stu.`language_id` = :userLang
              WHERE p.`ordo_order_id` = :id ORDER BY li.`position`, p.`id`",
             ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId)), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
-                'lang' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+                'lang' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'userLang' => Uuid::fromHexToBytes($languageId ?? Defaults::LANGUAGE_SYSTEM)]
         );
         $numbers = $this->positionNumber?->forPositions(array_column($rows, 'positionId')) ?? [];
 

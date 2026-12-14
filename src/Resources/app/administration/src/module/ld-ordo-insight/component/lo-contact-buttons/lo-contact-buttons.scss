@@ -1,0 +1,11 @@
+// Kontakt-Knöpfe (E17, Vertrag 1.25, 5.16.3): Aussehen kommt aus ldd-contact (Admin-Design 4.2, DESIGN.md 7.24)
+.lo-contact-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    button.ldd-contact__button {
+        font: inherit;
+        line-height: 1;
+    }
+}

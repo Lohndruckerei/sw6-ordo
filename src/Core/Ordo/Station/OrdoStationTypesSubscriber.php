@@ -47,10 +47,12 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.payment_proof' => ['Nachweise bestätigen', 'Confirm payment proofs', 'regular-file-signature', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.handover' => ['Übergabekorb', 'Handover basket', 'regular-inbox', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.partial_delivery' => ['Teillieferungen', 'Partial deliveries', 'regular-truck', StationDefinition::KIND_OVERVIEW, ['ld_ordo.service']],
+        // Stationen Stufe 5 (Vertrag 1.25, 5.16.8): Chef-Statistik mit Nachkalkulation (EK-Teil nur mit EK-Recht)
+        'ordo.statistics' => ['Statistik', 'Statistics', 'regular-chart-bar', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
     ];
 
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer). */
-    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer']];
+    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.chef']];
 
     /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */
     public const PECUNIA_FALLBACK = [
@@ -139,7 +141,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                 'config' => ['supplierId' => $supplier['id']]]);
         }
         foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen',
-            'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen'] as $key => $name) {
+            'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen',
+            'ordo.statistics' => 'Statistik'] as $key => $name) {
             $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
         }
         $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);

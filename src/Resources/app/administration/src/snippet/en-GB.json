@@ -1491,5 +1491,162 @@
             "artwork": "Artwork check",
             "request": "Request to artwork check"
         }
+    },
+    "ld-ordo-insight": {
+        "contact": {
+            "mail": "Mail",
+            "call": "Call",
+            "templates": "Choose text block",
+            "withoutText": "Without text",
+            "mailHelp": "Opens Outlook with recipient and subject, e.g. “Order 10023 – item 2”",
+            "mailTo": "Open mail to {email} in Outlook",
+            "callHelp": "Calls the customer via Starface",
+            "callTo": "Call {phone} via Starface",
+            "noEmail": "No email address on the order",
+            "noPhone": "No phone number (billing or shipping address)",
+            "loadError": "Contact details could not be loaded."
+        },
+        "file": {
+            "title": "Order {number}",
+            "titleShort": "Order"
+        },
+        "dunning": {
+            "title": "Note: customer has a high dunning level",
+            "open": "{count} open item ({overdue} overdue) | {count} open items ({overdue} overdue)",
+            "collection": "handed over to collection",
+            "invoiceBlocked": "invoice payment blocked",
+            "onlyHint": "note only, the order continues"
+        },
+        "statistics": {
+            "title": "Statistics",
+            "info": "Revenue, lead and waiting times, positions off path and complaints for a period. Manager only.",
+            "tabs": {
+                "revenue": "Revenue",
+                "flow": "Lead time",
+                "offPath": "Off path",
+                "complaints": "Complaints",
+                "costing": "Post-calculation"
+            },
+            "from": "From",
+            "fromHelp": "First day of the period, e.g. the 1st of the month",
+            "to": "To",
+            "toHelp": "Last day of the period (inclusive), at most 366 days after “From”",
+            "group": "Grouping",
+            "groupHelp": "Bars per day, month or year, e.g. “Month” to compare a year",
+            "groups": {
+                "day": "Day",
+                "month": "Month",
+                "year": "Year"
+            },
+            "by": "Breakdown",
+            "byHelp": "Additional list, e.g. the ten customers with the most revenue",
+            "byValues": {
+                "total": "Total only",
+                "customer": "per customer",
+                "product": "per product",
+                "order": "per order",
+                "material": "per material"
+            },
+            "openOnly": "Still open only",
+            "openOnlyHelp": "Only positions that have not returned to the regular path",
+            "revenueTotal": "Net revenue",
+            "orders": "Orders",
+            "average": "Average per order",
+            "revenueChart": "Revenue per period as bars",
+            "customer": "Customer",
+            "product": "Product",
+            "count": "Count",
+            "net": "Net",
+            "ordersShipped": "Fully shipped",
+            "leadMedian": "Lead time (median)",
+            "leadAverage": "Lead time (mean)",
+            "noFlow": "No lead times yet",
+            "noFlowText": "No position changed its stage in this period.",
+            "stage": "Stage",
+            "passed": "Passed",
+            "median": "Waiting (median)",
+            "p90": "Waiting (90 %)",
+            "now": "There now",
+            "oldest": "Oldest",
+            "flowNote": "Waiting time = time from setting a stage until the next one. Counted is what moved on within the period; “There now” shows today.",
+            "sections": {
+                "service": "Customer service",
+                "artwork": "Artwork check",
+                "production": "Production",
+                "shipping": "Shipping",
+                "sourcing": "Sourcing",
+                "order": "Order",
+                "prepress": "Pre-press",
+                "done": "Done"
+            },
+            "offPathPeriod": "Left in period",
+            "offPathOpen": "Still off path",
+            "noOffPath": "Everything on the regular path",
+            "noOffPathText": "No position was moved or skipped in this period.",
+            "position": "Position",
+            "action": "Action",
+            "reason": "Reason",
+            "who": "Who, when",
+            "open": "Open file",
+            "actions": {
+                "move": "Moved",
+                "skip": "Skipped",
+                "back": "Back",
+                "reroute": "Rerouted"
+            },
+            "complaintsPeriod": "Complaints in period",
+            "complaintsOpen": "Open now",
+            "complaintRate": "Rate",
+            "complaintRateUnit": "per 100 orders",
+            "byReason": "By reason",
+            "byDecision": "By decision",
+            "none": "None",
+            "loadError": "The report could not be loaded."
+        },
+        "costing": {
+            "hintTitle": "What does the post-calculation show?",
+            "hint": "Planned is what Mensura calculated at checkout (purchase price). Actual are the real shipping costs from Vectura and reproductions from complaints. Material, machine and supplier remain planned until time tracking or supplier invoices are available.",
+            "noMensura": "Mensura is not active: there are no planned costs.",
+            "noShipping": "Shipping costs from Vectura are not available yet; shipping is missing from the calculation.",
+            "onlyDeviation": "Deviations only",
+            "onlyDeviationHelp": "Only rows where actual and plan differ, e.g. because of express shipping",
+            "sale": "Net sales",
+            "planMargin": "Planned margin",
+            "actualMargin": "Actual margin",
+            "actualShare": "Real actual share",
+            "part": "Cost part",
+            "plan": "Planned",
+            "actual": "Actual",
+            "kind": "Source",
+            "kinds": {
+                "actual": "actual",
+                "estimate": "estimate",
+                "plan": "still planned",
+                "none": "no data"
+            },
+            "planCost": "Planned costs",
+            "actualCost": "Actual costs",
+            "deviation": "Deviation",
+            "by": {
+                "order": "Order",
+                "customer": "Customer",
+                "product": "Product",
+                "material": "Material"
+            },
+            "orders": "{count} order | {count} orders",
+            "missingPlan": "{count} position without plan | {count} positions without plan",
+            "empty": "No orders in this period",
+            "emptyText": "Choose another period or switch off “Deviations only”.",
+            "limited": "Only the latest 2,000 orders were calculated. Please narrow the period.",
+            "planGroupsTitle": "Planned purchase price from Mensura",
+            "planGroup": "Group",
+            "planGroups": {
+                "material": "Material",
+                "finishing": "Finishing and options",
+                "setup": "Setup",
+                "other": "Tiers, surcharges and discounts",
+                "total": "Total"
+            }
+        }
     }
 }

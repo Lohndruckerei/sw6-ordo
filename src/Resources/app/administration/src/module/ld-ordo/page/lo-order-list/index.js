@@ -82,7 +82,11 @@ export default {
                     <router-link :to="{ name: 'ld.ordo.detail', params: { id: item.id } }">{{ item.order?.orderNumber }}</router-link>
                 </template>
                 <template #column-order.orderDateTime="{ item }">{{ formatDate(item.order?.orderDateTime) }}</template>
-                <template #column-customer="{ item }">{{ customerName(item) }}</template>
+                <template #column-customer="{ item }">
+                    {{ customerName(item) }}
+                    <!-- ab 1.25 (5.16.3, E17) -->
+                    <lo-contact-buttons v-if="hasContactButtons && item.orderId" compact :order-id="item.orderId" />
+                </template>
                 <template #column-positions="{ item }">
                     <span class="lo-order-list__states">
                         <ldd-status v-for="group in stateGroups(item)" :key="group.key" :state="group.kind" :label="group.count + ' × ' + group.label" />
@@ -167,6 +171,9 @@ export default {
                 label: this.$tc(`ld-ordo.list.filter.${name}`),
                 help: this.$tc(`ld-ordo.list.filter.${name}Help`),
             }));
+        },
+        hasContactButtons() {
+            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
         },
         columns() {
             return [

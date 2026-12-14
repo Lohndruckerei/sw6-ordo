@@ -10,7 +10,7 @@ export default {
 <mt-card v-if="role" class="lo-role-card" :title="$tc('ld-ordo-station.roleCard.title')">
     <template #headerRight>
         <ldd-chip v-if="role.managed" :label="$tc('ld-ordo-station.roles.managed')" color="c1" icon="regular-sync" :title="$tc('ld-ordo-station.roles.managedHelp')" />
-        <ldd-chip v-else :label="$tc('ld-ordo-station.roles.manualChip')" color="neutral" icon="regular-hand-paper" :title="$tc('ld-ordo-station.roles.manualChipHelp')" />
+        <ldd-chip v-else :label="$tc('ld-ordo-station.roles.manualChip')" color="neutral" icon="regular-pencil-s" :title="$tc('ld-ordo-station.roles.manualChipHelp')" />
     </template>
     <p>{{ $tc(role.managed ? 'ld-ordo-station.roleCard.managedText' : 'ld-ordo-station.roleCard.manualText') }}</p>
     <template v-if="role.keys.length">

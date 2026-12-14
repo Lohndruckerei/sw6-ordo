@@ -6,6 +6,8 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Station;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Insight\CostingRules;
+use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -24,6 +26,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class StationService
 {
     private const ICON = '/^[a-z0-9-]{1,64}$/';
+
+    /** Schlüssel des Kostensatzes in `config` (nur mit EK-Recht lesbar und schreibbar, 5.16.6). */
+    public const COST_RATE = 'costRate';
     private const COLOR = '/^(#[0-9a-fA-F]{3,8}|[a-z0-9-]{1,16})$/';
 
     public function __construct(
@@ -42,10 +47,11 @@ class StationService
      *
      * @return array<string, mixed>
      */
-    public function setup(): array
+    public function setup(?Context $context = null): array
     {
         $types = $this->types->types();
-        $stations = $this->loadStations();
+        $purchase = $context !== null && OrdoAcl::canSeePurchase($context);
+        $stations = array_map(static fn (array $station): array => self::withoutCostRate($station, $purchase), $this->loadStations());
         $workspaces = $this->loadWorkspaces();
         $usage = [];
         foreach ($workspaces as $workspace) {
@@ -100,6 +106,7 @@ class StationService
 
         $source = $context->getSource();
         $everything = $source instanceof AdminApiSource && ($source->isAdmin() || $context->isAllowed('ld_ordo.chef'));
+        $purchase = OrdoAcl::canSeePurchase($context);
         $modes = $everything ? [] : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null);
 
         $result = [];
@@ -128,7 +135,7 @@ class StationService
                     'icon' => $station['icon'] ?: ($types[$station['typeKey']]['icon'] ?? null),
                     'color' => $station['color'],
                     'hideWhenEmpty' => $station['hideWhenEmpty'],
-                    'config' => $station['config'],
+                    'config' => self::withoutCostRate($station, $purchase)['config'],
                 ];
             }
             $result[] = [
@@ -142,7 +149,8 @@ class StationService
             ];
         }
 
-        return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes)];
+        // ab 1.25 (5.16.2): volle Shopware-Ansicht nur für Shop-Admin und Chef; sonst blendet der Rahmen die Shopware-Oberfläche aus
+        return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes), 'fullBackend' => $everything];
     }
 
     /**
@@ -175,7 +183,16 @@ class StationService
         if ($color !== null && !preg_match(self::COLOR, $color)) {
             throw new \DomainException('Die Farbe ist ungültig.');
         }
-        $config = \array_key_exists('config', $data) ? $this->config($type, (array) $data['config']) : ($existing['config'] ?? $this->config($type, []));
+        $config = \array_key_exists('config', $data) ? $this->config($type, array_diff_key((array) $data['config'], [self::COST_RATE => 1])) : ($existing['config'] ?? $this->config($type, []));
+        // Kostensatz je Station (§11.5, 5.16.6): nur mit EK-Recht setzbar, sonst bleibt der gespeicherte Wert
+        $costRate = $existing['config'][self::COST_RATE] ?? null;
+        if (OrdoAcl::canSeePurchase($context) && \array_key_exists(self::COST_RATE, $data)) {
+            $costRate = CostingRules::costRate($data[self::COST_RATE]);
+        }
+        unset($config[self::COST_RATE]);
+        if ($costRate !== null) {
+            $config[self::COST_RATE] = $costRate;
+        }
 
         $payload = [
             'id' => $id ?? Uuid::randomHex(),
@@ -445,6 +462,22 @@ class StationService
      *
      * @return array<string, mixed>
      */
+    /**
+     * Station ohne Kostensatz, wenn der Benutzer kein EK-Recht hat (5.16.6).
+     *
+     * @param array<string, mixed> $station
+     *
+     * @return array<string, mixed>
+     */
+    public static function withoutCostRate(array $station, bool $purchase): array
+    {
+        if (!$purchase && \is_array($station['config'] ?? null)) {
+            unset($station['config'][self::COST_RATE]);
+        }
+
+        return $station;
+    }
+
     private function config(array $type, array $config): array
     {
         if (\strlen((string) json_encode($config)) > 8000) {

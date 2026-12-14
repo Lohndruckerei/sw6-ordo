@@ -10,4 +10,6 @@
     <import resource="../../Core/Ordo/Station/Api/" type="attribute"/>
     <!-- Stationen Stufe 2: Auftragsweg und Aktionen (Vertrag 1.22) -->
     <import resource="../../Core/Ordo/Path/Api/" type="attribute"/>
+    <!-- Stationen Stufe 5: Startseiten, Kontakt, Statistik, Nachkalkulation (Vertrag 1.25) -->
+    <import resource="../../Core/Ordo/Insight/Api/" type="attribute"/>
 </routes>

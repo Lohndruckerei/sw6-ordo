@@ -1491,5 +1491,162 @@
             "artwork": "Datenprüfung",
             "request": "Anfrage an die Datenprüfung"
         }
+    },
+    "ld-ordo-insight": {
+        "contact": {
+            "mail": "Mail",
+            "call": "Anrufen",
+            "templates": "Textbaustein wählen",
+            "withoutText": "Ohne Text",
+            "mailHelp": "Öffnet Outlook mit Empfänger und Betreff, z. B. „Bestellung 10023 – Pos. 2“",
+            "mailTo": "Mail an {email} in Outlook öffnen",
+            "callHelp": "Ruft den Kunden über Starface an",
+            "callTo": "{phone} über Starface anrufen",
+            "noEmail": "Keine E-Mail-Adresse an der Bestellung",
+            "noPhone": "Keine Telefonnummer hinterlegt (Rechnungs- oder Lieferadresse)",
+            "loadError": "Kontaktdaten konnten nicht geladen werden."
+        },
+        "file": {
+            "title": "Auftrag {number}",
+            "titleShort": "Auftrag"
+        },
+        "dunning": {
+            "title": "Hinweis: hohe Mahnstufe beim Kunden",
+            "open": "{count} offener Posten ({overdue} überfällig) | {count} offene Posten ({overdue} überfällig)",
+            "collection": "an Inkasso übergeben",
+            "invoiceBlocked": "Rechnungskauf gesperrt",
+            "onlyHint": "nur Hinweis, der Auftrag läuft weiter"
+        },
+        "statistics": {
+            "title": "Statistik",
+            "info": "Umsatz, Durchlauf- und Liegezeiten, Positionen mit „Weg verlassen“ und Reklamationen für einen Zeitraum. Nur für den Chef.",
+            "tabs": {
+                "revenue": "Umsatz",
+                "flow": "Durchlauf",
+                "offPath": "Weg verlassen",
+                "complaints": "Reklamationen",
+                "costing": "Nachkalkulation"
+            },
+            "from": "Von",
+            "fromHelp": "Erster Tag des Zeitraums, z. B. der 1. des Monats",
+            "to": "Bis",
+            "toHelp": "Letzter Tag des Zeitraums (einschließlich), höchstens 366 Tage nach „Von“",
+            "group": "Gruppierung",
+            "groupHelp": "Balken je Tag, Monat oder Jahr, z. B. „Monat“ für einen Jahresvergleich",
+            "groups": {
+                "day": "Tag",
+                "month": "Monat",
+                "year": "Jahr"
+            },
+            "by": "Aufteilung",
+            "byHelp": "Zusätzliche Liste, z. B. die zehn Kunden mit dem meisten Umsatz",
+            "byValues": {
+                "total": "Nur Summe",
+                "customer": "je Kunde",
+                "product": "je Artikel",
+                "order": "je Bestellung",
+                "material": "je Material"
+            },
+            "openOnly": "Nur noch offene",
+            "openOnlyHelp": "Nur Positionen, die den Regelweg noch nicht wieder erreicht haben",
+            "revenueTotal": "Umsatz netto",
+            "orders": "Bestellungen",
+            "average": "Durchschnitt je Bestellung",
+            "revenueChart": "Umsatz je Zeitraum als Balken",
+            "customer": "Kunde",
+            "product": "Artikel",
+            "count": "Anzahl",
+            "net": "Netto",
+            "ordersShipped": "Komplett versendet",
+            "leadMedian": "Durchlauf (Median)",
+            "leadAverage": "Durchlauf (Mittel)",
+            "noFlow": "Noch keine Durchläufe",
+            "noFlowText": "Im Zeitraum hat keine Position einen Stand gewechselt.",
+            "stage": "Stand",
+            "passed": "Durchlaufen",
+            "median": "Liegezeit (Median)",
+            "p90": "Liegezeit (90 %)",
+            "now": "Jetzt dort",
+            "oldest": "Älteste",
+            "flowNote": "Liegezeit = Zeit vom Setzen eines Stands bis zum nächsten. Gezählt wird, was im Zeitraum weitergegangen ist; „Jetzt dort“ zeigt den heutigen Stand.",
+            "sections": {
+                "service": "Kundenservice",
+                "artwork": "Datenprüfung",
+                "production": "Produktion",
+                "shipping": "Versand",
+                "sourcing": "Beschaffung",
+                "order": "Auftrag",
+                "prepress": "Druckvorstufe",
+                "done": "Abgeschlossen"
+            },
+            "offPathPeriod": "Im Zeitraum verlassen",
+            "offPathOpen": "Jetzt noch neben dem Weg",
+            "noOffPath": "Alles auf dem Regelweg",
+            "noOffPathText": "Im Zeitraum wurde keine Position verschoben oder übersprungen.",
+            "position": "Position",
+            "action": "Aktion",
+            "reason": "Grund",
+            "who": "Wer, wann",
+            "open": "Akte öffnen",
+            "actions": {
+                "move": "Verschoben",
+                "skip": "Übersprungen",
+                "back": "Zurück",
+                "reroute": "Umgeleitet"
+            },
+            "complaintsPeriod": "Reklamationen im Zeitraum",
+            "complaintsOpen": "Jetzt offen",
+            "complaintRate": "Quote",
+            "complaintRateUnit": "je 100 Bestellungen",
+            "byReason": "Nach Grund",
+            "byDecision": "Nach Entscheidung",
+            "none": "Keine",
+            "loadError": "Die Auswertung konnte nicht geladen werden."
+        },
+        "costing": {
+            "hintTitle": "Was zeigt die Nachkalkulation?",
+            "hint": "Geplant ist, was Mensura beim Bestellen gerechnet hat (EK). Tatsächlich sind die echten Versandkosten aus Vectura und Nachproduktionen aus Reklamationen. Material, Maschine und Lieferant sind bis zur Zeiterfassung bzw. Lieferantenrechnung noch Plan.",
+            "noMensura": "Mensura ist nicht aktiv: Es gibt keine geplanten Kosten.",
+            "noShipping": "Versandkosten aus Vectura sind noch nicht verfügbar; der Versand fehlt in der Rechnung.",
+            "onlyDeviation": "Nur mit Abweichung",
+            "onlyDeviationHelp": "Nur Zeilen, bei denen Ist und Plan verschieden sind, z. B. wegen Expressversand",
+            "sale": "Verkauf netto",
+            "planMargin": "Ertrag geplant",
+            "actualMargin": "Ertrag tatsächlich",
+            "actualShare": "Davon echtes Ist",
+            "part": "Kostenteil",
+            "plan": "Geplant",
+            "actual": "Tatsächlich",
+            "kind": "Herkunft",
+            "kinds": {
+                "actual": "Ist",
+                "estimate": "Schätzung",
+                "plan": "noch Plan",
+                "none": "keine Daten"
+            },
+            "planCost": "Kosten geplant",
+            "actualCost": "Kosten tatsächlich",
+            "deviation": "Abweichung",
+            "by": {
+                "order": "Bestellung",
+                "customer": "Kunde",
+                "product": "Artikel",
+                "material": "Material"
+            },
+            "orders": "{count} Bestellung | {count} Bestellungen",
+            "missingPlan": "{count} Position ohne Plan | {count} Positionen ohne Plan",
+            "empty": "Keine Bestellungen im Zeitraum",
+            "emptyText": "Wähle einen anderen Zeitraum oder schalte „Nur mit Abweichung“ aus.",
+            "limited": "Es wurden nur die letzten 2.000 Bestellungen gerechnet. Bitte den Zeitraum verkleinern.",
+            "planGroupsTitle": "Geplanter EK nach Mensura",
+            "planGroup": "Gruppe",
+            "planGroups": {
+                "material": "Material",
+                "finishing": "Veredelung und Optionen",
+                "setup": "Rüsten",
+                "other": "Staffel, Zu- und Abschläge",
+                "total": "Summe"
+            }
+        }
     }
 }

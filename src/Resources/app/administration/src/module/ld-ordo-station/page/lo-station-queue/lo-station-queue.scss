@@ -46,6 +46,10 @@
     white-space: nowrap;
     text-align: right;
 
+    .lo-contact-buttons {
+        margin-right: 8px;
+    }
+
     a {
         color: var(--ldd-brand);
     }
