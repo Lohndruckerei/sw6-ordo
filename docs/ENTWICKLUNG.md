@@ -124,6 +124,12 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
 - Stufe 5 (Vertrag 1.25, 5.16) im Shop prüfen: keine Migration (Kostensatz liegt in der Stations-`config`). Startseite je Rolle
   (`#/ordo/start` mit Test-Zugang über `docker/browser -u <name>`), Chef-Statistik `#/ordo/statistik`, Akte als Arbeitsplatz-Benutzer
   (ab Vorlage 4.2 ohne Shopware-Menü), Kontakt-Knöpfe (Adresse `mailto:`/`tel:` im Seitentext bzw. Link prüfen, nicht klicken).
+- Stufe 6 (Vertrag 1.26, 5.17) im Shop prüfen: nach `plugin:update LdOrdo` (Migrationen 1795003200 Textbausteine/Angebote,
+  1795003300 Anfragen, 1795003400 Nachberechnung, 1795003500 Retouren; legen Nummernkreise `AN-`/`AF-`/`RT-`, Ordner „Ordo Retouren“
+  und vier aktive Mail-Flows an) und Admin-Build. Seiten `#/ordo/angebote`, `#/ordo/anfragen`, `#/ordo/retouren`, `#/ordo/textbausteine`
+  (Recht `ld_ordo.setup`); in der Akte Karte „Retouren“ und „Nachberechnen“ (Recht `ld_ordo.charge`, nie automatisch) in „Zahlung und
+  Versand“. Store-API: `POST /store-api/ld-ordo/inquiry` (Gast) und `/account/inquiry…`; Eingangsmail im MailCatcher. Ohne Pecunia bzw.
+  Vectura laufen Nachberechnung, Schein und Erstattung als Aufgaben von Hand – so auch testen.
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
