@@ -1,5 +1,7 @@
 import { DATE_INPUT_FORMAT } from '../lo-complaint-file/complaint';
 import { AREAS, positionNumber } from '../../constants';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -209,7 +211,7 @@ export default {
         async submit() {
             const { task, mode } = this.pending;
             const httpClient = Shopware.Application.getContainer('init').httpClient;
-            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            const headers = authHeaders();
             const body = mode === 'snooze'
                 ? { until: new Date(this.until).toISOString(), reason: this.reason.trim() }
                 : { reason: this.reason.trim() || null };
@@ -234,7 +236,7 @@ export default {
 
         async retryInvoice(task) {
             const httpClient = Shopware.Application.getContainer('init').httpClient;
-            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            const headers = authHeaders();
             this.retrying = task.id;
             try {
                 const { data } = await httpClient.post(`/_action/ld-ordo/order/${task.ordoOrderId}/invoice/retry`, {}, { headers });
@@ -257,7 +259,7 @@ export default {
         },
 
         formatDateTime(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
     },
 };

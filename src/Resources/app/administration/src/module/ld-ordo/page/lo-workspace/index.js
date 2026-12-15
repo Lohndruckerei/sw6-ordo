@@ -5,6 +5,8 @@ import { visibleAreas } from './areas';
 import { refreshWorkspaces } from './nav';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import './lo-workspace.scss';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -50,6 +52,48 @@ export default {
             </form>
         </template>
 
+        <!-- Welle 5 (DESIGN.md 7.30): Stationsleiste unter der Überschrift; Fälligkeit („Heute fällig“) und Status als Filter -->
+        <template v-if="activeArea && !ordoOrderId && !searchIds" #station-bar>
+            <ldd-station-bar
+                name="ordo-bereich"
+                :active-filters="activeFilterCount"
+                :filter-summary="filterSummary"
+                @reset-filters="resetFilters"
+            >
+                <template #filters>
+                    <!-- B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin), „Alle Termine“ auf einen Klick -->
+                    <div class="ldd-filters lo-workspace__due-filter" role="group" :aria-label="$tc('ld-ordo.workspace.dueFilter.label')">
+                        <button
+                            v-for="item in dueItems"
+                            :key="item.name"
+                            type="button"
+                            class="ldd-filter"
+                            :class="{ 'is--active': dueFilter === item.name }"
+                            :aria-pressed="dueFilter === item.name ? 'true' : 'false'"
+                            @click="setDueFilter(item.name)"
+                        >
+                            {{ item.label }} <b v-if="item.count !== null">{{ item.count }}</b>
+                        </button>
+                        <sw-help-text :text="$tc('ld-ordo.workspace.dueFilter.help')" />
+                    </div>
+
+                    <div class="ldd-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
+                        <button
+                            v-for="item in filterItems"
+                            :key="item.name"
+                            type="button"
+                            class="ldd-filter"
+                            :class="{ 'is--active': stateFilter === item.name }"
+                            :aria-pressed="stateFilter === item.name ? 'true' : 'false'"
+                            @click="setStateFilter(item.name)"
+                        >
+                            {{ item.label }} <b>{{ item.count }}</b>
+                        </button>
+                    </div>
+                </template>
+            </ldd-station-bar>
+        </template>
+
         <mt-banner
             v-if="opusHint"
             variant="info"
@@ -67,11 +111,26 @@ export default {
             </div>
         </mt-banner>
 
+        <!-- Welle 5 (DESIGN.md 7.20/7.30): Aktionsleiste der Akte im Slot des Rahmens, direkt unter der Überschrift -->
+        <template v-if="ordoOrderId && filePosition" #station-actions>
+            <lo-order-file-actions
+                :ordo-order-id="ordoOrderId"
+                :position="filePosition"
+                :order-id="openOrder?.id || null"
+                :order-number="openOrder?.orderNumber || null"
+                :station-id="$route?.query?.station || null"
+                @changed="onFileActionChanged"
+            />
+        </template>
+
         <lo-order-file
             v-if="ordoOrderId"
+            ref="orderFile"
             :ordo-order-id="ordoOrderId"
             :focus-position-id="focusPositionId"
+            actions-outside
             @loaded="openOrder = $event?.order || null"
+            @path-position="filePosition = $event"
         />
 
         <template v-else-if="activeArea">
@@ -81,36 +140,6 @@ export default {
             </mt-banner>
 
             <lo-task-list v-if="!searchIds" :key="'tasks-' + activeArea + '-' + taskKey" :area="activeArea" @open="openTask" />
-
-            <!-- B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin), „Alle Termine“ auf einen Klick -->
-            <div v-if="!searchIds" class="ldd-filters lo-workspace__due-filter" role="group" :aria-label="$tc('ld-ordo.workspace.dueFilter.label')">
-                <button
-                    v-for="item in dueItems"
-                    :key="item.name"
-                    type="button"
-                    class="ldd-filter"
-                    :class="{ 'is--active': dueFilter === item.name }"
-                    :aria-pressed="dueFilter === item.name ? 'true' : 'false'"
-                    @click="setDueFilter(item.name)"
-                >
-                    {{ item.label }} <b v-if="item.count !== null">{{ item.count }}</b>
-                </button>
-                <sw-help-text :text="$tc('ld-ordo.workspace.dueFilter.help')" />
-            </div>
-
-            <div v-if="!searchIds" class="ldd-filters" role="group" :aria-label="$tc('ld-ordo.workspace.filterLabel')">
-                <button
-                    v-for="item in filterItems"
-                    :key="item.name"
-                    type="button"
-                    class="ldd-filter"
-                    :class="{ 'is--active': stateFilter === item.name }"
-                    :aria-pressed="stateFilter === item.name ? 'true' : 'false'"
-                    @click="setStateFilter(item.name)"
-                >
-                    {{ item.label }} <b>{{ item.count }}</b>
-                </button>
-            </div>
 
             <mt-banner
                 v-if="bulkResult"
@@ -332,6 +361,8 @@ export default {
             limit: 25,
             counts: {},
             stateFilter: 'all',
+            // Position der Aktionsleiste in der Akte (lo-order-file meldet sie, Welle 5)
+            filePosition: null,
             // B4: Warteschlange öffnet mit „Heute fällig“; die Wahl bleibt beim Wechsel des Bereichs
             dueFilter: 'today',
             dueTotals: { today: null, all: null },
@@ -390,6 +421,21 @@ export default {
                     .filter((state) => this.activeArea !== 'chef' || this.counts[state])
                     .map((state) => ({ name: state, label: this.stateNames[state] || state, count: this.counts[state] || 0 })),
             ];
+        },
+        /** Aktive Filter der Stationsleiste: „Heute fällig“ (Vorfilter, zählt wie jeder Filter) und ein gewählter Status. */
+        activeFilterCount() {
+            return (this.dueFilter === 'today' ? 1 : 0) + (this.stateFilter !== 'all' ? 1 : 0);
+        },
+        filterSummary() {
+            const parts = [];
+            if (this.dueFilter === 'today') {
+                parts.push(this.$tc('ld-ordo.workspace.dueFilter.today'));
+            }
+            if (this.stateFilter !== 'all') {
+                parts.push(this.filterItems.find((item) => item.name === this.stateFilter)?.label || this.stateFilter);
+            }
+
+            return parts.join(' · ');
         },
         dueItems() {
             return [
@@ -452,6 +498,9 @@ export default {
     },
 
     watch: {
+        ordoOrderId() {
+            this.filePosition = null;
+        },
         activeArea() {
             this.searchIds = null;
             this.stateFilter = 'all';
@@ -590,7 +639,7 @@ export default {
         },
 
         async searchNumber(term) {
-            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            const headers = authHeaders();
             const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
             return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [] };
         },
@@ -675,6 +724,17 @@ export default {
             return dueFilter(Criteria, dueLimit(new Date()));
         },
 
+        onFileActionChanged() {
+            this.$refs.orderFile?.load?.();
+        },
+
+        resetFilters() {
+            this.dueFilter = 'all';
+            this.stateFilter = 'all';
+            this.page = 1;
+            this.load();
+        },
+
         setDueFilter(name) {
             if (this.dueFilter === name) {
                 return;
@@ -724,7 +784,7 @@ export default {
         async openTransition(position, action) {
             this.pending = { position, action, transitions: null };
             try {
-                const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+                const headers = authHeaders();
                 const { data } = await this.httpClient.get(`/_action/ld-ordo/position/${position.id}/transitions`, { headers });
                 if (action && !data.transitions.some((transition) => transition.action === action)) {
                     this.createNotificationError({ message: this.$tc('ld-ordo.detail.errorTransition') });
@@ -765,7 +825,7 @@ export default {
 
         formatDay(day) {
             // Mittag: bleibt in jeder Zeitzone derselbe Tag
-            return Shopware.Utils.format.date(`${day}T12:00:00`, { hour: undefined, minute: undefined });
+            return fmt.formatDate(day);
         },
 
         isSelected(position) {
@@ -795,7 +855,7 @@ export default {
                 return;
             }
             this.bulkLoading = true;
-            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            const headers = authHeaders();
             try {
                 const loaded = await Promise.all(missing.map((id) => this.httpClient
                     .get(`/_action/ld-ordo/position/${id}/transitions`, { headers })
@@ -836,7 +896,7 @@ export default {
                 return;
             }
             const { positions, reason } = this.bulk;
-            const headers = { Authorization: `Bearer ${this.loginService.getToken()}` };
+            const headers = authHeaders();
             this.bulkRunning = true;
             this.bulkProgress = 0;
             try {
@@ -889,7 +949,7 @@ export default {
         designState,
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
     },
 };

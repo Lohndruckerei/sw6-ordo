@@ -1,7 +1,8 @@
 import { DATE_INPUT_FORMAT } from '../../../ld-ordo/component/lo-complaint-file/complaint';
 import api, { day, download, isDue } from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
 import '../lo-service-page.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -203,7 +204,7 @@ export default {
             return item.status === 'closed' || item.status === 'ordered';
         },
         money(value, currency) {
-            return Shopware.Utils.format.currency(Number(value || 0), currency || 'EUR');
+            return fmt.formatMoney(Number(value || 0), { currency: currency || null });
         },
         statusState(item) {
             return { ordered: 'ok', closed: 'off', opened: 'ok', sent: 'ok', created: 'warn', expired: 'warn' }[item.status] || 'off';
@@ -237,7 +238,7 @@ export default {
                 this.items = result.items || [];
                 this.total = result.total || 0;
             } catch (error) {
-                this.error = errorText(error, this.$tc('ld-ordo-service.offers.loadError'));
+                this.error = apiErrorText(error, this.$tc('ld-ordo-service.offers.loadError'));
             } finally {
                 this.loading = false;
                 this.loaded = true;
@@ -271,7 +272,7 @@ export default {
                 this.followUpFor = null;
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
             } finally {
                 this.saving = false;
             }
@@ -288,7 +289,7 @@ export default {
                 this.closeFor = null;
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
             } finally {
                 this.saving = false;
             }
@@ -298,7 +299,7 @@ export default {
                 await api.reopenOffer(item.id);
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
             }
         },
         async resend(item) {
@@ -307,14 +308,14 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-service.offers.resent', 0, { email: item.email }) });
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.offers.saveError')) });
             }
         },
         async pdf(item) {
             try {
                 download(await api.offerPdf(item.id), `${item.number}.pdf`);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.offers.loadError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.offers.loadError')) });
             }
         },
     },

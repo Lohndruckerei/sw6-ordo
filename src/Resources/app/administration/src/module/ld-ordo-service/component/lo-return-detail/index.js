@@ -1,6 +1,7 @@
 import '../../page/lo-service-page.scss';
 import api, { day } from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
+import { apiErrorText } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 /** Status der Retoure → Status-Baustein (DESIGN.md 3). */
 export const RETURN_STATES = { requested: 'warn', approved: 'ok', label_sent: 'ok', received: 'warn', decided: 'warn', resolved: 'ok', rejected: 'off', cancelled: 'off' };
@@ -167,7 +168,7 @@ export default {
             return day(value, Shopware.Store.get('session')?.currentLocale || 'de-DE');
         },
         currency(value) {
-            return value === null || value === undefined ? '–' : Shopware.Utils.format.currency(Number(value), 'EUR');
+            return value === null || value === undefined ? '–' : fmt.formatMoney(Number(value));
         },
         state(value) {
             return RETURN_STATES[value] || 'off';
@@ -186,7 +187,7 @@ export default {
             try {
                 this.item = await api.returnDetail(this.returnId);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.returns.loadError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.returns.loadError')) });
                 this.$emit('close');
             }
         },
@@ -231,7 +232,7 @@ export default {
                 this.action = null;
                 this.$emit('changed');
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.returns.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.returns.saveError')) });
             } finally {
                 this.saving = false;
             }

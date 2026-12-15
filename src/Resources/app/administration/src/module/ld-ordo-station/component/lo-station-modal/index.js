@@ -1,6 +1,7 @@
-import api, { errorText } from '../../station-api';
+import api from '../../station-api';
 import { listKey, OPUS_ROUTE, OPUS_TYPE, parseListKey } from '../../station-model';
 import { canSeePurchase, isoDay } from '../../../ld-ordo-insight/insight-model';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 const COLORS = ['', 'brand', 'c1', 'c2', 'c3', 'c4'];
@@ -260,7 +261,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.modal.saved', 0, { name: payload.name }) });
                 this.$emit('saved');
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
             } finally {
                 this.saving = false;
             }

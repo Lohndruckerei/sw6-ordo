@@ -1,6 +1,6 @@
 import api, { day } from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
 import '../lo-service-page.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -315,7 +315,7 @@ export default {
                 this.items = result.items || [];
                 this.total = result.total || 0;
             } catch (error) {
-                this.error = errorText(error, this.$tc('ld-ordo-service.inquiries.loadError'));
+                this.error = apiErrorText(error, this.$tc('ld-ordo-service.inquiries.loadError'));
             } finally {
                 this.loading = false;
                 this.loaded = true;
@@ -342,7 +342,7 @@ export default {
             try {
                 this.detail = await api.inquiry(item.id);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.inquiries.loadError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.inquiries.loadError')) });
             }
         },
         openAnswer(item, status) {
@@ -357,7 +357,7 @@ export default {
                 this.answerFor = null;
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
             } finally {
                 this.saving = false;
             }
@@ -367,7 +367,7 @@ export default {
                 await api.inquiryState(item.id, { status });
                 this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
             }
         },
         onReturnCreated() {
@@ -386,7 +386,7 @@ export default {
                 this.createForm = null;
                 this.go(1);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.inquiries.saveError')) });
             } finally {
                 this.saving = false;
             }

@@ -1,6 +1,8 @@
 import { AREAS, BLOCKING, OPEN, FINISHED, designState, stateLabel } from '../../constants';
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
 import { createScanReader } from '../lo-workspace/scan';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -326,7 +328,7 @@ export default {
             }
             try {
                 const httpClient = Shopware.Application.getContainer('init').httpClient;
-                const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+                const headers = authHeaders();
                 const { data } = await httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
                 if (data?.ordoOrderIds?.length) {
                     criteria.addFilter(Criteria.equalsAny('id', data.ordoOrderIds));
@@ -383,11 +385,11 @@ export default {
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
 
         currency(value) {
-            return value === undefined || value === null ? '–' : Shopware.Utils.format.currency(value, 'EUR');
+            return value === undefined || value === null ? '–' : fmt.formatMoney(value);
         },
     },
 };

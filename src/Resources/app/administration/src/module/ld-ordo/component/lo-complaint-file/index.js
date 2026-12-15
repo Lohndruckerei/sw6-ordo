@@ -4,7 +4,6 @@ import {
     addComment,
     addMedia,
     complaintStateKind,
-    errorText,
     formatDate,
     formatDateTime,
     formatMoney,
@@ -14,6 +13,7 @@ import {
     pecuniaSettlementHref,
     supplierCandidates,
 } from './complaint';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -451,7 +451,7 @@ export default {
                 if (!this.complaint) {
                     this.complaint = null;
                 }
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorLoad')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.errorLoad')) });
             } finally {
                 this.isLoading = false;
             }
@@ -528,7 +528,7 @@ export default {
                 }
                 link.click();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.photos.error')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.photos.error')) });
             }
         },
 
@@ -546,7 +546,7 @@ export default {
                 await this.load();
                 this.$emit('changed');
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorAction')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.errorAction')) });
             } finally {
                 this.isSaving = false;
             }
@@ -560,7 +560,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo.complaint.photos.done') });
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorAction')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.errorAction')) });
             } finally {
                 this.isSaving = false;
             }

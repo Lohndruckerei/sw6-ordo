@@ -1,37 +1,38 @@
-/** Admin-Routen der Stationen Stufe 6 „Kundenservice“ (Vertrag 1.26, admin-api.md 5.17). Fehlertext: `errorText(e)` aus station-api. */
-const http = () => Shopware.Application.getContainer('init').httpClient;
-const headers = (params) => ({ headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` }, ...(params ? { params } : {}) });
-const data = (response) => response.data;
+import { apiClient } from '../../ld-admin-design/api';
+import { formatDate } from '../../ld-admin-design/format';
+
+/** Admin-Routen der Stationen Stufe 6 „Kundenservice“ (Vertrag 1.26, admin-api.md 5.17). Header aus der Vorlage (7.26); Fehlertext `apiErrorText`. */
+const api = apiClient('/_action/ld-ordo');
 
 export default {
     // Angebote (5.17.2)
-    offers: (params) => http().get('/_action/ld-ordo/offers', headers(params)).then(data),
-    offer: (id) => http().get(`/_action/ld-ordo/offer/${id}`, headers()).then(data),
-    closeOffer: (id, body) => http().post(`/_action/ld-ordo/offer/${id}/close`, body, headers()).then(data),
-    reopenOffer: (id, body = {}) => http().post(`/_action/ld-ordo/offer/${id}/reopen`, body, headers()).then(data),
-    resendOffer: (id, body = {}) => http().post(`/_action/ld-ordo/offer/${id}/resend`, body, headers()).then(data),
-    offerPdf: (id) => http().get(`/_action/ld-ordo/offer/${id}/pdf`, { ...headers(), responseType: 'blob' }).then(data),
-    orderOffers: (ordoOrderId) => http().get(`/_action/ld-ordo/order/${ordoOrderId}/offers`, headers()).then((response) => response.data.offers || []),
-    followUp: (body) => http().post('/_action/ld-ordo/follow-up', body, headers()).then(data),
+    offers: (params) => api.get('/offers', { params: params }),
+    offer: (id) => api.get(`/offer/${id}`),
+    closeOffer: (id, body) => api.post(`/offer/${id}/close`, body),
+    reopenOffer: (id, body = {}) => api.post(`/offer/${id}/reopen`, body),
+    resendOffer: (id, body = {}) => api.post(`/offer/${id}/resend`, body),
+    offerPdf: (id) => api.get(`/offer/${id}/pdf`, { responseType: 'blob' }),
+    orderOffers: (ordoOrderId) => api.get(`/order/${ordoOrderId}/offers`).then((data) => data.offers || []),
+    followUp: (body) => api.post('/follow-up', body),
     // Textbausteine (5.17.3)
-    textTemplates: (context = null) => http().get('/_action/ld-ordo/text-templates', headers(context ? { context } : null)).then((response) => response.data.templates || []),
-    saveTextTemplate: (body) => http().post('/_action/ld-ordo/text-template', body, headers()).then(data),
-    deleteTextTemplate: (id) => http().delete(`/_action/ld-ordo/text-template/${id}`, headers()),
-    previewTextTemplate: (body) => http().post('/_action/ld-ordo/text-template/preview', body, headers()).then(data),
+    textTemplates: (context = null) => api.get('/text-templates', { params: context ? { context } : undefined }).then((data) => data.templates || []),
+    saveTextTemplate: (body) => api.post('/text-template', body),
+    deleteTextTemplate: (id) => api.delete(`/text-template/${id}`),
+    previewTextTemplate: (body) => api.post('/text-template/preview', body),
     // Kundenanfragen (5.17.6)
-    inquiries: (params) => http().get('/_action/ld-ordo/inquiries', headers(params)).then(data),
-    inquiry: (id) => http().get(`/_action/ld-ordo/inquiry/${id}`, headers()).then(data),
-    createInquiry: (body) => http().post('/_action/ld-ordo/inquiry', body, headers()).then(data),
-    inquiryState: (id, body) => http().post(`/_action/ld-ordo/inquiry/${id}/state`, body, headers()).then(data),
-    inquiryReturn: (id, body) => http().post(`/_action/ld-ordo/inquiry/${id}/return`, body, headers()).then(data),
+    inquiries: (params) => api.get('/inquiries', { params: params }),
+    inquiry: (id) => api.get(`/inquiry/${id}`),
+    createInquiry: (body) => api.post('/inquiry', body),
+    inquiryState: (id, body) => api.post(`/inquiry/${id}/state`, body),
+    inquiryReturn: (id, body) => api.post(`/inquiry/${id}/return`, body),
     // Retouren (5.17.5)
-    returns: (params) => http().get('/_action/ld-ordo/returns', headers(params)).then(data),
-    returnDetail: (id) => http().get(`/_action/ld-ordo/return/${id}`, headers()).then(data),
-    orderReturns: (ordoOrderId) => http().get(`/_action/ld-ordo/order/${ordoOrderId}/returns`, headers()).then((response) => response.data.returns || []),
-    returnOptions: (orderId) => http().get(`/_action/ld-ordo/return-options/${orderId}`, headers()).then((response) => response.data.positions || []),
-    createReturn: (body) => http().post('/_action/ld-ordo/return', body, headers()).then(data),
-    returnAction: (id, action, body = {}) => http().post(`/_action/ld-ordo/return/${id}/${action}`, body, headers()).then(data),
-    returnLabelUpload: (id, form) => http().post(`/_action/ld-ordo/return/${id}/label-upload`, form, headers()).then(data),
+    returns: (params) => api.get('/returns', { params: params }),
+    returnDetail: (id) => api.get(`/return/${id}`),
+    orderReturns: (ordoOrderId) => api.get(`/order/${ordoOrderId}/returns`).then((data) => data.returns || []),
+    returnOptions: (orderId) => api.get(`/return-options/${orderId}`).then((data) => data.positions || []),
+    createReturn: (body) => api.post('/return', body),
+    returnAction: (id, action, body = {}) => api.post(`/return/${id}/${action}`, body),
+    returnLabelUpload: (id, form) => api.post(`/return/${id}/label-upload`, form, { headers: { 'Content-Type': 'multipart/form-data' } }),
 };
 
 /** Datei aus einem Blob herunterladen (PDF). */
@@ -46,14 +47,9 @@ export function download(blob, filename) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Datum „31.12.2026“ bzw. „31/12/2026“ aus `YYYY-MM-DD` oder ISO-Zeit. */
-export function day(value, locale = 'de-DE') {
-    if (!value) {
-        return '–';
-    }
-    const date = new Date(String(value).length === 10 ? `${value}T12:00:00` : value);
-
-    return Number.isNaN(date.getTime()) ? '–' : date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Datum „31.12.2026“ aus `YYYY-MM-DD` (Kalendertag, nicht umgerechnet) oder ISO-Zeit (Zeitzone des Benutzers), Vorlage `formatDate`. */
+export function day(value) {
+    return formatDate(value);
 }
 
 /** Ist eine Wiedervorlage fällig (Zeitpunkt erreicht)? */

@@ -102,7 +102,7 @@
             "supplier_order_cancel_failed": "Storno an {supplier} fehlgeschlagen ({number})",
             "supplier_order_confirmed": "{supplier} hat {number} bestätigt{details}",
             "supplier_order_shipped": "{supplier} meldet Versand zu {number}{details}",
-            "supplier_order_rejected": "{supplier} meldet Fehler zu {number}{details}",
+            "supplier_order_rejected": "{supplier} meldet Rückfrage bzw. Problem zu {number}{details}",
             "archive_stored": "Archiv: Datei zu „{position}“ eingeliefert ({kind}, Version {version})",
             "archive_read": "Archiv: Datei zu „{position}“ abgerufen ({kind}, Version {version})",
             "archive_deleted": "Archiv: {count} Datei(en) nach Aufbewahrungsregel gelöscht",
@@ -418,7 +418,8 @@
                 "return_review": "Retoure prüfen",
                 "return_label": "Rücksendeschein erstellen",
                 "return_decide": "Retoure entscheiden",
-                "return_refund_open": "Erstattung der Retoure offen"
+                "return_refund_open": "Erstattung der Retoure offen",
+                "supplier_question": "Rückfrage des Lieferanten – klären, antworten und von Hand erledigen"
             }
         },
         "eventDetails": {

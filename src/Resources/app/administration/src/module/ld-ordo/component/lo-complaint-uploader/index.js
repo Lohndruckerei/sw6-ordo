@@ -1,4 +1,5 @@
-import { errorText, uploadFile } from '../lo-complaint-file/complaint';
+import { uploadFile } from '../lo-complaint-file/complaint';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 /**
  * Fotos und Dateien zu einer Reklamation hochladen (Vertrag 5.7.4): JPG, PNG, HEIC/HEIF, PDF, je Datei 20 MB,
@@ -83,7 +84,7 @@ export default {
                 const result = await uploadFile(file, (progress) => { item.progress = progress; });
                 item.uploadId = result.uploadId;
             } catch (error) {
-                item.error = errorText(error, this.$tc('ld-ordo.complaint.upload.error'));
+                item.error = apiErrorText(error, this.$tc('ld-ordo.complaint.upload.error'));
             }
             this.emitIds();
         },

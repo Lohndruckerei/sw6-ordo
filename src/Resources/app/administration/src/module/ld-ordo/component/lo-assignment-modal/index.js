@@ -1,4 +1,5 @@
 import { positionTitle } from '../../constants';
+import { authHeaders } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -219,7 +220,7 @@ export default {
         api() {
             return {
                 httpClient: Shopware.Application.getContainer('init').httpClient,
-                headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+                headers: authHeaders(),
             };
         },
     },
@@ -294,7 +295,7 @@ export default {
 
         async submit() {
             const httpClient = Shopware.Application.getContainer('init').httpClient;
-            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            const headers = authHeaders();
             this.isSaving = true;
             try {
                 await httpClient.post(`/_action/ld-ordo/position/${this.position.id}/assign`, { ...this.payload, reason: this.reason }, { headers });

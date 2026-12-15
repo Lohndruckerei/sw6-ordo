@@ -1,7 +1,7 @@
 import api, { day } from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
 import { RETURN_STATES } from '../../component/lo-return-detail';
 import '../lo-service-page.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const LIMIT = 25;
 
@@ -122,7 +122,7 @@ export default {
                 this.items = result.items || [];
                 this.total = result.total || 0;
             } catch (error) {
-                this.error = errorText(error, this.$tc('ld-ordo-service.returns.loadError'));
+                this.error = apiErrorText(error, this.$tc('ld-ordo-service.returns.loadError'));
             } finally {
                 this.loading = false;
                 this.loaded = true;

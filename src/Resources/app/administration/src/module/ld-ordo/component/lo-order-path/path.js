@@ -49,6 +49,10 @@ export function actionButtons(actions, locale = 'de-DE', own = {}) {
             button.label = labelOf(action.label, locale) || action.key;
             button.icon = action.icon || 'regular-checkmark';
             button.variant = action.primary ? 'primary' : 'secondary';
+            // Hauptschritt der Station (z. B. „Bestand ok“) steht in der Aktionsleiste vorn (DESIGN.md 7.20, Welle 5)
+            if (action.primary) {
+                button.main = true;
+            }
         }
 
         return button;

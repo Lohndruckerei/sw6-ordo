@@ -1,48 +1,39 @@
 import { MOVE_PREFIX, positionTitle } from '../../constants';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
-
-const { Mixin } = Shopware;
+import { apiClient, apiErrorText } from '../../../../ld-admin-design/api';
 
 /**
- * Bestätigung eines Statuswechsels (Auftragsakte, Arbeitsplatz).
- * Mit `action` wird genau dieser Wechsel bestätigt; ohne `action` wählt man das Ziel zum Weiterleiten
- * (Station überspringen oder zurückschieben, Grund Pflicht). Jeder Wechsel landet mit Grund im Protokoll.
+ * Bestätigung eines Statuswechsels (Auftragsakte, Arbeitsplatz) über den gemeinsamen Dialog mit Grund `ldd-reason-modal`
+ * (DESIGN.md 7.27). Mit `action` wird genau dieser Wechsel bestätigt; ohne `action` wählt man das Ziel zum Weiterleiten
+ * (Station überspringen oder zurückschieben, Grund Pflicht) im Slot des Dialogs. Jeder Wechsel landet mit Grund im Protokoll.
+ * Server-Fehler bleiben im Dialog (`error`); die Erfolgsmeldung gibt der Aufrufer (eine je Aktion, 7.26).
  */
 export default {
     template: `
-<sw-modal :title="title" variant="small" @modal-close="$emit('close')">
-    <template v-if="isForward">
-        <p>{{ $tc('ld-ordo.transition.forwardText', { position: label }) }}</p>
-        <mt-select
-            v-model="target"
-            :label="$tc('ld-ordo.transition.target')"
-            :help-text="$tc('ld-ordo.transition.targetHelp')"
-            :options="targetOptions"
-            required
-        />
-    </template>
-    <p v-else>{{ $tc('ld-ordo.detail.confirmText', { position: label, state: stateName(current?.to) }) }}</p>
-    <mt-textarea
-        v-model="reason"
-        :label="$tc(reasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
-        :help-text="$tc('ld-ordo.detail.reasonHelp')"
-        :placeholder="$tc(isForward ? 'ld-ordo.transition.reasonPlaceholder' : 'ld-ordo.detail.reasonPlaceholder')"
-        :required="reasonRequired"
+<ldd-reason-modal
+    :title="title"
+    :text="isForward ? $tc('ld-ordo.transition.forwardText', { position: label }) : $tc('ld-ordo.detail.confirmText', { position: label, state: stateName(current?.to) })"
+    :label="$tc(reasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
+    :help-text="$tc('ld-ordo.detail.reasonHelp')"
+    :placeholder="$tc(isForward ? 'ld-ordo.transition.reasonPlaceholder' : 'ld-ordo.detail.reasonPlaceholder')"
+    :confirm-label="buttonLabel"
+    :variant="current?.action === 'cancel' ? 'critical' : 'primary'"
+    :required="reasonRequired"
+    :can-confirm="!!current"
+    :busy="isSaving"
+    :error="error"
+    @confirm="submit"
+    @close="$emit('close')"
+>
+    <mt-select
+        v-if="isForward"
+        v-model="target"
+        :label="$tc('ld-ordo.transition.target')"
+        :help-text="$tc('ld-ordo.transition.targetHelp')"
+        :options="targetOptions"
+        required
     />
-    <template #modal-footer>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button
-            :variant="current?.action === 'cancel' ? 'critical' : 'primary'"
-            size="small"
-            :disabled="!canSubmit"
-            @click="submit"
-        >
-            {{ buttonLabel }}
-        </mt-button>
-    </template>
-</sw-modal>`,
-
-    mixins: [Mixin.getByName('notification')],
+</ldd-reason-modal>`,
 
     emits: ['close', 'done'],
 
@@ -54,9 +45,8 @@ export default {
     },
 
     data() {
-        return { target: null, reason: '', isSaving: false };
+        return { target: null, isSaving: false, error: null };
     },
-
     computed: {
         isForward() {
             return !this.action;
@@ -83,9 +73,6 @@ export default {
         buttonLabel() {
             return this.isForward ? this.$tc('ld-ordo.transition.forwardButton') : this.$tc(`ld-ordo.actions.${this.action}`);
         },
-        canSubmit() {
-            return !this.isSaving && !!this.current && (!this.reasonRequired || this.reason.trim() !== '');
-        },
     },
 
     methods: {
@@ -93,20 +80,18 @@ export default {
             return this.stateNames[technicalName] || technicalName || '–';
         },
 
-        async submit() {
-            const httpClient = Shopware.Application.getContainer('init').httpClient;
-            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+        async submit({ reason }) {
+            if (!this.current || this.isSaving) {
+                return;
+            }
             this.isSaving = true;
+            this.error = null;
             try {
-                await httpClient.post(
-                    `/_action/ld-ordo/position/${this.position.id}/transition/${this.current.action}`,
-                    { reason: this.reason },
-                    { headers },
-                );
+                await apiClient('/_action/ld-ordo').post(`/position/${this.position.id}/transition/${this.current.action}`, { reason });
                 refreshWorkspaces();
                 this.$emit('done');
             } catch (error) {
-                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorTransition') });
+                this.error = apiErrorText(error, this.$tc('ld-ordo.detail.errorTransition'));
             } finally {
                 this.isSaving = false;
             }

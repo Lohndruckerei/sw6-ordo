@@ -37,6 +37,18 @@ final class RightsRules
     ];
 
     /**
+     * Entities, die Shopwares Bestellansicht mitlädt (Bestellung, Positionen, Kunde, Adressen, Lieferung, Zahlung, Belege).
+     * Hängen andere Plugins Zuordnungen an diese Entities (Entity-Erweiterungen, z. B. Mollie `mollie_subscription` an `order`),
+     * fragt die Bestellansicht sie mit ab; ohne Leserecht antwortet Shopware mit 403 (Befund Vectura 15.12., Welle 5).
+     * Ab 1.30 bekommt jede verwaltete Rolle mit `order.viewer` deshalb das Leserecht auf diese Erweiterungen dazu.
+     */
+    public const ORDER_VIEW_ENTITIES = [
+        'order', 'order_line_item', 'order_customer', 'order_address', 'order_delivery', 'order_delivery_position',
+        'order_transaction', 'document', 'customer', 'customer_address', 'currency', 'country', 'country_state', 'salutation',
+        'sales_channel', 'payment_method', 'shipping_method',
+    ];
+
+    /**
      * Schlüssel, die nie automatisch kommen (zusätzlich zu `*.purchase` und `*.admin`). Pecunias Funktionsrechte vergibt laut
      * Pecunia „Rechte je Funktion 1.0“ nur der Einrichter von Hand; automatisch gibt es dort nur viewer und handover.
      */
@@ -147,6 +159,27 @@ final class RightsRules
         array_push($result, ...array_map('strval', $required));
 
         return self::allowed($result);
+    }
+
+    /**
+     * Leserechte für die Erweiterungen der Bestellansicht (ORDER_VIEW_ENTITIES), aus den Entity-Namen, auf die diese Erweiterungen
+     * zeigen. Nur `:read`, ohne „nie automatisch“; die Entities der Bestellansicht selbst kommen über `order.viewer`.
+     *
+     * @param iterable<mixed> $entityNames
+     *
+     * @return list<string>
+     */
+    public static function extensionReads(iterable $entityNames): array
+    {
+        $reads = [];
+        foreach ($entityNames as $entity) {
+            $entity = (string) $entity;
+            if ($entity !== '' && !\in_array($entity, self::ORDER_VIEW_ENTITIES, true)) {
+                $reads[] = $entity . ':read';
+            }
+        }
+
+        return self::allowed($reads);
     }
 
     /**

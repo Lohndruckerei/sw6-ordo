@@ -228,7 +228,9 @@
                 "tomorrow": "morgen",
                 "later": "{date}",
                 "none": "ohne Termin"
-            }
+            },
+            "supplierOrder": "Lieferantenbestellung",
+            "supplierOrderHelp": "Erst eine Position in der Liste wählen; ihre Akte zeigt dann „An Lieferant senden“."
         },
         "roles": {
             "add": "Neue Rolle (von Ordo verwaltet)",

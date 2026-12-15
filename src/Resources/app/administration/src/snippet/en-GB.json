@@ -102,7 +102,7 @@
             "supplier_order_cancel_failed": "Cancellation to {supplier} failed ({number})",
             "supplier_order_confirmed": "{supplier} confirmed {number}{details}",
             "supplier_order_shipped": "{supplier} reports shipment for {number}{details}",
-            "supplier_order_rejected": "{supplier} reports an error for {number}{details}",
+            "supplier_order_rejected": "{supplier} reports a question or problem about {number}{details}",
             "archive_stored": "Archive: file for “{position}” stored ({kind}, version {version})",
             "archive_read": "Archive: file for “{position}” retrieved ({kind}, version {version})",
             "archive_deleted": "Archive: {count} file(s) deleted according to the retention rule",
@@ -418,7 +418,8 @@
                 "return_review": "Review return",
                 "return_label": "Create return label",
                 "return_decide": "Decide on return",
-                "return_refund_open": "Refund for return open"
+                "return_refund_open": "Refund for return open",
+                "supplier_question": "Supplier question – clarify, reply and mark as done"
             }
         },
         "eventDetails": {

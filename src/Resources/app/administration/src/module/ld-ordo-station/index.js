@@ -3,6 +3,7 @@ import { OPUS_ROUTE, OPUS_TYPE } from './station-model';
 import './station.scss';
 // Karte „Ordo“ in Shopwares Rolle (Vertrag 1.23, 5.14.7)
 import './extension/sw-users-permissions-role-detail';
+import { authHeaders } from '../../ld-admin-design/api';
 
 /**
  * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN, Vertrag 1.21, admin-api.md 5.12), Stufe 3 „Rechte“ (1.23, 5.14).
@@ -139,7 +140,7 @@ if (typeof design.registerStationType === 'function') {
                 pending = null;
 
                 return http().post('/_action/ld-ordo/stations/counts', { stationIds: ids }, {
-                    headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+                    headers: authHeaders(),
                 }).then((response) => response.data || {}).catch(() => ({}));
             });
         }

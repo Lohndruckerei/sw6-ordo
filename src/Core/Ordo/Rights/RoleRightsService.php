@@ -11,7 +11,11 @@ use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\GenericEvent;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -37,6 +41,8 @@ class RoleRightsService
         private readonly EntityRepository $roleRepository,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        /** Entity-Definitionen (Erweiterungen anderer Plugins an der Bestellansicht, ab 1.30); ohne (Tests) keine */
+        private readonly ?DefinitionInstanceRegistry $definitions = null,
     ) {
     }
 
@@ -163,6 +169,43 @@ class RoleRightsService
     }
 
     /**
+     * Leserechte auf die Entities, die andere Plugins per Erweiterung an die Entities der Bestellansicht hängen
+     * (RightsRules::ORDER_VIEW_ENTITIES). Shopware prüft beim Laden jede abgefragte Zuordnung; fehlt das Recht, bleibt die
+     * Bestellansicht mit 403 stehen.
+     *
+     * @return list<string>
+     */
+    public function orderViewReads(): array
+    {
+        if ($this->definitions === null) {
+            return [];
+        }
+        $entities = [];
+        foreach (RightsRules::ORDER_VIEW_ENTITIES as $name) {
+            try {
+                $definition = $this->definitions->getByEntityName($name);
+            } catch (\Throwable) {
+                continue;
+            }
+            foreach ($definition->getFields() as $field) {
+                if (!$field instanceof AssociationField || !$field->is(Extension::class)) {
+                    continue;
+                }
+                try {
+                    $entities[] = $field->getReferenceDefinition()->getEntityName();
+                    if ($field instanceof ManyToManyAssociationField) {
+                        $entities[] = $field->getMappingDefinition()->getEntityName();
+                    }
+                } catch (\Throwable $e) {
+                    $this->logger->info('Ordo: Erweiterung der Bestellansicht nicht lesbar.', ['entity' => $name, 'field' => $field->getPropertyName(), 'exception' => $e->getMessage()]);
+                }
+            }
+        }
+
+        return RightsRules::extensionReads($entities);
+    }
+
+    /**
      * Alltagsrechte in alle (oder die genannten) verwalteten Rollen übernehmen (5.14.5 `POST /roles/apply`).
      *
      * @param array<string, mixed> $expansion Rollenschlüssel => Entity-Rechte (aus der Administration)
@@ -175,6 +218,8 @@ class RoleRightsService
     {
         $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $assignments = $this->assignments();
+        // ab 1.30: Leserechte, die die Shopware-Bestellansicht für Erweiterungen anderer Plugins braucht (z. B. mollie_subscription)
+        $required = [...$required, ...$this->orderViewReads()];
         $result = [];
         foreach ($this->managedRoles($roleIds) as $role) {
             $rows = [];

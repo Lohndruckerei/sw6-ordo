@@ -1,3 +1,4 @@
+import { authHeaders } from '../../../../ld-admin-design/api';
 /**
  * Karte „Retouren“ in der Akte (E14, Vertrag 1.26, 5.17.5): Retouren der Bestellung mit Status, „Retoure anlegen“
  * (Recht ld_ordo.complaint) und Detail mit allen Schritten. Die Karte erscheint, wenn es Retouren gibt oder der
@@ -58,7 +59,7 @@ export default {
 
     methods: {
         load() {
-            this.http.get(`/_action/ld-ordo/order/${this.ordoOrderId}/returns`, { headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` } })
+            this.http.get(`/_action/ld-ordo/order/${this.ordoOrderId}/returns`, { headers: authHeaders() })
                 .then(({ data }) => { this.returns = data.returns || []; })
                 .catch(() => { this.returns = []; });
         },

@@ -17,6 +17,11 @@ final class TaskRules
     public const APPROVAL_MISSING = 'approval_missing';
     public const TARGET_OPEN = 'target_open';
     public const SUPPLIER_ORDER_FAILED = 'supplier_order_failed';
+    /**
+     * Rückfrage oder Problem eines Lieferanten zu einer gesendeten Bestellung (LieferLotse-Antwort `error`, Vertrag 1.30, 5.1):
+     * je Meldung eine Aufgabe (`dedupeKey` aus supplierQuestionKey), erledigt nur von Hand – eine spätere Bestätigung schließt sie nicht.
+     */
+    public const SUPPLIER_QUESTION = 'supplier_question';
     /** Versandmeldung eines Lieferanten nicht an Vectura übergeben (ShipmentException); je Auftrag + Lieferant. */
     public const SHIPMENT_HANDOVER_FAILED = 'shipment_handover_failed';
     /** „Zahlung klären“ nach der letzten Zahlungserinnerung (E32, admin-api.md 1.2, 5.4); je Auftrag. */
@@ -97,6 +102,8 @@ final class TaskRules
         self::RETURN_LABEL => 'shipping',
         self::RETURN_DECIDE => 'service',
         self::RETURN_REFUND_OPEN => 'chef',
+        // ab 1.30 (Welle 5)
+        self::SUPPLIER_QUESTION => 'service',
     ];
 
     /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */
@@ -134,6 +141,12 @@ final class TaskRules
         }
 
         return strtolower($ordoOrderId) . ($supplierId !== null ? ':' . strtolower($supplierId) : '');
+    }
+
+    /** Schlüssel der Rückfrage eines Lieferanten: eine Aufgabe je Lieferantenbestellung und Meldung (`messageId`). */
+    public static function supplierQuestionKey(string $supplierOrderId, string $messageId): string
+    {
+        return 'question:' . strtolower($supplierOrderId) . ':' . substr(sha1($messageId), 0, 16);
     }
 
     /** Schlüssel der Reklamations-Aufgaben: eine offene Aufgabe je Art und Reklamation. */

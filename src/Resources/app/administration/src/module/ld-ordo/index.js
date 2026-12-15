@@ -15,6 +15,7 @@ Shopware.Component.register('lo-position-state', () => import('./component/lo-po
 Shopware.Component.register('lo-order-list', () => import('./page/lo-order-list'));
 Shopware.Component.register('lo-order-detail', () => import('./page/lo-order-detail'));
 Shopware.Component.register('lo-order-file', () => import('./component/lo-order-file'));
+Shopware.Component.register('lo-order-file-actions', () => import('./component/lo-order-file-actions'));
 Shopware.Component.register('lo-supplier-orders', () => import('./component/lo-supplier-orders'));
 Shopware.Component.register('lo-archive-files', () => import('./component/lo-archive-files'));
 Shopware.Component.register('lo-payment-gate', () => import('./component/lo-payment-gate'));

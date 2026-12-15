@@ -1,3 +1,5 @@
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 const { Mixin } = Shopware;
 
 /**
@@ -97,7 +99,7 @@ export default {
             this.loadError = false;
             try {
                 const httpClient = Shopware.Application.getContainer('init').httpClient;
-                const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+                const headers = authHeaders();
                 const { data } = await httpClient.get('/_action/ld-ordo/order-number-year', { headers });
                 this.view = data;
             } catch {
@@ -120,7 +122,7 @@ export default {
         },
 
         formatDateTime(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
     },
 };

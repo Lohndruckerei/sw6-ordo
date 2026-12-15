@@ -1,4 +1,6 @@
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -34,7 +36,7 @@ function hasPecunia() {
 export default {
     template: `
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
-    <ldd-info-card name="payment" :title="$tc('ld-ordo.payment.info.title')">{{ $tc('ld-ordo.payment.info.text') }}</ldd-info-card>
+    <!-- Welle 5: Erklärung zum Zahlungstor steht eingeklappt im Abschnitt „Hilfe“ der Akte (DESIGN.md 7.31) -->
 
     <sw-skeleton v-if="!gate && !loadError" />
     <mt-banner v-else-if="loadError" variant="critical">{{ $tc('ld-ordo.payment.loadError') }}</mt-banner>
@@ -100,19 +102,16 @@ export default {
                     <dt>{{ $tc('ld-ordo.payment.request.count') }}</dt>
                     <dd>{{ $tc('ld-ordo.payment.request.countValue', paymentRequest.count || 1, { count: paymentRequest.count || 1 }) }}</dd>
                 </dl>
-                <div v-if="paymentRequest.documentId" class="lo-payment-gate__documents">
-                    <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canReadDocument }">
-                        <mt-button size="small" variant="secondary" :disabled="!canReadDocument || isDocumentBusy" @click="openDocument(false)">
-                            <mt-icon name="regular-file-text" size="16px" />
-                            {{ $tc('ld-ordo.payment.request.open') }}
-                        </mt-button>
-                    </span>
-                    <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canReadDocument }">
-                        <mt-button size="small" variant="secondary" :disabled="!canReadDocument || isDocumentBusy" @click="openDocument(true)">
-                            <mt-icon name="regular-cloud-download" size="16px" />
-                            {{ $tc('ld-ordo.payment.request.download') }}
-                        </mt-button>
-                    </span>
+                <!-- Welle 5: ohne Leserecht auf Belege keine Knöpfe (statt grau) -->
+                <div v-if="paymentRequest.documentId && canReadDocument" class="lo-payment-gate__documents">
+                    <mt-button size="small" variant="secondary" :disabled="isDocumentBusy" @click="openDocument(false)">
+                        <mt-icon name="regular-file-text" size="16px" />
+                        {{ $tc('ld-ordo.payment.request.open') }}
+                    </mt-button>
+                    <mt-button size="small" variant="secondary" :disabled="isDocumentBusy" @click="openDocument(true)">
+                        <mt-icon name="regular-cloud-download" size="16px" />
+                        {{ $tc('ld-ordo.payment.request.download') }}
+                    </mt-button>
                 </div>
             </template>
             <p v-else class="ldd-muted">{{ $tc('ld-ordo.payment.request.none') }}</p>
@@ -237,7 +236,7 @@ export default {
             if (!request || request.amount === undefined || request.amount === null) {
                 return '–';
             }
-            return Shopware.Utils.format.currency(Number(request.amount), request.currencyIsoCode || 'EUR');
+            return fmt.formatMoney(Number(request.amount), { currency: request.currencyIsoCode || null });
         },
         reminder() {
             return this.gate?.reminder || null;
@@ -350,7 +349,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
         baseUrl() {
             return `/_action/ld-ordo/order/${this.ordoOrderId}/payment`;
@@ -484,11 +483,11 @@ export default {
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
 
         formatDateTime(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
     },
 };

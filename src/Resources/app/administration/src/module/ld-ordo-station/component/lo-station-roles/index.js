@@ -1,5 +1,7 @@
-import api, { errorText } from '../../station-api';
+import api from '../../station-api';
 import { groupKeys, keyLabel, needsApply } from '../../rights-model';
+import { apiErrorText } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -175,7 +177,7 @@ export default {
                 return '';
             }
 
-            return Shopware.Utils.format.date(value, { hour: undefined, minute: undefined });
+            return fmt.formatDate(value);
         },
 
         assignments(role) {
@@ -249,7 +251,7 @@ export default {
 
                 return true;
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
 
                 return false;
             } finally {

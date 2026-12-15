@@ -1,7 +1,7 @@
-import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { apiErrorText, notifySuccess } from '../../../../ld-admin-design/api';
 
-const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
 /** Pflichtangaben je Aktion (Vertrag 5.7.12); `reason` Pflicht bei resume, resolve, reopen und decide. */
@@ -14,8 +14,23 @@ const REASON_REQUIRED = ['resume', 'resolve', 'reopen', 'decide'];
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-ordo.complaint.actions.' + action + '.title')" variant="default" @modal-close="$emit('close')">
-    <p class="lo-complaint-action__intro">{{ $tc('ld-ordo.complaint.actions.' + action + '.text', 0, { number: complaint.number }) }}</p>
+<ldd-reason-modal
+    class="lo-complaint-action"
+    size="default"
+    :title="$tc('ld-ordo.complaint.actions.' + action + '.title')"
+    :text="$tc('ld-ordo.complaint.actions.' + action + '.text', 0, { number: complaint.number })"
+    :label="field.label"
+    :help-text="field.help"
+    :placeholder="field.placeholder"
+    :required="field.required"
+    :confirm-label="$tc('ld-ordo.complaint.actions.' + action + '.submit')"
+    :variant="critical ? 'critical' : 'primary'"
+    :can-confirm="!missing.length"
+    :busy="isSaving"
+    :error="error"
+    @confirm="submit"
+    @close="$emit('close')"
+>
 
     <template v-if="action === 'notify_supplier' || action === 'supplier_decision'">
         <mt-select
@@ -35,12 +50,6 @@ export default {
             :options="modeOptions"
             required
         />
-        <mt-textarea
-            v-model="form.note"
-            :label="$tc('ld-ordo.complaint.fields.note')"
-            :help-text="$tc('ld-ordo.complaint.fields.noteHelp')"
-            :placeholder="$tc('ld-ordo.complaint.fields.notePlaceholder')"
-        />
     </template>
 
     <template v-if="action === 'supplier_decision'">
@@ -51,28 +60,11 @@ export default {
             :options="resultOptions"
             required
         />
-        <mt-textarea
-            v-model="form.text"
-            :label="$tc('ld-ordo.complaint.fields.supplierText')"
-            :help-text="$tc('ld-ordo.complaint.fields.supplierTextHelp')"
-            :placeholder="$tc('ld-ordo.complaint.fields.supplierTextPlaceholder')"
-            required
-        />
         <mt-text-field
             v-model="form.supplierReference"
             :label="$tc('ld-ordo.complaint.fields.supplierReference')"
             :help-text="$tc('ld-ordo.complaint.fields.supplierReferenceHelp')"
             :placeholder="$tc('ld-ordo.complaint.fields.supplierReferencePlaceholder')"
-        />
-    </template>
-
-    <template v-if="action === 'request_info'">
-        <mt-textarea
-            v-model="form.message"
-            :label="$tc('ld-ordo.complaint.fields.messageToCustomer')"
-            :help-text="$tc('ld-ordo.complaint.fields.requestInfoHelp')"
-            :placeholder="$tc('ld-ordo.complaint.fields.requestInfoPlaceholder')"
-            required
         />
     </template>
 
@@ -164,35 +156,10 @@ export default {
         />
     </template>
 
-    <mt-textarea
-        v-if="action !== 'request_info' && action !== 'supplier_decision' && action !== 'notify_supplier'"
-        v-model="form.reason"
-        :label="$tc(reasonRequired ? 'ld-ordo.complaint.fields.reasonRequired' : 'ld-ordo.complaint.fields.reason')"
-        :help-text="$tc('ld-ordo.complaint.actions.' + action + '.reasonHelp')"
-        :placeholder="$tc('ld-ordo.complaint.actions.' + action + '.reasonPlaceholder')"
-        :required="reasonRequired"
-        :hint="reasonRequired ? $tc('ld-ordo.complaint.missing.reasonHint') : null"
-    />
-
-    <template #modal-footer>
-        <span v-if="missingText" class="lo-complaint-action__missing" role="status">{{ missingText }}</span>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button
-            :variant="critical ? 'critical' : 'primary'"
-            size="small"
-            :disabled="!canSubmit"
-            :title="missingText || undefined"
-            :is-loading="isSaving"
-            @click="submit"
-        >
-            {{ $tc('ld-ordo.complaint.actions.' + action + '.submit') }}
-        </mt-button>
-    </template>
-</sw-modal>`,
+    <p v-if="missingText" class="lo-complaint-action__missing" role="status">{{ missingText }}</p>
+</ldd-reason-modal>`,
 
     inject: ['repositoryFactory'],
-
-    mixins: [Mixin.getByName('notification')],
 
     emits: ['close', 'done'],
 
@@ -207,16 +174,14 @@ export default {
         const complaint = this.complaint;
         return {
             isSaving: false,
+            error: null,
             /** Vorschlag für den Ersatz-Termin (replacementDueSuggestion), nur bei decide. */
             dueInfo: null,
             form: {
                 supplierId: null,
                 mode: 'send',
-                note: '',
                 result: null,
-                text: '',
                 supplierReference: '',
-                message: '',
                 resolution: null,
                 amountKind: 'net',
                 amount: null,
@@ -228,7 +193,6 @@ export default {
                 receivedAt: complaint.receivedAt,
                 description: complaint.description || '',
                 visibleToCustomer: !!complaint.visibleToCustomer,
-                reason: '',
             },
         };
     },
@@ -291,14 +255,6 @@ export default {
                     if (!form.result) {
                         missing.push('result');
                     }
-                    if (!form.text.trim()) {
-                        missing.push('answer');
-                    }
-                    break;
-                case 'request_info':
-                    if (!form.message.trim()) {
-                        missing.push('message');
-                    }
                     break;
                 case 'decide':
                     if (!form.resolution) {
@@ -314,9 +270,6 @@ export default {
             }
             if (this.dueRequired && !dateOnly(form.dueDate)) {
                 missing.push('dueDate');
-            }
-            if (this.reasonRequired && !form.reason.trim()) {
-                missing.push('reason');
             }
             return missing;
         },
@@ -340,8 +293,27 @@ export default {
             const items = this.missing.map((key) => this.$tc(`ld-ordo.complaint.missing.${key}`)).join(', ');
             return this.$tc('ld-ordo.complaint.missing.text', 0, { items });
         },
-        canSubmit() {
-            return !this.isSaving && !this.missing.length;
+        /**
+         * Textfeld des Dialogs (ldd-reason-modal) je Aktion: Grund, bei Mängelrüge die Notiz an den Lieferanten, bei der Antwort
+         * des Lieferanten dessen Text, bei der Rückfrage die Nachricht an den Kunden.
+         */
+        field() {
+            const base = 'ld-ordo.complaint.fields.';
+            switch (this.action) {
+                case 'notify_supplier':
+                    return { label: this.$tc(`${base}note`), help: this.$tc(`${base}noteHelp`), placeholder: this.$tc(`${base}notePlaceholder`), required: false };
+                case 'supplier_decision':
+                    return { label: this.$tc(`${base}supplierText`), help: this.$tc(`${base}supplierTextHelp`), placeholder: this.$tc(`${base}supplierTextPlaceholder`), required: true };
+                case 'request_info':
+                    return { label: this.$tc(`${base}messageToCustomer`), help: this.$tc(`${base}requestInfoHelp`), placeholder: this.$tc(`${base}requestInfoPlaceholder`), required: true };
+                default:
+                    return {
+                        label: this.$tc(this.reasonRequired ? `${base}reasonRequired` : `${base}reason`),
+                        help: this.$tc(`ld-ordo.complaint.actions.${this.action}.reasonHelp`),
+                        placeholder: this.$tc(`ld-ordo.complaint.actions.${this.action}.reasonPlaceholder`),
+                        required: this.reasonRequired,
+                    };
+            }
         },
     },
 
@@ -386,21 +358,21 @@ export default {
             }
         },
 
-        payload() {
+        payload(text = '') {
             const form = this.form;
-            const reason = form.reason.trim() || undefined;
+            const reason = text.trim() || undefined;
             switch (this.action) {
                 case 'notify_supplier':
-                    return { supplierId: form.supplierId, mode: form.mode, note: form.note.trim() || undefined };
+                    return { supplierId: form.supplierId, mode: form.mode, note: reason };
                 case 'supplier_decision':
                     return {
                         supplierId: form.supplierId,
                         result: form.result,
-                        text: form.text.trim(),
+                        text: text.trim(),
                         supplierReference: form.supplierReference.trim() || undefined,
                     };
                 case 'request_info':
-                    return { message: form.message.trim() };
+                    return { message: text.trim() };
                 case 'decide': {
                     const payload = { resolution: form.resolution, reason, messageToCustomer: form.messageToCustomer.trim() || undefined };
                     if (form.resolution === 'price_reduction') {
@@ -444,15 +416,19 @@ export default {
             return payload;
         },
 
-        async submit() {
+        async submit({ reason }) {
+            if (this.isSaving || this.missing.length) {
+                return;
+            }
             this.isSaving = true;
+            this.error = null;
             try {
-                const result = await runAction(this.complaint.id, this.action, this.payload());
-                this.createNotificationSuccess({ message: this.$tc(`ld-ordo.complaint.actions.${this.action}.done`) });
+                const result = await runAction(this.complaint.id, this.action, this.payload(reason));
+                notifySuccess(this.$tc(`ld-ordo.complaint.actions.${this.action}.done`));
                 refreshWorkspaces();
                 this.$emit('done', result);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorAction')) });
+                this.error = apiErrorText(error, this.$tc('ld-ordo.complaint.errorAction'));
             } finally {
                 this.isSaving = false;
             }

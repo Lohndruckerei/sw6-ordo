@@ -23,7 +23,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *   (KONZEPT E27, Vertrag sw6-vectura sendungen.md schema 1): Warnungen ins Protokoll, Fehler ins Protokoll und als Aufgabe
  *   `shipment_handover_failed`; Ordos eigene Übernahme läuft immer;
  *   Teillieferung über `items`, Teilmengen schalten nicht;
- * - `error`: Aufgabe `supplier_order_failed` mit Fehlertext; Bestätigung oder Versand erledigen sie automatisch.
+ * - `error`: Rückfrage oder Problem des Lieferanten (ab 1.30): eigene Aufgabe `supplier_question` je Meldung mit dem Text des
+ *   Lieferanten; sie wird von Hand erledigt (eine spätere Bestätigung oder Versandmeldung schließt sie nicht). Bis 1.29 lief das
+ *   als `supplier_order_failed`; solche offenen Aufgaben schließen weiter wie bisher.
  * Jede Übernahme steht als Automatik im Auftragsprotokoll. Dieselbe `messageId` wird nur einmal übernommen
  * (eindeutig in ld_ordo_supplier_reply); unbekannte Nummern gehen nur ins Log. Wirft nie.
  */
@@ -531,7 +533,7 @@ class SupplierReplyService
             'errorCode' => $reply['errorCode'],
             'errorText' => $reply['errorText'],
         ]), $context);
-        $taskId = $this->tasks->raise(TaskRules::SUPPLIER_ORDER_FAILED, $order['ordoOrderId'], null, 'ordo', $order['id'], [
+        $taskId = $this->tasks->raise(TaskRules::SUPPLIER_QUESTION, $order['ordoOrderId'], null, 'ordo', $order['id'], [
             'supplierId' => $reply['supplierId'],
             'supplier' => $order['supplierName'],
             'number' => $order['number'],
@@ -540,7 +542,7 @@ class SupplierReplyService
             'errorText' => $reply['errorText'],
             'source' => 'supplier_reply',
             'messageId' => $reply['messageId'],
-        ], $reply['supplierId'], $text);
+        ], $reply['supplierId'], $text, TaskRules::supplierQuestionKey($order['id'], (string) $reply['messageId']));
 
         return ['taskId' => $taskId];
     }

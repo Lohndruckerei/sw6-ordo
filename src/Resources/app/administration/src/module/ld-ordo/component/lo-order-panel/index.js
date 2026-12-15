@@ -6,6 +6,7 @@ import { workspaces } from '../../../../ld-admin-design/workspace';
 import { ON_HOLD, hasMoves, resumeTransition, splitEvents, stateBeforeHold } from './panel';
 import './lo-order-panel.scss';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -72,24 +73,17 @@ export default {
                     <span class="lo-posnr">{{ number(position) }}</span>
                     <strong>{{ position.orderLineItem?.label }}</strong>
                 </div>
-                <dl v-if="!compact" class="lo-order-panel__facts">
-                    <dt>{{ $tc('ld-ordo.panel.state') }}</dt>
-                    <dd>
-                        <lo-position-state :state="position.stateMachineState" />
-                        <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
-                    </dd>
-                    <dt>
-                        {{ $tc('ld-ordo.panel.customerStage') }}
+                <!-- Welle 5: Stand in einer Zeile, „Kunde sieht“ darunter (Sprache des Benutzers) -->
+                <div v-if="!compact" class="lo-order-panel__facts-line">
+                    <lo-position-state :state="position.stateMachineState" />
+                    <span v-if="internalStage(position)" class="ldd-muted">{{ internalStage(position) }}</span>
+                    <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
+                    <div class="lo-order-panel__customer">
+                        <span class="ldd-muted">{{ $tc('ld-ordo.panel.customerStage') }}:</span>
+                        {{ customerStage(position) || $tc('ld-ordo.panel.noStage') }}
                         <sw-help-text :text="$tc('ld-ordo.panel.customerStageHelp')" />
-                    </dt>
-                    <dd>
-                        <span v-if="customerStage(position)">{{ customerStage(position) }}</span>
-                        <span v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noStage') }}</span>
-                        <div v-if="internalStage(position)" class="ldd-muted">
-                            {{ $tc('ld-ordo.panel.internalStage', 0, { stage: internalStage(position) }) }}
-                        </div>
-                    </dd>
-                </dl>
+                    </div>
+                </div>
 
                 <lo-order-path
                     v-if="pathAvailable"
@@ -150,45 +144,39 @@ export default {
             {{ $tc(showOthers ? 'ld-ordo.panel.lessPositions' : 'ld-ordo.panel.morePositions', otherPositions.length, { count: otherPositions.length }) }}
         </button>
 
-        <!-- ab 1.24 (5.15): Zahlung und Versand – Nachweis, Teillieferung, Sammelhinweis, Rechnung am Ende, Übergabe an die Buchhaltung -->
-        <lo-order-dispatch v-if="!compact && file" :ordo-order-id="file.id" @changed="onDispatchChanged" />
-
-        <!-- ab 1.26 (5.17.5): Retouren der Bestellung -->
-        <lo-order-returns v-if="!compact && file" :ordo-order-id="file.id" :order-id="orderId" />
-
-        <section v-if="canReadEvents && !compact" class="lo-order-panel__block">
-            <h4>{{ $tc('ld-ordo.panel.notes') }}</h4>
-            <form v-if="canNote" class="lo-order-panel__note" @submit.prevent="saveNote">
-                <mt-textarea
-                    v-model="noteText"
-                    :label="$tc('ld-ordo.detail.noteLabel')"
-                    :help-text="$tc('ld-ordo.detail.noteHelp')"
-                    :placeholder="$tc('ld-ordo.detail.notePlaceholder')"
-                />
-                <mt-button variant="secondary" size="small" type="submit" :disabled="!noteText.trim() || isSaving" :is-loading="isSavingNote">
-                    {{ $tc('ld-ordo.detail.noteSave') }}
-                </mt-button>
-            </form>
-            <ol v-if="events.notes.length" class="lo-order-panel__events">
-                <li v-for="event in events.notes" :key="event.id">
-                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
-                    <div class="lo-order-panel__note-text">{{ event.message }}</div>
-                </li>
-            </ol>
-            <p v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noNotes') }}</p>
-        </section>
-
-        <section v-if="canReadEvents && !compact" class="lo-order-panel__block">
-            <h4>{{ $tc('ld-ordo.panel.log') }}</h4>
-            <ol v-if="events.log.length" class="lo-order-panel__events">
-                <li v-for="event in events.log" :key="event.id">
-                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
-                    <div>{{ eventText(event) }}</div>
-                    <div v-if="event.message" class="ldd-muted">{{ event.message }}</div>
-                </li>
-            </ol>
-            <p v-else class="ldd-muted">{{ $tc('ld-ordo.panel.noLog') }}</p>
-        </section>
+        <!-- Welle 5 (DESIGN.md 7.31): Kopf, Position und Aktionsleiste offen; Zahlung (mit Nachberechnungen), Versand, Rechnung,
+             Notizen und letzte Einträge eingeklappt, feste Reihenfolge. Inhalte laden erst beim Öffnen. -->
+        <ldd-sections v-if="!compact && file" class="lo-order-panel__sections">
+            <ldd-section kind="payment" name="ordo-panel">
+                <!-- ab 1.24 (5.15): Zahlstatus, Nachweis, Nachberechnungen (1.26), Übergabe an die Buchhaltung -->
+                <lo-order-dispatch :ordo-order-id="file.id" part="payment" @changed="onDispatchChanged" />
+            </ldd-section>
+            <ldd-section kind="shipping" name="ordo-panel">
+                <lo-order-dispatch :ordo-order-id="file.id" part="shipping" @changed="onDispatchChanged" />
+                <!-- ab 1.26 (5.17.5): Retouren der Bestellung -->
+                <lo-order-returns :ordo-order-id="file.id" :order-id="orderId" />
+            </ldd-section>
+            <ldd-section kind="invoice" name="ordo-panel">
+                <lo-order-dispatch :ordo-order-id="file.id" part="invoice" @changed="onDispatchChanged" />
+            </ldd-section>
+            <ldd-section v-if="canReadEvents" kind="notes" name="ordo-panel" :count="events.notes.length || null">
+                <form v-if="canNote" class="lo-order-panel__note" @submit.prevent="saveNote">
+                    <mt-textarea
+                        v-model="noteText"
+                        :label="$tc('ld-ordo.detail.noteLabel')"
+                        :help-text="$tc('ld-ordo.detail.noteHelp')"
+                        :placeholder="$tc('ld-ordo.detail.notePlaceholder')"
+                    />
+                    <mt-button variant="secondary" size="small" type="submit" :disabled="!noteText.trim() || isSaving" :is-loading="isSavingNote">
+                        {{ $tc('ld-ordo.detail.noteSave') }}
+                    </mt-button>
+                </form>
+                <ldd-timeline :entries="timelineEntries(events.notes)" :limit="5" :empty-text="$tc('ld-ordo.panel.noNotes')" />
+            </ldd-section>
+            <ldd-section v-if="canReadEvents && events.log.length" kind="log" name="ordo-panel" :title="$tc('ld-ordo.panel.log')" :count="events.log.length">
+                <ldd-timeline :entries="timelineEntries(events.log)" :limit="5" />
+            </ldd-section>
+        </ldd-sections>
     </template>
 
     <lo-transition-modal
@@ -317,7 +305,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
     },
 
@@ -398,9 +386,7 @@ export default {
 
                 return;
             }
-            this.httpClient.get(`/_action/ld-ordo/order/${this.file.id}/offers`, {
-                headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
-            }).then((response) => {
+            this.httpClient.get(`/_action/ld-ordo/order/${this.file.id}/offers`, { headers: authHeaders() }).then((response) => {
                 this.offers = response.data?.offers || [];
             }).catch(() => {
                 this.offers = [];
@@ -512,7 +498,7 @@ export default {
                 this.$emit('changed', { action: acting.mode, positionId: acting.position.id });
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorTransition') });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.detail.errorTransition')) });
             } finally {
                 this.isSaving = false;
             }
@@ -538,7 +524,7 @@ export default {
                 this.$emit('changed', { action: 'note', positionId: null });
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorNote') });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.detail.errorNote')) });
             } finally {
                 this.isSavingNote = false;
             }

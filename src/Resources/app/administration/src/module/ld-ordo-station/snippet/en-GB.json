@@ -228,7 +228,9 @@
                 "tomorrow": "tomorrow",
                 "later": "{date}",
                 "none": "no date"
-            }
+            },
+            "supplierOrder": "Supplier order",
+            "supplierOrderHelp": "Select a position in the list first; its order file then shows “Send to supplier”."
         },
         "roles": {
             "add": "New role (managed by Ordo)",

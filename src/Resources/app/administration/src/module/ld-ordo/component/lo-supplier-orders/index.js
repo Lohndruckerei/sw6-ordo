@@ -1,4 +1,6 @@
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -158,7 +160,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
     },
 
@@ -241,11 +243,11 @@ export default {
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
 
         formatDateTime(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
     },
 };

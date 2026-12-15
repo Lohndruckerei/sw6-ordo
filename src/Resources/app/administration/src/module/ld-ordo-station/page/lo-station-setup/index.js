@@ -1,10 +1,11 @@
-import api, { errorText } from '../../station-api';
+import api from '../../station-api';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import {
     buildOffers, collectEntries, deactivateMode, loadCounts, parseListKey, stationCount, stationState,
 } from '../../station-model';
 import { AREAS } from '../../../ld-ordo/constants';
 import { buildExpansion, needsApply, stationKeys } from '../../rights-model';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 const TABS = ['stations', 'offers', 'workspaces', 'rollen', 'kalender'];
@@ -298,7 +299,7 @@ export default {
                 this.data = data;
                 this.counts = await loadCounts(registry, data.stations);
             } catch (error) {
-                this.loadError = errorText(error, this.$tc('ld-ordo-station.setup.loadError'));
+                this.loadError = apiErrorText(error, this.$tc('ld-ordo-station.setup.loadError'));
             } finally {
                 this.loading = false;
             }
@@ -415,7 +416,7 @@ export default {
                 }
                 this.data = { ...this.data, ...(await api.setup()) };
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.roles.applyError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.roles.applyError')) });
             } finally {
                 this.applying = false;
             }
@@ -432,7 +433,7 @@ export default {
 
                 return true;
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
 
                 return false;
             } finally {
@@ -465,7 +466,7 @@ export default {
                 await this.onSaved();
             } catch (error) {
                 // Server: nicht leer (Ordo-Bereich) → ausblenden anbieten
-                this.hideInstead = { station, text: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) };
+                this.hideInstead = { station, text: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) };
             } finally {
                 this.saving = false;
             }

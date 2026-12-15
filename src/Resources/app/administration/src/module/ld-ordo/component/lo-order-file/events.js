@@ -1,9 +1,37 @@
+import * as fmt from '../../../../ld-admin-design/format';
+
+/** Färbung des Punkts in `ldd-timeline` je Ereignis (immer mit Text daneben). */
+const EVENT_STATES = {
+    supplier_order_failed: 'err',
+    supplier_order_cancel_failed: 'err',
+    supplier_order_rejected: 'warn',
+    supplier_order_question: 'warn',
+    put_on_hold: 'warn',
+    shipping_reset: 'warn',
+    supplier_order_confirmed: 'ok',
+    supplier_order_shipped: 'ok',
+    payment_released: 'ok',
+};
+
 /**
  * Texte des Protokolls (ld_ordo_event) für die Akte (lo-order-file) und die Seitenleiste „Auftrag“ (lo-order-panel,
  * Vertrag 1.20, 5.11). Als Methoden eingebunden (`methods: { ...eventMethods }`); die Komponente liefert selbst
- * `positionLabel(positionId)` und `stateName(technicalName)`.
+ * `positionLabel(positionId)` und `stateName(technicalName)`. Angezeigt wird über `ldd-timeline` (DESIGN.md 7.28):
+ * `timelineEntries(events)` baut die Einträge.
  */
 export const eventMethods = {
+    /** Einträge für `ldd-timeline`: was geschah (`text`), Notiz bzw. Grund als Zitat (`reason`), wer, wann. */
+    timelineEntries(events) {
+        return (events || []).map((event) => ({
+            key: event.id,
+            at: event.createdAt,
+            who: event.userName || this.$tc('ld-ordo.detail.automatic'),
+            text: event.type === 'note' ? this.$tc('ld-ordo.events.note') : this.eventText(event),
+            reason: event.type === 'stage_changed' ? null : (event.message || null),
+            state: EVENT_STATES[event.type] || null,
+        }));
+    },
+
     archiveKind(kind) {
         const key = `ld-ordo.archive.kinds.${kind}`;
         return this.$te(key) ? this.$tc(key) : kind;
@@ -107,10 +135,10 @@ export const eventMethods = {
     },
 
     formatDate(value) {
-        return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+        return value ? fmt.formatDate(value) : '–';
     },
 
     formatDateTime(value) {
-        return value ? Shopware.Utils.format.date(value) : '';
+        return value ? fmt.formatDateTime(value) : '';
     },
 };

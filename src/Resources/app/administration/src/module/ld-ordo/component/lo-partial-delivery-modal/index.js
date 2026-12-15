@@ -1,3 +1,4 @@
+import { authHeaders } from '../../../../ld-admin-design/api';
 const { Mixin } = Shopware;
 
 /**
@@ -132,7 +133,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
         base() {
             return `/_action/ld-ordo/order/${this.ordoOrderId}/partial-delivery`;

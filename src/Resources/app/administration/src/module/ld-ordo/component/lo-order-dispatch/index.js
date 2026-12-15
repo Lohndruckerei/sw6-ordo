@@ -1,4 +1,6 @@
 import './lo-order-dispatch.scss';
+import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -13,15 +15,15 @@ const TOPICS = ['refund', 'credit', 'payment', 'dunning', 'other'];
  * - Zahlstatus je Zahlart, „Freigabe auf Nachweis“ (Beleg Pflicht, Recht ld_ordo.payment_release), Bestätigen/Ablehnen durch die Buchhaltung;
  * - Teillieferungen, Sammelhinweis, „eine Rechnung am Ende“;
  * - „An Buchhaltung übergeben“ (Übergabekorb, ld_pecunia.handover).
- * Knöpfe ohne Recht sind ausgegraut mit Hinweis (DESIGN.md 2.7); der Server prüft alles erneut.
+ * Knöpfe ohne Recht sind ausgeblendet (Welle 1 O12/Welle 5); der Server prüft alles erneut.
  */
 export default {
     template: `
 <section class="lo-order-dispatch" :aria-label="$tc('ld-ordo.dispatch.label')">
-    <ldd-help-hint :title="$tc('ld-ordo.dispatch.hintTitle')">{{ $tc('ld-ordo.dispatch.hint') }}</ldd-help-hint>
+    <ldd-help-hint v-if="part === 'all'" :title="$tc('ld-ordo.dispatch.hintTitle')">{{ $tc('ld-ordo.dispatch.hint') }}</ldd-help-hint>
 
-    <div class="lo-order-panel__block">
-        <h4>
+    <div v-if="showPayment" class="lo-order-panel__block">
+        <h4 v-if="part === 'all'">
             {{ $tc('ld-ordo.dispatch.payment.title') }}
             <sw-help-text :text="$tc('ld-ordo.dispatch.payment.help')" />
         </h4>
@@ -86,14 +88,15 @@ export default {
         </template>
     </div>
 
-    <div class="lo-order-panel__block">
-        <h4>
+    <div v-if="showShipping || showInvoice" class="lo-order-panel__block">
+        <h4 v-if="part === 'all'">
             {{ $tc('ld-ordo.dispatch.shipping.title') }}
             <sw-help-text :text="$tc('ld-ordo.dispatch.shipping.help')" />
         </h4>
         <sw-skeleton v-if="!shipping && !shippingError" />
         <p v-else-if="shippingError" class="ldd-muted">{{ shippingError }}</p>
         <template v-else>
+            <template v-if="showShipping">
             <ul v-if="shipping.partialDeliveries.length" class="lo-order-dispatch__partials">
                 <li v-for="partial in shipping.partialDeliveries" :key="partial.id">
                     <ldd-status :state="partialState(partial)" :label="$tc('ld-ordo.dispatch.shipping.partial.' + partial.status, 0, { number: partial.number })" />
@@ -131,7 +134,9 @@ export default {
                 </ul>
             </mt-banner>
 
-            <dl class="lo-order-panel__facts">
+            </template>
+
+            <dl v-if="showInvoice" class="lo-order-panel__facts">
                 <dt>
                     {{ $tc('ld-ordo.dispatch.shipping.invoice') }}
                     <sw-help-text :text="$tc('ld-ordo.dispatch.shipping.invoiceHelp')" />
@@ -236,6 +241,8 @@ export default {
         ordoOrderId: { type: String, required: true },
         /** „Best.-Nr. - Pos.“ je Position (für Teillieferungen) */
         positionNumbers: { type: Object, default: () => ({}) },
+        /** Welle 5: nur ein Teil für die eingeklappten Abschnitte des Seitenpanels (DESIGN.md 7.31): all, payment, shipping, invoice */
+        part: { type: String, default: 'all', validator: (value) => ['all', 'payment', 'shipping', 'invoice'].includes(value) },
     },
 
     data() {
@@ -265,7 +272,7 @@ export default {
                 parts.push(this.$tc('ld-ordo-insight.dunning.open', d.openCount, { count: d.openCount, overdue: d.overdueCount || 0 }));
             }
             if (d.openAmount !== null && d.openAmount !== undefined) {
-                parts.push(Number(d.openAmount).toLocaleString(undefined, { style: 'currency', currency: 'EUR' }));
+                parts.push(fmt.formatMoney(d.openAmount));
             }
             if (d.collection) {
                 parts.push(this.$tc('ld-ordo-insight.dunning.collection'));
@@ -286,6 +293,15 @@ export default {
         canConfirm() {
             return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_pecunia.payment')
                 || (!this.pecuniaActive && this.acl.can('ld_ordo.payment_release'));
+        },
+        showPayment() {
+            return ['all', 'payment'].includes(this.part);
+        },
+        showShipping() {
+            return ['all', 'shipping'].includes(this.part);
+        },
+        showInvoice() {
+            return ['all', 'invoice'].includes(this.part);
         },
         canHandover() {
             return this.acl.isAdmin() || this.acl.can('ld_ordo.chef') || this.acl.can('ld_pecunia.handover')
@@ -329,7 +345,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
         base() {
             return `/_action/ld-ordo/order/${this.ordoOrderId}`;
@@ -348,12 +364,17 @@ export default {
 
     methods: {
         load() {
-            this.http.get(`${this.base}/payment`, { headers: this.headers })
-                .then(({ data }) => { this.payment = data; this.paymentError = null; })
-                .catch((error) => { this.paymentError = this.errorText(error); });
+            if (this.showPayment) {
+                this.http.get(`${this.base}/payment`, { headers: this.headers })
+                    .then(({ data }) => { this.payment = data; this.paymentError = null; })
+                    .catch((error) => { this.paymentError = apiErrorText(error, this.$tc('ld-ordo.dispatch.error')); });
+            }
+            if (!this.showShipping && !this.showInvoice) {
+                return;
+            }
             this.http.get(`${this.base}/partial-delivery`, { headers: this.headers })
                 .then(({ data }) => { this.shipping = data; this.shippingError = null; })
-                .catch((error) => { this.shippingError = this.errorText(error); });
+                .catch((error) => { this.shippingError = apiErrorText(error, this.$tc('ld-ordo.dispatch.error')); });
         },
 
         openModal(name) {
@@ -395,7 +416,7 @@ export default {
                     if (this.amount !== null && this.amount !== '') {
                         form.append('amount', String(this.amount));
                     }
-                    const { data } = await this.http.post(`${this.base}/payment/proof`, form, { headers: this.headers });
+                    const { data } = await this.http.post(`${this.base}/payment/proof`, form, { headers: { ...this.headers, 'Content-Type': 'multipart/form-data' } });
                     this.payment = data;
                 } else if (name === 'confirm' || name === 'reject') {
                     const { data } = await this.http.post(`${this.base}/payment/proof/${name}`,
@@ -407,7 +428,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc(`ld-ordo.dispatch.modal.${name}.done`) });
                 this.afterChange('modal');
             } catch (error) {
-                this.createNotificationError({ message: this.errorText(error) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.dispatch.error')) });
             } finally {
                 this.isSaving = false;
             }
@@ -421,7 +442,7 @@ export default {
                 this.text = '';
                 this.afterChange('cancelling');
             } catch (error) {
-                this.createNotificationError({ message: this.errorText(error) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.dispatch.error')) });
             } finally {
                 this.isSaving = false;
             }
@@ -446,7 +467,7 @@ export default {
                 }
             } catch (error) {
                 popup?.close();
-                this.createNotificationError({ message: this.errorText(error) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.dispatch.error')) });
             }
         },
 
@@ -460,22 +481,15 @@ export default {
         },
 
         currency(value) {
-            return Shopware.Utils.format.currency(Number(value || 0), 'EUR');
-        },
-
-        errorText(error) {
-            if (error?.response?.status === 403) {
-                return this.$tc('sw-privileges.tooltip.warning');
-            }
-            return error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.dispatch.error');
+            return fmt.formatMoney(Number(value || 0));
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
 
         formatDateTime(value) {
-            return value ? Shopware.Utils.format.date(value) : '–';
+            return value ? fmt.formatDateTime(value) : '–';
         },
     },
 };

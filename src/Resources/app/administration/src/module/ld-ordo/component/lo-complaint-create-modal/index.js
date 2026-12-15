@@ -1,5 +1,6 @@
-import { DATE_INPUT_FORMAT, PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, errorText, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -254,7 +255,7 @@ export default {
                 this.selected = { [position.positionId]: this.available(position) };
             }
         } catch (error) {
-            this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.errorLoad')) });
+            this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.errorLoad')) });
             this.$emit('close');
         }
     },
@@ -327,7 +328,7 @@ export default {
                 refreshWorkspaces();
                 this.$emit('created', complaint);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo.complaint.create.error')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.create.error')) });
             } finally {
                 this.isSaving = false;
             }

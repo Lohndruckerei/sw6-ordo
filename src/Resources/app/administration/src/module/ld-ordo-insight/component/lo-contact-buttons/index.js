@@ -1,7 +1,7 @@
 import api, { openExternal } from '../../insight-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
 import * as contactHelpers from '../../../../ld-admin-design/contact';
 import './lo-contact-buttons.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -148,7 +148,7 @@ export default {
                     return contact;
                 }).catch((error) => {
                     this.pending = null;
-                    this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-insight.contact.loadError')) });
+                    this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-insight.contact.loadError')) });
                     throw error;
                 });
             }

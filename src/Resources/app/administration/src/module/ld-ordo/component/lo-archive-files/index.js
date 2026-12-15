@@ -1,3 +1,5 @@
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 const { Mixin } = Shopware;
 
 /**
@@ -117,7 +119,7 @@ export default {
         api() {
             return {
                 httpClient: Shopware.Application.getContainer('init').httpClient,
-                headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+                headers: authHeaders(),
             };
         },
     },
@@ -191,21 +193,11 @@ export default {
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
 
         formatSize(bytes) {
-            if (!bytes && bytes !== 0) {
-                return '–';
-            }
-            const units = ['B', 'KB', 'MB', 'GB'];
-            let size = bytes;
-            let unit = 0;
-            while (size >= 1024 && unit < units.length - 1) {
-                size /= 1024;
-                unit += 1;
-            }
-            return `${size.toLocaleString(undefined, { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
+            return fmt.formatSize(bytes);
         },
     },
 };

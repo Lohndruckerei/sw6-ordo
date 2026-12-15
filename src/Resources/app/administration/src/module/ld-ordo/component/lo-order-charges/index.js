@@ -1,4 +1,6 @@
 import './lo-order-charges.scss';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -119,7 +121,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
     },
 
@@ -194,10 +196,10 @@ export default {
             return STATES[status] || 'off';
         },
         currency(value) {
-            return Shopware.Utils.format.currency(Number(value || 0), 'EUR');
+            return fmt.formatMoney(Number(value || 0));
         },
         date(value) {
-            return value ? Shopware.Utils.format.date(value, { hour: undefined, minute: undefined }) : '–';
+            return value ? fmt.formatDate(value) : '–';
         },
         errorText(error) {
             if (error?.response?.status === 403) {

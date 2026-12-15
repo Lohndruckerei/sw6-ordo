@@ -1,6 +1,6 @@
 import '../../page/lo-service-page.scss';
 import api from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const REASONS = ['withdrawal', 'wrong_delivery', 'complaint', 'goodwill', 'other'];
 
@@ -81,7 +81,7 @@ export default {
         try {
             this.positions = await api.returnOptions(this.orderId);
         } catch (error) {
-            this.error = errorText(error, this.$tc('ld-ordo-service.returns.loadError'));
+            this.error = apiErrorText(error, this.$tc('ld-ordo-service.returns.loadError'));
         } finally {
             this.loading = false;
         }
@@ -99,7 +99,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-service.returns.created', 0, { number: created.number }) });
                 this.$emit('created', created);
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.returns.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.returns.saveError')) });
             } finally {
                 this.saving = false;
             }

@@ -1,5 +1,6 @@
 import { LOCKED_TYPES, isLocked } from './lock';
 import './sw-order-detail.scss';
+import { authHeaders } from '../../../../ld-admin-design/api';
 
 const { Component } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -81,7 +82,7 @@ Component.register('lo-order-state-lock', {
                 await Shopware.Application.getContainer('init').httpClient.post(
                     `/_action/ld-ordo/order/${this.ordoOrderId}/note`,
                     { text: this.$tc('ld-ordo.orderLock.note', 0, { reason: this.reason.trim() }) },
-                    { headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` } },
+                    { headers: authHeaders() },
                 );
                 this.asking = false;
                 this.$emit('unlocked');

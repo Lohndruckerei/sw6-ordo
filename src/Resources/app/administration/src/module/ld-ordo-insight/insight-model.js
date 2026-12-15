@@ -14,22 +14,13 @@ export function canSeePurchase(acl) {
     return !!(acl.can('ld_ordo.purchase') && acl.can('ld_mensura.purchase'));
 }
 
-/** „1.234,50 €“; null → „–“. */
-export function money(value, currency = 'EUR', locale = undefined) {
-    if (value === null || value === undefined || Number.isNaN(Number(value))) {
-        return '–';
-    }
-
-    return Number(value).toLocaleString(locale, { style: 'currency', currency: currency || 'EUR' });
-}
-
 /** Sekunden lesbar: „45 Min.“, „5,5 Std.“, „3,2 Tage“; null → „–“. */
 export function duration(seconds, de = true) {
     if (seconds === null || seconds === undefined) {
         return '–';
     }
     const value = Number(seconds);
-    const fmt = (number) => number.toLocaleString(de ? 'de-DE' : 'en-GB', { maximumFractionDigits: 1 });
+    const fmt = (number) => new Intl.NumberFormat(de ? 'de' : 'en', { maximumFractionDigits: 1 }).format(number);
     if (value < 3600) {
         return `${Math.max(0, Math.round(value / 60))} ${de ? 'Min.' : 'min'}`;
     }

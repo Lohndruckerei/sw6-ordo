@@ -2,6 +2,8 @@ import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
 import { eventMethods } from './events';
+import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -49,19 +51,16 @@ export default {
             </div>
         </section>
 
-        <!-- Welle 1 O12: dieselben Knöpfe wie in den Stationen an fester Stelle unter dem Kopf: Hauptschritt, Zurück, Problem melden,
-             Wiedervorlage (lo-order-path) und Mail/Anrufen; je Position, ohne Auswahl die erste offene -->
-        <mt-card v-if="pathPosition" class="lo-order-file__path" position-identifier="lo-order-file-path" :title="$tc('ld-ordo.detail.pathTitle', 0, { number: number(pathPosition) })">
-            <template #headerRight>
-                <lo-contact-buttons v-if="hasContactButtons" compact :order-id="order?.id" :line-item-id="pathPosition.orderLineItemId || null" />
-            </template>
-            <lo-order-path
-                :key="'path-' + pathPosition.id + '-' + reloadKey"
+        <!-- Welle 5 (DESIGN.md 7.20/7.30): Aktionsleiste mit allen gemeinsamen Knöpfen, Hauptschritt zuerst. Im Arbeitsplatz steht sie
+             im Slot station-actions des Rahmens (actions-outside), hier nur auf der Admin-Seite der Akte -->
+        <mt-card v-if="pathPosition && !actionsOutside" class="lo-order-file__path" position-identifier="lo-order-file-path">
+            <lo-order-file-actions
+                :key="'actions-' + pathPosition.id + '-' + reloadKey"
                 :ordo-order-id="ordoOrderId"
-                :position-id="pathPosition.id"
                 :position="pathPosition"
+                :order-id="order?.id || null"
+                :order-number="order?.orderNumber || null"
                 :station-id="$route?.query?.station || null"
-                compact
                 @changed="load"
             />
         </mt-card>
@@ -169,13 +168,10 @@ export default {
                             </div>
                         </td>
                         <td class="lo-order-detail__action">
-                            <sw-context-button
-                                v-if="loCanEdit"
-                                :disabled="!canEdit || !(transitions[position.id] || []).length"
-                                v-tooltip="{ message: canEdit ? $tc('ld-ordo.detail.noTransitions') : $tc('sw-privileges.tooltip.warning'), disabled: canEdit && (transitions[position.id] || []).length > 0 }"
-                            >
+                            <!-- Welle 5: ohne Recht oder ohne möglichen Wechsel kein Knopf (statt grau) -->
+                            <sw-context-button v-if="canEdit && (transitions[position.id] || []).length">
                                 <template #button>
-                                    <mt-button size="small" variant="secondary" :disabled="!canEdit || !(transitions[position.id] || []).length">
+                                    <mt-button size="small" variant="secondary">
                                         {{ $tc('ld-ordo.detail.changeState') }}
                                         <mt-icon name="regular-chevron-down-xs" size="12px" />
                                     </mt-button>
@@ -198,38 +194,79 @@ export default {
             </table>
         </mt-card>
 
-        <lo-supplier-orders :key="reloadKey" :ordo-order-id="ordoOrderId" :state-names="states" @changed="load" />
+        <!-- Welle 5 (DESIGN.md 7.31): Zusatzinfos unten, eingeklappt, feste Reihenfolge; leere Abschnitte entfallen -->
+        <ldd-sections class="lo-order-file__sections">
+            <ldd-section kind="order" name="ordo-akte" :count="positions.length" :summary="customerSummary">
+                <ul class="lo-order-file__customer">
+                    <li v-for="position in positions" :key="position.id">
+                        <span class="lo-posnr">{{ number(position) }}</span>
+                        <strong>{{ position.orderLineItem?.label }}</strong>
+                        <div>
+                            <span class="ldd-muted">{{ $tc('ld-ordo.panel.customerStage') }}:</span>
+                            {{ customerStage(position) || $tc('ld-ordo.panel.noStage') }}
+                            <span v-if="internalStage(position)" class="ldd-muted">
+                                · {{ $tc('ld-ordo.panel.internalStage', 0, { stage: internalStage(position) }) }}
+                            </span>
+                        </div>
+                    </li>
+                </ul>
+            </ldd-section>
 
-        <!-- Reklamationen der Akte (Vertrag 5.7): Liste, Erfassen von Hand, Sprung in die Reklamation -->
-        <lo-order-complaints :ordo-order-id="ordoOrderId" :position-id="focusPositionId" @changed="load" />
+            <ldd-section v-if="canReadEvents" kind="notes" name="ordo-akte" :count="notes.length || null" :summary="notesSummary">
+                <div v-if="canNote" class="lo-order-detail__note">
+                    <mt-textarea
+                        v-model="noteText"
+                        :label="$tc('ld-ordo.detail.noteLabel')"
+                        :help-text="$tc('ld-ordo.detail.noteHelp')"
+                        :placeholder="$tc('ld-ordo.detail.notePlaceholder')"
+                    />
+                    <mt-button variant="secondary" :disabled="!noteText.trim() || isSaving" @click="saveNote">
+                        {{ $tc('ld-ordo.detail.noteSave') }}
+                    </mt-button>
+                </div>
+                <ldd-timeline v-if="notes.length" :entries="timelineEntries(notes)" :limit="5" />
+            </ldd-section>
 
-        <lo-archive-files
-            v-if="acl.can('ld_ordo.archive')"
-            :key="'archive-' + reloadKey"
-            :ordo-order-id="ordoOrderId"
-            :position-numbers="lineItemNumbers"
-        />
+            <ldd-section
+                v-if="hasSupplierPositions"
+                name="ordo-akte-lieferant"
+                icon="regular-shopping-cart"
+                :title="$tc('ld-ordo.supplierOrders.title')"
+                :count="supplierPositionCount"
+            >
+                <lo-supplier-orders :key="reloadKey" :ordo-order-id="ordoOrderId" :state-names="states" @changed="load" />
+            </ldd-section>
 
-        <mt-card :title="$tc('ld-ordo.detail.protocol')" position-identifier="lo-order-protocol">
-            <div v-if="canNote" class="lo-order-detail__note">
-                <mt-textarea
-                    v-model="noteText"
-                    :label="$tc('ld-ordo.detail.noteLabel')"
-                    :help-text="$tc('ld-ordo.detail.noteHelp')"
-                    :placeholder="$tc('ld-ordo.detail.notePlaceholder')"
+            <!-- Reklamationen der Akte (Vertrag 5.7): mit Einträgen oder mit dem Recht, eine zu erfassen -->
+            <ldd-section
+                v-if="complaintCount || canCreateComplaint"
+                name="ordo-akte-reklamation"
+                icon="regular-exclamation-triangle"
+                :title="$tc('ld-ordo.complaint.order.title')"
+                :count="complaintCount || null"
+                :summary="complaintCount ? '' : $tc('ld-ordo.complaint.order.empty')"
+            >
+                <lo-order-complaints :ordo-order-id="ordoOrderId" :position-id="focusPositionId" @changed="onComplaintsChanged" />
+            </ldd-section>
+
+            <ldd-section v-if="acl.can('ld_ordo.archive')" name="ordo-akte-archiv" icon="regular-archive" :title="$tc('ld-ordo.archive.title')">
+                <lo-archive-files
+                    :key="'archive-' + reloadKey"
+                    :ordo-order-id="ordoOrderId"
+                    :position-numbers="lineItemNumbers"
                 />
-                <mt-button variant="secondary" :disabled="!noteText.trim() || isSaving" @click="saveNote">
-                    {{ $tc('ld-ordo.detail.noteSave') }}
-                </mt-button>
-            </div>
-            <ol class="lo-order-detail__events">
-                <li v-for="event in events" :key="event.id">
-                    <span class="ldd-muted">{{ formatDateTime(event.createdAt) }} · {{ event.userName || $tc('ld-ordo.detail.automatic') }}</span>
-                    <div>{{ eventText(event) }}</div>
-                    <div v-if="event.message" class="lo-order-detail__message">{{ event.message }}</div>
-                </li>
-            </ol>
-        </mt-card>
+            </ldd-section>
+
+            <ldd-section v-if="log.length" kind="log" name="ordo-akte" :count="log.length">
+                <ldd-timeline :entries="timelineEntries(log)" :limit="10" group-by-day />
+            </ldd-section>
+
+            <!-- Erklärung zum Zahlungstor (früher offen im Bereich Zahlung) -->
+            <ldd-section kind="help" name="ordo-akte">
+                <p><strong>{{ $tc('ld-ordo.payment.info.title') }}</strong></p>
+                <p>{{ $tc('ld-ordo.payment.info.text') }}</p>
+            </ldd-section>
+        </ldd-sections>
     </template>
         <lo-assignment-modal
             v-if="assigning"
@@ -266,16 +303,18 @@ export default {
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
-    emits: ['loaded'],
+    emits: ['loaded', 'path-position'],
 
     props: {
         ordoOrderId: { type: String, required: true },
         /** Position, zu der die Suche gesprungen ist (Vertrag 1.9, 5.6): wird hervorgehoben und angescrollt. */
         focusPositionId: { type: String, default: null },
+        /** Welle 5: Aktionsleiste steht im Slot `station-actions` des Arbeitsplatz-Rahmens; die Akte meldet nur die Position. */
+        actionsOutside: { type: Boolean, default: false },
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0 };
     },
 
     computed: {
@@ -313,9 +352,6 @@ export default {
                 || positions[0]
                 || null;
         },
-        hasContactButtons() {
-            return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
-        },
         jumpPosition() {
             return this.focusPositionId ? (this.file?.positions || []).find((position) => position.id === this.focusPositionId) || null : null;
         },
@@ -351,6 +387,35 @@ export default {
         canNote() {
             return this.canEdit;
         },
+        canReadEvents() {
+            return this.acl.can('ld_ordo_event:read');
+        },
+        /** Notizen (Typ note) und übriges Protokoll getrennt, neueste zuerst. */
+        notes() {
+            return this.events.filter((event) => event.type === 'note');
+        },
+        log() {
+            return this.events.filter((event) => event.type !== 'note');
+        },
+        notesSummary() {
+            const latest = this.notes[0];
+            return latest ? String(latest.message || '').slice(0, 80) : '';
+        },
+        /** Zugeklappt: „Kunde sieht …“ der ersten offenen Position (bzw. der gewählten). */
+        customerSummary() {
+            const position = this.pathPosition;
+            const text = position ? this.customerStage(position) : '';
+            return text ? `${this.$tc('ld-ordo.panel.customerStage')}: ${text}` : '';
+        },
+        supplierPositionCount() {
+            return this.positions.filter((position) => position.target === 'supplier').length;
+        },
+        hasSupplierPositions() {
+            return this.supplierPositionCount > 0 || Object.values(this.assignments || {}).some((assignment) => assignment?.target && assignment.target !== 'internal');
+        },
+        canCreateComplaint() {
+            return this.loCanEdit && this.acl.can('ld_ordo.complaint');
+        },
         customerName() {
             const customer = this.order?.orderCustomer;
             return customer ? (customer.company || `${customer.firstName || ''} ${customer.lastName || ''}`.trim()) : '–';
@@ -359,13 +424,18 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
     },
 
     watch: {
         ordoOrderId() {
             this.load();
+        },
+        pathPosition: {
+            handler(position) {
+                this.$emit('path-position', position || null);
+            },
         },
     },
 
@@ -380,13 +450,15 @@ export default {
             const criteria = new Criteria(1, 1);
             criteria.setIds([this.ordoOrderId]);
             criteria.addAssociation('order.orderCustomer');
-            criteria.getAssociation('positions').addAssociation('stateMachineState').addAssociation('orderLineItem').addAssociation('stage');
+            criteria.getAssociation('positions').addAssociation('stateMachineState').addAssociation('orderLineItem').addAssociation('stage')
+                .addAssociation('customerStage');
             criteria.getAssociation('events').setLimit(200);
             try {
                 this.file = (await this.repository.search(criteria, await languageContext())).first();
                 this.$emit('loaded', this.file);
                 this.reloadKey += 1;
-                await Promise.all([this.loadTransitions(), this.loadAssignments()]);
+                this.$emit('path-position', this.pathPosition || null);
+                await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount()]);
                 this.$nextTick(() => this.scrollToFocus());
             } finally {
                 this.isLoading = false;
@@ -412,6 +484,42 @@ export default {
 
         stateName(technicalName) {
             return this.states[technicalName] || technicalName || '–';
+        },
+
+        /** Zahl der Reklamationen der Akte (Abschnitt nur mit Einträgen oder Recht zum Erfassen). */
+        async loadComplaintCount() {
+            if (!this.acl.can('ld_ordo_complaint:read')) {
+                this.complaintCount = 0;
+                return;
+            }
+            try {
+                const criteria = new Criteria(1, 1);
+                criteria.addFilter(Criteria.equals('ordoOrderId', this.ordoOrderId));
+                criteria.setTotalCountMode(1);
+                const result = await this.repositoryFactory.create('ld_ordo_complaint').search(criteria);
+                this.complaintCount = result.total || 0;
+            } catch {
+                this.complaintCount = 0;
+            }
+        },
+
+        onComplaintsChanged() {
+            this.loadComplaintCount();
+            this.load();
+        },
+
+        stageName(stage) {
+            return stage?.translated?.name || stage?.name || '';
+        },
+
+        /** Was der Kunde sieht: Text für den Kunden, sonst Name des letzten kundensichtbaren Stands (Vertrag 5.2). */
+        customerStage(position) {
+            const stage = position.customerStage;
+            return stage ? (stage.translated?.customerText || stage.customerText || this.stageName(stage)) : '';
+        },
+
+        internalStage(position) {
+            return position.stage && position.stageId !== position.customerStageId ? this.stageName(position.stage) : '';
         },
 
         async loadAssignments() {
@@ -495,7 +603,7 @@ export default {
                 this.noteText = '';
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.detail.errorNote') });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.detail.errorNote')) });
             } finally {
                 this.isSaving = false;
             }
@@ -508,7 +616,7 @@ export default {
         ...eventMethods,
 
         currency(value) {
-            return value === undefined || value === null ? '–' : Shopware.Utils.format.currency(value, 'EUR');
+            return value === undefined || value === null ? '–' : fmt.formatMoney(value);
         },
     },
 };

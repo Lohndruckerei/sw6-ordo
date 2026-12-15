@@ -1,7 +1,8 @@
 import api from '../../insight-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
-import { canSeePurchase, duration, money, maxOf, percent, isoDay } from '../../insight-model';
+import { canSeePurchase, duration, maxOf, percent, isoDay } from '../../insight-model';
 import './lo-statistics.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -213,7 +214,7 @@ export default {
                 </div>
                 <div class="lo-statistics__kpi">
                     <span class="ldd-muted">{{ $tc('ld-ordo-insight.statistics.complaintRate') }}</span>
-                    <b>{{ data.rate === null ? '–' : data.rate.toLocaleString() }}</b>
+                    <b>{{ data.rate === null ? '–' : fmtNumber(data.rate) }}</b>
                     <span class="ldd-muted">{{ $tc('ld-ordo-insight.statistics.complaintRateUnit') }}</span>
                 </div>
             </div>
@@ -401,8 +402,16 @@ export default {
     },
 
     methods: {
-        money,
-        duration,
+        /** Geld über die Vorlage (DESIGN.md 7.26): Sprache des Benutzers, Währung der Auswertung. */
+        money(value, currency = null) {
+            return fmt.formatMoney(value, { currency });
+        },
+        fmtNumber(value) {
+            return fmt.formatNumber(value);
+        },
+        duration(seconds) {
+            return duration(seconds, fmt.locale().startsWith('de'));
+        },
         percent,
 
         select(name) {
@@ -441,7 +450,7 @@ export default {
                 }
             } catch (error) {
                 if (id === this.requestId) {
-                    this.error = errorText(error, this.$tc('ld-ordo-insight.statistics.loadError'));
+                    this.error = apiErrorText(error, this.$tc('ld-ordo-insight.statistics.loadError'));
                 }
             } finally {
                 if (id === this.requestId) {
@@ -485,7 +494,7 @@ export default {
         },
 
         dateTime(value) {
-            return value ? new Date(value).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : '';
+            return value ? fmt.formatDateTime(value, { short: true }) : '';
         },
     },
 };

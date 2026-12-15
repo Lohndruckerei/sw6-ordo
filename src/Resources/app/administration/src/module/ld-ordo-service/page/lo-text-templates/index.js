@@ -1,6 +1,6 @@
 import api from '../../service-api';
-import { errorText } from '../../../ld-ordo-station/station-api';
 import '../lo-service-page.scss';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -183,7 +183,7 @@ export default {
                     this.current = fresh ? this.copy(fresh) : null;
                 }
             } catch (error) {
-                this.error = errorText(error, this.$tc('ld-ordo-service.templates.loadError'));
+                this.error = apiErrorText(error, this.$tc('ld-ordo-service.templates.loadError'));
             } finally {
                 this.loading = false;
                 this.loaded = true;
@@ -219,7 +219,7 @@ export default {
                 this.current = this.copy(saved);
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
             } finally {
                 this.saving = false;
             }
@@ -231,7 +231,7 @@ export default {
                 this.current = null;
                 await this.load();
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
             }
         },
         async orderIdOf(number) {
@@ -254,7 +254,7 @@ export default {
                 const texts = { [this.locale]: this.current.texts[this.locale], 'de-DE': this.current.texts['de-DE'] };
                 this.preview = await api.previewTextTemplate({ texts, context: 'order', id });
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-service.templates.saveError')) });
             } finally {
                 this.previewing = false;
             }

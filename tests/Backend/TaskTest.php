@@ -38,7 +38,9 @@ class TaskTest extends TestCase
             'payment_proof_overdue', 'payment_proof_rejected', 'accounting_handover', 'partial_delivery_request', 'partial_delivery_charge',
             'invoice_failed', 'customer_dunning_hint',
             // ab 1.26 (Stationen Stufe 6, 5.17.7)
-            'customer_inquiry', 'charge_manual', 'data_service_suggested', 'return_review', 'return_label', 'return_decide', 'return_refund_open'], array_keys(TaskRules::AREAS));
+            'customer_inquiry', 'charge_manual', 'data_service_suggested', 'return_review', 'return_label', 'return_decide', 'return_refund_open',
+            // ab 1.30 (Welle 5): Rückfrage des Lieferanten
+            'supplier_question'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $type => $area) {
             // ab 1.9: „Nummernkreis fast voll“, ab 1.10 „Erstattung offen“ gehen an die Geschäftsführung (Bereich chef)
             // ab 1.22: die Anfrage an die Datenprüfung liegt bei der Datenprüfung
@@ -52,6 +54,26 @@ class TaskTest extends TestCase
                 default => 'service',
             };
             static::assertSame($expected, $area, $type);
+        }
+    }
+
+    public function testSupplierQuestionOnePerMessage(): void
+    {
+        $order = '0190aaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        $first = TaskRules::supplierQuestionKey(strtoupper($order), 'mail-1');
+        static::assertSame($first, TaskRules::supplierQuestionKey($order, 'mail-1'), 'gleiche Meldung, gleiche Aufgabe');
+        static::assertTrue($first !== TaskRules::supplierQuestionKey($order, 'mail-2'), 'neue Rückfrage, neue Aufgabe');
+        static::assertTrue(str_starts_with($first, 'question:' . $order . ':'));
+        static::assertTrue(\strlen($first) <= 80);
+        static::assertSame('service', TaskRules::area(TaskRules::SUPPLIER_QUESTION));
+
+        // Rückfrage aus LieferLotse (`error`) ist eine eigene Aufgabe, die nicht mit der nächsten Bestätigung schließt
+        $service = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Service/SupplierReplyService.php');
+        static::assertTrue(str_contains($service, 'raise(TaskRules::SUPPLIER_QUESTION'));
+        static::assertSame(0, preg_match('/resolve\(TaskRules::SUPPLIER_QUESTION/', $service), 'nur von Hand erledigen');
+        foreach (['de-DE', 'en-GB'] as $locale) {
+            $snippets = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . "/src/Resources/app/administration/src/snippet/$locale.json"), true);
+            static::assertArrayHasKey('supplier_question', $snippets['ld-ordo']['tasks']['types'], $locale);
         }
     }
 

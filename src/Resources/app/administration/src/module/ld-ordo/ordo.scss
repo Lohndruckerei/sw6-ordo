@@ -613,3 +613,54 @@
         cursor: pointer;
     }
 }
+
+// Welle 5 (DESIGN.md 7.30/7.31): Aktionsleiste der Akte und eingeklappte Abschnitte
+.lo-order-file-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+
+    &__position {
+        margin: 0;
+    }
+}
+
+.lo-order-file__customer {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li + li {
+        border-top: 1px solid var(--color-border-secondary-default);
+        margin-top: 8px;
+        padding-top: 8px;
+    }
+}
+
+// Karten der Bereiche stehen im Abschnitt: Rahmen und Titel trägt der Abschnitt
+.lo-order-file__sections,
+.lo-order-panel__sections {
+    .mt-card {
+        border: 0;
+        box-shadow: none;
+        margin: 0;
+        background: transparent;
+    }
+
+    .mt-card__titles {
+        display: none;
+    }
+}
+
+.lo-order-panel__facts-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 4px 0 8px;
+}
+
+.lo-order-panel__customer {
+    flex-basis: 100%;
+}

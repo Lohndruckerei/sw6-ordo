@@ -1,8 +1,9 @@
-import { DATE_INPUT_FORMAT } from '../lo-complaint-file/complaint';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, pathSteps, targetOptions } from './path';
 import './lo-order-path.scss';
+import { authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -35,11 +36,9 @@ export default {
         </div>
         <ldd-order-path :steps="steps" @select="onSelect" />
 
-        <ldd-station-actions v-if="buttons.length || canGoodsIn" :actions="buttons" :busy="isSaving" @action="onAction">
-            <mt-button v-if="canFollowUp" size="small" variant="secondary" @click="startFollowUp">
-                <mt-icon name="regular-calendar" size="12px" />
-                {{ $tc('ld-ordo.path.followUp') }}
-            </mt-button>
+        <ldd-station-actions v-if="buttons.length || canGoodsIn || showContact" :actions="buttons" :busy="isSaving" @action="onAction">
+            <!-- Kontakt (Mail/Anrufen über Outlook/Starface mit Textbausteinen, 5.16.3) am festen Platz der Leiste -->
+            <lo-contact-buttons v-if="showContact" compact :order-id="orderId" :line-item-id="position?.orderLineItemId || null" />
             <mt-button v-if="canGoodsIn" size="small" variant="secondary" @click="startGoodsIn">
                 <mt-icon name="regular-inbox" size="12px" />
                 {{ $tc('ld-ordo.path.goodsIn.button') }}
@@ -123,36 +122,6 @@ export default {
             <p v-if="!ready" class="ldd-muted">{{ $tc('ld-ordo.path.missing') }}</p>
         </form>
 
-        <form v-if="followUp" class="lo-order-path__form" @submit.prevent="submitFollowUp">
-            <p class="lo-order-path__form-title">{{ $tc('ld-ordo.path.followUp') }}</p>
-            <mt-datepicker
-                v-model="followUp.dueAt"
-                date-type="date"
-                :format="dateInputFormat"
-                :label="$tc('ld-ordo.path.followUpDue')"
-                :help-text="$tc('ld-ordo.path.followUpDueHelp')"
-                required
-            />
-            <mt-textarea
-                v-model="followUp.text"
-                :label="$tc('ld-ordo.path.followUpText')"
-                :placeholder="$tc('ld-ordo.path.followUpPlaceholder')"
-                required
-            />
-            <div class="lo-order-path__form-buttons">
-                <mt-button size="small" variant="secondary" :disabled="isSaving" @click="followUp = null">{{ $tc('global.default.cancel') }}</mt-button>
-                <mt-button
-                    size="small"
-                    variant="primary"
-                    type="submit"
-                    :disabled="isSaving || !followUp.dueAt || !followUp.text.trim()"
-                    :is-loading="isSaving"
-                >
-                    {{ $tc('ld-ordo.path.followUpSave') }}
-                </mt-button>
-            </div>
-        </form>
-
         <div v-if="!compact && canReadHistory" class="lo-order-path__history">
             <button type="button" class="lo-order-path__history-toggle" :aria-expanded="showHistory ? 'true' : 'false'" @click="toggleHistory">
                 <mt-icon :name="showHistory ? 'regular-chevron-up-s' : 'regular-chevron-down-s'" size="12px" />
@@ -196,6 +165,8 @@ export default {
         stationId: { type: String, required: false, default: null },
         // nur Weg und Knöpfe
         compact: { type: Boolean, required: false, default: false },
+        // Welle 5: Shopware order.id für Mail/Anrufen in der Aktionsleiste (ohne: kein Kontakt)
+        orderId: { type: String, required: false, default: null },
     },
 
     data() {
@@ -204,7 +175,6 @@ export default {
             loaded: false,
             isSaving: false,
             form: null,
-            followUp: null,
             showHistory: false,
             history: [],
             rerouting: null,
@@ -214,10 +184,6 @@ export default {
     },
 
     computed: {
-        /** Welle 1 O13: Datum per Tastatur tippbar („08.12.2026“), unabhängig von der Admin-Sprache. */
-        dateInputFormat() {
-            return DATE_INPUT_FORMAT;
-        },
         locale() {
             return Shopware.Store.get('session')?.currentLocale || 'de-DE';
         },
@@ -240,10 +206,16 @@ export default {
         actions() {
             return this.entry?.actions.actions || [];
         },
+        /** Knöpfe des Servers plus Wiedervorlage (gemeinsamer Knopf der Vorlage, Datum tippbar, Welle 5). */
         buttons() {
-            return actionButtons(this.actions, this.locale, {
+            const list = actionButtons(this.actions, this.locale, {
                 return: { label: this.$tc('ld-ordo.path.return'), icon: 'regular-undo' },
             });
+
+            return this.canFollowUp ? [...list, { key: 'followup', label: this.$tc('ld-ordo.path.followUp') }] : list;
+        },
+        showContact() {
+            return !!this.orderId && Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && this.acl.can('order:read');
         },
         canFollowUp() {
             return this.entry?.actions.canEdit && this.acl.can('ld_ordo_position:update');
@@ -277,7 +249,7 @@ export default {
             return Shopware.Application.getContainer('init').httpClient;
         },
         headers() {
-            return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            return authHeaders();
         },
     },
 
@@ -287,7 +259,6 @@ export default {
         },
         positionId() {
             this.form = null;
-            this.followUp = null;
             this.goodsIn = null;
             this.showHistory = false;
         },
@@ -325,7 +296,11 @@ export default {
             this.$emit('changed', { action: 'select', positionId: this.positionId, stepKey: step.key });
         },
 
-        onAction({ key, reason }) {
+        onAction({ key, reason, date }) {
+            if (key === 'followup') {
+                this.submitFollowUp(date, reason);
+                return;
+            }
             const action = findAction(this.actions, key);
             if (!action) {
                 return;
@@ -341,7 +316,6 @@ export default {
                     return;
                 }
                 const options = targetOptions(action, this.locale);
-                this.followUp = null;
                 this.form = {
                     key,
                     options,
@@ -461,7 +435,6 @@ export default {
 
         async startGoodsIn() {
             this.form = null;
-            this.followUp = null;
             const current = this.position?.goodsIn || null;
             this.goodsIn = { next: current?.next || 'production', processes: [...(current?.processes || [])], reason: '' };
             await this.loadProcesses();
@@ -506,25 +479,17 @@ export default {
             }
         },
 
-        startFollowUp() {
-            this.goodsIn = null;
-            this.form = null;
-            this.followUp = { dueAt: null, text: '' };
-        },
-
-        async submitFollowUp() {
-            const followUp = this.followUp;
-            if (!followUp?.dueAt || !followUp.text.trim() || this.isSaving) {
+        async submitFollowUp(dueAt, text) {
+            if (!dueAt || !String(text || '').trim() || this.isSaving) {
                 return;
             }
             this.isSaving = true;
             try {
                 await this.httpClient.post('/_action/ld-ordo/follow-up', {
                     positionId: this.positionId,
-                    dueAt: followUp.dueAt,
-                    text: followUp.text.trim(),
+                    dueAt,
+                    text: String(text).trim(),
                 }, { headers: this.headers });
-                this.followUp = null;
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo.path.followUpDone') });
                 await this.afterChange('follow_up');
             } catch (error) {
@@ -583,7 +548,7 @@ export default {
         },
 
         formatDate(value) {
-            return value ? Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            return value ? fmt.formatDateTime(value) : '';
         },
     },
 };

@@ -1,6 +1,7 @@
-import api, { errorText } from '../../station-api';
+import api from '../../station-api';
 import { move, stationCount } from '../../station-model';
 import { levelsOf } from '../../rights-model';
+import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -237,7 +238,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.workspaces.saved', 0, { name: this.form.name.trim() }) });
                 this.$emit('saved');
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
             } finally {
                 this.saving = false;
             }
@@ -251,7 +252,7 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.workspaces.deleted', 0, { name: this.workspace.name }) });
                 this.$emit('deleted');
             } catch (error) {
-                this.createNotificationError({ message: errorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
             } finally {
                 this.saving = false;
             }

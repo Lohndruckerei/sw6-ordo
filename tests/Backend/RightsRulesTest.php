@@ -112,4 +112,14 @@ class RightsRulesTest extends TestCase
         self::assertSame([], $event->getListPrivileges('ld.pecunia.workspace', 'mahnwesen')['edit']);
         self::assertSame(null, $event->getListPrivileges('ld.fremd.workspace', 'x'));
     }
+
+    public function testExtensionReadsOnlyForeignEntities(): void
+    {
+        // Mollie hängt mollie_subscription an order; Erweiterungen auf Shopware-Entities der Bestellansicht kommen über order.viewer
+        self::assertSame(
+            ['mollie_refund:read', 'mollie_subscription:read'],
+            RightsRules::extensionReads(['mollie_subscription', 'order', 'mollie_refund', 'mollie_subscription', ''])
+        );
+        self::assertSame([], RightsRules::extensionReads([]));
+    }
 }

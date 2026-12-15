@@ -3,6 +3,8 @@ import { urgency } from '../../../ld-ordo/page/lo-workspace/queue';
 import { AREAS } from '../../../ld-ordo/constants';
 
 import './lo-station-queue.scss';
+import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
+import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -23,20 +25,34 @@ export default {
     :heading="station ? station.name : $tc('ld-ordo-station.queue.title')"
     :info="$tc('ld-ordo-station.queue.info')"
 >
-    <template #search>
-        <mt-switch
-            v-model="sortByDue"
-            class="lo-station-queue__sort"
-            :label="$tc('ld-ordo-station.queue.sortDue')"
-            :help-text="$tc('ld-ordo-station.queue.sortDueHelp')"
-            @update:model-value="go(1)"
-        />
-        <mt-search
-            :model-value="term"
-            :placeholder="$tc('ld-ordo-station.queue.search')"
-            size="small"
-            @update:model-value="onSearch"
-        />
+    <!-- Welle 5 (DESIGN.md 7.30): Stationsleiste unter der Überschrift, links Filter und Suche, rechts Sonderfunktionen -->
+    <template #station-bar>
+        <ldd-station-bar
+            name="ordo-station"
+            :active-filters="sortByDue ? 1 : 0"
+            :filter-summary="sortByDue ? $tc('ld-ordo-station.queue.sortDue') : ''"
+            :tools="tools"
+            @tool="onTool"
+            @reset-filters="sortByDue = false; go(1)"
+        >
+            <template #search>
+                <mt-search
+                    :model-value="term"
+                    :placeholder="$tc('ld-ordo-station.queue.search')"
+                    size="small"
+                    @update:model-value="onSearch"
+                />
+            </template>
+            <template #filters>
+                <mt-switch
+                    v-model="sortByDue"
+                    class="lo-station-queue__sort"
+                    :label="$tc('ld-ordo-station.queue.sortDue')"
+                    :help-text="$tc('ld-ordo-station.queue.sortDueHelp')"
+                    @update:model-value="go(1)"
+                />
+            </template>
+        </ldd-station-bar>
     </template>
 
     <div class="lo-station-queue__body">
@@ -145,6 +161,24 @@ export default {
         selectedItem() {
             return this.items.find((item) => item.positionId === this.selected) || null;
         },
+        /**
+         * Sonderfunktionen rechts in der Stationsleiste (DESIGN.md 7.30, Ordo: Lieferantenbestellung): an der Station
+         * „Beim Lieferanten bestellen“ öffnet sie die Akte der gewählten Position, wo die Bestellung ausgelöst wird.
+         */
+        tools() {
+            if (this.station?.typeKey !== 'ordo.order_supplier') {
+                return [];
+            }
+
+            return [{
+                key: 'supplier-order',
+                label: this.$tc('ld-ordo-station.queue.supplierOrder'),
+                icon: 'regular-shopping-cart',
+                disabled: !this.selectedItem,
+                tooltip: this.selectedItem ? null : this.$tc('ld-ordo-station.queue.supplierOrderHelp'),
+                edit: true,
+            }];
+        },
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
         },
@@ -180,7 +214,7 @@ export default {
         },
         dueLabel(day) {
             const { kind, days } = urgency(day);
-            const date = Shopware.Utils.format.date(`${day}T12:00:00`, { hour: undefined, minute: undefined });
+            const date = fmt.formatDate(day);
             return this.$tc(`ld-ordo-station.queue.due.${kind}`, 0, { date, days: Math.abs(days ?? 0) });
         },
 
@@ -189,7 +223,7 @@ export default {
             this.error = null;
             try {
                 const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${this.stationId}/positions`, {
-                    headers: { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` },
+                    headers: authHeaders(),
                     params: { page: this.page, limit: this.limit, term: this.term || undefined, sort: this.sortByDue ? 'dueDate' : undefined },
                 });
                 this.items = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
@@ -199,7 +233,7 @@ export default {
                 this.total = 0;
                 this.error = error?.response?.status === 404
                     ? this.$tc('ld-ordo-station.queue.notFound')
-                    : (error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo-station.queue.error'));
+                    : apiErrorText(error, this.$tc('ld-ordo-station.queue.error'));
             } finally {
                 this.loading = false;
                 this.loaded = true;
@@ -221,6 +255,12 @@ export default {
                 this.workspaceId = hit?.workspace.id || null;
             } catch {
                 this.station = null;
+            }
+        },
+
+        onTool(key) {
+            if (key === 'supplier-order' && this.selectedItem) {
+                this.$router.push(this.fileRoute(this.selectedItem));
             }
         },
 

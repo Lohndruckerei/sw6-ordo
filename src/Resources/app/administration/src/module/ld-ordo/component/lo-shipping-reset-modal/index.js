@@ -1,5 +1,6 @@
 import { positionTitle } from '../../constants';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
+import { authHeaders } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
 
@@ -60,7 +61,7 @@ export default {
 
         async submit() {
             const httpClient = Shopware.Application.getContainer('init').httpClient;
-            const headers = { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+            const headers = authHeaders();
             this.isSaving = true;
             try {
                 await httpClient.post(

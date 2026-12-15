@@ -1,3 +1,6 @@
+import { authHeaders } from '../../../../ld-admin-design/api.js';
+import { formatDate as baseFormatDate, formatDateTime as baseFormatDateTime, formatMoney as baseFormatMoney } from '../../../../ld-admin-design/format.js';
+
 /**
  * Reklamationen im Admin (Vertrag admin-api.md 1.10/1.12, 5.7): gemeinsame Helfer für Akte, Liste und Modale.
  * Alle Aufrufe gehen über die Admin-Routen /_action/ld-ordo/… (5.7.12); Rechte prüft der Server.
@@ -65,13 +68,9 @@ function http() {
     return Shopware.Application.getContainer('init').httpClient;
 }
 
+/** Header aus der Vorlage (DESIGN.md 7.26): Token, JSON, Sprache der Oberfläche; `extra` überschreibt (z. B. Content-Type beim Hochladen). */
 function headers(extra = {}) {
-    return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`, ...extra };
-}
-
-/** Fehlermeldung des Servers (400 LD_ORDO__INVALID mit Text auf Deutsch) oder Rückfall. */
-export function errorText(error, fallback) {
-    return error?.response?.data?.errors?.[0]?.detail || fallback;
+    return authHeaders(extra);
 }
 
 export async function getComplaint(complaintId) {
@@ -170,12 +169,13 @@ export function utcValue(value) {
     return match ? `${match[1]}T${match[2]}Z` : value;
 }
 
+/** Datum bzw. Datum mit Uhrzeit in Sprache und Zeitzone des Benutzers (Vorlage format.js, DESIGN.md 7.26). */
 export function formatDate(value) {
-    return value ? Shopware.Utils.format.date(utcValue(value), { hour: undefined, minute: undefined }) : '–';
+    return value ? baseFormatDate(utcValue(value)) : '–';
 }
 
 export function formatDateTime(value) {
-    return value ? Shopware.Utils.format.date(utcValue(value)) : '–';
+    return value ? baseFormatDateTime(utcValue(value)) : '–';
 }
 
 /** Betrag `{net, gross, currency}` (5.7.1) als „12,00 € netto · 14,28 € brutto“. */
@@ -183,8 +183,8 @@ export function formatMoney(vm, money) {
     if (!money || ((money.net ?? null) === null && (money.gross ?? null) === null)) {
         return '–';
     }
-    const currency = money.currency || 'EUR';
-    const format = (value) => Shopware.Utils.format.currency(Number(value || 0), currency);
+    const currency = money.currency || null;
+    const format = (value) => baseFormatMoney(Number(value || 0), { currency });
     return vm.$tc('ld-ordo.complaint.money', 0, { net: format(money.net), gross: format(money.gross) });
 }
 

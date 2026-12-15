@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    canSeePurchase, duration, isoDay, maxOf, money, percent,
+    canSeePurchase, duration, isoDay, maxOf, percent,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-insight/insight-model.js';
 
 const acl = (rights, admin = false) => ({ isAdmin: () => admin, can: (key) => rights.includes(key) });
@@ -15,8 +15,6 @@ test('EK-Recht wie der Server', () => {
 });
 
 test('Beträge, Anteile, Maximum', () => {
-    assert.equal(money(null), '–');
-    assert.equal(money(1234.5, 'EUR', 'de-DE').replace(/\s/g, ' '), '1.234,50 €');
     assert.equal(percent(0.816), '82 %');
     assert.equal(percent(null), '–');
     assert.equal(maxOf([3, '7', null, -2]), 7);
