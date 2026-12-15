@@ -20,6 +20,8 @@ Component.register('lo-station-workspace', () => import('./component/lo-station-
 Component.register('lo-station-roles', () => import('./component/lo-station-roles'));
 Component.register('lo-role-card', () => import('./component/lo-role-card'));
 Component.register('lo-station-queue', () => import('./page/lo-station-queue'));
+// Arbeitstage-Kalender (Vertrag 1.29, 5.19): Reiter „Kalender“ der Einrichtung
+Component.register('lo-calendar-setup', () => import('./component/lo-calendar-setup'));
 
 Module.register('ld-ordo-station', {
     type: 'plugin',

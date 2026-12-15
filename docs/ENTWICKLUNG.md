@@ -57,9 +57,16 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   Arbeitsplatzes (`tests/Arbeitsplatz/*.test.mjs`, `node --test` mit `TZ=Europe/Berlin`, z. B. Dringlichkeit und
   Sammelaktion aus `page/lo-workspace/queue.js`) und die Frontend-Regeln (`tests/Frontend/*.test.mjs`, z. B. Body,
   PDF-Link und Meldungen des Knopfs „Angebot als PDF“ aus `plugin/ld-ordo-offer.helpers.js`). Tests kommen nach `tests/`.
-- Backend-Tests: `php tests/Backend/run.php` im Container aus dem Plugin-Verzeichnis (nur lesend). Er lädt den
+- Backend-Tests: `php tests/Backend/run.php` im Container aus dem Plugin-Verzeichnis (nur lesend); gezielt mit Dateifilter `php tests/Backend/run.php WorkCalendar`, im Worktree mit
+  `docker exec -w /var/www/html/custom/plugins/LdOrdo/.claude/worktrees/<bereich> -e SHOPWARE_ROOT=/var/www/html shopware php tests/Backend/run.php …`
+  (ebenso `check-all.sh`). Er lädt den
   Shopware-Autoloader, wenn das Plugin unter `custom/plugins/LdOrdo` liegt; Tests, die Symfony/Shopware brauchen, melden
   sich ohne ihn als „übersprungen“.
+- Arbeitstage-Kalender (Vertrag 1.29, 5.19) im Shop prüfen: nach `plugin:update LdOrdo` (Migration 1795003800) Einrichtung
+  `#/ordo-einrichtung/kalender` (Recht `ld_ordo.setup`): Jahresansicht mit Feiertagen des Bundeslands, Klick auf einen Tag → Eintrag
+  (arbeitsfrei, produktions-, versand-, liefer-, annahmefrei, Versanddienstleister nur bei versand-/lieferfrei), Liste, Grundeinstellungen
+  eingeklappt. `GET /api/_action/ld-ordo/calendar/days?from=&to=` antwortet jedem angemeldeten Admin-Benutzer, `calendar/setup` nur mit
+  `ld_ordo.setup` (sonst 403). Lesedienst im Container: `$container->get('ordo.work_calendar')->nextDay('2026-12-24')`.
 - Zahlungserinnerungen (E32) im Shop prüfen: Lauf von Hand mit
   `$SW bin/console scheduled-task:run-single ld_ordo.payment_reminder` (fällig nach den Tagen ab Bestellung und nur für
   Bestellungen ab der Einstellung „Automatische Erinnerungen nur für Bestellungen ab“; für ältere Testbestellungen das

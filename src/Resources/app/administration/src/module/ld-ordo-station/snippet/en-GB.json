@@ -19,7 +19,8 @@
             "stations": "Stations",
             "offers": "Suggestions",
             "workspaces": "Workplaces",
-            "roles": "Roles"
+            "roles": "Roles",
+            "calendar": "Calendar"
         },
         "state": {
             "active": "Active",
@@ -285,6 +286,115 @@
             "managedText": "This role is managed by Ordo: Ordo sets its everyday permissions from the assigned workspaces. What you add here by hand is kept.",
             "manualText": "This role is maintained by hand; Ordo changes nothing. You can hand it over to Ordo in the Ordo setup.",
             "open": "Open in Ordo setup"
+        },
+        "calendar": {
+            "infoTitle": "One calendar for all plugins",
+            "infoText": "Maintain public holidays, company holidays and every day on which something does not run. Delivery times, data cut-off, payment terms, dunning, complaint deadlines and reminders in all plugins use this calendar.",
+            "infoTypes": "Public holidays of your federal state are added automatically. Own days can be blocked separately: closed (nothing runs), no production, no shipping, no delivery (also per carrier) and no order intake (no cut-off).",
+            "loadError": "The calendar could not be loaded.",
+            "yearTitle": "Year {year}",
+            "prevYear": "Previous year",
+            "nextYear": "Next year",
+            "thisYear": "This year",
+            "add": "Add days off",
+            "regionLine": "Public holidays: {region}",
+            "clickHint": "Click a day to add it.",
+            "legend": "Legend",
+            "week": "Calendar week",
+            "weekShort": "CW",
+            "state": {
+                "holiday": "Public holiday",
+                "closed": "Closed (entry)",
+                "partial": "Partly off (e.g. no shipping)",
+                "weekend": "Weekend",
+                "open": "Normal working day"
+            },
+            "entriesTitle": "Own days and periods off",
+            "emptyTitle": "No own days off yet",
+            "emptyText": "Add company holidays, bridge days or days without shipping, e.g. Christmas Eve without shipping every year.",
+            "colName": "Name",
+            "colWhen": "When",
+            "colKinds": "What is off",
+            "colBy": "Changed by",
+            "colType": "Day type",
+            "yearly": "every year",
+            "edit": "Edit",
+            "delete": "Delete",
+            "freeDaysTitle": "All days off {year}",
+            "freeDaysSummary": "including {holidays} public holidays",
+            "allOff": "everything off",
+            "typeOff": {
+                "work": "closed",
+                "production": "no production",
+                "shipping": "no shipping",
+                "delivery": "no delivery",
+                "orders": "no order intake"
+            },
+            "settingsTitle": "Basic settings: federal state and weekend",
+            "region": "Federal state for public holidays",
+            "regionHelp": "Nationwide holidays always apply. With a federal state its state-wide holidays are added, e.g. Bavaria: Epiphany, Corpus Christi, All Saints' Day. Add local holidays (e.g. Augsburg Peace Festival) as your own day.",
+            "weekendHelp": "Ticked = this weekday is off for the day type. Example: delivery on Saturdays too → tick only Sunday for “Delivery”.",
+            "weekendNote": "At least one weekday stays open per day type. Public holidays and closed entries apply to all day types in addition.",
+            "types": {
+                "work": "Working day",
+                "production": "Production",
+                "shipping": "Shipping",
+                "delivery": "Delivery",
+                "orders": "Order intake"
+            },
+            "typeHelp": {
+                "work": "Office, customer service, accounting: payment terms, dunning, complaint deadlines, reminders.",
+                "production": "Days on which we produce: delivery time, production planning.",
+                "shipping": "Days on which we hand over or have parcels collected.",
+                "delivery": "Days on which the carrier delivers.",
+                "orders": "Days on which orders are accepted and the data cut-off counts."
+            },
+            "free": "off",
+            "saveSettings": "Save basic settings",
+            "settingsSaved": "Calendar basic settings saved.",
+            "addTitle": "Add days off",
+            "editTitle": "Edit days off",
+            "name": "Name",
+            "nameHelp": "Short and clear, shown in the calendar of all workplaces. Example: “Summer company holiday” or “Christmas Eve”.",
+            "from": "From",
+            "fromHelp": "First day off. Example: 03/08/2026.",
+            "to": "To",
+            "toHelp": "Last day off; empty = one day only. Example: 14/08/2026 for two weeks of company holiday.",
+            "yearlyLabel": "Every year",
+            "yearlyHelp": "Applies every year on the same day (only day and month count), also across the turn of the year. Example: 24/12 no shipping.",
+            "kindsLabel": "What is off on these days?",
+            "kinds": {
+                "closed": "Closed (nothing runs)",
+                "no_production": "No production",
+                "no_shipping": "No shipping",
+                "no_delivery": "No delivery",
+                "no_orders": "No order intake (no cut-off)"
+            },
+            "kindHelp": {
+                "closed": "Like a public holiday: no production, no shipping, no order intake, deadlines do not count. Example: company holiday, bridge day.",
+                "no_production": "No production; office and shipping run. Example: machine maintenance.",
+                "no_shipping": "We hand over no parcels. Example: closed on New Year's Eve afternoon.",
+                "no_delivery": "The carrier does not deliver. Example: Christmas Eve at the freight forwarder.",
+                "no_orders": "We do not accept orders on this day even if it is no public holiday; the cut-off moves to the next intake day."
+            },
+            "carrier": "Carrier",
+            "carrierHelp": "Only for days without shipping or delivery: then it applies to this carrier only. Empty = all. Example: DHL does not deliver on 24/12.",
+            "allCarriers": "All carriers",
+            "carriers": {
+                "gls": "GLS",
+                "dpd": "DPD",
+                "dhl": "DHL",
+                "ups": "UPS",
+                "post": "Post"
+            },
+            "note": "Note",
+            "noteHelp": "Optional, internal only. Example: “Agreed with forwarder Miller”.",
+            "save": "Save",
+            "saved": "“{name}” saved.",
+            "deleted": "“{name}” deleted.",
+            "saveError": "Saving failed.",
+            "deleteTitle": "Delete entry",
+            "deleteText": "Really delete “{name}”? The days then count as normal days again."
         }
     }
 }

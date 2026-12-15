@@ -7,7 +7,7 @@ import { AREAS } from '../../../ld-ordo/constants';
 import { buildExpansion, needsApply, stationKeys } from '../../rights-model';
 
 const { Mixin } = Shopware;
-const TABS = ['stations', 'offers', 'workspaces', 'rollen'];
+const TABS = ['stations', 'offers', 'workspaces', 'rollen', 'kalender'];
 const STATE = {
     active: { state: 'ok', label: 'ld-ordo-station.state.active' },
     hidden: { state: 'warn', label: 'ld-ordo-station.state.hidden' },
@@ -179,6 +179,9 @@ export default {
             </template>
 
             <!-- Rollen (Stufe 3) -->
+            <!-- Arbeitstage-Kalender (Vertrag 1.29, 5.19) -->
+            <lo-calendar-setup v-if="activeTab === 'kalender'" />
+
             <lo-station-roles
                 v-if="activeTab === 'rollen'"
                 :roles="data.roles"
@@ -272,6 +275,7 @@ export default {
                     warn: needsApply(data.roles),
                     warnText: this.$tc('ld-ordo-station.roles.pending'),
                 },
+                { name: 'kalender', label: this.$tc('ld-ordo-station.tabs.calendar'), icon: 'regular-calendar' },
             ];
         },
     },

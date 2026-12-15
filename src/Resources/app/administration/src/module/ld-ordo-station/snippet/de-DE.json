@@ -19,7 +19,8 @@
             "stations": "Stationen",
             "offers": "Vorschläge",
             "workspaces": "Arbeitsplätze",
-            "roles": "Rollen"
+            "roles": "Rollen",
+            "calendar": "Kalender"
         },
         "state": {
             "active": "Aktiv",
@@ -285,6 +286,115 @@
             "managedText": "Diese Rolle wird von Ordo verwaltet: Ordo setzt ihre Alltagsrechte aus den zugewiesenen Arbeitsplätzen. Was du hier von Hand ergänzt, bleibt.",
             "manualText": "Diese Rolle wird von Hand gepflegt; Ordo ändert nichts. In der Ordo-Einrichtung kannst du sie an Ordo abgeben.",
             "open": "In der Ordo-Einrichtung öffnen"
+        },
+        "calendar": {
+            "infoTitle": "Ein Kalender für alle Plugins",
+            "infoText": "Hier pflegst du Feiertage, Betriebsurlaub und alle Tage, an denen etwas nicht läuft. Lieferzeit, Datenschluss, Zahlungsfristen, Mahnungen, Reklamationsfristen und Erinnerungen in allen Plugins rechnen mit diesem Kalender.",
+            "infoTypes": "Gesetzliche Feiertage deines Bundeslands kommen automatisch dazu. Eigene Tage kannst du getrennt sperren: arbeitsfrei (nichts läuft), produktionsfrei, versandfrei, lieferfrei (keine Zustellung, auch je Versanddienstleister) und annahmefrei (kein Datenschluss).",
+            "loadError": "Der Kalender konnte nicht geladen werden.",
+            "yearTitle": "Jahr {year}",
+            "prevYear": "Vorheriges Jahr",
+            "nextYear": "Nächstes Jahr",
+            "thisYear": "Dieses Jahr",
+            "add": "Freie Tage eintragen",
+            "regionLine": "Feiertage: {region}",
+            "clickHint": "Klick auf einen Tag trägt ihn ein.",
+            "legend": "Zeichenerklärung",
+            "week": "Kalenderwoche",
+            "weekShort": "KW",
+            "state": {
+                "holiday": "Gesetzlicher Feiertag",
+                "closed": "Arbeitsfrei (Eintrag)",
+                "partial": "Teilweise frei (z. B. versandfrei)",
+                "weekend": "Wochenende",
+                "open": "Normaler Arbeitstag"
+            },
+            "entriesTitle": "Eigene freie Tage und Zeiträume",
+            "emptyTitle": "Noch keine eigenen freien Tage",
+            "emptyText": "Trage Betriebsurlaub, Brückentage oder Tage ohne Versand ein, z. B. Heiligabend jedes Jahr versandfrei.",
+            "colName": "Name",
+            "colWhen": "Wann",
+            "colKinds": "Was ist frei",
+            "colBy": "Geändert von",
+            "colType": "Tagesart",
+            "yearly": "jedes Jahr",
+            "edit": "Bearbeiten",
+            "delete": "Löschen",
+            "freeDaysTitle": "Alle freien Tage {year}",
+            "freeDaysSummary": "davon {holidays} gesetzliche Feiertage",
+            "allOff": "alles frei",
+            "typeOff": {
+                "work": "arbeitsfrei",
+                "production": "keine Produktion",
+                "shipping": "kein Versand",
+                "delivery": "keine Zustellung",
+                "orders": "keine Annahme"
+            },
+            "settingsTitle": "Grundeinstellungen: Bundesland und Wochenende",
+            "region": "Bundesland für die gesetzlichen Feiertage",
+            "regionHelp": "Bundesweite Feiertage gelten immer. Mit einem Bundesland kommen dessen landesweite dazu, z. B. Bayern: Heilige Drei Könige, Fronleichnam, Allerheiligen. Örtliche Feiertage (z. B. Augsburger Friedensfest) trägst du als eigenen Tag ein.",
+            "weekendHelp": "Haken = an diesem Wochentag ist für die Tagesart frei. Beispiel: Zustellung auch samstags → bei „Zustellung“ nur Sonntag anhaken.",
+            "weekendNote": "Mindestens ein Wochentag bleibt je Tagesart offen. Feiertage und arbeitsfreie Einträge gelten zusätzlich für alle Tagesarten.",
+            "types": {
+                "work": "Arbeitstag",
+                "production": "Produktion",
+                "shipping": "Versand",
+                "delivery": "Zustellung",
+                "orders": "Annahme"
+            },
+            "typeHelp": {
+                "work": "Büro, Kundenservice, Buchhaltung: Zahlungsfristen, Mahnungen, Reklamationsfristen, Erinnerungen.",
+                "production": "Tage, an denen produziert wird: Lieferzeit, Produktionsplanung.",
+                "shipping": "Tage, an denen wir Sendungen übergeben oder abholen lassen.",
+                "delivery": "Tage, an denen der Versanddienstleister zustellt.",
+                "orders": "Tage, an denen Aufträge angenommen werden und der Datenschluss zählt."
+            },
+            "free": "frei",
+            "saveSettings": "Grundeinstellungen speichern",
+            "settingsSaved": "Grundeinstellungen des Kalenders gespeichert.",
+            "addTitle": "Freie Tage eintragen",
+            "editTitle": "Freie Tage bearbeiten",
+            "name": "Name",
+            "nameHelp": "Kurz und verständlich, erscheint im Kalender aller Arbeitsplätze. Beispiel: „Betriebsurlaub Sommer“ oder „Heiligabend“.",
+            "from": "Von",
+            "fromHelp": "Erster freier Tag. Beispiel: 03.08.2026.",
+            "to": "Bis",
+            "toHelp": "Letzter freier Tag; leer = nur ein Tag. Beispiel: 14.08.2026 für zwei Wochen Betriebsurlaub.",
+            "yearlyLabel": "Jedes Jahr",
+            "yearlyHelp": "Gilt jedes Jahr am selben Tag (nur Tag und Monat zählen), auch über den Jahreswechsel. Beispiel: 24.12. versandfrei.",
+            "kindsLabel": "Was ist an diesen Tagen frei?",
+            "kinds": {
+                "closed": "Arbeitsfrei (nichts läuft)",
+                "no_production": "Produktionsfrei",
+                "no_shipping": "Versandfrei",
+                "no_delivery": "Lieferfrei (keine Zustellung)",
+                "no_orders": "Annahmefrei (kein Datenschluss)"
+            },
+            "kindHelp": {
+                "closed": "Wie ein Feiertag: keine Produktion, kein Versand, keine Annahme, Fristen zählen nicht. Beispiel: Betriebsurlaub, Brückentag.",
+                "no_production": "Es wird nicht produziert; Büro und Versand laufen. Beispiel: Wartung der Maschinen.",
+                "no_shipping": "Wir übergeben keine Sendungen. Beispiel: Silvester nachmittags geschlossen.",
+                "no_delivery": "Der Versanddienstleister stellt nicht zu. Beispiel: Heiligabend bei der Spedition.",
+                "no_orders": "An diesem Tag nehmen wir keine Aufträge an, auch wenn er kein Feiertag ist; der Datenschluss springt auf den nächsten Annahmetag."
+            },
+            "carrier": "Versanddienstleister",
+            "carrierHelp": "Nur für versand- oder lieferfreie Tage: gilt dann nur für diesen Dienstleister. Leer = für alle. Beispiel: DHL stellt am 24.12. nicht zu.",
+            "allCarriers": "Alle Versanddienstleister",
+            "carriers": {
+                "gls": "GLS",
+                "dpd": "DPD",
+                "dhl": "DHL",
+                "ups": "UPS",
+                "post": "Post"
+            },
+            "note": "Notiz",
+            "noteHelp": "Optional, nur intern. Beispiel: „Absprache mit Spedition Müller“.",
+            "save": "Speichern",
+            "saved": "„{name}“ gespeichert.",
+            "deleted": "„{name}“ gelöscht.",
+            "saveError": "Speichern hat nicht geklappt.",
+            "deleteTitle": "Eintrag löschen",
+            "deleteText": "„{name}“ wirklich löschen? Die Tage zählen danach wieder als normale Tage."
         }
     }
 }
