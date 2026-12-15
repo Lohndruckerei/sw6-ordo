@@ -16,6 +16,13 @@ export default {
     statistics: (kind, params) => api.get(`/statistics/${kind}`, { params }),
     costing: (params) => api.get('/costing', { params }),
     orderCosting: (ordoOrderId) => api.get(`/order/${ordoOrderId}/costing`),
+    // Startseite aus Widgets (Vertrag 1.32, 5.20)
+    widgets: (workspaceId = null) => api.get('/widgets', { params: workspaceId ? { workspaceId } : undefined }),
+    widgetCatalog: (workspaceId = null) => api.get('/widgets/catalog', { params: workspaceId ? { workspaceId } : undefined }),
+    saveWidgetLayout: (workspaceId, widgets) => api.post('/widgets/layout', { workspaceId, widgets }),
+    resetWidgetLayout: (workspaceId = null) => api.delete('/widgets/layout', { params: workspaceId ? { workspaceId } : undefined }),
+    saveWidgetTemplate: (workspaceId, widgets) => api.post('/widgets/template', { workspaceId, widgets }),
+    resetWidgetTemplate: (workspaceId = null) => api.delete('/widgets/template', { params: workspaceId ? { workspaceId } : undefined }),
 };
 
 /** Öffnet `mailto:`/`tel:` beim Standardprogramm (Outlook, Starface), ohne die Seite zu verlassen. */

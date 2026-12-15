@@ -4,11 +4,14 @@ import * as design from '../../ld-admin-design/workspace';
  * Stationen Stufe 5 „Startseiten, Statistik, Akte im Rahmen“ (Vertrag 1.25, admin-api.md 5.16).
  * - `lo-contact-buttons`: Knöpfe „Mail“ (Outlook, mailto:) und „Anrufen“ (Starface, tel:), global registriert (auch für andere Plugins).
  * - `lo-statistics`: Chef-Statistik mit Nachkalkulation, Route `ld.ordo.statistics` (im Modul ld-ordo).
+ * - `lo-widget-home` (ab 1.32): Startseite aus Widgets auf `ld.ordo.home` (`/ordo/start/:workspaceId?`).
  * - Akte im Arbeitsplatz-Rahmen (§11.4): Ordo meldet die Shopware-Bestellansicht beim Rahmen an; Ausblenden, Pfad und „In neuem Fenster
  *   öffnen“ liefert Admin-Design (ab 4.2). Mit älterer Vorlage fehlt die Funktion und die Akte öffnet wie bisher.
  */
 Shopware.Component.register('lo-contact-buttons', () => import('./component/lo-contact-buttons'));
 Shopware.Component.register('lo-statistics', () => import('./page/lo-statistics'));
+// Startseite aus Widgets (Vertrag 1.32, 5.20, §11.11): Seite der Route ld.ordo.home; ohne Admin-Design 4.6 die bisherige Startseite
+Shopware.Component.register('lo-widget-home', () => import('./page/lo-widget-home'));
 
 /** Reiter der Bestellansicht, die ein Arbeitsplatz-Benutzer sieht: Positionen/Übersicht, Details (Adressen), Belege. */
 export const FILE_TABS = ['sw.order.detail.general', 'sw.order.detail.details', 'sw.order.detail.documents'];

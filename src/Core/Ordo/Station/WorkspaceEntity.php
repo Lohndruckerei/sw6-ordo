@@ -20,6 +20,9 @@ class WorkspaceEntity extends Entity
     /** @var array<int, mixed>|null */
     protected ?array $homeTiles = null;
 
+    /** @var array<int, mixed>|null */
+    protected ?array $homeWidgets = null;
+
     protected bool $active = true;
 
     protected ?WorkspaceStationCollection $stations = null;
@@ -31,6 +34,8 @@ class WorkspaceEntity extends Entity
     public function getPosition(): int { return $this->position; }
     /** @return array<int, mixed> */
     public function getHomeTiles(): array { return $this->homeTiles ?? []; }
+    /** @return array<int, mixed>|null */
+    public function getHomeWidgets(): ?array { return $this->homeWidgets; }
     public function isActive(): bool { return $this->active; }
     public function getStations(): ?WorkspaceStationCollection { return $this->stations; }
     public function getRoles(): ?WorkspaceRoleCollection { return $this->roles; }

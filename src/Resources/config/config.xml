@@ -375,4 +375,47 @@
             <helpText lang="de-DE">Nur Anzeige: Startwert, letzte und nächste Nummer je Nummernkreis „Bestellung“ und der Verlauf der Anhebungen durch „Bestellnummer mit Jahr“. Beispiel: Startwert 270001, letzte Nummer 269953 → die nächste Bestellung bekommt 270001.</helpText>
         </component>
     </card>
+
+    <card>
+        <title>Start page (widgets)</title>
+        <title lang="de-DE">Startseite (Widgets)</title>
+
+        <input-field type="bool">
+            <name>weatherActive</name>
+            <label>Offer the weather widget</label>
+            <label lang="de-DE">Wetter-Widget anbieten</label>
+            <helpText>On (default): the weather widget can be added to the start page. The server fetches the weather from Open-Meteo (free, no account); only the coordinates of the site below are sent, no customer or user data. Off: the widget disappears from the library and from all start pages. Example: off if the company does not want any external service.</helpText>
+            <helpText lang="de-DE">An (Vorgabe): Das Wetter-Widget lässt sich auf die Startseite legen. Der Server holt das Wetter bei Open-Meteo (kostenlos, ohne Konto); übertragen werden nur die Koordinaten des Betriebsorts unten, keine Kunden- oder Benutzerdaten. Aus: Das Widget verschwindet aus der Bibliothek und von allen Startseiten. Beispiel: aus, wenn kein externer Dienst gewünscht ist.</helpText>
+            <defaultValue>true</defaultValue>
+        </input-field>
+        <input-field type="text">
+            <name>weatherPlace</name>
+            <label>Site name (weather)</label>
+            <label lang="de-DE">Betriebsort (Name fürs Wetter)</label>
+            <helpText>Shown above the weather. Example: „Musterstadt“.</helpText>
+            <helpText lang="de-DE">Steht über dem Wetter. Beispiel: „Musterstadt“.</helpText>
+        </input-field>
+        <input-field type="text">
+            <name>weatherLatitude</name>
+            <label>Latitude of the site</label>
+            <label lang="de-DE">Breitengrad des Betriebsorts</label>
+            <helpText>Decimal degrees, rounded to two places before sending (about 1 km). Example: 48.78 for Stuttgart. Without coordinates the widget shows a quiet note.</helpText>
+            <helpText lang="de-DE">Dezimalgrad, vor dem Senden auf zwei Stellen gerundet (etwa 1 km). Beispiel: 48.78 für Stuttgart. Ohne Koordinaten zeigt das Widget einen ruhigen Hinweis.</helpText>
+        </input-field>
+        <input-field type="text">
+            <name>weatherLongitude</name>
+            <label>Longitude of the site</label>
+            <label lang="de-DE">Längengrad des Betriebsorts</label>
+            <helpText>Decimal degrees. Example: 9.18 for Stuttgart.</helpText>
+            <helpText lang="de-DE">Dezimalgrad. Beispiel: 9.18 für Stuttgart.</helpText>
+        </input-field>
+        <input-field type="text">
+            <name>workdayEnd</name>
+            <label>Closing time (HH:MM)</label>
+            <label lang="de-DE">Feierabend (HH:MM)</label>
+            <helpText>For the widget „Countdown to closing time“; working days come from the working-day calendar. Example: 16:30.</helpText>
+            <helpText lang="de-DE">Für das Widget „Countdown bis Feierabend“; die Arbeitstage kommen aus dem Arbeitstage-Kalender. Beispiel: 16:30.</helpText>
+            <defaultValue>17:00</defaultValue>
+        </input-field>
+    </card>
 </config>

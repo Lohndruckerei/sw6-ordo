@@ -832,6 +832,30 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <tag name="kernel.event_subscriber"/>
         </service>
+        <!-- Startseite aus Widgets (Vertrag 1.32, 5.20) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\WeatherService">
+            <argument type="service" id="http_client"/>
+            <argument type="service" id="cache.object"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\WidgetService">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\WeatherService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\WidgetController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\WidgetService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\InsightController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\HomeService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService"/>

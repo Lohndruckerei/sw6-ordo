@@ -93,9 +93,9 @@ Shopware.Module.register('ld-ordo', {
             fileName: 'workspaceOrder',
             fileProp: 'ordoOrderId',
         }),
-        // Startseiten der Stationen (Vertrag 1.21, A1 c): ld.ordo.home (/ordo/start/:workspaceId?), Komponente ldd-workspace-home,
-        // ohne Recht (die Arbeitsplätze filtert der Server). Nur mit Admin-Design 4.0.
-        ...(typeof design.workspaceHomeRoutes === 'function' ? design.workspaceHomeRoutes({ path: '/ordo/start' }) : {}),
+        // Startseiten der Stationen (Vertrag 1.21, A1 c): ld.ordo.home (/ordo/start/:workspaceId?), ohne Recht (die Arbeitsplätze filtert
+        // der Server). Ab 1.32 (5.20) Widget-Startseite lo-widget-home; ohne Admin-Design 4.6 zeigt sie ldd-workspace-home. Nur mit Admin-Design 4.0.
+        ...(typeof design.workspaceHomeRoutes === 'function' ? design.workspaceHomeRoutes({ path: '/ordo/start', component: 'lo-widget-home' }) : {}),
         // Chef-Statistik mit Nachkalkulation (Vertrag 1.25, 5.16.5/5.16.6): ld.ordo.statistics, Station `ordo.statistics`
         statistics: {
             component: 'lo-statistics',

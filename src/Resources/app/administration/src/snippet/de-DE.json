@@ -1480,6 +1480,20 @@
                 "manual": "Von Hand ergänzen",
                 "failed": "Fehler – von Hand ergänzen"
             }
+        },
+        "widgets": {
+            "period": {
+                "today": "Heute",
+                "tomorrow": "Morgen",
+                "week": "Diese Woche",
+                "month": "Dieser Monat"
+            },
+            "setting": {
+                "period": "Zeitraum",
+                "station": "Station",
+                "mine": "Nur meine",
+                "text": "Notiz"
+            }
         }
     },
     "global": {
@@ -1709,6 +1723,33 @@
                 "other": "Staffel, Zu- und Abschläge",
                 "total": "Summe"
             }
+        },
+        "widgets": {
+            "title": "Mein Tag",
+            "edit": "Startseite bearbeiten",
+            "done": "Fertig",
+            "add": "Widget hinzufügen",
+            "reset": "Zurücksetzen",
+            "resetDone": "Startseite zurückgesetzt: es gilt wieder die Vorlage.",
+            "saveTemplate": "Als Vorlage speichern",
+            "resetTemplate": "Vorlage zurücksetzen",
+            "resetTemplateDone": "Vorlage zurückgesetzt: neue Benutzer starten wieder mit den Standard-Widgets (★).",
+            "templateHelp": "Als Vorlage gilt diese Startseite für alle im Arbeitsplatz „{name}“, die sie noch nicht selbst umgebaut haben, und für „Zurücksetzen“.",
+            "templateHelpOverall": "Als Vorlage gilt diese Startseite für alle, die ihre Gesamt-Startseite noch nicht selbst umgebaut haben, und für „Zurücksetzen“.",
+            "editHelp": "Widgets ziehen zum Verschieben, Größe S/M/L wählen, ✕ entfernt. „Jetzt zu tun“ bleibt immer oben. Gespeichert wird sofort, nur für dich.",
+            "failedTitle": "Startseite nicht geladen",
+            "failedText": "Die Startseite ließ sich gerade nicht laden. Bitte die Seite neu laden.",
+            "saveFailed": "Die Startseite ließ sich nicht speichern.",
+            "empty": "Gerade nichts zu zeigen.",
+            "nowEmpty": "Alles erledigt – gut gemacht.",
+            "week": "KW {week}",
+            "until": "bis {label} um {time}",
+            "noWorkday": "Kein Arbeitstag in Sicht.",
+            "notePlaceholder": "Notiz für dich, z. B. „Rückruf Müller wegen Banner“",
+            "searchPlaceholder": "Bestell-, Positions-, RT- oder AF-Nummer, Kunde",
+            "noStationLeft": "Alle deine Stationen stehen schon auf der Startseite.",
+            "weatherSetup": "Kein Betriebsort eingetragen (Einstellungen „Startseite (Widgets)“).",
+            "weatherUnavailable": "Wetter gerade nicht verfügbar."
         }
     },
     "ld-ordo-service": {
