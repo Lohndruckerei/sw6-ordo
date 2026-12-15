@@ -20,16 +20,16 @@ class RightsRulesTest extends TestCase
 
     public function testEditIncludesViewAndBase(): void
     {
-        self::assertSame(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer'], RightsRules::keys([self::OPUS], 'edit'));
-        self::assertSame(['ld_opus.viewer', 'ld_ordo.viewer'], RightsRules::keys([self::OPUS], 'view'));
+        self::assertSame(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer', 'order.viewer'], RightsRules::keys([self::OPUS], 'edit'));
+        self::assertSame(['ld_opus.viewer', 'ld_ordo.viewer', 'order.viewer'], RightsRules::keys([self::OPUS], 'view'));
         self::assertSame([], RightsRules::keys([], 'edit'), 'Arbeitsplatz ohne Station bringt nichts, auch kein Grundrecht');
     }
 
     public function testProbaTwoLevels(): void
     {
-        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'edit'));
-        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'edit', ['handover']));
-        self::assertSame(['ld_ordo.viewer', 'ld_proba.viewer'], RightsRules::keys([self::PROBA], 'view', ['handover']), 'Zusatzstufe nur mit Bearbeiten');
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.viewer', 'order.viewer'], RightsRules::keys([self::PROBA], 'edit'));
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba.viewer', 'order.viewer'], RightsRules::keys([self::PROBA], 'edit', ['handover']));
+        self::assertSame(['ld_ordo.viewer', 'ld_proba.viewer', 'order.viewer'], RightsRules::keys([self::PROBA], 'view', ['handover']), 'Zusatzstufe nur mit Bearbeiten');
     }
 
     public function testNeverAutomatic(): void
@@ -43,7 +43,7 @@ class RightsRulesTest extends TestCase
             self::assertSame(false, RightsRules::isNeverAuto($privilege), $privilege);
         }
         $type = ['view' => ['ld_x.viewer'], 'edit' => ['ld_x.worker', 'ld_x.admin', 'ld_x.purchase', 'ld_pecunia.refund'], 'levels' => []];
-        self::assertSame(['ld_ordo.viewer', 'ld_x.viewer', 'ld_x.worker'], RightsRules::keys([$type], 'edit'), 'auch wenn ein Typ sie meldet');
+        self::assertSame(['ld_ordo.viewer', 'ld_x.viewer', 'ld_x.worker', 'order.viewer'], RightsRules::keys([$type], 'edit'), 'auch wenn ein Typ sie meldet');
     }
 
     public function testResolveOnlyKnownKeysAndRequired(): void
@@ -56,6 +56,16 @@ class RightsRulesTest extends TestCase
         $resolved = RightsRules::resolve(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer'], $expansion, ['language:read'],
             static fn (string $key): array => $key === 'ld_ordo.viewer' ? ['ld_ordo_order:read'] : []);
         self::assertSame(['language:read', 'ld_opus.viewer', 'ld_opus.worker', 'ld_opus_job:read', 'ld_opus_job:update', 'ld_ordo.viewer', 'ld_ordo_order:read'], $resolved);
+    }
+
+    public function testOrderViewerFallback(): void
+    {
+        // ab 1.28: Akte öffnen braucht Shopwares order.viewer; ohne Auflösung aus der Administration hilft SHOPWARE_FALLBACK
+        $resolved = RightsRules::resolve(['order.viewer'], [], [], static fn (string $key): array => RightsRules::SHOPWARE_FALLBACK[$key] ?? []);
+        self::assertTrue(\in_array('order:read', $resolved, true));
+        self::assertTrue(\in_array('order_delivery:read', $resolved, true));
+        self::assertTrue(\in_array('order.viewer', $resolved, true));
+        self::assertSame(false, \in_array('user_config:delete', $resolved, true));
         self::assertSame([], RightsRules::resolve([], $expansion, ['language:read']), 'ohne Schlüssel keine Pflichtrechte');
     }
 

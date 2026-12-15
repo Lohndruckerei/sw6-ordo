@@ -6,9 +6,10 @@
  * - `groupKeys()`: Schlüssel nach Plugin gruppiert mit lesbaren Namen („diese Rolle bekommt dadurch: …“).
  */
 
-/** @returns {string[]} sortierte Rollenschlüssel (`plugin.rolle`) aus view/edit/levels aller Stationen, dazu das Grundrecht */
+/** @returns {string[]} sortierte Rollenschlüssel (`plugin.rolle`) aus view/edit/levels aller Stationen, dazu die Grundrechte */
 export function stationKeys(stations) {
-    const keys = new Set(['ld_ordo.viewer']);
+    // Grundrechte wie RightsRules::BASE_KEYS (ab 1.28 auch order.viewer: die Akte ist die Shopware-Bestellansicht)
+    const keys = new Set(['ld_ordo.viewer', 'order.viewer']);
     (stations || []).forEach((station) => {
         const privileges = station.privileges || {};
         [...(privileges.view || []), ...(privileges.edit || []), ...(privileges.levels || []).flatMap((level) => level.privileges || [])]

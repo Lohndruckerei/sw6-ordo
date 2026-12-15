@@ -181,7 +181,7 @@ class RoleRightsService
             $keys = [];
             foreach ($assignments[$role['id']] ?? [] as $assignment) {
                 // Ordos eigene Schlüssel kennt der Server selbst (OrdoAcl::PRIVILEGES), falls die Administration sie nicht mitschickt
-                $privileges = RightsRules::resolve($assignment['keys'], $expansion, $required, static fn (string $key): array => OrdoAcl::PRIVILEGES[$key] ?? []);
+                $privileges = RightsRules::resolve($assignment['keys'], $expansion, $required, static fn (string $key): array => OrdoAcl::PRIVILEGES[$key] ?? RightsRules::SHOPWARE_FALLBACK[$key] ?? []);
                 $rows[] = ['id' => $assignment['id'], 'privileges' => $privileges];
                 if (RightsRules::isValid($assignment['validUntil'], $now)) {
                     array_push($keys, ...$assignment['keys']);

@@ -25,6 +25,11 @@ class PaymentRequestTest extends TestCase
         static::assertTrue(PaymentRequestRules::awaitsPayment(['state' => 'paid_partially', 'deferred' => false], null), 'teilweise bezahlt wartet noch');
         static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'open', 'deferred' => true], null), 'Zahlart aus E29 (z. B. Rechnung 30 Tage)');
         static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'paid', 'deferred' => false], null));
+        // ab 1.28: Online-Zahlung läuft gerade (Weiterleitung) – keine automatische Aufforderung
+        static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'unconfirmed', 'deferred' => false], null), 'Zahlung läuft');
+        static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'in_progress', 'deferred' => false], null), 'Zahlung läuft');
+        static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'authorized', 'deferred' => false], null), 'autorisiert = bezahlt (5.3.1)');
+        static::assertTrue(PaymentRequestRules::ORDER_PLACED_DELAY_MS >= 5 * 60 * 1000, 'Wartezeit nach Bestelleingang');
         static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'authorized', 'deferred' => false], null));
         static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'cancelled', 'deferred' => false], null));
         static::assertSame(false, PaymentRequestRules::awaitsPayment(['state' => 'failed', 'deferred' => false], null));

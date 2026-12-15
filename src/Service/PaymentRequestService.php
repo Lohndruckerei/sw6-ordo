@@ -13,6 +13,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 
 /**
  * Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag admin-api.md 1.8, 5.5): erzeugt den Pecunia-Beleg
@@ -20,7 +21,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * an der Akte (`paymentRequest`) und protokolliert `payment_request_created`.
  *
  * - nach Bestelleingang, wenn die Zahlung am Tor wartet (PaymentRequestRules::awaitsPayment), danach einmal die
- *   Zahlungsinformation an den Kunden;
+ *   Zahlungsinformation an den Kunden; ab 1.28 erst nach ORDER_PLACED_DELAY_MS (Online-Zahlung im Kassenschritt), nicht bei
+ *   „bezahlt“ nach 5.3.1 und nicht, während die Zahlung läuft; vor der Mail wird der Zahlstatus noch einmal gelesen;
  * - neu, wenn sich der Betrag einer Bestellung mit Aufforderung ändert;
  * beide Automatiken über die Nachrichtenwarteschlange (F30 a, PaymentRequestMessage, idempotent über den Schlüssel);
  * - von Hand über `POST …/payment/request`.
@@ -63,7 +65,8 @@ class PaymentRequestService
             return false;
         }
 
-        return $this->queue(new PaymentRequestMessage(strtolower($orderId), PaymentRequestRules::OCCASION_ORDER_PLACED));
+        // erst nach der Wartezeit: Online-Zahlarten bezahlen im Kassenschritt nach dem Anlegen der Bestellung (Vertrag 1.28)
+        return $this->queue(new PaymentRequestMessage(strtolower($orderId), PaymentRequestRules::OCCASION_ORDER_PLACED), PaymentRequestRules::ORDER_PLACED_DELAY_MS);
     }
 
     /**
@@ -136,6 +139,13 @@ class PaymentRequestService
                     return null;
                 }
                 $documentId = $this->generate($file, false, null, Context::createDefaultContext(), $key);
+                // Das PDF braucht Sekunden; zahlt der Kunde währenddessen, keine Zahlungsinformation mehr (Vertrag 1.28)
+                $after = $documentId !== null ? $this->clearance->evaluate($file['orderId']) : null;
+                if ($after !== null && !PaymentRequestRules::awaitsPayment($after['payment'], $after['markedPaid'])) {
+                    $this->logger->info('Ordo: Zahlung während der Zahlungsaufforderung eingegangen – keine Zahlungsinformation gesendet', ['key' => $key]);
+
+                    return $documentId;
+                }
                 if ($documentId !== null && $message->occasion === PaymentRequestRules::OCCASION_ORDER_PLACED) {
                     $this->reminders?->sendInfoAutomatic($file['ordoOrderId'], $key, $documentId);
                 }
@@ -147,13 +157,13 @@ class PaymentRequestService
         }, $message->orderId);
     }
 
-    private function queue(PaymentRequestMessage $message): bool
+    private function queue(PaymentRequestMessage $message, int $delayMs = 0): bool
     {
         if ($this->bus === null) {
             return $this->handle($message) !== null;
         }
         try {
-            $this->bus->dispatch($message);
+            $this->bus->dispatch($message, $delayMs > 0 ? [new DelayStamp($delayMs)] : []);
 
             return true;
         } catch (\Throwable $e) {

@@ -13,8 +13,28 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Rights;
  */
 final class RightsRules
 {
-    /** Grundrecht jeder verwalteten Rolle mit mindestens einem gültigen Arbeitsplatz (Akte, Seitenleiste). */
-    public const BASE_KEYS = ['ld_ordo.viewer'];
+    /**
+     * Grundrecht jeder verwalteten Rolle mit mindestens einem gültigen Arbeitsplatz (Akte, Seitenleiste). Ab 1.28 auch
+     * Shopwares `order.viewer`: Die Akte ist die Shopware-Bestellansicht, ohne das Recht lässt sie sich nicht öffnen (Befund
+     * Umgebung 15.12., Buchhaltung).
+     */
+    public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer'];
+
+    /**
+     * Entity-Rechte zu Shopware-Schlüsseln, falls die Administration keine Auflösung mitschickt (Abbild von Shopwares
+     * `sw-order/acl` 6.7, nur lesend; `integration:read` fällt über NEVER_ENTITIES ohnehin weg).
+     */
+    public const SHOPWARE_FALLBACK = [
+        'order.viewer' => [
+            'order:read', 'order_address:read', 'sales_channel:read', 'sales_channel_domain:read', 'sales_channel_tracking_order:read',
+            'order_customer:read', 'salutation:read', 'currency:read', 'document:read', 'media:read', 'order_transaction:read',
+            'order_delivery:read', 'order_line_item:read', 'shipping_method:read', 'mail_template_type:read', 'country:read',
+            'country_state:read', 'payment_method:read', 'document_type:read', 'tag:read', 'order_tag:read', 'custom_field_set:read',
+            'custom_field:read', 'custom_field_set_relation:read', 'state_machine_history:read', 'state_machine:read',
+            'state_machine_state:read', 'state_machine_transition:read', 'user:read', 'user_config:read', 'user_config:create',
+            'user_config:update', 'customer:read', 'customer_address:read', 'media_default_folder:read',
+        ],
+    ];
 
     /**
      * Schlüssel, die nie automatisch kommen (zusätzlich zu `*.purchase` und `*.admin`). Pecunias Funktionsrechte vergibt laut

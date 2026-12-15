@@ -24,6 +24,15 @@ final class PaymentRequestRules
     public const OCCASION_AMOUNT_CHANGED = 'amount_changed';
 
     /**
+     * Wartezeit nach Bestelleingang (Vertrag 1.28): Online-Zahlarten (Mollie, PayPal, Sandbox) bezahlen erst nach dem Anlegen der
+     * Bestellung im Kassenschritt; vorher wäre der Zahlstatus noch `open` (Befund Umgebung 15.12., Bestellung 260196).
+     */
+    public const ORDER_PLACED_DELAY_MS = 10 * 60 * 1000;
+
+    /** Zahlung läuft gerade (Weiterleitung zum Zahlungsanbieter): keine automatische Aufforderung. */
+    public const PAYMENT_UNDERWAY = ['in_progress', 'unconfirmed'];
+
+    /**
      * Idempotenz-Schlüssel einer automatischen Aufforderung (F30 a): Bestellung und Anlass, bei geändertem Betrag dazu der
      * neue Betrag (Cent) und die Währung. Wird dieselbe Nachricht doppelt zugestellt, steht der Schlüssel schon an der Akte
      * (`paymentRequest.key`) und es entsteht kein zweiter Beleg und keine zweite Mail.
@@ -67,7 +76,8 @@ final class PaymentRequestRules
         }
         $state = (string) ($payment['state'] ?? '');
 
-        return $state !== '' && !\in_array($state, ArtworkGate::PAYMENT_DONE, true) && !\in_array($state, ArtworkGate::PAYMENT_BLOCKED, true);
+        return $state !== '' && !\in_array($state, ArtworkGate::PAYMENT_DONE, true) && !\in_array($state, ArtworkGate::PAYMENT_BLOCKED, true)
+            && !\in_array($state, self::PAYMENT_UNDERWAY, true);
     }
 
     /** Von Hand: nur nicht, wenn keine Zahlung da ist oder sie schon eingegangen ist. */

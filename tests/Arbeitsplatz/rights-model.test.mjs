@@ -14,8 +14,8 @@ const stations = [
 ];
 
 test('Schlüssel aller Stationen mit Grundrecht, ohne Entity-Rechte', () => {
-    assert.deepEqual(stationKeys(stations), ['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba.viewer']);
-    assert.deepEqual(stationKeys([]), ['ld_ordo.viewer']);
+    assert.deepEqual(stationKeys(stations), ['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba.viewer', 'order.viewer']);
+    assert.deepEqual(stationKeys([]), ['ld_ordo.viewer', 'order.viewer']);
 });
 
 test('Auflösung wie Shopwares Rolleneditor, ohne den Schlüssel selbst', () => {
