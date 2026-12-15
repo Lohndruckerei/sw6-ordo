@@ -2642,6 +2642,8 @@ Besondere Arten (`kind`) und ihr `data`:
 - **Vorlage** je Arbeitsplatz im neuen Feld `ld_ordo_workspace.homeWidgets` (Migration 1795003900, nur über `POST /widgets/template`), für die
   Gesamt-Startseite in der Systemkonfiguration `LdOrdo.widgets.overallTemplate`. Die Vorlage enthält keine Notizen und keine Stationen.
 - Reihenfolge beim Laden: eigenes Layout → Vorlage → Vorgabe („Jetzt zu tun“ und die ★-Widgets der Bereiche der Seite, Allgemein immer).
+  „Bereiche der Seite“: die Rollengruppen ihrer Stationen; auf der Gesamt-Startseite wie 5.16.4 nur die Arbeitsplätze zum **Bearbeiten**
+  (ohne solche alle), beim Chef nur `chef`. „Jetzt zu tun“ zählt nur Stationen aus Arbeitsplätzen zum Bearbeiten.
   Neue Benutzer haben kein eigenes Layout und starten daher mit der Vorlage; „Zurücksetzen“ (`DELETE /widgets/layout`) holt sie zurück.
 - Immer: „Jetzt zu tun“ steht vorn und lässt sich nicht entfernen; Widgets, deren Plugin fehlt oder deren Recht entzogen wurde, fallen weg.
 - Das alte Feld `homeTiles` (5.12) und `user_config` `ld.ordo.home*` von `ldd-workspace-home` bleiben lesbar; die Widget-Startseite nutzt sie nicht.
