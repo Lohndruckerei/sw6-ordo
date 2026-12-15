@@ -2600,14 +2600,16 @@ sich jeder User seine Startseite selbst bauen kann.“ W1 b: jeder darf frei umb
   sonst die Route aus der Kachel bzw. Definition. Zeilen (`data.rows[].to`) haben eigene Ziele. Ohne `to` ist das Widget nicht klickbar.
 
 #### 5.20.2 Definition und Bibliothek
-`{key (<plugin>.<key>), plugin, area, label, description, size (S|M|L), sizes[], kind, standard (Bereiche mit ★), required, settings[{key,
-options?, default}], privilege, to, order}`.
+`{key (<plugin>.<key>), plugin, area, label, description, size (S|M|L), sizes[], kind, standard (Bereiche mit ★), required, settings[{name,
+type, options?[{value, label}], default}], privilege, to, order}` (Schema wie `ldd-widget-settings`, Admin-Design 4.6). Beim Melden reicht je
+Einstellung der Typ als Text (`'period'`) oder `{type, options?, default?}`.
 - **Größe:** S = eine Zahl, M = kurze Liste, L = Diagramm (Raster von Admin-Design). Fehlt die Definition (Plugin kennt nur `addTile`), leitet Ordo
   sie aus der Kachel ab: mit `series` L, mit `rows` M, sonst S; Bereich aus dem Plugin (Proba Datenprüfung, Opus Produktion, Vectura Logistik,
   Pecunia Buchhaltung, sonst Allgemein); Kurztext = `hint`.
 - **Bereiche** (`area`): `general` „Für alle und Allgemeines“, `service`, `artwork`, `production`, `logistics`, `accounting`, `chef`.
-- **Einstellungen** (`settings`): `period` (`today|tomorrow|week|month`, je Widget erlaubte `options`), `station` (`stationId` einer eigenen Station),
-  `mine` (nur mir zugewiesene), `text` (Notizzettel, höchstens 2000 Zeichen). Unbekanntes fällt weg, Fehlendes bekommt die Vorgabe.
+- **Einstellungen** (Typ → gespeicherter Name): `period` → `period` (`today|tomorrow|week|month`, je Widget erlaubte `options`), `station` → `stationId`
+  (eine eigene Station), `mine` → `mine` (nur mir zugewiesene), `text` → `text` (Notizzettel, höchstens 2000 Zeichen). Unbekanntes fällt weg,
+  Fehlendes bekommt die Vorgabe. Namen der Zeiträume als Snippet-Schlüssel `ld-ordo.widgets.period.<wert>`.
 - **Sichtbar ist nur, was die Rechte erlauben:** Bereich `general` immer, die übrigen nur, wenn der Benutzer an einem seiner Arbeitsplätze eine Station
   dieser Rollengruppe hat (5.16.4); Chef und Admin alle. Dazu `privilege` des Widgets bzw. der Kachel. Wetter nur, wenn in der Einrichtung an.
 - Jedes Widget höchstens einmal je Startseite (Ausnahme `ordo.station`: einmal je Station), höchstens 40.
