@@ -672,6 +672,9 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
 ### Stufe 5 „Startseiten, Statistik, Akte im Rahmen“ (Vertrag 1.25, Freigabe durch Umgebung (Regel 13.12.) 2026-12-13, `contract/admin-api.md` 5.16; Abstimmung mit Admin-Design, Proba, Opus, Vectura, Pecunia, Mensura)
 - **Startseiten:** `GET /home?workspaceId=` sammelt Kacheln aller Plugins über das Ereignis `ordo.home_tiles.collect` (ohne Ordo-Klasse, wie
   `ordo.station_types.collect`); Rollengruppen chef/service/artwork/production/logistics/accounting aus den Stationen der Startseite.
+  **Ab 1.32 (5.20, §11.11): Widget-Startseite** aus demselben Ereignis: Plugins melden Widgets mit `addWidget` (Name, Kurztext, Bereich,
+  Größe S/M/L, Einstellungen Zeitraum/Station/nur meine) und rechnen nur, was `wants()` verlangt; reine `addTile`-Plugins erscheinen ohne
+  Änderung. Fehlende ★-Widgets der Partner: `fragenkatalog/UEBERGABE-WIDGETS.md`.
   Ordo liefert Umsatz, Bestellungen und Warenkörbe heute, Überfälliges, Reklamationen, Weg verlassen, Fälliges, Deadlines, Sammelhinweise,
   Übergaben. Partner hängen ihre Kacheln in eigenen Sitzungen an. Admin-Design zeigt sie über `homeEndpoint` (Vorlage 4.2).
 - **Chef-Statistik** (`ld.ordo.statistics`, Stationstyp `ordo.statistics`, Recht `ld_ordo.chef`): Umsatz, Liegezeiten je Stand aus
