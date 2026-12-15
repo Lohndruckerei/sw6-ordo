@@ -220,8 +220,23 @@ class RoleRightsService
         $assignments = $this->assignments();
         // ab 1.30: Leserechte, die die Shopware-Bestellansicht für Erweiterungen anderer Plugins braucht (z. B. mollie_subscription)
         $required = [...$required, ...$this->orderViewReads()];
+        $roles = $this->managedRoles($roleIds);
+        // ab 1.30: ohne Auflösung der Administration keine Rechte entfernen (Befund Umgebung 15.12.) – fremde Schlüssel brauchen sie
+        $allKeys = [];
+        foreach ($roles as $role) {
+            foreach ($assignments[$role['id']] ?? [] as $assignment) {
+                array_push($allKeys, ...$assignment['keys']);
+            }
+        }
+        $unresolved = RightsRules::unresolvedKeys($allKeys, $expansion, OrdoAcl::PRIVILEGES + RightsRules::SHOPWARE_FALLBACK);
+        if ($unresolved !== []) {
+            throw new \UnexpectedValueException(\sprintf(
+                'Die Auflösung der Rechte fehlt für: %s. Bitte „Rechte jetzt übernehmen“ in der Einrichtung benutzen; ohne Auflösung würden Rechte aus den Rollen entfernt.',
+                implode(', ', $unresolved)
+            ));
+        }
         $result = [];
-        foreach ($this->managedRoles($roleIds) as $role) {
+        foreach ($roles as $role) {
             $rows = [];
             $keys = [];
             foreach ($assignments[$role['id']] ?? [] as $assignment) {

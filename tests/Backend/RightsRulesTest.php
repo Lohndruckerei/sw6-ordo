@@ -69,6 +69,16 @@ class RightsRulesTest extends TestCase
         self::assertSame(false, \in_array('user_config:delete', $resolved, true));
     }
 
+    public function testUnresolvedKeys(): void
+    {
+        // ab 1.31: roles/apply lehnt ab, wenn fremde Schlüssel ohne Auflösung kommen (sonst würden Leserechte entfernt)
+        $known = ['ld_ordo.viewer' => ['ld_ordo_order:read']] + RightsRules::SHOPWARE_FALLBACK;
+        self::assertSame(['ld_opus.worker', 'ld_proba.viewer'], RightsRules::unresolvedKeys(
+            ['ld_proba.viewer', 'ld_ordo.viewer', 'order.viewer', 'ld_opus.worker', 'ld_proba.viewer', 'order:read'], [], $known));
+        self::assertSame([], RightsRules::unresolvedKeys(['ld_proba.viewer', 'ld_ordo.viewer'], ['ld_proba.viewer' => []], $known),
+            'leere Auflösung zählt als mitgeschickt');
+    }
+
     public function testMergeKeepsManualPart(): void
     {
         $current = ['ld_mensura.purchase', 'ld_opus.viewer', 'ld_opus.worker', 'product:read'];

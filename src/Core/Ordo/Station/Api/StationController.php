@@ -107,6 +107,9 @@ class StationController extends AbstractController
             return new JsonResponse(null, Response::HTTP_NOT_FOUND);
         } catch (\DomainException $e) {
             return new JsonResponse(['errors' => [['code' => 'LD_ORDO__INVALID', 'detail' => $e->getMessage()]]], Response::HTTP_BAD_REQUEST);
+        } catch (\UnexpectedValueException $e) {
+            // roles/apply ohne Auflösung der Rechte (ab 1.30)
+            return new JsonResponse(['errors' => [['code' => 'LD_ORDO__EXPANSION_MISSING', 'detail' => $e->getMessage()]]], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         return $result === null ? new JsonResponse(null, Response::HTTP_NO_CONTENT) : new JsonResponse($result);

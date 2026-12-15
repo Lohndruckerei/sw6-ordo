@@ -183,6 +183,32 @@ final class RightsRules
     }
 
     /**
+     * Rollenschlüssel (`plugin.rolle`), die weder die Auflösung der Administration (`expansion`) noch der Server selbst kennt
+     * (`$known`, z. B. OrdoAcl::PRIVILEGES und SHOPWARE_FALLBACK). Ohne Auflösung würde `apply` dafür nur den Schlüssel ohne
+     * Entity-Rechte setzen und Leserechte aus den Rollen nehmen (Befund Umgebung 15.12.) – deshalb lehnt `roles/apply` dann ab.
+     *
+     * @param list<string> $keys
+     * @param array<string, mixed> $expansion
+     * @param array<string, mixed> $known
+     *
+     * @return list<string> sortiert, ohne Doppelte
+     */
+    public static function unresolvedKeys(array $keys, array $expansion, array $known): array
+    {
+        $missing = [];
+        foreach ($keys as $key) {
+            if (str_contains($key, ':') || (isset($expansion[$key]) && \is_array($expansion[$key])) || \array_key_exists($key, $known)) {
+                continue;
+            }
+            $missing[$key] = true;
+        }
+        $missing = array_keys($missing);
+        sort($missing);
+
+        return $missing;
+    }
+
+    /**
      * Neue Rechte einer verwalteten Rolle: was von Hand drin ist, bleibt; der automatische Teil wird ersetzt.
      *
      * @param list<string> $current Rechte der Rolle jetzt
