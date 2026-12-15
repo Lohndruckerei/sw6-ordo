@@ -434,7 +434,8 @@ export default {
         },
 
         open(key) {
-            if (!this.canRelease) {
+            // Testtag 15.12.: Recht je Knopf wie in visibleActions (Buchhaltung bucht ohne ld_ordo.payment_release)
+            if (!this.visibleActions.some((action) => action.key === key && !action.disabled)) {
                 return;
             }
             this.reason = '';
