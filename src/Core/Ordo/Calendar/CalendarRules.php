@@ -44,7 +44,8 @@ final class CalendarRules
     public const REGION_NAMES = [
         'DE' => ['de-DE' => 'Nur bundesweite Feiertage', 'en-GB' => 'Nationwide holidays only'],
         'BW' => ['de-DE' => 'Baden-Württemberg', 'en-GB' => 'Baden-Württemberg'],
-        'BY' => ['de-DE' => 'Bayern', 'en-GB' => 'Bavaria'],
+        'BY' => ['de-DE' => 'Bayern (ohne Mariä Himmelfahrt, z. B. Nürnberg)', 'en-GB' => 'Bavaria (without Assumption Day, e.g. Nuremberg)'],
+        'BY_KATH' => ['de-DE' => 'Bayern, katholische Gemeinde (mit 15.8.)', 'en-GB' => 'Bavaria, Catholic municipality (with 15 Aug)'],
         'BE' => ['de-DE' => 'Berlin', 'en-GB' => 'Berlin'],
         'BB' => ['de-DE' => 'Brandenburg', 'en-GB' => 'Brandenburg'],
         'HB' => ['de-DE' => 'Bremen', 'en-GB' => 'Bremen'],

@@ -334,7 +334,7 @@
             },
             "settingsTitle": "Grundeinstellungen: Bundesland und Wochenende",
             "region": "Bundesland für die gesetzlichen Feiertage",
-            "regionHelp": "Bundesweite Feiertage gelten immer. Mit einem Bundesland kommen dessen landesweite dazu, z. B. Bayern: Heilige Drei Könige, Fronleichnam, Allerheiligen. Örtliche Feiertage (z. B. Augsburger Friedensfest) trägst du als eigenen Tag ein.",
+            "regionHelp": "Bundesweite Feiertage gelten immer. Mit einem Bundesland kommen dessen landesweite dazu, z. B. Bayern: Heilige Drei Könige, Fronleichnam, Allerheiligen. Bayern: ohne Mariä Himmelfahrt (z. B. Nürnberg). Gilt sie bei euch, wähle „Bayern, katholische Gemeinde (mit 15.8.)“ oder lege sie als eigenen jährlichen Eintrag an. Andere örtliche Feiertage (z. B. Augsburger Friedensfest) trägst du als eigenen Tag ein.",
             "weekendHelp": "Haken = an diesem Wochentag ist für die Tagesart frei. Beispiel: Zustellung auch samstags → bei „Zustellung“ nur Sonntag anhaken.",
             "weekendNote": "Mindestens ein Wochentag bleibt je Tagesart offen. Feiertage und arbeitsfreie Einträge gelten zusätzlich für alle Tagesarten.",
             "types": {

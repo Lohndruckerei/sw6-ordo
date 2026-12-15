@@ -334,7 +334,7 @@
             },
             "settingsTitle": "Basic settings: federal state and weekend",
             "region": "Federal state for public holidays",
-            "regionHelp": "Nationwide holidays always apply. With a federal state its state-wide holidays are added, e.g. Bavaria: Epiphany, Corpus Christi, All Saints' Day. Add local holidays (e.g. Augsburg Peace Festival) as your own day.",
+            "regionHelp": "Nationwide holidays always apply. With a federal state its state-wide holidays are added, e.g. Bavaria: Epiphany, Corpus Christi, All Saints' Day. Bavaria: without Assumption Day (e.g. Nuremberg). If it applies to you, choose \"Bavaria, Catholic municipality (with 15 Aug)\" or add it as your own yearly entry. Add other local holidays (e.g. Augsburg Peace Festival) as your own day.",
             "weekendHelp": "Ticked = this weekday is off for the day type. Example: delivery on Saturdays too → tick only Sunday for “Delivery”.",
             "weekendNote": "At least one weekday stays open per day type. Public holidays and closed entries apply to all day types in addition.",
             "types": {

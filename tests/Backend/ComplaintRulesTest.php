@@ -104,6 +104,9 @@ class ComplaintRulesTest extends TestCase
         static::assertSame('corpus_christi', $by['2026-06-04'] ?? null, 'Fronleichnam = Ostern + 60');
         static::assertSame('all_saints', $by['2026-11-01'] ?? null);
         static::assertSame(false, isset($by['2026-10-31']), 'kein Reformationstag in Bayern');
+        static::assertSame(false, isset($by['2026-08-15']), 'Bayern (z. B. Nürnberg) ohne Mariä Himmelfahrt');
+        static::assertSame('assumption', $h::holidays(2026, 'BY_KATH')['2026-08-15'] ?? null, 'Bayern, katholische Gemeinde: mit 15.8.');
+        static::assertSame('BY_KATH', $h::region(' by_kath '));
         static::assertSame('repentance', $h::holidays(2026, 'SN')['2026-11-18'] ?? null, 'Buß- und Bettag 2026');
         static::assertSame('repentance', $h::holidays(2028, 'SN')['2028-11-22'] ?? null, 'Buß- und Bettag am 22.11.');
         static::assertSame('womens_day', $h::holidays(2026, 'BE')['2026-03-08'] ?? null);

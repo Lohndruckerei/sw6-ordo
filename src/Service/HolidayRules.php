@@ -19,6 +19,8 @@ final class HolidayRules
     public const REGIONS = [
         'BW' => ['epiphany', 'corpus_christi', 'all_saints'],
         'BY' => ['epiphany', 'corpus_christi', 'all_saints'],
+        // Bayern, überwiegend katholische Gemeinde: zusätzlich Mariä Himmelfahrt (15.8.); „BY“ gilt z. B. für Nürnberg (ohne 15.8.)
+        'BY_KATH' => ['epiphany', 'corpus_christi', 'assumption', 'all_saints'],
         'BE' => ['womens_day'],
         'BB' => ['reformation'],
         'HB' => ['reformation'],
