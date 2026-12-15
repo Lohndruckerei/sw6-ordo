@@ -240,13 +240,17 @@ export function localDay(value) {
     return Number.isNaN(date.getTime()) ? null : isoDay(date);
 }
 
-/** `days` Werktage (Mo–Fr, ohne Feiertage) nach `date`. */
-export function addWorkingDays(date, days) {
+/**
+ * `days` Arbeitstage nach `date`. `offDays` = Set freier Tage „JJJJ-MM-TT“ aus dem Arbeitstage-Kalender (Vertrag 1.29, 5.19,
+ * `loadOffDays`); ohne ihn Mo–Fr.
+ */
+export function addWorkingDays(date, days, offDays = null) {
     const result = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
     let left = days;
     while (left > 0) {
         result.setDate(result.getDate() + 1);
-        if (result.getDay() !== 0 && result.getDay() !== 6) {
+        const off = offDays ? offDays.has(isoDay(result)) : result.getDay() === 0 || result.getDay() === 6;
+        if (!off) {
             left -= 1;
         }
     }
@@ -254,12 +258,28 @@ export function addWorkingDays(date, days) {
 }
 
 /**
+ * Freie Tage einer Art (`production`, `work`, …) aus dem Arbeitstage-Kalender (`GET /calendar/days`, Vertrag 1.29, 5.19.4) für die
+ * nächsten `span` Tage ab heute als Set „JJJJ-MM-TT“; ohne Antwort null (dann gilt Mo–Fr).
+ */
+export async function loadOffDays(type = 'production', span = 120, today = new Date()) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+    const end = new Date(start.getTime());
+    end.setDate(end.getDate() + span);
+    try {
+        const response = await http().get(`${BASE}/calendar/days`, { headers: headers(), params: { from: isoDay(start), to: isoDay(end) } });
+        return new Set((response.data?.days || []).filter((day) => day.off?.[type]).map((day) => day.date));
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Vorschlag für den Termin der Neuproduktion (decide, `dueDate`): heute plus die ursprüngliche Laufzeit
- * (Originaltermin minus Bestelldatum, längste der Positionen), mindestens 3 Werktage. Ohne Termin übernimmt Opus den
+ * (Originaltermin minus Bestelldatum, längste der Positionen), mindestens 3 Produktionstage (`offDays` aus dem Kalender, sonst Mo–Fr). Ohne Termin übernimmt Opus den
  * Originaltermin; liegt der in der Vergangenheit, wäre der Ersatz sofort überfällig, dann ist das Feld Pflicht.
  * `sources` = [{due, ordered}] je Position („JJJJ-MM-TT“). Gibt null, wenn keine Position einen Termin hat.
  */
-export function replacementDueSuggestion(sources, today = new Date()) {
+export function replacementDueSuggestion(sources, today = new Date(), offDays = null) {
     const known = sources.filter((source) => source.due);
     if (!known.length) {
         return null;
@@ -272,7 +292,7 @@ export function replacementDueSuggestion(sources, today = new Date()) {
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
     const byRuntime = new Date(start.getTime());
     byRuntime.setDate(byRuntime.getDate() + runtime);
-    const minimum = addWorkingDays(start, 3);
+    const minimum = addWorkingDays(start, 3, offDays);
     const originalDue = known.map((source) => source.due).sort()[0];
     return {
         date: isoDay(byRuntime > minimum ? byRuntime : minimum),

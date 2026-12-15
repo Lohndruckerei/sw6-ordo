@@ -521,6 +521,7 @@
             <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintNotifier"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <!-- Ereignisse ordo.complaint.* (Mails über mitgelieferte Flows) und Aufgaben je Reklamation (5.7.9–5.7.11) -->
@@ -579,6 +580,7 @@
         <service id="Lohndruckerei\Ordo\Storefront\ComplaintWindow">
             <argument type="service" id="Lohndruckerei\Ordo\Service\ComplaintCustomerService"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Storefront\Subscriber\AccountComplaintSubscriber">
@@ -865,6 +867,7 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\CustomerProgressLoader"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryCustomerService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -932,6 +935,28 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\Api\ReturnController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\ReturnService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\InquiryService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+        <!-- Zentraler Arbeitstage-Kalender (Vertrag 1.29, admin-api.md 5.19); Lesedienst für alle Plugins unter ordo.work_calendar -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarStore">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarStore"/>
+        </service>
+        <service id="ordo.work_calendar" alias="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar" public="true"/>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarSetupService">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarStore"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Calendar\Api\CalendarController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarSetupService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\CalendarStore"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

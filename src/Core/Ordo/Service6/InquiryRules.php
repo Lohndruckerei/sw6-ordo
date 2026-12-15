@@ -109,17 +109,23 @@ final class InquiryRules
         return ['status' => $to, 'answerChannel' => $final ? $answerChannel : null];
     }
 
-    /** Fälligkeit: Stunden nur an Werktagen (Mo–Fr) zählen; 24 ≈ nächster Werktag zur selben Zeit. */
-    public static function dueAt(\DateTimeImmutable $from, int $hours): \DateTimeImmutable
+    /**
+     * Fälligkeit: Stunden nur an Arbeitstagen zählen; 24 ≈ nächster Arbeitstag zur selben Zeit. Arbeitstag aus dem zentralen Kalender
+     * (`$isWorkday`, Vertrag 1.29, 5.19, Art `work`), ohne ihn Mo–Fr.
+     *
+     * @param (callable(\DateTimeImmutable): bool)|null $isWorkday
+     */
+    public static function dueAt(\DateTimeImmutable $from, int $hours, ?callable $isWorkday = null): \DateTimeImmutable
     {
+        $isWorkday ??= static fn (\DateTimeImmutable $at): bool => (int) $at->format('N') < 6;
         $hours = max(1, min($hours, 24 * 30));
         $at = $from;
-        while ((int) $at->format('N') >= 6) {
+        for ($guard = 0; !$isWorkday($at) && $guard < 400; ++$guard) {
             $at = $at->modify('+1 day')->setTime(8, 0);
         }
         for ($left = $hours; $left > 0; --$left) {
             $at = $at->modify('+1 hour');
-            while ((int) $at->format('N') >= 6) {
+            for ($guard = 0; !$isWorkday($at) && $guard < 400; ++$guard) {
                 $at = $at->modify('+1 day');
             }
         }

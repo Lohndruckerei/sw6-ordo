@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Service6;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar;
 use Lohndruckerei\Ordo\Event\InquiryAnsweredEvent;
 use Lohndruckerei\Ordo\Event\InquiryClosedEvent;
 use Lohndruckerei\Ordo\Event\InquiryCreatedEvent;
@@ -43,6 +44,7 @@ class InquiryService
         private readonly LoggerInterface $logger,
         private readonly ?TaskService $tasks = null,
         private readonly ?CustomerProgressLoader $progress = null,
+        private readonly ?WorkCalendar $calendar = null,
     ) {
     }
 
@@ -182,7 +184,11 @@ class InquiryService
         ]);
 
         $hours = (int) ($this->config->get(self::CONFIG . 'inquiryAnswerHours', $salesChannelId) ?? 0);
-        $due = InquiryRules::dueAt(new \DateTimeImmutable(), $hours > 0 ? $hours : InquiryRules::DEFAULT_ANSWER_HOURS);
+        $due = InquiryRules::dueAt(
+            new \DateTimeImmutable(),
+            $hours > 0 ? $hours : InquiryRules::DEFAULT_ANSWER_HOURS,
+            $this->calendar !== null ? fn (\DateTimeImmutable $at): bool => $this->calendar->isDay($at, 'work') : null,
+        );
         $message = InquiryRules::taskMessage($number, $input['topic'], $input['callbackRequested'], $name);
         if ($this->tasks !== null) {
             try {

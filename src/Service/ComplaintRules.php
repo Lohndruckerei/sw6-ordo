@@ -239,9 +239,12 @@ final class ComplaintRules
      * Feiertage (F32 a; bundesweit bzw. mit Bundesland aus der Einstellung, HolidayRules) und ohne weitere freie Tage.
      * Beispiele: erhalten Fr 4.12., 2 Werktage → Di 8.12.; erhalten Mi 1.4.2026 (vor Ostern), 2 Werktage → Do 2.4., Di 7.4.
      *
+     * Ab Vertrag 1.29 (5.19) kommt `$isWorkday` aus dem Arbeitstage-Kalender (`work`); ohne ihn gilt die Regel von HolidayRules.
+     *
      * @param list<string> $extraHolidays aus HolidayRules::extra()
+     * @param (callable(\DateTimeImmutable): bool)|null $isWorkday
      */
-    public static function deadline(string $problemType, string $receivedAt, int $transportDays = self::DEFAULT_TRANSPORT_DAYS, int $printDays = self::DEFAULT_PRINT_DAYS, string $holidayRegion = HolidayRules::NATIONWIDE, array $extraHolidays = []): ?string
+    public static function deadline(string $problemType, string $receivedAt, int $transportDays = self::DEFAULT_TRANSPORT_DAYS, int $printDays = self::DEFAULT_PRINT_DAYS, string $holidayRegion = HolidayRules::NATIONWIDE, array $extraHolidays = [], ?callable $isWorkday = null): ?string
     {
         $kind = self::DEADLINE_KIND[$problemType] ?? null;
         if ($kind === null) {
@@ -251,7 +254,7 @@ final class ComplaintRules
         $date = self::date($receivedAt);
         while ($days > 0) {
             $date = $date->modify('+1 day');
-            if (HolidayRules::isWorkday($date, $holidayRegion, $extraHolidays)) {
+            if ($isWorkday !== null ? $isWorkday($date) : HolidayRules::isWorkday($date, $holidayRegion, $extraHolidays)) {
                 --$days;
             }
         }

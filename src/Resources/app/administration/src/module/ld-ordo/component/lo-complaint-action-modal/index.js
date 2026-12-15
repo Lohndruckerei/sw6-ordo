@@ -1,4 +1,4 @@
-import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, errorText, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 
 const { Mixin } = Shopware;
@@ -377,7 +377,7 @@ export default {
                         ordered: localDay(order?.orderDateTime || order?.orderDate),
                     };
                 });
-                this.dueInfo = replacementDueSuggestion(sources);
+                this.dueInfo = replacementDueSuggestion(sources, new Date(), await loadOffDays('production'));
             } catch {
                 this.dueInfo = null;
             }

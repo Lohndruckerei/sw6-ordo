@@ -6,7 +6,8 @@ declare(strict_types=1);
  * Backend-Prüfungen ohne PHPUnit (im Shopware-Container ist es nicht installiert): führt alle *Test.php in
  * tests/Backend aus, mit Datenquellen (statische Methode aus #[DataProvider]). Mit PHPUnit laufen dieselben Tests normal.
  *
- * Aufruf im Container aus dem Plugin-Verzeichnis: php tests/Backend/run.php
+ * Aufruf im Container aus dem Plugin-Verzeichnis: php tests/Backend/run.php [Dateifilter]
+ * (im Worktree mit SHOPWARE_ROOT=/var/www/html, z. B. für einen Bereich: php tests/Backend/run.php WorkCalendar)
  * Liegt das Plugin in einem Shopware (custom/plugins/LdOrdo), wird dessen vendor/autoload.php geladen; Tests, die
  * Shopware- oder Symfony-Klassen brauchen, melden sich ohne ihn als „übersprungen“ (markTestSkipped).
  */
@@ -80,7 +81,8 @@ namespace PHPUnit\Framework\Attributes {
 namespace {
     $root = dirname(__DIR__, 2);
     // Shopware-Autoloader (Plugin unter <shop>/custom/plugins/LdOrdo): Symfony- und Shopware-Klassen für Tests, die sie brauchen
-    $vendor = dirname($root, 3) . '/vendor/autoload.php';
+    // im Worktree (custom/plugins/LdOrdo/.claude/worktrees/<bereich>) mit SHOPWARE_ROOT=/var/www/html
+    $vendor = (getenv('SHOPWARE_ROOT') ?: dirname($root, 3)) . '/vendor/autoload.php';
     if (is_file($vendor)) {
         require $vendor;
     }
@@ -99,7 +101,12 @@ namespace {
 
     $failures = 0;
     $skipped = [];
+    // gezielt: php tests/Backend/run.php WorkCalendar (nur Dateien, deren Name den Text enthält)
+    $only = $argv[1] ?? '';
     foreach (glob(__DIR__ . '/*Test.php') ?: [] as $file) {
+        if ($only !== '' && !str_contains(basename($file), $only)) {
+            continue;
+        }
         $class = 'Lohndruckerei\\Ordo\\Tests\\Backend\\' . basename($file, '.php');
         $reflection = new ReflectionClass($class);
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {

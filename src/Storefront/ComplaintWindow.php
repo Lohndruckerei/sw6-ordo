@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Storefront;
 
+use Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar;
 use Lohndruckerei\Ordo\Service\ComplaintCustomerService;
 use Lohndruckerei\Ordo\Service\ComplaintRules;
 use Lohndruckerei\Ordo\Service\ComplaintService;
@@ -28,6 +29,7 @@ class ComplaintWindow
     public function __construct(
         private readonly ComplaintCustomerService $customer,
         private readonly SystemConfigService $systemConfig,
+        private readonly ?WorkCalendar $calendar = null,
     ) {
     }
 
@@ -89,7 +91,9 @@ class ComplaintWindow
             return null;
         }
         if ($stage === CustomerProgress::SHIPPED) {
-            $received = self::addWorkdays($received, self::TRANSIT_WORKDAYS);
+            $received = $this->calendar !== null
+                ? new \DateTimeImmutable($this->calendar->addDays($received, self::TRANSIT_WORKDAYS, 'delivery'), $received->getTimezone())
+                : self::addWorkdays($received, self::TRANSIT_WORKDAYS);
         }
         $receivedAt = $received->format('Y-m-d');
 
