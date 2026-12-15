@@ -52,6 +52,8 @@ class WorkspaceDefinition extends EntityDefinition
             new StringField('icon', 'icon', 64),
             new IntField('position', 'position'),
             new JsonField('home_tiles', 'homeTiles'),
+            // ab 1.32 (5.20.4): Vorlage der Widget-Startseite; geschrieben nur über POST /widgets/template
+            new JsonField('home_widgets', 'homeWidgets'),
             new BoolField('active', 'active'),
             (new OneToManyAssociationField('stations', WorkspaceStationDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('roles', WorkspaceRoleDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),

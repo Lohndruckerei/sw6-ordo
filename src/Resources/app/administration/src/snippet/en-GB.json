@@ -1480,6 +1480,20 @@
                 "manual": "Add manually",
                 "failed": "Error – add manually"
             }
+        },
+        "widgets": {
+            "period": {
+                "today": "Today",
+                "tomorrow": "Tomorrow",
+                "week": "This week",
+                "month": "This month"
+            },
+            "setting": {
+                "period": "Period",
+                "station": "Station",
+                "mine": "Only mine",
+                "text": "Note"
+            }
         }
     },
     "global": {
@@ -1709,6 +1723,33 @@
                 "other": "Tiers, surcharges and discounts",
                 "total": "Total"
             }
+        },
+        "widgets": {
+            "title": "My day",
+            "edit": "Edit start page",
+            "done": "Done",
+            "add": "Add widget",
+            "reset": "Reset",
+            "resetDone": "Start page reset: the template applies again.",
+            "saveTemplate": "Save as template",
+            "resetTemplate": "Reset template",
+            "resetTemplateDone": "Template reset: new users start with the standard widgets (★) again.",
+            "templateHelp": "As a template, this start page applies to everyone in the workplace „{name}“ who has not rebuilt it yet, and to „Reset“.",
+            "templateHelpOverall": "As a template, this start page applies to everyone who has not rebuilt their overall start page yet, and to „Reset“.",
+            "editHelp": "Drag widgets to move them, choose size S/M/L, ✕ removes. „To do now“ always stays on top. Saved immediately, only for you.",
+            "failedTitle": "Start page not loaded",
+            "failedText": "The start page could not be loaded right now. Please reload the page.",
+            "saveFailed": "The start page could not be saved.",
+            "empty": "Nothing to show right now.",
+            "nowEmpty": "All done – well done.",
+            "week": "CW {week}",
+            "until": "until {label} at {time}",
+            "noWorkday": "No working day in sight.",
+            "notePlaceholder": "Note for you, e.g. „call back Müller about banner“",
+            "searchPlaceholder": "Order, position, RT or AF number, customer",
+            "noStationLeft": "All your stations are already on the start page.",
+            "weatherSetup": "No site entered (settings „Start page (widgets)“).",
+            "weatherUnavailable": "Weather not available right now."
         }
     },
     "ld-ordo-service": {

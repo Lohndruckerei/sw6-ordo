@@ -1,0 +1,67 @@
+// Startseite aus Widgets (Vertrag 1.32, 5.20; DESIGN.md 7.34): nur die eigenen Inhalte (Uhr, Countdown, Wetter, Notiz, Suche);
+// Raster und Rahmen kommen aus Admin-Design.
+.lo-widget-home {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 24px 32px;
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: auto;
+    }
+
+    &__hint {
+        margin: 0;
+        color: var(--color-text-secondary-default, #52667A);
+    }
+
+    &__clock,
+    &__countdown,
+    &__weather {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    &__weather-now {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--ldd-brand-ink, #1C1C1C);
+    }
+
+    &__note textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 96px;
+        padding: 8px;
+        border: 1px solid var(--color-border-primary-default, #D1D9E0);
+        border-radius: 4px;
+        background: var(--color-elevation-surface-raised, #FFFFFF);
+        color: var(--color-text-primary-default, #1C1C1C);
+        font: inherit;
+        resize: vertical;
+    }
+
+    &__search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--color-border-primary-default, #D1D9E0);
+        border-radius: 4px;
+        background: var(--color-elevation-surface-raised, #FFFFFF);
+
+        input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            background: transparent;
+            font: inherit;
+            outline: none;
+        }
+    }
+}
