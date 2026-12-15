@@ -583,13 +583,13 @@
                     "done": "Payment marked as paid."
                 },
                 "remind": {
-                    "button": "Send reminder",
-                    "help": "Sends the customer the next payment reminder now (1st, otherwise the final one asking about cancellation) – even before the days have passed. Counts as that level; after the final one it is sent again. Example: customer asks for the bank details on the phone.",
+                    "button": "Send prepayment reminder",
+                    "help": "Sends the customer the next prepayment reminder now (1st, otherwise the final one asking about cancellation) – even before the days have passed. Counts as that level; after the final one it is sent again. Only before the invoice: once the invoice exists, Pecunia reminds with \"Send invoice reminder\" and continues from this level. Example: customer asks for the bank details on the phone.",
                     "confirm": "The customer receives the next payment reminder by mail now. The automatic will not send the same level again afterwards. Send reminder?",
                     "reasonHelp": "Optional, written to the order log. Example: \"Customer on the phone, pays today\".",
                     "reasonPlaceholder": "e.g. customer on the phone, pays today",
-                    "submit": "Send reminder",
-                    "done": "Payment reminder sent."
+                    "submit": "Send prepayment reminder",
+                    "done": "Prepayment reminder sent."
                 },
                 "resendInfo": {
                     "button": "Resend payment information",

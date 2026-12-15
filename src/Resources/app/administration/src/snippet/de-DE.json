@@ -583,13 +583,13 @@
                     "done": "Zahlung als bezahlt markiert."
                 },
                 "remind": {
-                    "button": "Erinnerung senden",
-                    "help": "Schickt dem Kunden jetzt die nächste Zahlungserinnerung (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Beispiel: Kunde fragt am Telefon nach der Bankverbindung.",
+                    "button": "Vorkasse-Erinnerung senden",
+                    "help": "Schickt dem Kunden jetzt die nächste Erinnerung an die Vorkasse (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Gilt nur vor der Rechnung: Ist die Rechnung erstellt, erinnert Pecunia mit „Rechnungserinnerung senden“ und setzt die Stufe von hier fort. Beispiel: Kunde fragt am Telefon nach der Bankverbindung.",
                     "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
                     "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
                     "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
-                    "submit": "Erinnerung senden",
-                    "done": "Zahlungserinnerung gesendet."
+                    "submit": "Vorkasse-Erinnerung senden",
+                    "done": "Vorkasse-Erinnerung gesendet."
                 },
                 "resendInfo": {
                     "button": "Zahlungsinformation erneut senden",
