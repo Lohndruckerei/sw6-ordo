@@ -1,6 +1,7 @@
 import { LOCKED_TYPES, isLocked } from './lock';
 import './sw-order-detail.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
+import { AREAS } from '../../constants';
 
 const { Component } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -12,6 +13,14 @@ const { Criteria } = Shopware.Data;
  * - `sw-order-general-info` und `sw-order-details-state-card`: Bestell- und Lieferstatus führt Ordo; Ändern nur nach „Trotzdem ändern“
  *   mit Grund (Shop-Admin, Notiz im Protokoll der Akte).
  */
+
+/**
+ * Testtag B17 (zu A5): Mitarbeiter öffnen eine Bestellung immer als Ordo-Akte, nie die Shopware-Bestellung. Nur Shop-Admin, Chef
+ * (`ld_ordo.chef`) und Buchhaltung (`ld_pecunia.payment`) bleiben hier. Ohne Ordo-Recht ändert sich nichts (kein Arbeitsplatz-Benutzer).
+ */
+export function staysInShopwareOrder(acl) {
+    return acl.isAdmin() || acl.can('ld_ordo.chef') || acl.can('ld_pecunia.payment') || !acl.can('ld_ordo_order:read');
+}
 
 /** Ordo-Akte und Einstellung je Bestellung, einmal geladen. */
 const files = new Map();
@@ -180,6 +189,7 @@ Component.override('sw-order-detail', {
         return { loPositionLineItem: null };
     },
 
+
     watch: {
         '$route.query.ordoPosition': {
             immediate: true,
@@ -198,6 +208,32 @@ Component.override('sw-order-detail', {
     },
 
     methods: {
+        createdComponent() {
+            if (!staysInShopwareOrder(this.acl)) {
+                // Testtag B17: Shopware-Bestellung gar nicht erst laden, direkt in die Akte
+                this.loRedirectToFile();
+                return;
+            }
+            this.$super('createdComponent');
+        },
+
+        /** Testtag B17: Arbeitsplatz-Benutzer in die Ordo-Akte (Route ld.ordo.workspaceOrder) umleiten. */
+        async loRedirectToFile() {
+            if (staysInShopwareOrder(this.acl)) {
+                return;
+            }
+            const { ordoOrderId } = await fileOf(this.orderId, this.repositoryFactory, this.acl);
+            const area = Object.keys(AREAS).find((name) => this.acl.can(AREAS[name].privilege)) || 'service';
+            const query = { ...(this.$route?.query || {}) };
+            if (typeof query.ordoPosition === 'string') {
+                query.position = query.ordoPosition;
+            }
+            if (ordoOrderId) {
+                this.$router.replace({ name: 'ld.ordo.workspaceOrder', params: { area, id: ordoOrderId }, query });
+            } else {
+                this.$router.replace({ name: 'ld.ordo.home' }).catch(() => null);
+            }
+        },
         loPanelChanged() {
             // Status der Bestellung kann sich geändert haben (Ordo setzt ihn, 5.13.11)
             // ohne Argument merkt Shopware die Bestellung als „bearbeitet“ (ungespeicherte Änderungen beim Verlassen)

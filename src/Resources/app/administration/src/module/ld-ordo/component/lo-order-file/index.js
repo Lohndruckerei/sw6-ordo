@@ -1,4 +1,5 @@
 import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
+import { ON_HOLD, resumeTransition, stateBeforeHold } from '../lo-order-panel/panel';
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
 import { eventMethods } from './events';
@@ -176,6 +177,10 @@ export default {
                                         <mt-icon name="regular-chevron-down-xs" size="12px" />
                                     </mt-button>
                                 </template>
+                                <!-- Testtag B14: bei „Angehalten“ zuerst „Fortsetzen“ (zurück in den Status davor), wie in der Seitenleiste -->
+                                <sw-context-menu-item v-if="resumeOf(position)" @click="openTransition(position, resumeOf(position))">
+                                    {{ $tc('ld-ordo.panel.resume') }} → {{ stateName(resumeOf(position).to) }}
+                                </sw-context-menu-item>
                                 <sw-context-menu-item
                                     v-for="transition in menuTransitions(position)"
                                     :key="transition.action"
@@ -551,6 +556,15 @@ export default {
 
         menuTransitions(position) {
             return (this.transitions[position.id] || []).filter((transition) => !transition.action.startsWith(MOVE_PREFIX));
+        },
+
+        /** Testtag B14: Wechsel zurück in den Status vor „Angehalten“ oder null. */
+        resumeOf(position) {
+            if (position.stateMachineState?.technicalName !== ON_HOLD) {
+                return null;
+            }
+
+            return resumeTransition(stateBeforeHold(this.file?.events || [], position.id), this.transitions[position.id]);
         },
 
         canForward(position) {

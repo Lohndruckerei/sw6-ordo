@@ -102,6 +102,8 @@ export default {
     props: {
         /** Arbeitsbereich (AREAS); `chef` sieht die Aufgaben aller Bereiche. */
         area: { type: String, required: true },
+        /** Testtag B13: Stationsansicht „Aufgaben“ mit Arbeitsplatz in der Station-Einstellung – nur dessen Aufgaben (wie der Zähler). */
+        workspaceId: { type: String, required: false, default: null },
     },
 
     data() {
@@ -150,6 +152,9 @@ export default {
             ]));
             if (this.area !== 'chef') {
                 criteria.addFilter(Criteria.equals('area', this.area));
+            }
+            if (this.workspaceId) {
+                criteria.addFilter(Criteria.equals('workspaceId', this.workspaceId));
             }
             criteria.addAssociation('ordoOrder.order');
             criteria.addAssociation('position.orderLineItem');

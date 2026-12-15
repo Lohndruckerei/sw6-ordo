@@ -58,6 +58,15 @@ export default {
 
     <div class="lo-station-queue__body">
         <ldd-help-hint :title="$tc('ld-ordo-station.queue.hintTitle')">{{ $tc('ld-ordo-station.queue.hint') }}</ldd-help-hint>
+        <!-- Testtag B13: Station „Aufgaben“ zeigt die Aufgaben selbst (Erledigen, Zurückstellen), darunter die betroffenen Positionen -->
+        <lo-task-list
+            v-if="isTaskStation"
+            :key="'tasks-' + stationId"
+            area="chef"
+            :workspace-id="taskWorkspaceId"
+            @open="openTask"
+            @changed="onTaskChanged"
+        />
         <sw-skeleton v-if="loading && !loaded" />
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
         <mt-empty-state
@@ -153,6 +162,14 @@ export default {
     },
 
     computed: {
+        isTaskStation() {
+            return this.station?.typeKey === 'ordo.tasks';
+        },
+        taskWorkspaceId() {
+            const id = this.station?.config?.workspaceId;
+
+            return typeof id === 'string' && id ? id : null;
+        },
         hasContactButtons() {
             return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
         },
@@ -285,6 +302,14 @@ export default {
             if (!this.selectedItem) {
                 this.selected = null;
             }
+        },
+
+        openTask({ ordoOrderId, positionId }) {
+            this.$router.push(this.fileRoute({ ordoOrderId, positionId: positionId || null }));
+        },
+
+        onTaskChanged() {
+            this.load();
         },
 
         fileRoute(item) {
