@@ -489,4 +489,20 @@ final class PathRules
     {
         return array_values(array_filter($path['steps'], static fn (array $step): bool => $step['section'] === $section));
     }
+
+    /**
+     * Ab 1.36: Wohin nach „Problem gelöst“ des Fach-Plugins? Nur, wenn die Aufgabe angehalten hat (`holdJob`), die Position noch
+     * `on_hold` ist und vorher kein anderer Halt galt; Ziel ist der Status davor, bei älteren Aufgaben ohne Angabe `in_production`.
+     *
+     * @param array<string, mixed> $taskData
+     */
+    public static function resumeAfterProblem(array $taskData, ?string $state): ?string
+    {
+        if ($state !== PositionState::ON_HOLD || empty($taskData['holdJob']) || !empty($taskData['priorHold'])) {
+            return null;
+        }
+        $from = $taskData['fromState'] ?? null;
+
+        return \is_string($from) && $from !== '' && $from !== PositionState::ON_HOLD ? $from : PositionState::IN_PRODUCTION;
+    }
 }

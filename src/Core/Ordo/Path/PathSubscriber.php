@@ -24,6 +24,7 @@ class PathSubscriber implements EventSubscriberInterface
 {
     public const PROBA_DECIDED = 'proba.artwork.request_decided';
     public const OPUS_PROBLEM = 'opus.step.problem_reported';
+    public const OPUS_UNBLOCKED = 'opus.step.unblocked';
 
     public function __construct(
         private readonly PathService $pathService,
@@ -38,6 +39,7 @@ class PathSubscriber implements EventSubscriberInterface
         return [
             self::PROBA_DECIDED => ['onRequestDecided', -100],
             self::OPUS_PROBLEM => ['onOpusProblem', -100],
+            self::OPUS_UNBLOCKED => ['onOpusUnblocked', -100],
         ];
     }
 
@@ -78,6 +80,22 @@ class PathSubscriber implements EventSubscriberInterface
             }
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Problem-Meldung aus Opus nicht übernommen.', ['exception' => $e->getMessage()]);
+        }
+    }
+
+    /** Ab 1.36: „Problem gelöst, freigeben“ in Opus erledigt die Problem-Aufgabe aus Opus und hebt den Halt auf. */
+    public function onOpusUnblocked(object $event, string $eventName = self::OPUS_UNBLOCKED): void
+    {
+        try {
+            $read = StageEvents::read($eventName, $event);
+            $positionIds = $read === null ? [] : ($read['positionIds'] !== [] ? $read['positionIds'] : $this->positionsOf($read['lineItemIds']));
+            $note = $read['meta']['reason'] ?? null;
+            $context = Context::createDefaultContext();
+            foreach ($positionIds as $positionId) {
+                $this->pathService->problemResolvedByOwner($positionId, 'opus', \is_string($note) ? $note : null, $context);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Freigabe aus Opus nicht übernommen.', ['exception' => $e->getMessage()]);
         }
     }
 

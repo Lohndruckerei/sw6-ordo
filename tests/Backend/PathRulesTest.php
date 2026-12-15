@@ -167,4 +167,17 @@ class PathRulesTest extends TestCase
         static::assertSame([], OrderStateRules::actions('completed', 'cancelled'), 'Abgeschlossenes bleibt');
         static::assertSame(['cancel'], OrderStateRules::actions('open', 'cancelled'));
     }
+
+    /** Vertrag 1.36 (Testtag 15.12., 2610003): „Problem gelöst, freigeben“ in Opus hebt Ordos Halt auf. */
+    public function testResumeAfterProblem(): void
+    {
+        static::assertSame('in_production', PathRules::resumeAfterProblem(['holdJob' => true, 'fromState' => 'in_production', 'priorHold' => false], 'on_hold'));
+        static::assertSame('released', PathRules::resumeAfterProblem(['holdJob' => true, 'fromState' => 'released'], 'on_hold'));
+        static::assertSame('in_production', PathRules::resumeAfterProblem(['holdJob' => true], 'on_hold'), 'ältere Aufgabe ohne fromState');
+        static::assertSame(null, PathRules::resumeAfterProblem(['holdJob' => false, 'fromState' => 'in_production'], 'on_hold'), 'nicht angehalten');
+        static::assertSame(null, PathRules::resumeAfterProblem(['holdJob' => true, 'priorHold' => true, 'fromState' => 'on_hold'], 'on_hold'), 'älterer Halt bleibt');
+        static::assertSame(null, PathRules::resumeAfterProblem(['holdJob' => true, 'fromState' => 'in_production'], 'in_production'), 'schon weiter');
+        static::assertSame('regular-printer', \Lohndruckerei\Ordo\Core\Ordo\Station\StationService::iconAlias('regular-print'));
+        static::assertSame('regular-cog', \Lohndruckerei\Ordo\Core\Ordo\Station\StationService::iconAlias('regular-cog'));
+    }
 }

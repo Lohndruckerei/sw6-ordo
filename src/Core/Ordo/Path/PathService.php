@@ -355,10 +355,11 @@ class PathService
     {
         $ordoOrderId = $this->ordoOrderIdOf($positionId) ?? throw new \OutOfBoundsException();
         $workspaceId = \is_string($workspaceId) && Uuid::isValid($workspaceId) ? strtolower($workspaceId) : null;
-        $taskId = $this->taskService->createManual(TaskRules::PROBLEM, $ordoOrderId, $positionId, ['area' => 'service', 'workspaceId' => $workspaceId],
-            ['text' => $text, 'holdJob' => $holdJob] + $data, 'Problem: ' . $text, $context);
-        $this->orderFileService->log($ordoOrderId, 'problem_reported', $text, ['taskId' => $taskId, 'workspaceId' => $workspaceId, 'holdJob' => $holdJob] + $data, $context, $positionId);
         $state = $this->orderFileService->position($positionId, $context)->getStateMachineState()?->getTechnicalName();
+        // ab 1.36: Status vor dem Halt merken, damit „Problem gelöst“ des Plugins ihn wiederherstellt
+        $taskId = $this->taskService->createManual(TaskRules::PROBLEM, $ordoOrderId, $positionId, ['area' => 'service', 'workspaceId' => $workspaceId],
+            ['text' => $text, 'holdJob' => $holdJob, 'fromState' => $state, 'priorHold' => $state === PositionState::ON_HOLD] + $data, 'Problem: ' . $text, $context);
+        $this->orderFileService->log($ordoOrderId, 'problem_reported', $text, ['taskId' => $taskId, 'workspaceId' => $workspaceId, 'holdJob' => $holdJob] + $data, $context, $positionId);
         if ($holdJob && $state !== PositionState::ON_HOLD && !\in_array($state, PositionState::FINISHED, true)) {
             $this->hold($positionId, 'Problem: ' . $text, $context);
         }
@@ -367,6 +368,31 @@ class PathService
         ], $context));
 
         return $taskId;
+    }
+
+    /**
+     * Ab 1.36: Das Fach-Plugin meldet das Problem als gelöst (`opus.step.unblocked`): offene Problem-Aufgabe dieses Plugins erledigen und
+     * Ordos Halt aufheben (Status davor, sonst `in_production`; ein älterer Halt bleibt). Ohne offene Aufgabe des Plugins nichts.
+     */
+    public function problemResolvedByOwner(string $positionId, string $plugin, ?string $note, Context $context): bool
+    {
+        $task = $this->taskService->openOfPosition(TaskRules::PROBLEM, $positionId);
+        if ($task === null || ($task['data']['plugin'] ?? null) !== $plugin) {
+            return false;
+        }
+        $reason = 'In ' . ucfirst($plugin) . ' gelöst' . ($note !== null && $note !== '' ? ': ' . $note : '');
+        $this->taskService->closeRow(['id' => $task['id'], 'type' => TaskRules::PROBLEM, 'ordoOrderId' => $task['ordoOrderId'], 'positionId' => $positionId], $reason);
+        $state = $this->orderFileService->position($positionId, $context)->getStateMachineState()?->getTechnicalName();
+        $target = PathRules::resumeAfterProblem($task['data'] ?? [], $state);
+        if ($target !== null) {
+            try {
+                $this->resumeTo($positionId, $target, $reason, $context);
+            } catch (\DomainException $e) {
+                $this->logger->warning('Ordo: Halt nach gelöstem Problem nicht aufgehoben.', ['positionId' => $positionId, 'to' => $target, 'exception' => $e->getMessage()]);
+            }
+        }
+
+        return true;
     }
 
     /**

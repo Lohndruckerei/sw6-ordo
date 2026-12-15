@@ -177,6 +177,7 @@ class StationService
         }
         $shortName = $this->nullableString($data, 'shortName', $existing, 16, 'Die Kurzbezeichnung darf höchstens 16 Zeichen haben.');
         $icon = $this->nullableString($data, 'icon', $existing, 64, 'Das Symbol ist ungültig.');
+        $icon = self::iconAlias($icon);
         if ($icon !== null && !preg_match(self::ICON, $icon)) {
             throw new \DomainException('Das Symbol ist ungültig.');
         }
@@ -283,6 +284,7 @@ class StationService
             throw new \DomainException('Bitte einen Namen mit höchstens 80 Zeichen angeben.');
         }
         $icon = \array_key_exists('icon', $data) ? ($data['icon'] === null || $data['icon'] === '' ? null : (string) $data['icon']) : ($existing['icon'] ?? null);
+        $icon = self::iconAlias($icon);
         if ($icon !== null && !preg_match(self::ICON, $icon)) {
             throw new \DomainException('Das Symbol ist ungültig.');
         }
@@ -429,6 +431,14 @@ class StationService
             'stationIds' => $stationIds[$row['id']] ?? [],
             'roles' => $roleList[$row['id']] ?? [],
         ], $rows);
+    }
+
+    /** Symbole, die es im Meteor-Satz nicht gibt, beim Speichern ersetzen (Testtag 15.12.: Checkliste nannte „regular-print“). */
+    public const ICON_ALIASES = ['regular-print' => 'regular-printer'];
+
+    public static function iconAlias(?string $icon): ?string
+    {
+        return $icon === null ? null : (self::ICON_ALIASES[$icon] ?? $icon);
     }
 
     /** @return array<string, string> Arbeitsplatz-ID => Modus aus den Rollen des Benutzers (edit vor view, abgelaufene ohne) */
