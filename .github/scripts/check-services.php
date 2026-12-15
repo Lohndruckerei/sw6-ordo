@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Aufruf aus dem Plugin-Verzeichnis: php .github/scripts/check-services.php
  */
 $plugin = dirname(__DIR__, 2);
-$autoload = dirname($plugin, 3) . '/vendor/autoload.php';
+$autoload = (getenv('SHOPWARE_ROOT') ?: dirname($plugin, 3)) . '/vendor/autoload.php'; // im Worktree SHOPWARE_ROOT=/var/www/html
 if (!is_file($autoload)) {
     echo "○ services.xml: übersprungen (kein Shopware-Baum, Plugin liegt nicht unter custom/plugins)\n";
     exit(0);

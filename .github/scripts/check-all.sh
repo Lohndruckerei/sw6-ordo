@@ -9,6 +9,8 @@ echo "== Snippets"
 node .github/scripts/check-snippets.mjs
 echo "== Arbeitsplatz-Regeln (node --test)"
 TZ=Europe/Berlin node --no-warnings --test tests/Arbeitsplatz/
+echo "== Kern-Regeln (node --test)"
+TZ=Europe/Berlin node --no-warnings --test tests/Kern/
 echo "== Frontend-Regeln (node --test)"
 node --no-warnings --test tests/Frontend/
 echo "== Vorlagen (Vue-Compiler)"
