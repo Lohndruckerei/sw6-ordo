@@ -56,6 +56,7 @@ class RightsRulesTest extends TestCase
         $resolved = RightsRules::resolve(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer'], $expansion, ['language:read'],
             static fn (string $key): array => $key === 'ld_ordo.viewer' ? ['ld_ordo_order:read'] : []);
         self::assertSame(['language:read', 'ld_opus.viewer', 'ld_opus.worker', 'ld_opus_job:read', 'ld_opus_job:update', 'ld_ordo.viewer', 'ld_ordo_order:read'], $resolved);
+        self::assertSame([], RightsRules::resolve([], $expansion, ['language:read']), 'ohne Schlüssel keine Pflichtrechte');
     }
 
     public function testOrderViewerFallback(): void
@@ -66,7 +67,6 @@ class RightsRulesTest extends TestCase
         self::assertTrue(\in_array('order_delivery:read', $resolved, true));
         self::assertTrue(\in_array('order.viewer', $resolved, true));
         self::assertSame(false, \in_array('user_config:delete', $resolved, true));
-        self::assertSame([], RightsRules::resolve([], $expansion, ['language:read']), 'ohne Schlüssel keine Pflichtrechte');
     }
 
     public function testMergeKeepsManualPart(): void
