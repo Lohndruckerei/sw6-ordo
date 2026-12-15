@@ -228,11 +228,16 @@ Component.override('sw-order-detail', {
             if (typeof query.ordoPosition === 'string') {
                 query.position = query.ordoPosition;
             }
-            if (ordoOrderId) {
-                this.$router.replace({ name: 'ld.ordo.workspaceOrder', params: { area, id: ordoOrderId }, query });
-            } else {
-                this.$router.replace({ name: 'ld.ordo.home' }).catch(() => null);
-            }
+            const target = ordoOrderId ? { name: 'ld.ordo.workspaceOrder', params: { area, id: ordoOrderId }, query } : { name: 'ld.ordo.home' };
+            // Beim ersten Laden (Adresse direkt aufgerufen) bricht die laufende Navigation ein replace ab: so lange wiederholen,
+            // wie die Seite noch auf der Shopware-Bestellung steht (höchstens 10×)
+            const go = (tries) => {
+                if (!String(this.$route?.name || '').startsWith('sw.order.detail') || tries <= 0) {
+                    return;
+                }
+                this.$router.replace(target).catch(() => null).finally(() => window.setTimeout(() => go(tries - 1), 300));
+            };
+            go(10);
         },
         loPanelChanged() {
             // Status der Bestellung kann sich geändert haben (Ordo setzt ihn, 5.13.11)
