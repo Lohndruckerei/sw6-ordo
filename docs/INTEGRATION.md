@@ -705,6 +705,21 @@ Entscheidung des Benutzers 13.12.: **eine Rechnung am Ende**, wenn alles versend
 - **Kundenanfragen (E21):** `ld_ordo_inquiry` (`AF-{n}`) als Aufgabe `customer_inquiry`; Dienst `ordo.inquiry_customer` (Partnerportal),
   Store-API 0.4 und Seitenerweiterung `ldOrdoInquiry` (Theme); Selbstbedienungs-Hinweise, Telefon und persönliche Antwort immer sichtbar.
 
+## Arbeitstage-Kalender für alle (Vertrag 1.29, `contract/admin-api.md` 5.19, Entwurf 2026-12-15; Entscheidung des Benutzers 15.12.)
+
+Ordo ist Eigentümer des einen Kalenders; alle anderen lesen über den Dienst `ordo.work_calendar` (`has()` prüfen, nur die Methoden aus 5.19.2).
+
+| Leser | fragt | Rückfall ohne Ordo |
+|---|---|---|
+| Mensura | Lieferzeit `production`/`shipping`, Datenschluss `orders` (`calendarSource` „ordo“, Mensura-Vertrag `contract/datenschluss`) | Wochenende + gesetzliche Feiertage |
+| Pecunia | Zahlungsfristen, Mahnungen `work` | dto. (bisher Bayern/Nürnberg) |
+| Proba | Erinnerungen `work` | dto. |
+| Vectura | Versandtag `shipping`, Zustellung `delivery` je Dienstleister, Produktion `production` | eigener Quellen-Kalender wie bisher |
+| Partnerportal | Annahmeschluss `orders`, Wunschtermin `delivery` | dto. |
+| Admin-Design | Kalender-Overlay im Kopf (§11.12): `GET /calendar/days` | nur Datum, ohne Feiertage |
+
+Umstellung je Plugin mit Datei und Zeile: `fragenkatalog/UEBERGABE-KALENDER.md`. Uhrzeiten (Datenschluss, Versandschluss) bleiben bei Mensura und Vectura.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
