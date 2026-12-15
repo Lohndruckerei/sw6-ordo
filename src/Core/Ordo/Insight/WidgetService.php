@@ -146,7 +146,7 @@ class WidgetService
             ['id' => Uuid::randomBytes(), 'user' => Uuid::fromHexToBytes($userId), 'key' => $key, 'value' => $value, 'now' => $now]
         );
 
-        return $layout;
+        return self::layoutJson($layout);
     }
 
     /** „Zurücksetzen“: eigenes Layout löschen, danach gilt die Vorlage. */
@@ -200,7 +200,18 @@ class WidgetService
                 ['json' => $json, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s.v'), 'id' => Uuid::fromHexToBytes($workspaceId)]);
         }
 
-        return $layout;
+        return $layout === null ? null : self::layoutJson($layout);
+    }
+
+    /** Leere Einstellungen als JSON-Objekt `{}` statt `[]`. */
+    private static function settingsJson(array $settings): array|\stdClass
+    {
+        return $settings === [] ? new \stdClass() : $settings;
+    }
+
+    private static function layoutJson(array $layout): array
+    {
+        return array_map(static fn (array $item): array => ['settings' => self::settingsJson($item['settings'])] + $item, $layout);
     }
 
     public static function mayTemplate(Context $context): bool
@@ -221,7 +232,9 @@ class WidgetService
         $mine = $this->stations->mine($context);
         $workspaces = $mine['workspaces'];
         $workspaceId = $workspaceId !== null && $workspaceId !== '' ? strtolower($workspaceId) : null;
-        $page = $workspaces;
+        // Gesamt-Startseite wie GET /home (5.16.4): die Arbeitsplätze zum Bearbeiten, ohne solche alle
+        $edit = array_values(array_filter($workspaces, static fn (array $w): bool => $w['mode'] === WorkspaceRoleDefinition::MODE_EDIT));
+        $page = $edit !== [] ? $edit : $workspaces;
         if ($workspaceId !== null) {
             $page = array_values(array_filter($workspaces, static fn (array $w): bool => $w['id'] === $workspaceId));
             if ($page === [] && !$forTemplate) {
@@ -348,7 +361,7 @@ class WidgetService
             'size' => $item['size'],
             'sizes' => $definition['sizes'],
             'required' => $definition['required'],
-            'settings' => $item['settings'],
+            'settings' => self::settingsJson($item['settings']),
             'settingsSchema' => self::schemaWithStations($definition['settings'], $scope),
             'position' => $index,
             'to' => null,
