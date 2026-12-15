@@ -681,6 +681,13 @@
             <argument type="service" id="ld_ordo_workspace_station.repository"/>
             <argument type="service" id="ld_ordo_workspace_role.repository"/>
         </service>
+        <!-- Lesedienst Stationen eines Benutzers für andere Plugins (Vertrag 1.35, admin-api.md 5.21, Opus S-OP-2 a) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationAccess">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="ordo.station_access" alias="Lohndruckerei\Ordo\Core\Ordo\Station\StationAccess" public="true"/>
         <!-- Stationen Stufe 3: Rechte aus Arbeitsplätzen (Vertrag 1.23, admin-api.md 5.14) -->
         <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_role"/>
