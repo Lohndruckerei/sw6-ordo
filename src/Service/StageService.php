@@ -378,6 +378,12 @@ class StageService
             $customer = true;
             $customerStage = $standIn;
         }
+        // ab 1.34: solange die Zahlung fehlt, sieht der Kunde weiter „Wartet auf Zahlung“ statt des Proba-Fortschritts
+        if ($customerStage !== null && StageRules::holdForPayment($position['state'] ?? null, $this->customerStage($position['id'])['customerTechnicalName'],
+            $stage['technicalName'] ?? null)) {
+            $customer = false;
+            $customerStage = null;
+        }
         $source = PositionStageProvider::source($origin['eventName']);
         $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at, 'stage_source' => $source];
         if ($customerStage !== null) {
@@ -401,7 +407,8 @@ class StageService
         ];
         $this->orderFileService->log($position['ordoOrderId'], self::EVENT_TYPE, $stage['name'], $payload, $logContext, $position['id']);
 
-        $customerRow = $customerStage !== null ? ['customerStageId' => $customerStage['id'], 'customerStageSetAt' => $setAt->format(\DATE_ATOM)] : $this->customerStage($position['id']);
+        $customerRow = $customerStage !== null ? ['customerStageId' => $customerStage['id'], 'customerStageSetAt' => $setAt->format(\DATE_ATOM)]
+            : array_intersect_key($this->customerStage($position['id']), ['customerStageId' => true, 'customerStageSetAt' => true]);
 
         return [
             'positionId' => $position['id'],
@@ -433,18 +440,20 @@ class StageService
     }
 
     /**
-     * @return array{customerStageId: ?string, customerStageSetAt: ?string}
+     * @return array{customerStageId: ?string, customerStageSetAt: ?string, customerTechnicalName: ?string}
      */
     private function customerStage(string $positionId): array
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(customer_stage_id)) AS id, customer_stage_set_at FROM ld_ordo_position WHERE id = :id',
+            'SELECT LOWER(HEX(p.customer_stage_id)) AS id, p.customer_stage_set_at, s.technical_name
+             FROM ld_ordo_position p LEFT JOIN ld_ordo_stage s ON s.id = p.customer_stage_id WHERE p.id = :id',
             ['id' => Uuid::fromHexToBytes($positionId)]
         );
 
         return [
             'customerStageId' => $row !== false && $row['id'] !== null ? (string) $row['id'] : null,
             'customerStageSetAt' => $row !== false && $row['customer_stage_set_at'] !== null ? PositionStageProvider::atom((string) $row['customer_stage_set_at']) : null,
+            'customerTechnicalName' => $row !== false && $row['technical_name'] !== null ? (string) $row['technical_name'] : null,
         ];
     }
 

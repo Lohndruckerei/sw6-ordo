@@ -29,6 +29,14 @@ final class ArtworkGate
         'awaiting_approval' => PositionState::AWAITING_APPROVAL,
     ];
 
+    /** Deutsche Namen der Proba-Status fürs Protokoll (Befund Testtag 15.12.: „manual_review“ stand englisch in der Akte). */
+    public const ARTWORK_LABELS = [
+        'missing' => 'Fehlen', 'external_pending' => 'Kommen extern', 'in_work' => 'In Arbeit', 'checking' => 'Wird geprüft',
+        'manual_review' => 'Manuelle Prüfung', 'customer_action' => 'Neue Daten nötig', 'question' => 'Rückfrage',
+        'awaiting_approval' => 'Warten auf Kundenfreigabe', 'approved' => 'Freigegeben', 'released' => 'Übergeben',
+        'exchange_requested' => 'Austausch angefragt',
+    ];
+
     /**
      * Position ohne Druck (Zubehör, z. B. Abstandshalter SW10501; Probedurchlauf 09.12., Benutzer „Ordo behebt bis 14.12.“):
      * keine Druckdaten nötig, die Druckdaten-Hälfte des Tors ist offen, nur die Zahlung zählt. Begriff wie Proba

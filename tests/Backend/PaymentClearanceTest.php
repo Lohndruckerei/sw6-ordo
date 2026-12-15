@@ -120,23 +120,23 @@ class PaymentClearanceTest extends TestCase
     public function testReasonTexts(): void
     {
         $open = ['cleared' => false, 'reason' => null, 'payment' => ['state' => 'open', 'methodName' => 'Vorkasse']];
-        static::assertSame('Proba: Druckdaten „checking“ (sync); Zahlung nicht geklärt (Vorkasse, Zahlung „open“)',
+        static::assertSame('Proba: Druckdaten „Wird geprüft“ (sync); Zahlung nicht geklärt (Vorkasse, Zahlung „open“)',
             ArtworkSync::reason('checking', PositionState::ARTWORK_CHECK, PositionState::AWAITING_PAYMENT, 'sync', $open));
 
         $manual = ['cleared' => true, 'reason' => PaymentClearance::REASON_MANUAL, 'payment' => ['state' => 'open', 'methodName' => 'Vorkasse']];
-        static::assertSame('Proba: Druckdaten „checking“ (ordo.order.payment_cleared); Zahlung geklärt: Freigabe von Hand',
+        static::assertSame('Proba: Druckdaten „Wird geprüft“ (ordo.order.payment_cleared); Zahlung geklärt: Freigabe von Hand',
             ArtworkSync::reason('checking', PositionState::AWAITING_PAYMENT, PositionState::ARTWORK_CHECK, 'ordo.order.payment_cleared', $manual));
-        static::assertSame('Proba: Druckdaten „approved“ (sync); Zahlung geklärt: Freigabe von Hand – Freigabe-Tor offen',
+        static::assertSame('Proba: Druckdaten „Freigegeben“ (sync); Zahlung geklärt: Freigabe von Hand – Freigabe-Tor offen',
             ArtworkSync::reason('approved', PositionState::AWAITING_PAYMENT, PositionState::RELEASED, 'sync', $manual));
 
         $invoice = ['cleared' => true, 'reason' => PaymentClearance::REASON_DEFERRED, 'payment' => ['state' => 'open', 'methodName' => 'Rechnung']];
-        static::assertSame('Proba: Druckdaten „approved“ (sync); Rechnung: Zahlung bei Fälligkeit (Zahlung „open“) – Freigabe-Tor offen',
+        static::assertSame('Proba: Druckdaten „Freigegeben“ (sync); Rechnung: Zahlung bei Fälligkeit (Zahlung „open“) – Freigabe-Tor offen',
             ArtworkSync::reason('approved', PositionState::ARTWORK_CHECK, PositionState::RELEASED, 'sync', $invoice));
         $paid = ['cleared' => true, 'reason' => PaymentClearance::REASON_PAID, 'payment' => ['state' => 'paid']];
-        static::assertSame('Proba: Druckdaten „approved“ (sync); Zahlung „paid“ – Freigabe-Tor offen',
+        static::assertSame('Proba: Druckdaten „Freigegeben“ (sync); Zahlung „paid“ – Freigabe-Tor offen',
             ArtworkSync::reason('approved', PositionState::ARTWORK_CHECK, PositionState::RELEASED, 'sync', $paid));
         // ohne Bezug zur Zahlung: nur Druckdaten
-        static::assertSame('Proba: Druckdaten „question“ (sync)',
+        static::assertSame('Proba: Druckdaten „Rückfrage“ (sync)',
             ArtworkSync::reason('question', PositionState::ARTWORK_CHECK, PositionState::AWAITING_INFO, 'sync', $paid));
     }
 

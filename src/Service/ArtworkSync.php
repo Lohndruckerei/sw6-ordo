@@ -138,7 +138,7 @@ class ArtworkSync
     {
         $text = $artworkStatus === ArtworkGate::NOT_REQUIRED
             ? \sprintf('Keine Druckdaten nötig (%s)', $trigger)
-            : \sprintf('Proba: Druckdaten „%s“ (%s)', (string) $artworkStatus, $trigger);
+            : \sprintf('Proba: Druckdaten „%s“ (%s)', ArtworkGate::ARTWORK_LABELS[(string) $artworkStatus] ?? (string) $artworkStatus, $trigger);
         $payment = $clearance['payment'] ?? null;
         if ($target === PositionState::AWAITING_PAYMENT) {
             return $text . \sprintf('; Zahlung nicht geklärt (%s)', PaymentClearance::openText($payment));

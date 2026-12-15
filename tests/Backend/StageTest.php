@@ -138,6 +138,23 @@ class StageTest extends TestCase
         static::assertSame(StageCatalog::INTERNAL, StageCatalog::STAGES[$map['manual_review']][1], 'manual_review nur intern');
     }
 
+    /** Vertrag 1.34 (Testtag 15.12., 2610000): Proba-Fortschritt überschreibt „Wartet auf Zahlung“ beim Kunden nicht. */
+    public function testHoldForPayment(): void
+    {
+        $unpaid = PositionState::AWAITING_PAYMENT;
+        static::assertSame(true, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'prepress_manual_review'));
+        static::assertSame(true, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'prepress_check'));
+        static::assertSame(true, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'prepress_approved'));
+        static::assertSame(false, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'prepress_awaiting_data'), 'Kunde muss handeln');
+        static::assertSame(false, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'prepress_approval'), 'Kundenfreigabe zeigen');
+        static::assertSame(false, StageRules::holdForPayment($unpaid, 'order_awaiting_payment', 'payment_received'));
+        static::assertSame(false, StageRules::holdForPayment(PositionState::RELEASED, 'order_awaiting_payment', 'prepress_check'), 'nach der Zahlung');
+        static::assertSame(false, StageRules::holdForPayment($unpaid, 'order_received', 'prepress_check'), 'nur über „Wartet auf Zahlung“');
+        foreach (StageRules::HELD_WHILE_UNPAID as $name) {
+            static::assertSame(true, isset(StageCatalog::STAGES[$name]), $name);
+        }
+    }
+
     /** Vertrag 1.19: Ersatzstand für den Kunden bei internen Ständen. */
     public function testCustomerStandIn(): void
     {

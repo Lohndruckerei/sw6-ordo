@@ -37,6 +37,16 @@ final class StageRules
      */
     public const CUSTOMER_STAND_IN = ['prepress_manual_review' => 'prepress_check'];
 
+    /** Stand „Wartet auf Zahlung“ (Vertrag 1.1, 5.3). */
+    public const AWAITING_PAYMENT_STAGE = 'order_awaiting_payment';
+
+    /**
+     * Ab 1.34 (Testtag 15.12.): Diese Stände sieht der Kunde nicht, solange die Position auf die Zahlung wartet; er sieht weiter
+     * „Wartet auf Zahlung“. Intern setzt Ordo sie trotzdem. Stände, bei denen der Kunde handeln muss (Freigabe, neue Daten, Rückfrage),
+     * zeigt Ordo sofort.
+     */
+    public const HELD_WHILE_UNPAID = ['prepress_received', 'prepress_check', 'prepress_manual_review', 'prepress_approved'];
+
     private function __construct()
     {
     }
@@ -195,6 +205,17 @@ final class StageRules
     public static function customerChanged(string $visibility): bool
     {
         return $visibility === StageCatalog::CUSTOMER;
+    }
+
+    /**
+     * Ab 1.34: Bleibt der Kunde bei „Wartet auf Zahlung“? Ja, wenn die Position auf die Zahlung wartet, der Kunde gerade diesen Stand
+     * sieht und der neue Stand (bzw. sein Ersatzstand) nur Fortschritt ohne Handlung des Kunden ist (HELD_WHILE_UNPAID).
+     */
+    public static function holdForPayment(?string $positionState, ?string $customerTechnicalName, ?string $targetTechnicalName): bool
+    {
+        return $positionState === PositionState::AWAITING_PAYMENT
+            && $customerTechnicalName === self::AWAITING_PAYMENT_STAGE
+            && \in_array($targetTechnicalName, self::HELD_WHILE_UNPAID, true);
     }
 
     /** Technischer Name des Ersatzstands für den Kunden bei einem internen Stand, sonst null (ab 1.19). */
