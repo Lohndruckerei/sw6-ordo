@@ -23,9 +23,10 @@ function fileOf(orderId, repositoryFactory, acl) {
     if (!files.has(orderId)) {
         const criteria = new Criteria(1, 1);
         criteria.addFilter(Criteria.equals('orderId', orderId));
-        const setting = Shopware.Service('systemConfigApiService')?.getValues('LdOrdo.config')
+        // Ohne `system_config:read` (Alltagsrollen) nicht fragen, sonst 403 in der Konsole; null = Vorgabe „Ordo führt den Status“
+        const setting = (acl.can('system_config:read') && Shopware.Service('systemConfigApiService')?.getValues('LdOrdo.config')
             .then((values) => values?.['LdOrdo.config.ordoControlsOrderState'])
-            .catch(() => null) ?? Promise.resolve(null);
+            .catch(() => null)) || Promise.resolve(null);
         files.set(orderId, Promise.all([
             repositoryFactory.create('ld_ordo_order').searchIds(criteria).then((result) => result.data?.[0] || null).catch(() => null),
             setting,

@@ -22,6 +22,7 @@ export default {
     route="ld.ordo.workspace"
     :title="$tc('ld-ordo.workspace.title')"
     icon="regular-clipboard"
+    :active="'station-' + stationId"
     :heading="station ? station.name : $tc('ld-ordo-station.queue.title')"
     :info="$tc('ld-ordo-station.queue.info')"
 >
