@@ -385,6 +385,13 @@ class RoleRightsService
                 'privileges' => $row['privileges'] ? array_values(array_map('strval', (array) json_decode((string) $row['privileges'], true))) : null,
             ];
         }
+        // ab 1.33: Chef sieht Opus-Stationen nur an, auch wenn er sie über einen anderen Arbeitsplatz bearbeiten dürfte
+        foreach ($result as $roleId => $list) {
+            $keys = RightsRules::forRole(array_column($list, 'keys'));
+            foreach ($list as $i => $assignment) {
+                $result[$roleId][$i]['keys'] = $keys[$i];
+            }
+        }
 
         return $result;
     }

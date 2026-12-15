@@ -25,6 +25,24 @@ class RightsRulesTest extends TestCase
         self::assertSame([], RightsRules::keys([], 'edit'), 'Arbeitsplatz ohne Station bringt nichts, auch kein Grundrecht');
     }
 
+    public function testViewNeverMakesChef(): void
+    {
+        // ab 1.33 (Befund Neuaufbau 15.12.): Statistik ansehen gab ld_ordo.chef, damit war jede Rolle Chef
+        $statistics = ['view' => ['ld_ordo.chef'], 'edit' => ['ld_ordo.chef']];
+        self::assertSame(['ld_ordo.viewer', 'order.viewer'], RightsRules::keys([$statistics], 'view'));
+        self::assertSame(['ld_ordo.chef', 'ld_ordo.viewer', 'order.viewer'], RightsRules::keys([$statistics], 'edit'));
+    }
+
+    public function testChefSeesOpusOnly(): void
+    {
+        $chef = ['view' => ['ld_ordo.viewer'], 'edit' => ['ld_ordo.chef', 'ld_ordo.editor']];
+        $roleChef = RightsRules::forRole(['c' => RightsRules::keys([$chef], 'edit'), 'l' => RightsRules::keys([self::OPUS], 'edit')]);
+        self::assertSame(['ld_opus.viewer', 'ld_ordo.viewer', 'order.viewer'], $roleChef['l'], 'Chef: Opus nur ansehen (Checkliste Phase 12)');
+        self::assertSame(['ld_ordo.chef', 'ld_ordo.editor', 'ld_ordo.viewer', 'order.viewer'], $roleChef['c']);
+        $roleLogistics = RightsRules::forRole(['c' => RightsRules::keys([$chef], 'view'), 'l' => RightsRules::keys([self::OPUS], 'edit')]);
+        self::assertSame(['ld_opus.viewer', 'ld_opus.worker', 'ld_ordo.viewer', 'order.viewer'], $roleLogistics['l'], 'Logistik behält ld_opus.worker');
+    }
+
     public function testProbaTwoLevels(): void
     {
         self::assertSame(['ld_ordo.viewer', 'ld_proba.editor', 'ld_proba.viewer', 'order.viewer'], RightsRules::keys([self::PROBA], 'edit'));

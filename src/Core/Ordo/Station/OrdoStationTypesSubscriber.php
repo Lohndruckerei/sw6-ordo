@@ -55,8 +55,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.inquiries' => ['Kundenanfragen', 'Customer inquiries', 'regular-comments', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
     ];
 
-    /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer). */
-    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.chef'],
+    /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef). */
+    public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.viewer'],
         'ordo.returns' => ['ld_ordo.complaint']];
 
     /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */

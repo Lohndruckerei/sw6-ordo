@@ -20,6 +20,12 @@ final class RightsRules
      */
     public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer'];
 
+    /** Ab 1.33: Diese Schlüssel bringt Ansehen nie; stattdessen `ld_ordo.viewer` (sonst wird, wer den Chef-Arbeitsplatz ansieht, zum Chef). */
+    public const NEVER_VIEW_KEYS = ['ld_ordo.chef'];
+
+    /** Ab 1.33: Eine Rolle mit `ld_ordo.chef` bekommt diese Schlüssel nicht automatisch, sondern den Ersatz (Opus-Stationen nur ansehen). */
+    public const CHEF_VIEW_ONLY = ['ld_opus.worker' => 'ld_opus.viewer'];
+
     /**
      * Entity-Rechte zu Shopware-Schlüsseln, falls die Administration keine Auflösung mitschickt (Abbild von Shopwares
      * `sw-order/acl` 6.7, nur lesend; `integration:read` fällt über NEVER_ENTITIES ohnehin weg).
@@ -114,7 +120,9 @@ final class RightsRules
     {
         $keys = [];
         foreach ($stationPrivileges as $privileges) {
-            array_push($keys, ...($privileges['view'] ?? []));
+            foreach ($privileges['view'] ?? [] as $key) {
+                $keys[] = \in_array($key, self::NEVER_VIEW_KEYS, true) ? 'ld_ordo.viewer' : $key;
+            }
             if ($mode !== 'edit') {
                 continue;
             }
@@ -130,6 +138,30 @@ final class RightsRules
         }
 
         return self::allowed($keys);
+    }
+
+    /**
+     * Ab 1.33: Schlüssel aller Zuweisungen einer Rolle angleichen. Bringt eine Zuweisung `ld_ordo.chef`, ersetzt CHEF_VIEW_ONLY in allen
+     * Zuweisungen der Rolle die Fachrechte durch ihre Ansehen-Schlüssel (Chef sieht Opus-Stationen nur an).
+     *
+     * @param array<array-key, list<string>> $keysByAssignment
+     *
+     * @return array<array-key, list<string>>
+     */
+    public static function forRole(array $keysByAssignment): array
+    {
+        $chef = false;
+        foreach ($keysByAssignment as $keys) {
+            $chef = $chef || \in_array('ld_ordo.chef', $keys, true);
+        }
+        if (!$chef) {
+            return $keysByAssignment;
+        }
+
+        return array_map(static fn (array $keys): array => self::allowed(array_map(
+            static fn (string $key): string => self::CHEF_VIEW_ONLY[$key] ?? $key,
+            $keys,
+        )), $keysByAssignment);
     }
 
     /**
