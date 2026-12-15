@@ -197,7 +197,7 @@ export default {
 
     methods: {
         day(value) {
-            return day(value, Shopware.Store.get('session')?.currentLocale || 'de-DE');
+            return day(value);
         },
         isDue,
         isClosed(item) {
