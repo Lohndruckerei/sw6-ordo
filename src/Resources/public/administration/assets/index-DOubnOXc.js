@@ -1,0 +1,145 @@
+import{a8 as u,a9 as f,x as h,u as $,aa as s,ab as n,ac as b,ad as v,ae as g,V as y,Z as T,Y as a,af as R,ag as x,D as I}from"./ld-ordo-DMZioAFj.js";const{Criteria:D}=Shopware.Data,_=["resume","resolve","reopen","decide"],O={template:`
+<ldd-reason-modal
+    class="lo-complaint-action"
+    size="default"
+    :title="$tc('ld-ordo.complaint.actions.' + action + '.title')"
+    :text="$tc('ld-ordo.complaint.actions.' + action + '.text', 0, { number: complaint.number })"
+    :label="field.label"
+    :help-text="field.help"
+    :placeholder="field.placeholder"
+    :required="field.required"
+    :confirm-label="$tc('ld-ordo.complaint.actions.' + action + '.submit')"
+    :variant="critical ? 'critical' : 'primary'"
+    :can-confirm="!missing.length"
+    :busy="isSaving"
+    :error="error"
+    @confirm="submit"
+    @close="$emit('close')"
+>
+
+    <template v-if="action === 'notify_supplier' || action === 'supplier_decision'">
+        <mt-select
+            v-model="form.supplierId"
+            :label="$tc('ld-ordo.complaint.fields.supplier')"
+            :help-text="$tc('ld-ordo.complaint.fields.supplierHelp')"
+            :options="supplierOptions"
+            required
+        />
+    </template>
+
+    <template v-if="action === 'notify_supplier'">
+        <mt-select
+            v-model="form.mode"
+            :label="$tc('ld-ordo.complaint.fields.mode')"
+            :help-text="$tc('ld-ordo.complaint.fields.modeHelp')"
+            :options="modeOptions"
+            required
+        />
+    </template>
+
+    <template v-if="action === 'supplier_decision'">
+        <mt-select
+            v-model="form.result"
+            :label="$tc('ld-ordo.complaint.fields.supplierResult')"
+            :help-text="$tc('ld-ordo.complaint.fields.supplierResultHelp')"
+            :options="resultOptions"
+            required
+        />
+        <mt-text-field
+            v-model="form.supplierReference"
+            :label="$tc('ld-ordo.complaint.fields.supplierReference')"
+            :help-text="$tc('ld-ordo.complaint.fields.supplierReferenceHelp')"
+            :placeholder="$tc('ld-ordo.complaint.fields.supplierReferencePlaceholder')"
+        />
+    </template>
+
+    <template v-if="action === 'decide'">
+        <mt-select
+            v-model="form.resolution"
+            :label="$tc('ld-ordo.complaint.fields.resolution')"
+            :help-text="$tc('ld-ordo.complaint.fields.resolutionHelp')"
+            :options="resolutionOptions"
+            required
+        />
+        <template v-if="form.resolution === 'price_reduction'">
+            <mt-select
+                v-model="form.amountKind"
+                :label="$tc('ld-ordo.complaint.fields.amountKind')"
+                :help-text="$tc('ld-ordo.complaint.fields.amountKindHelp')"
+                :options="amountKindOptions"
+            />
+            <mt-number-field
+                v-if="form.amountKind !== 'percent'"
+                v-model="form.amount"
+                :label="$tc('ld-ordo.complaint.fields.amount')"
+                :help-text="$tc('ld-ordo.complaint.fields.amountHelp')"
+                :min="0"
+                :digits="2"
+                number-type="float"
+            />
+            <mt-number-field
+                v-else
+                v-model="form.percent"
+                :label="$tc('ld-ordo.complaint.fields.percent')"
+                :help-text="$tc('ld-ordo.complaint.fields.percentHelp')"
+                :min="0"
+                :max="100"
+                :digits="2"
+                number-type="float"
+            />
+        </template>
+        <template v-if="form.resolution === 'reproduction'">
+            <mt-switch
+                v-model="form.startReplacement"
+                :label="$tc('ld-ordo.complaint.fields.startReplacement')"
+                :help-text="$tc('ld-ordo.complaint.fields.startReplacementHelp')"
+            />
+            <mt-datepicker
+                v-if="form.startReplacement"
+                v-model="form.dueDate"
+                date-type="date"
+                :format="dateInputFormat"
+                :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
+                :label="$tc('ld-ordo.complaint.fields.dueDate')"
+                :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
+                :required="dueRequired"
+                :hint="dueHint"
+            />
+        </template>
+        <mt-textarea
+            v-model="form.messageToCustomer"
+            :label="$tc('ld-ordo.complaint.fields.decisionMessage')"
+            :help-text="$tc('ld-ordo.complaint.fields.decisionMessageHelp')"
+            :placeholder="$tc('ld-ordo.complaint.fields.decisionMessagePlaceholder')"
+        />
+    </template>
+
+    <template v-if="action === 'update'">
+        <mt-select
+            v-model="form.problemType"
+            :label="$tc('ld-ordo.complaint.fields.problemType')"
+            :help-text="$tc('ld-ordo.complaint.fields.problemTypeHelp')"
+            :options="problemOptions"
+        />
+        <mt-datepicker
+            v-model="form.receivedAt"
+            date-type="date"
+            :format="dateInputFormat"
+            :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
+            :label="$tc('ld-ordo.complaint.fields.receivedAt')"
+            :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
+        />
+        <mt-textarea
+            v-model="form.description"
+            :label="$tc('ld-ordo.complaint.fields.description')"
+            :help-text="$tc('ld-ordo.complaint.fields.descriptionHelp')"
+        />
+        <mt-switch
+            v-model="form.visibleToCustomer"
+            :label="$tc('ld-ordo.complaint.fields.visibleToCustomer')"
+            :help-text="$tc('ld-ordo.complaint.fields.visibleToCustomerHelp')"
+        />
+    </template>
+
+    <p v-if="missingText" class="lo-complaint-action__missing" role="status">{{ missingText }}</p>
+</ldd-reason-modal>`,inject:["repositoryFactory"],emits:["close","done"],props:{complaint:{type:Object,required:!0},action:{type:String,required:!0},suppliers:{type:Array,default:()=>[]}},data(){const e=this.complaint;return{isSaving:!1,error:null,dueInfo:null,form:{supplierId:null,mode:"send",result:null,supplierReference:"",resolution:null,amountKind:"net",amount:null,percent:null,startReplacement:!0,dueDate:null,messageToCustomer:"",problemType:e.problemType,receivedAt:e.receivedAt,description:e.description||"",visibleToCustomer:!!e.visibleToCustomer}}},computed:{dateInputFormat(){return I},reasonRequired(){return this.action==="review"?this.complaint.state==="submitted"&&this.suppliers.length>0:_.includes(this.action)},critical(){return this.action==="resolve"||this.action==="decide"&&this.form.resolution==="rejected"},supplierOptions(){return(this.action==="notify_supplier"?this.suppliers.filter(t=>{var i;return!((i=t.notice)!=null&&i.sentAt)}):this.suppliers.filter(t=>{var i,o;return((i=t.notice)==null?void 0:i.sentAt)&&!((o=t.notice)!=null&&o.decidedAt)})).map(t=>({value:t.id,label:t.name}))},modeOptions(){return["send","manual"].map(e=>({value:e,label:this.$tc(`ld-ordo.complaint.modes.${e}`)}))},resultOptions(){return x.map(e=>({value:e,label:a(this,"supplierResults",e)}))},resolutionOptions(){return R.map(e=>({value:e,label:a(this,"resolutions",e)}))},problemOptions(){return T.map(e=>({value:e,label:a(this,"problemTypes",e)}))},amountKindOptions(){return["net","gross","percent"].map(e=>({value:e,label:this.$tc(`ld-ordo.complaint.amountKinds.${e}`)}))},missing(){const e=this.form,t=[];switch(this.action){case"notify_supplier":e.supplierId||t.push("supplier"),e.mode||t.push("mode");break;case"supplier_decision":e.supplierId||t.push("supplier"),e.result||t.push("result");break;case"decide":e.resolution?e.resolution==="price_reduction"&&(e.amountKind==="percent"?!(e.percent>0):!(e.amount>0))&&t.push(e.amountKind==="percent"?"percent":"amount"):t.push("resolution");break}return this.dueRequired&&!s(e.dueDate)&&t.push("dueDate"),t},dueRequired(){var e;return this.action==="decide"&&this.form.resolution==="reproduction"&&this.form.startReplacement&&!!((e=this.dueInfo)!=null&&e.past)},dueHint(){const e=this.dueInfo;if(!e)return null;const t={original:y(e.originalDue),days:e.runtime},i=this.$tc("ld-ordo.complaint.fields.dueDateSuggested",0,t);return e.past?`${this.$tc("ld-ordo.complaint.fields.dueDatePast",0,t)} ${i}`:i},missingText(){if(!this.missing.length)return"";const e=this.missing.map(t=>this.$tc(`ld-ordo.complaint.missing.${t}`)).join(", ");return this.$tc("ld-ordo.complaint.missing.text",0,{items:e})},field(){const e="ld-ordo.complaint.fields.";switch(this.action){case"notify_supplier":return{label:this.$tc(`${e}note`),help:this.$tc(`${e}noteHelp`),placeholder:this.$tc(`${e}notePlaceholder`),required:!1};case"supplier_decision":return{label:this.$tc(`${e}supplierText`),help:this.$tc(`${e}supplierTextHelp`),placeholder:this.$tc(`${e}supplierTextPlaceholder`),required:!0};case"request_info":return{label:this.$tc(`${e}messageToCustomer`),help:this.$tc(`${e}requestInfoHelp`),placeholder:this.$tc(`${e}requestInfoPlaceholder`),required:!0};default:return{label:this.$tc(this.reasonRequired?`${e}reasonRequired`:`${e}reason`),help:this.$tc(`ld-ordo.complaint.actions.${this.action}.reasonHelp`),placeholder:this.$tc(`ld-ordo.complaint.actions.${this.action}.reasonPlaceholder`),required:this.reasonRequired}}}},created(){this.action==="decide"&&this.loadDueInfo(),this.supplierOptions.length===1&&(this.form.supplierId=this.supplierOptions[0].value)},methods:{async loadDueInfo(){const e=(this.complaint.positions||[]).map(i=>i.positionId).filter(Boolean);if(!e.length)return;const t=new D(1,e.length);t.setIds(e),t.addAssociation("orderLineItem"),t.addAssociation("ordoOrder.order");try{const i=await this.repositoryFactory.create("ld_ordo_position").search(t),o=Array.from(i).map(r=>{var d,p,c,m;const l=(d=r.ordoOrder)==null?void 0:d.order;return{due:n((c=(p=r.orderLineItem)==null?void 0:p.payload)==null?void 0:c.ldDeliveryDate)||n((m=l==null?void 0:l.customFields)==null?void 0:m.ld_delivery_date),ordered:n((l==null?void 0:l.orderDateTime)||(l==null?void 0:l.orderDate))}});this.dueInfo=b(o,new Date,await v("production"))}catch{this.dueInfo=null}this.dueInfo&&!this.form.dueDate&&(this.form.dueDate=g(this.dueInfo.date))},payload(e=""){const t=this.form,i=e.trim()||void 0;switch(this.action){case"notify_supplier":return{supplierId:t.supplierId,mode:t.mode,note:i};case"supplier_decision":return{supplierId:t.supplierId,result:t.result,text:e.trim(),supplierReference:t.supplierReference.trim()||void 0};case"request_info":return{message:e.trim()};case"decide":{const o={resolution:t.resolution,reason:i,messageToCustomer:t.messageToCustomer.trim()||void 0};return t.resolution==="price_reduction"&&(t.amountKind==="percent"?o.percent=t.percent:o[t.amountKind==="gross"?"amountGross":"amountNet"]=t.amount),t.resolution==="reproduction"&&(o.startReplacement=t.startReplacement,o.dueDate=t.startReplacement&&s(t.dueDate)||void 0),o}case"update":return this.changes(i);default:return{reason:i}}},changes(e){const t=this.form,i=this.complaint,o={reason:e};t.problemType!==i.problemType&&(o.problemType=t.problemType);const r=s(t.receivedAt);return r!==s(i.receivedAt)&&(o.receivedAt=r),t.description.trim()!==(i.description||"")&&(o.description=t.description.trim()),t.visibleToCustomer!==!!i.visibleToCustomer&&(o.visibleToCustomer=t.visibleToCustomer),o},async submit({reason:e}){if(!(this.isSaving||this.missing.length)){this.isSaving=!0,this.error=null;try{const t=await u(this.complaint.id,this.action,this.payload(e));f(this.$tc(`ld-ordo.complaint.actions.${this.action}.done`)),h(),this.$emit("done",t)}catch(t){this.error=$(t,this.$tc("ld-ordo.complaint.errorAction"))}finally{this.isSaving=!1}}}}};export{O as default};
