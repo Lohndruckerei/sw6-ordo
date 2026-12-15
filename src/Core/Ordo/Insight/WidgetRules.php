@@ -71,7 +71,8 @@ final class WidgetRules
             $entry = ['name' => self::SETTING_NAMES[$type], 'type' => $type, 'label' => 'ld-ordo.widgets.setting.' . $type];
             if ($type === 'period') {
                 $values = array_map(static fn ($o) => \is_array($o) ? ($o['value'] ?? null) : $o, \is_array($setting['options'] ?? null) ? $setting['options'] : ['today', 'week', 'month']);
-                $values = array_values(array_intersect(self::PERIODS, $values));
+                // Reihenfolge der Meldung bleibt: die erste Option ist die Vorgabe (z. B. Umsatz: Monat zuerst)
+                $values = array_values(array_unique(array_filter($values, static fn ($v): bool => \in_array($v, self::PERIODS, true))));
                 $values = $values === [] ? ['today'] : $values;
                 $entry['options'] = array_map(static fn (string $v): array => ['value' => $v, 'label' => 'ld-ordo.widgets.period.' . $v], $values);
                 $entry['default'] = \in_array($setting['default'] ?? null, $values, true) ? $setting['default'] : $values[0];

@@ -124,6 +124,8 @@ class WidgetRulesTest extends TestCase
 
     public function testSettings(): void
     {
+        self::assertSame(['period' => 'month'], WidgetRules::settings(null, self::ordo()['ordo.revenue_month'], []));
+        self::assertSame(['month', 'week', 'today'], array_column(self::ordo()['ordo.revenue_month']['settings'][0]['options'], 'value'));
         $definition = self::ordo()['ordo.follow_ups_today'];
         self::assertSame(['period' => 'today', 'mine' => true], WidgetRules::settings(null, $definition, []));
         self::assertSame(['period' => 'week', 'mine' => false], WidgetRules::settings(['period' => 'week', 'mine' => 0], $definition, []));

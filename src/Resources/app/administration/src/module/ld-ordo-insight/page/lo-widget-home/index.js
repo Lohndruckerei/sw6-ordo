@@ -8,6 +8,8 @@ import {
 const { Mixin } = Shopware;
 const RELOAD_MS = 60000;
 const TICK_MS = 15000;
+/** Zeiten wie im Kopf des Arbeitsplatzes in der Zeitzone des Betriebs, unabhängig vom Rechner */
+const ZONE = 'Europe/Berlin';
 
 /** Ist der Baustein der Vorlage da (Admin-Design ab 4.6)? Sonst bleibt die bisherige Startseite. */
 function hasWidgets() {
@@ -92,7 +94,7 @@ export default {
                         <div v-else-if="item.kind === 'countdown'" class="lo-widget-home__countdown">
                             <template v-if="item.data && item.data.end">
                                 <b class="ldd-widget__value">{{ countdownText(item.data.end) }}</b>
-                                <span class="ldd-widget__text">{{ $t('ld-ordo-insight.widgets.until', { label: item.data.label, time: timeOf(item.data.end) }) }}</span>
+                                <span class="ldd-widget__text">{{ $t('ld-ordo-insight.widgets.until', { label: item.data.label, time: item.data.endTime || timeOf(item.data.end) }) }}</span>
                                 <span v-if="item.data.weekend" class="ldd-widget__text">
                                     {{ item.data.weekendLabel }}: {{ countdownText(item.data.weekend) }}
                                 </span>
@@ -219,9 +221,9 @@ export default {
             const locale = this.german ? 'de-DE' : 'en-GB';
 
             return {
-                time: this.now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
-                date: this.now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-                week: isoWeek(this.now),
+                time: this.now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: ZONE }),
+                date: this.now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONE }),
+                week: isoWeek(new Date(this.now.toLocaleString('en-US', { timeZone: ZONE }))),
             };
         },
     },
@@ -456,11 +458,11 @@ export default {
         },
 
         timeOf(iso) {
-            return new Date(iso).toLocaleTimeString(this.german ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+            return new Date(iso).toLocaleTimeString(this.german ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE });
         },
 
         weekday(date) {
-            return new Date(`${date}T12:00:00`).toLocaleDateString(this.german ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'numeric' });
+            return new Date(`${date}T12:00:00Z`).toLocaleDateString(this.german ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
         },
 
         degrees(value) {
