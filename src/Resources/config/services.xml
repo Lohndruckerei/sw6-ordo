@@ -741,6 +741,12 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
+        <!-- Testtag B19 (Vertrag 1.37): Bestellung in Shopware storniert → offene Positionen stornieren -->
+        <service id="Lohndruckerei\Ordo\Subscriber\OrderCancelledSubscriber" public="true">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Subscriber\OrderStateSubscriber">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
