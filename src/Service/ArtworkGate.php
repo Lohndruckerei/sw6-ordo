@@ -34,7 +34,7 @@ final class ArtworkGate
         'missing' => 'Fehlen', 'external_pending' => 'Kommen extern', 'in_work' => 'In Arbeit', 'checking' => 'Wird geprüft',
         'manual_review' => 'Manuelle Prüfung', 'customer_action' => 'Neue Daten nötig', 'question' => 'Rückfrage',
         'awaiting_approval' => 'Warten auf Kundenfreigabe', 'approved' => 'Freigegeben', 'released' => 'Übergeben',
-        'exchange_requested' => 'Austausch angefragt',
+        'exchange_requested' => 'Austausch angefragt', 'cancelled' => 'Storniert',
     ];
 
     /**
