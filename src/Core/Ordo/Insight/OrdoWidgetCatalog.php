@@ -44,7 +44,7 @@ final class OrdoWidgetCatalog
         'note' => ['general', 'Notizzettel', 'Notepad', 'Persönliche Notiz, nur für dich sichtbar. Beispiel: „Rückruf Müller wegen Banner“.',
             'Personal note, visible only to you. Example: „call back Müller about banner“.', 'M', ['S', 'M', 'L'], false, [['key' => 'text']], null, 'note', null, null, 23],
         'weather' => ['general', 'Wetter am Standort', 'Weather at the site', 'Wetter am Betriebsort (Open-Meteo, nur die Koordinaten aus der Einrichtung werden übertragen).',
-            'Weather at the site (Open-Meteo, only the coordinates from the setup are sent).', 'S', ['S', 'M'], false, [], null, 'weather', null, null, 24],
+            'Weather at the site (Open-Meteo, only the coordinates from the setup are sent).', 'S', ['S', 'M'], ['chef'], [], null, 'weather', null, null, 24],
         // Kundenservice
         'orders_today' => ['service', 'Neue Bestellungen', 'New orders', 'Bestellungen im Zeitraum mit Vergleich zum Vortag bzw. Vorzeitraum.',
             'Orders in the period compared with the previous one.', 'S', ['S'], true, [['key' => 'period', 'options' => ['today', 'week', 'month']]], null, 'tile', null, ['name' => 'ld.ordo.list'], 10],
