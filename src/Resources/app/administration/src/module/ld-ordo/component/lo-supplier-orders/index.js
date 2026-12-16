@@ -92,7 +92,12 @@ export default {
                                 : $tc('ld-ordo.supplierOrders.rejected', 0, { text: reply.errorText || reply.errorCode || '–' }) }}
                         </div>
                     </td>
-                    <td>{{ order.interfaceName || '–' }}</td>
+                    <td>
+                        {{ order.interfaceName || '–' }}
+                        <div v-if="canReply(order)">
+                            <mt-button size="small" variant="secondary" @click="openReply(order)">{{ $tc('ld-ordo.supplierOrders.reply.open') }}</mt-button>
+                        </div>
+                    </td>
                     <td>
                         {{ formatDate(order.deliveryDate) }}
                         <div v-if="order.confirmedDeliveryDate" class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.confirmedDelivery', 0, { date: formatDate(order.confirmedDeliveryDate) }) }}</div>
@@ -135,6 +140,52 @@ export default {
             </mt-button>
         </template>
     </sw-modal>
+    <!-- Testtag B18 (Vertrag 1.38, 5.22): Antwort eines Lieferanten von Hand erfassen -->
+    <sw-modal v-if="reply" :title="$tc('ld-ordo.supplierOrders.reply.title', 0, { number: reply.order.number })" @modal-close="reply = null">
+        <ldd-help-hint :title="$tc('ld-ordo.supplierOrders.reply.hintTitle')">{{ $tc('ld-ordo.supplierOrders.reply.hint') }}</ldd-help-hint>
+        <mt-select
+            v-model="reply.kind"
+            :label="$tc('ld-ordo.supplierOrders.reply.kind')"
+            :options="kindOptions"
+            :help-text="$tc('ld-ordo.supplierOrders.reply.kindHelp')"
+        />
+        <template v-if="reply.kind === 'shipment'">
+            <mt-text-field v-model="reply.carrier" :label="$tc('ld-ordo.supplierOrders.reply.carrier')" :placeholder="$tc('ld-ordo.supplierOrders.reply.carrierPlaceholder')" />
+            <mt-textarea v-model="reply.trackingCodes" :label="$tc('ld-ordo.supplierOrders.reply.trackingCodes')" :help-text="$tc('ld-ordo.supplierOrders.reply.trackingCodesHelp')" />
+            <table v-if="reply.items.length" class="lo-order-detail__positions">
+                <thead><tr>
+                    <th>{{ $tc('ld-ordo.detail.columnPosition') }}</th>
+                    <th class="lo-num">{{ $tc('ld-ordo.supplierOrders.reply.ordered') }}</th>
+                    <th class="lo-num">{{ $tc('ld-ordo.supplierOrders.reply.shipped') }}</th>
+                </tr></thead>
+                <tbody>
+                    <tr v-for="item in reply.items" :key="item.lineItemId">
+                        <td>{{ item.label }}</td>
+                        <td class="lo-num">{{ item.ordered }}</td>
+                        <td class="lo-num"><mt-number-field v-model="item.quantity" :min="0" number-type="int" size="small" /></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.reply.partialHelp') }}</p>
+        </template>
+        <mt-datepicker
+            v-if="reply.kind === 'delivery_date' || reply.kind === 'confirmation'"
+            v-model="reply.deliveryDate"
+            date-type="date"
+            :label="$tc('ld-ordo.supplierOrders.reply.deliveryDate')"
+            :required="reply.kind === 'delivery_date'"
+        />
+        <mt-text-field v-if="reply.kind !== 'problem'" v-model="reply.reference" :label="$tc('ld-ordo.supplierOrders.reply.reference')" :help-text="$tc('ld-ordo.supplierOrders.reply.referenceHelp')" />
+        <mt-textarea v-if="reply.kind === 'problem'" v-model="reply.errorText" :label="$tc('ld-ordo.supplierOrders.reply.errorText')" required />
+        <mt-textarea v-model="reply.note" :label="$tc('ld-ordo.supplierOrders.reply.note')" />
+        <mt-banner v-if="reply.error" variant="critical">{{ reply.error }}</mt-banner>
+        <template #modal-footer>
+            <mt-button variant="secondary" size="small" @click="reply = null">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button variant="primary" size="small" :disabled="isBusy || !replyValid" :is-loading="isBusy" @click="saveReply">
+                {{ $tc('ld-ordo.supplierOrders.reply.save') }}
+            </mt-button>
+        </template>
+    </sw-modal>
 </mt-card>`,
 
     inject: ['acl'],
@@ -149,7 +200,7 @@ export default {
     },
 
     data() {
-        return { plan: null, pending: null, isBusy: false };
+        return { plan: null, pending: null, isBusy: false, reply: null, replyAccess: { available: false, allowed: false } };
     },
 
     computed: {
@@ -161,6 +212,21 @@ export default {
         },
         headers() {
             return authHeaders();
+        },
+        kindOptions() {
+            return ['shipment', 'confirmation', 'delivery_date', 'problem'].map((value) => ({ value, label: this.$tc(`ld-ordo.supplierOrders.reply.kinds.${value}`) }));
+        },
+        replyValid() {
+            if (!this.reply) {
+                return false;
+            }
+            if (this.reply.kind === 'problem') {
+                return this.reply.errorText.trim() !== '';
+            }
+            if (this.reply.kind === 'delivery_date') {
+                return !!this.reply.deliveryDate;
+            }
+            return true;
         },
     },
 
@@ -178,6 +244,53 @@ export default {
         async load() {
             const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${this.ordoOrderId}/supplier-orders`, { headers: this.headers });
             this.plan = data;
+            if (!this.replyAccess.loaded) {
+                try {
+                    const access = await this.httpClient.get('/_action/ld-ordo/supplier-reply/available', { headers: this.headers });
+                    this.replyAccess = { ...access.data, loaded: true };
+                } catch {
+                    this.replyAccess = { available: false, allowed: false, loaded: true };
+                }
+            }
+        },
+
+        canReply(order) {
+            return this.loCanEdit && this.replyAccess.available && this.replyAccess.allowed && ['sent', 'confirmed'].includes(order.status);
+        },
+
+        openReply(order) {
+            const items = (order.payload?.items || []).filter((item) => item.orderLineItemId).map((item) => ({
+                lineItemId: item.orderLineItemId, label: item.label, ordered: item.quantity, quantity: item.quantity,
+            }));
+            this.reply = { order, kind: 'shipment', carrier: '', trackingCodes: '', reference: '', deliveryDate: null, errorText: '', note: '', items, error: null };
+        },
+
+        async saveReply() {
+            const r = this.reply;
+            const body = { kind: r.kind, reference: r.reference, note: r.note, carrier: r.carrier, trackingCodes: r.trackingCodes, errorText: r.errorText,
+                deliveryDate: r.deliveryDate ? String(r.deliveryDate).slice(0, 10) : null };
+            // Teilversand nur, wenn eine Menge von der bestellten abweicht; sonst gilt die Meldung für die ganze Bestellung
+            if (r.kind === 'shipment' && r.items.some((item) => Number(item.quantity) !== Number(item.ordered))) {
+                body.positions = r.items.filter((item) => Number(item.quantity) > 0).map((item) => ({ lineItemId: item.lineItemId, quantity: Number(item.quantity) }));
+            }
+            this.isBusy = true;
+            r.error = null;
+            try {
+                const { data } = await this.httpClient.post(`/_action/ld-ordo/supplier-order/${r.order.id}/reply`, body, { headers: this.headers });
+                if (data.status === 'unmatched' || data.status === 'error') {
+                    r.error = data.error || this.$tc('ld-ordo.supplierOrders.reply.notMatched');
+                    return;
+                }
+                this.createNotificationSuccess({ message: this.$tc(data.status === 'duplicate' ? 'ld-ordo.supplierOrders.reply.duplicate' : 'ld-ordo.supplierOrders.reply.saved') });
+                this.reply = null;
+                await this.load();
+                refreshWorkspaces();
+                this.$emit('changed');
+            } catch (error) {
+                r.error = error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.supplierOrders.error');
+            } finally {
+                this.isBusy = false;
+            }
         },
 
         releasedIds(group) {

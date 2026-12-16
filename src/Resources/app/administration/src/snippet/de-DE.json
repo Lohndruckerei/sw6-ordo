@@ -337,7 +337,37 @@
             "confirmedDelivery": "bestätigt: {date}",
             "reference": "Referenz des Lieferanten: {reference}",
             "tracking": "Versand: {text}",
-            "rejected": "Fehler: {text}"
+            "rejected": "Fehler: {text}",
+            "reply": {
+                "open": "Antwort erfassen",
+                "title": "Antwort von {number} erfassen",
+                "hintTitle": "Wann brauche ich das?",
+                "hint": "Wenn der Lieferant im Portal bestellt wurde oder keine Datei schickt, trägst du seine Antwort hier ein. Sie wirkt wie eine automatische Antwort: Protokoll, Stand und bei einer Versandmeldung die Versandmail an den Kunden mit Sendungsnummer.",
+                "kind": "Art der Antwort",
+                "kindHelp": "Versandmeldung: Ware ist unterwegs. Auftragsbestätigung: Lieferant hat angenommen (Termin optional). Liefertermin: neuer Termin. Rückfrage: Lieferant braucht eine Klärung.",
+                "kinds": {
+                    "shipment": "Versandmeldung",
+                    "confirmation": "Auftragsbestätigung",
+                    "delivery_date": "Liefertermin",
+                    "problem": "Rückfrage"
+                },
+                "carrier": "Paketdienst",
+                "carrierPlaceholder": "z. B. DHL, DPD, UPS",
+                "trackingCodes": "Sendungsnummer(n)",
+                "trackingCodesHelp": "Mehrere Nummern mit Komma oder je Zeile, z. B. 00340434161094000000",
+                "ordered": "Bestellt",
+                "shipped": "Versendet",
+                "partialHelp": "Nur bei Teilversand die Mengen ändern; sonst gilt die Meldung für die ganze Bestellung.",
+                "deliveryDate": "Termin",
+                "reference": "Auftragsnummer des Lieferanten",
+                "referenceHelp": "Steht in der Bestätigung oder im Portal, z. B. com-409914",
+                "errorText": "Rückfrage des Lieferanten",
+                "note": "Notiz",
+                "save": "Antwort speichern",
+                "saved": "Antwort erfasst",
+                "duplicate": "Diese Antwort war schon erfasst",
+                "notMatched": "Die Antwort ließ sich der Bestellung nicht zuordnen."
+            }
         },
         "states": {
             "new": "Neu",

@@ -337,7 +337,37 @@
             "confirmedDelivery": "confirmed: {date}",
             "reference": "Supplier reference: {reference}",
             "tracking": "Shipping: {text}",
-            "rejected": "Error: {text}"
+            "rejected": "Error: {text}",
+            "reply": {
+                "open": "Record reply",
+                "title": "Record reply for {number}",
+                "hintTitle": "When do I need this?",
+                "hint": "If the supplier was ordered in its portal or sends no file, enter its reply here. It works like an automatic reply: log, stage and, for a shipment, the shipping mail to the customer with tracking number.",
+                "kind": "Type of reply",
+                "kindHelp": "Shipment: goods are on the way. Confirmation: supplier accepted (date optional). Delivery date: new date. Question: supplier needs clarification.",
+                "kinds": {
+                    "shipment": "Shipment",
+                    "confirmation": "Order confirmation",
+                    "delivery_date": "Delivery date",
+                    "problem": "Question"
+                },
+                "carrier": "Carrier",
+                "carrierPlaceholder": "e.g. DHL, DPD, UPS",
+                "trackingCodes": "Tracking number(s)",
+                "trackingCodesHelp": "Several numbers separated by comma or one per line, e.g. 00340434161094000000",
+                "ordered": "Ordered",
+                "shipped": "Shipped",
+                "partialHelp": "Change quantities only for a partial shipment; otherwise the reply covers the whole order.",
+                "deliveryDate": "Date",
+                "reference": "Supplier's order number",
+                "referenceHelp": "Found in the confirmation or the portal, e.g. com-409914",
+                "errorText": "Supplier's question",
+                "note": "Note",
+                "save": "Save reply",
+                "saved": "Reply recorded",
+                "duplicate": "This reply was already recorded",
+                "notMatched": "The reply could not be matched to the order."
+            }
         },
         "states": {
             "new": "New",

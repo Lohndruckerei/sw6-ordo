@@ -424,6 +424,20 @@
             </call>
         </service>
 
+        <!-- Testtag B18 (Vertrag 1.38): Antwort eines Lieferanten von Hand erfassen, LieferLotse-Dienst lose -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\SupplierReply\ManualReplyService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Inbox\Manual\ManualSupplierReply" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Api\SupplierReplyController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\SupplierReply\ManualReplyService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Controller\Api\OrdoController" public="true">
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
