@@ -68,11 +68,15 @@ class InsightController extends AbstractController
         });
     }
 
-    #[Route(path: self::PREFIX . '/statistics/{kind}', name: 'api.action.ld-ordo.statistics', requirements: ['kind' => 'revenue|flow|off-path|complaints'], defaults: ['_acl' => [OrdoAcl::CHEF]], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/statistics/{kind}', name: 'api.action.ld-ordo.statistics', requirements: ['kind' => 'revenue|flow|off-path|complaints|stale'], defaults: ['_acl' => [OrdoAcl::CHEF]], methods: ['GET'])]
     public function statistics(string $kind, Request $request, Context $context): Response
     {
         return $this->run(function () use ($kind, $request, $context) {
             $zone = $this->statistics->zone($context);
+            if ($kind === 'stale') {
+                // B1 (1.40, 5.16.7): ohne Zeitraum – alles Offene ohne Bewegung seit mehr als 2 Arbeitstagen
+                return $this->statistics->stale($zone);
+            }
             [$from, $to] = StatisticsRules::range(self::query($request, 'from'), self::query($request, 'to'), $zone);
 
             return match ($kind) {

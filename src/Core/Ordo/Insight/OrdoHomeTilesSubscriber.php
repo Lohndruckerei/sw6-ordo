@@ -213,6 +213,16 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
                 'state' => $problems > 0 ? 'warn' : 'ok', 'order' => 4, 'privilege' => OrdoAcl::CHEF], null, HomeTilesCollectEvent::SECTION_ATTENTION);
         }
 
+        if ($event->wants('ordo', 'stale')) {
+            $stale = $this->statistics->stale($event->getTimeZone(), 5);
+            $event->addTile(['key' => 'stale', 'plugin' => 'ordo', 'label' => $t('Hängt seit mehr als 2 Tagen', 'Stuck for more than 2 days'), 'value' => $stale['count'],
+                'state' => $stale['count'] > 0 ? 'warn' : 'ok', 'order' => 2, 'privilege' => OrdoAcl::CHEF,
+                'hint' => $t('Arbeitstage ohne Bewegung', 'working days without movement'),
+                'rows' => array_map(static fn (array $item): array => StaleRules::row($item, $t),
+                    \array_slice($stale['items'], 0, 5)),
+                'to' => ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'stale']]], null, HomeTilesCollectEvent::SECTION_ATTENTION);
+        }
+
         if ($event->wants('ordo', 'off_path')) {
             $now = new \DateTimeImmutable('now', $event->getTimeZone());
             $offPath = $this->statistics->offPath($this->utc($today->modify('-90 days')), $this->utc($now->modify('+1 minute')), true);

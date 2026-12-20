@@ -152,7 +152,8 @@
             "dunning_sent": "Mahnung versendet",
             "dunning_collection": "An Inkasso übergeben",
             "invoice_blocked": "Rechnungskauf gesperrt",
-            "invoice_unblocked": "Rechnungskauf freigegeben"
+            "invoice_unblocked": "Rechnungskauf freigegeben",
+            "mail_sent": "Mail gesendet"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -449,7 +450,10 @@
                 "return_label": "Rücksendeschein erstellen",
                 "return_decide": "Retoure entscheiden",
                 "return_refund_open": "Erstattung der Retoure offen",
-                "supplier_question": "Rückfrage des Lieferanten – klären, antworten und von Hand erledigen"
+                "supplier_question": "Rückfrage des Lieferanten – klären, antworten und von Hand erledigen",
+                "supplier_cancel": "Beim Lieferanten stornieren – Position wurde storniert, Bestellung läuft dort noch",
+                "shipment_problem": "Zustellproblem – Paket nicht zustellbar bzw. zurück, mit dem Kunden klären",
+                "return_replacement": "Ersatz zur Retoure veranlassen (z. B. Nachbestellung anlegen)"
             }
         },
         "eventDetails": {
@@ -1524,6 +1528,19 @@
                 "mine": "Nur meine",
                 "text": "Notiz"
             }
+        },
+        "mails": {
+            "title": "Mails an den Kunden",
+            "loading": "Mails werden geladen …",
+            "toCustomer": "an Kunde",
+            "toOther": "anderer Empfänger",
+            "trigger": "Auslöser: {trigger}",
+            "manual": "von Hand bzw. ohne Vorlage",
+            "empty": "Zu dieser Bestellung ist noch keine Mail gesendet worden.",
+            "emptyCustomer": "An den Kunden ist noch keine Mail gegangen.",
+            "showOthers": "Auch Mails an andere Empfänger zeigen ({count})",
+            "showOthersHelp": "Zum Beispiel Bestellungen an Lieferanten oder interne Hinweise. Der Kunde hat diese Mails nicht bekommen.",
+            "note": "So sieht der Kundenservice, was der Kunde schon weiß: jede Mail, die tatsächlich verschickt wurde, mit Zeitpunkt, Betreff und Auslöser. Erfasst ab Ordo 1.40; ältere Mails stehen hier nicht."
         }
     },
     "global": {
@@ -1631,7 +1648,8 @@
                 "flow": "Durchlauf",
                 "offPath": "Weg verlassen",
                 "complaints": "Reklamationen",
-                "costing": "Nachkalkulation"
+                "costing": "Nachkalkulation",
+                "stale": "Hängt"
             },
             "from": "Von",
             "fromHelp": "Erster Tag des Zeitraums, z. B. der 1. des Monats",
@@ -1707,7 +1725,21 @@
             "byReason": "Nach Grund",
             "byDecision": "Nach Entscheidung",
             "none": "Keine",
-            "loadError": "Die Auswertung konnte nicht geladen werden."
+            "loadError": "Die Auswertung konnte nicht geladen werden.",
+            "staleCount": "Ohne Bewegung seit mehr als {days} Arbeitstagen",
+            "noStale": "Nichts hängt",
+            "noStaleText": "Alle offenen Positionen, Reklamationen und Retouren hatten in den letzten 2 Arbeitstagen eine Bewegung.",
+            "staleWhat": "Was",
+            "staleState": "Stand",
+            "staleLast": "Letzte Bewegung",
+            "staleDays": "Seit",
+            "staleDaysValue": "{count} Arbeitstag | {count} Arbeitstage",
+            "staleKinds": {
+                "position": "Position",
+                "complaint": "Reklamation",
+                "return": "Retoure"
+            },
+            "staleNote": "Bewegung ist jeder Eintrag im Protokoll der Akte (Status, Stand, Aufgabe, Mail, Notiz). Gezählt werden Arbeitstage aus dem Arbeitstage-Kalender (Einrichtung). Beispiel: letzte Bewegung Freitag, heute Mittwoch = 3 Arbeitstage."
         },
         "costing": {
             "hintTitle": "Was zeigt die Nachkalkulation?",

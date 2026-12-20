@@ -193,6 +193,87 @@ class TaskService
     }
 
     /**
+     * B1 (Testtag 20.12., 1.40): Position storniert, die beim Lieferanten noch bestellt ist (Storno in Ordo oder Shopware-Storno 1.37) →
+     * Aufgabe `supplier_cancel` „Beim Lieferanten stornieren“. Ordo storniert dort nie von selbst; erledigt wird von Hand.
+     */
+    public function raiseSupplierCancel(string $positionId, string $ordoOrderId, ?string $from): ?string
+    {
+        if ($from !== PositionState::SUPPLIER_ORDERED) {
+            return null;
+        }
+        try {
+            $row = $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(so.`id`)) AS id, so.`number`, so.`supplier_name` AS supplierName, LOWER(HEX(so.`supplier_id`)) AS supplierId,
+                        so.`status`, so.`cancellations`, LOWER(HEX(p.`order_line_item_id`)) AS lineItemId
+                 FROM `ld_ordo_position` p JOIN `ld_ordo_supplier_order` so ON so.`id` = p.`supplier_order_id`
+                 WHERE p.`id` = :id',
+                ['id' => Uuid::fromHexToBytes($positionId)]
+            );
+            if ($row === false) {
+                return null;
+            }
+            $cancelled = [];
+            foreach (\is_string($row['cancellations']) ? (json_decode($row['cancellations'], true) ?: []) : [] as $c) {
+                foreach ((array) ($c['lineItemIds'] ?? []) as $id) {
+                    $cancelled[] = (string) $id;
+                }
+            }
+            if (!TaskRules::needsSupplierCancel($from, (string) $row['status'], (string) $row['lineItemId'], $cancelled)) {
+                return null;
+            }
+
+            return $this->raise(TaskRules::SUPPLIER_CANCEL, $ordoOrderId, $positionId, 'ordo', (string) $row['id'], [
+                'supplierOrderId' => $row['id'],
+                'supplierOrderNumber' => $row['number'],
+                'supplierId' => $row['supplierId'],
+                'supplierName' => $row['supplierName'],
+            ], null, \sprintf('Beim Lieferanten stornieren: %s (%s) – die Position wurde storniert, die Bestellung läuft dort noch.',
+                $row['supplierName'] ?? 'Lieferant', $row['number']));
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Aufgabe „Beim Lieferanten stornieren“ nicht angelegt.', ['positionId' => $positionId, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * B1 (Testtag 20.12., 1.40): Vectura-Sendungsstatus. `ld_vectura.shipment.exception` (nicht zustellbar, Rücklauf) → Aufgabe
+     * `shipment_problem` je Sendung; `delivered` erledigt sie. Ersatzsendungen (`complaintId`) gehen an die Reklamation (ComplaintProgressService).
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function onShipmentStatus(string $key, array $payload): void
+    {
+        $shipmentId = \is_string($payload['shipmentId'] ?? null) ? strtolower($payload['shipmentId']) : null;
+        $orderId = \is_string($payload['orderId'] ?? null) ? strtolower($payload['orderId']) : null;
+        if ($shipmentId === null || $orderId === null || ComplaintExecutionRules::complaintIdOf($payload) !== null) {
+            return;
+        }
+        if (!\in_array($key, ['ld_vectura.shipment.exception', 'ld_vectura.shipment.delivered'], true)) {
+            return;
+        }
+        foreach ($this->ordoOrderIds($orderId) as $ordoOrderId) {
+            if ($key === 'ld_vectura.shipment.delivered') {
+                $this->resolve(TaskRules::SHIPMENT_PROBLEM, $ordoOrderId, null, 'Sendung zugestellt', null, TaskRules::shipmentProblemKey($shipmentId));
+                continue;
+            }
+            $codes = array_values(array_filter(array_map('strval', \is_array($payload['trackingCodes'] ?? null) ? $payload['trackingCodes'] : [])));
+            $status = \is_string($payload['trackingStatus'] ?? null) ? $payload['trackingStatus'] : null;
+            $what = $status === 'returned' ? 'geht an uns zurück' : 'nicht zustellbar';
+            $this->raise(TaskRules::SHIPMENT_PROBLEM, $ordoOrderId, null, 'vectura', $shipmentId, array_filter([
+                'shipmentId' => $shipmentId,
+                'trackingStatus' => $status,
+                'trackingCodes' => $codes,
+                'carrierName' => \is_string($payload['carrierName'] ?? null) ? $payload['carrierName'] : null,
+                'eventId' => \is_string($payload['eventId'] ?? null) ? $payload['eventId'] : null,
+            ], static fn ($v) => $v !== null && $v !== []), null, \sprintf('Zustellproblem: Sendung %s%s %s – mit dem Kunden klären (Adresse, neu zustellen).',
+                $codes !== [] ? implode(', ', $codes) : $shipmentId,
+                \is_string($payload['carrierName'] ?? null) ? ' (' . $payload['carrierName'] . ')' : '',
+                $what), TaskRules::shipmentProblemKey($shipmentId));
+        }
+    }
+
+    /**
      * `supplier_order_failed`: erledigt, wenn von diesem Lieferanten keine offene, noch nicht bestellte Position mehr
      * übrig ist (storniert oder umgeleitet). Das erfolgreiche Senden erledigt sie direkt (SupplierOrderManager).
      */
@@ -559,6 +640,20 @@ class TaskService
         }
 
         return $row;
+    }
+
+    /**
+     * Offene Aufgabe einer Art + Schlüssel (z. B. TaskRules::complaintKey()), sonst null (B1: nur eigene Anlässe automatisch erledigen).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function openOfKey(string $type, string $key): ?array
+    {
+        try {
+            return $this->openRow($type, $key);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function openId(string $type, string $key): ?string

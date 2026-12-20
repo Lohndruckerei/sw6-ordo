@@ -126,6 +126,9 @@ class ComplaintExecutionService
                 : ConfigFlag::on($this->systemConfig->get(ComplaintService::CONFIG_REPLACEMENT_AUTO));
             if ($start) {
                 $this->startReplacement($complaintId, null, \is_string($payload['dueDate'] ?? null) ? substr($payload['dueDate'], 0, 10) : null, $actor, $context);
+            } else {
+                // B1 (Testtag 20.12.): entschieden, aber noch kein Ersatz angefordert → sichtbare Aufgabe statt Sackgasse
+                $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, 'Neuproduktion anstoßen (Ersatz noch nicht angefordert)', ['step' => 'replacement_start']);
             }
         } elseif (\in_array($resolution, ComplaintExecutionRules::SETTLE_TYPES, true)) {
             $document = $this->settle($complaintId, $context);
@@ -204,6 +207,9 @@ class ComplaintExecutionService
         }
         if ($manual !== []) {
             $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, 'Ersatz von Hand anstoßen – ' . implode('; ', $manual));
+        } else {
+            // B1: Ersatz ist bei Opus bzw. beim Lieferanten; eine offene „Neuproduktion anstoßen“ bzw. „… prüfen“ ist erledigt
+            $this->notifier->resolveTask($row, TaskRules::COMPLAINT_EXECUTE, 'Neuproduktion angestoßen');
         }
         $this->orderFileService->log($ordoOrderId, 'complaint_replacement_requested', \sprintf(
             '%s: Neuproduktion angestoßen (%s)%s',
