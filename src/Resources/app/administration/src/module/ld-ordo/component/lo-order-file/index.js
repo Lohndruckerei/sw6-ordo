@@ -266,6 +266,11 @@ export default {
                 />
             </ldd-section>
 
+            <!-- B2 (1.40): Mails an den Kunden, eingeklappt vor „Protokoll“ (7.31); lädt erst beim Öffnen -->
+            <ldd-section v-if="canSeeMails && mailCount" name="ordo-akte-mails" icon="regular-envelope" :title="$tc('ld-ordo.mails.title')" :count="mailCount">
+                <lo-order-mails :ordo-order-id="ordoOrderId" />
+            </ldd-section>
+
             <ldd-section v-if="log.length" kind="log" name="ordo-akte" :count="log.length">
                 <ldd-timeline :entries="timelineEntries(log)" :limit="10" group-by-day />
             </ldd-section>
@@ -448,6 +453,14 @@ export default {
         },
         log() {
             return this.events.filter((event) => event.type !== 'note');
+        },
+        /** B2: gesendete Mails an den Kunden im geladenen Verlauf; die Karte lädt beim Öffnen selbst alle. */
+        mailCount() {
+            return this.events.filter((event) => event.type === 'mail_sent' && event.payload?.toCustomer).length;
+        },
+        /** Kundenmails nur für Kundenservice, Chef und Ordo-Bearbeiter. */
+        canSeeMails() {
+            return this.canReadEvents && ['ld_ordo.service', 'ld_ordo.chef', 'ld_ordo.editor'].some((privilege) => this.acl.can(privilege));
         },
         notesSummary() {
             const latest = this.notes[0];
