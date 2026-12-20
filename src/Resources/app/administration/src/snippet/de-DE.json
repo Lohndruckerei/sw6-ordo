@@ -754,7 +754,8 @@
             "doneDone": "Aufgabe erledigt.",
             "snoozeDone": "Aufgabe zurückgestellt.",
             "error": "Die Aufgabe konnte nicht geändert werden. Bitte neu laden und erneut versuchen.",
-            "error403": "Keine Berechtigung für Aufgaben dieses Bereichs. Bitte den Administrator fragen."
+            "error403": "Keine Berechtigung für Aufgaben dieses Bereichs. Bitte den Administrator fragen.",
+            "startReplacement": "Neuproduktion anstoßen"
         },
         "orderNumberYear": {
             "noRight": "Den Stand sehen nur Benutzer mit dem Recht „Workflow-Einstellungen und Statuskatalog“ (Ordo, zusätzliche Rechte).",

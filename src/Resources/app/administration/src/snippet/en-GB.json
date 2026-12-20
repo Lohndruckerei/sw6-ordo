@@ -754,7 +754,8 @@
             "doneDone": "Task completed.",
             "snoozeDone": "Task snoozed.",
             "error": "The task could not be changed. Please reload and try again.",
-            "error403": "No permission for tasks of this area. Please ask the administrator."
+            "error403": "No permission for tasks of this area. Please ask the administrator.",
+            "startReplacement": "Start reproduction"
         },
         "orderNumberYear": {
             "noRight": "Only users with the permission \"Workflow settings and stage catalogue\" (Ordo, additional permissions) can see the status.",

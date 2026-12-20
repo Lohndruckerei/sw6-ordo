@@ -70,6 +70,8 @@ export default {
         />
         <sw-skeleton v-if="loading && !loaded" />
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
+        <!-- Station „Aufgaben“ (B13): kein zweiter Leerzustand unter der Aufgabenliste -->
+        <p v-else-if="loaded && !items.length && isTaskStation" class="ldd-muted">{{ $tc('ld-ordo-station.queue.noPositionsAffected') }}</p>
         <mt-empty-state
             v-else-if="loaded && !items.length"
             :headline="$tc(term ? 'ld-ordo-station.queue.noHits' : 'ld-ordo-station.queue.emptyTitle')"

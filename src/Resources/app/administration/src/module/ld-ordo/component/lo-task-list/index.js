@@ -45,8 +45,19 @@ export default {
                 >
                     {{ $tc('ld-ordo.taskList.retryInvoice') }}
                 </mt-button>
+                <!-- A1 „ein Schritt, ein Knopf“ (Testtag 20.12.): Neuproduktion anstoßen führt in die Akte an die Reklamation;
+                     die Aufgabe schließt der Server, sobald der Ersatz angefordert ist -->
+                <mt-button
+                    v-if="isReplacementStart(task) && task.ordoOrderId"
+                    size="small"
+                    variant="primary"
+                    @click="$emit('open', { ordoOrderId: task.ordoOrderId, positionId: task.positionId, complaintId: task.data?.complaintId || null })"
+                >
+                    <mt-icon name="regular-long-arrow-right" size="12px" />
+                    {{ $tc('ld-ordo.taskList.startReplacement') }}
+                </mt-button>
                 <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandle(task) }">
-                    <mt-button size="small" :variant="task.type === 'invoice_failed' ? 'secondary' : 'primary'" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
+                    <mt-button size="small" :variant="task.type === 'invoice_failed' || isReplacementStart(task) ? 'secondary' : 'primary'" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
                         {{ $tc('ld-ordo.taskList.done') }}
                     </mt-button>
                 </span>
@@ -138,6 +149,11 @@ export default {
     },
 
     methods: {
+        /** Aufgabe „Neuproduktion anstoßen“ (complaint_execute, Schritt replacement_start, 1.40 B1). */
+        isReplacementStart(task) {
+            return task.type === 'complaint_execute' && task.data?.step === 'replacement_start';
+        },
+
         async load() {
             const criteria = new Criteria(1, 50);
             criteria.addFilter(Criteria.equals('status', 'open'));

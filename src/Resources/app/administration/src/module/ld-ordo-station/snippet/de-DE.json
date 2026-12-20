@@ -230,7 +230,8 @@
                 "none": "ohne Termin"
             },
             "supplierOrder": "Lieferantenbestellung",
-            "supplierOrderHelp": "Erst eine Position in der Liste wählen; ihre Akte zeigt dann „An Lieferant senden“."
+            "supplierOrderHelp": "Erst eine Position in der Liste wählen; ihre Akte zeigt dann „An Lieferant senden“.",
+            "noPositionsAffected": "Keine Position betroffen."
         },
         "roles": {
             "add": "Neue Rolle (von Ordo verwaltet)",

@@ -442,9 +442,14 @@ export default {
             this.error = null;
             try {
                 const result = await runAction(this.complaint.id, this.action, this.payload(reason));
-                notifySuccess(this.$tc(`ld-ordo.complaint.actions.${this.action}.done`));
-                refreshWorkspaces();
+                const message = this.$tc(`ld-ordo.complaint.actions.${this.action}.done`);
+                // Testtag 20.12. (insertBefore): erst den Dialog schließen, Meldung und Leiste danach, sonst baut Vue
+                // Leiste und Meldung neu auf, während das Modal entfernt wird (keine Erfolgsmeldung, Konsolenfehler)
                 this.$emit('done', result);
+                window.setTimeout(() => {
+                    notifySuccess(message);
+                    refreshWorkspaces();
+                }, 0);
             } catch (error) {
                 this.error = apiErrorText(error, this.$tc('ld-ordo.complaint.errorAction'));
             } finally {
