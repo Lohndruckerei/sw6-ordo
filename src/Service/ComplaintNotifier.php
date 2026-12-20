@@ -82,7 +82,7 @@ class ComplaintNotifier
      * @param list<array<string, mixed>> $positions
      * @param array<string, mixed>|null  $document
      */
-    public function decided(array $row, array $positions, ?string $message, Context $context, ?array $document = null): void
+    public function decided(array $row, array $positions, ?string $message, Context $context, ?array $document = null, ?string $replacementDueDate = null): void
     {
         $documentId = \is_string($document['documentId'] ?? null) && $document['documentId'] !== '' ? strtolower($document['documentId']) : null;
         if ($documentId !== null) {
@@ -98,6 +98,8 @@ class ComplaintNotifier
             'documentIds' => $documentId !== null ? [$documentId] : [],
             'documentNumber' => self::str($document['documentNumber'] ?? null),
             'documentTechnicalName' => self::str($document['documentTechnicalName'] ?? null),
+            // 1.39 (Testtag 20.12.): Ersatztermin bei Neuproduktion (YYYY-MM-DD), sonst null; die Mail nennt ihn „voraussichtlich am …“
+            'replacementDueDate' => $replacementDueDate,
         ], $context);
     }
 

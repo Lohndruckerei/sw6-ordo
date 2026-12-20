@@ -123,6 +123,12 @@ TWIG;
     }
 
     /** @return array<string, array{de: array{subject: string, html: string, plain: string}, en: array{subject: string, html: string, plain: string}}> */
+    /** Sätze vor 1.39 (Migration 1795004200 tauscht sie in unveränderten Vorlagen); Schlüssel = Satz vor 1.39, Wert = Satz ab 1.39 */
+    public const REPRODUCTION_SENTENCES = [
+        'Wir fertigen die betroffenen Positionen für Sie neu an. Den Liefertermin teilen wir Ihnen mit.' => 'Wir fertigen die betroffenen Positionen für Sie neu an. {% if complaint.replacementDueDate %}Die Lieferung ist voraussichtlich am {{ complaint.replacementDueDate|date(\'d.m.Y\') }}.{% else %}Den Liefertermin teilen wir Ihnen mit.{% endif %}',
+        'We will reproduce the affected items for you and let you know the delivery date.' => 'We will reproduce the affected items for you. {% if complaint.replacementDueDate %}Expected delivery: {{ complaint.replacementDueDate|date(\'d/m/Y\') }}.{% else %}We will let you know the delivery date.{% endif %}',
+    ];
+
     public static function texts(): array
     {
         $greetDe = "Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},";
@@ -134,12 +140,12 @@ TWIG;
         $lateEn = "Your report was received after the notification period{% if complaint.deadlineAt %} (until {{ complaint.deadlineAt|date('d/m/Y') }}){% endif %}. We will still review it; your claims may be limited as a result.";
 
         $decisionDe = "{% set ldAmount = complaint.decisionAmount is not null and complaint.currencyIsoCode ? complaint.decisionAmount|currency(complaint.currencyIsoCode) : '' %}"
-            . "{% if complaint.resolution == 'reproduction' %}Wir fertigen die betroffenen Positionen für Sie neu an. Den Liefertermin teilen wir Ihnen mit."
+            . "{% if complaint.resolution == 'reproduction' %}Wir fertigen die betroffenen Positionen für Sie neu an. {% if complaint.replacementDueDate %}Die Lieferung ist voraussichtlich am {{ complaint.replacementDueDate|date('d.m.Y') }}.{% else %}Den Liefertermin teilen wir Ihnen mit.{% endif %}"
             . "{% elseif complaint.resolution == 'price_reduction' %}Wir gewähren Ihnen eine Preisminderung{% if complaint.decisionPercent %} von {{ complaint.decisionPercent }} %{% endif %}{% if ldAmount %} ({{ ldAmount }}){% endif %}."
             . "{% elseif complaint.resolution == 'credit_full' %}Wir schreiben Ihnen den Betrag der betroffenen Positionen{% if ldAmount %} ({{ ldAmount }}){% endif %} vollständig gut."
             . "{% else %}Nach sorgfältiger Prüfung können wir Ihre Reklamation leider nicht anerkennen.{% endif %}";
         $decisionEn = "{% set ldAmount = complaint.decisionAmount is not null and complaint.currencyIsoCode ? complaint.decisionAmount|currency(complaint.currencyIsoCode) : '' %}"
-            . "{% if complaint.resolution == 'reproduction' %}We will reproduce the affected items for you and let you know the delivery date."
+            . "{% if complaint.resolution == 'reproduction' %}We will reproduce the affected items for you. {% if complaint.replacementDueDate %}Expected delivery: {{ complaint.replacementDueDate|date('d/m/Y') }}.{% else %}We will let you know the delivery date.{% endif %}"
             . "{% elseif complaint.resolution == 'price_reduction' %}We grant you a price reduction{% if complaint.decisionPercent %} of {{ complaint.decisionPercent }} %{% endif %}{% if ldAmount %} ({{ ldAmount }}){% endif %}."
             . "{% elseif complaint.resolution == 'credit_full' %}We will credit you the full amount of the affected items{% if ldAmount %} ({{ ldAmount }}){% endif %}."
             . "{% else %}After careful review we are unfortunately unable to accept your complaint.{% endif %}";

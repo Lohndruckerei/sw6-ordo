@@ -636,6 +636,10 @@ class PathService
         $canEdit = $chef || ($context->isAllowed('ld_ordo_position:update')
             && ($current === null ? OrdoAcl::mayHandle($position['state'], $context) : $allowed($current, '*')));
         $stations = [];
+        $stationNames = [];
+        foreach ($this->stationService->stations() as $station) {
+            $stationNames[$station['id']] = (string) $station['name'];
+        }
         foreach ($this->stationService->stations('opus.station') as $station) {
             $stations['production'][] = ['id' => $station['id'], 'name' => $station['name'], 'plugin' => 'opus'];
         }
@@ -646,6 +650,7 @@ class PathService
             'allowed' => $allowed,
             'workspaces' => $this->stationService->workspaceList(),
             'stations' => $stations,
+            'stationNames' => $stationNames,
         ]);
 
         return ['canEdit' => $canEdit, 'actions' => $actions];
@@ -819,7 +824,9 @@ class PathService
         $ids = [];
         if ($step['stationRef'] !== null && str_contains($step['stationRef'], ':')) {
             [$type, $ref] = explode(':', $step['stationRef'], 2);
-            foreach ($ordoStations[$type] ?? [] as $station) {
+            // 1.39 e: Opus-Stationen über jede Station mit `config.opusStationIds` (auch z. B. `vectura.packing`), nicht nur `opus.station`
+            $candidates = $type === 'opus.station' ? array_merge(...array_values($ordoStations)) : ($ordoStations[$type] ?? []);
+            foreach ($candidates as $station) {
                 if (\in_array(strtolower($ref), (array) ($station['config']['opusStationIds'] ?? []), true)) {
                     $ids[] = $station['id'];
                 }
