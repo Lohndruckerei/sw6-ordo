@@ -6,6 +6,7 @@ import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
 import './lo-station-queue.scss';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -72,12 +73,15 @@ export default {
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
         <!-- Station „Aufgaben“ (B13): kein zweiter Leerzustand unter der Aufgabenliste -->
         <p v-else-if="loaded && !items.length && isTaskStation" class="ldd-muted">{{ $tc('ld-ordo-station.queue.noPositionsAffected') }}</p>
-        <mt-empty-state
-            v-else-if="loaded && !items.length"
-            :headline="$tc(term ? 'ld-ordo-station.queue.noHits' : 'ld-ordo-station.queue.emptyTitle')"
-            :description="$tc(term ? 'ld-ordo-station.queue.noHitsText' : 'ld-ordo-station.queue.emptyText')"
-            icon="regular-check-circle"
-        />
+        <div v-else-if="loaded && !items.length" class="lo-search-all-empty">
+            <mt-empty-state
+                :headline="$tc(term ? 'ld-ordo-station.queue.noHits' : 'ld-ordo-station.queue.emptyTitle')"
+                :description="$tc(term ? 'ld-ordo-station.queue.noHitsText' : 'ld-ordo-station.queue.emptyText')"
+                icon="regular-check-circle"
+            />
+            <!-- 1.41 W1: Filter ohne Treffer → Begriff an die Suche für alles -->
+            <lo-search-all :term="term" />
+        </div>
         <template v-else>
             <!-- 1.39 (Admin-Design 7.41): eine Karte je Position, Hauptknopf „Weiter an …“ aus forward.next (Vertrag 5.13.3);
                  Klick auf die Karte zeigt darunter Weg und alle Knöpfe der Position (lo-order-path) -->
@@ -395,6 +399,11 @@ export default {
         onSearch(value) {
             this.term = value || '';
             window.clearTimeout(this.searchTimer);
+            if (isRunSheetCode(this.term)) {
+                // 1.41 W1: gescannter Laufzettel-Code geht direkt an die Suche für alles
+                this.searchTimer = window.setTimeout(() => this.$router.push(globalSearchRoute(this.term)).catch(() => {}), 300);
+                return;
+            }
             this.searchTimer = window.setTimeout(() => {
                 this.page = 1;
                 this.load();

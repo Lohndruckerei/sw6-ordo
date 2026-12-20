@@ -1591,7 +1591,8 @@
                 "tracking": "Sendung",
                 "supplier": "Auftragsnr. Lieferant",
                 "customer": "Kunde"
-            }
+            },
+            "searchAll": "In allen Bestellungen suchen: „{term}“"
         },
         "customerGlance": {
             "title": "Kunde auf einen Blick",

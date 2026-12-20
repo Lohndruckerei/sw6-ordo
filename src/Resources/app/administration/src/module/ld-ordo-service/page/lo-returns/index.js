@@ -2,6 +2,7 @@ import api, { day } from '../../service-api';
 import { RETURN_STATES } from '../../component/lo-return-detail';
 import '../lo-service-page.scss';
 import { apiErrorText } from '../../../../ld-admin-design/api';
+import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
 
 const LIMIT = 25;
 
@@ -30,12 +31,15 @@ export default {
 
         <sw-skeleton v-if="loading && !loaded" />
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
-        <mt-empty-state
-            v-else-if="loaded && !items.length"
-            :headline="$tc('ld-ordo-service.returns.emptyTitle')"
-            :description="$tc('ld-ordo-service.returns.emptyText')"
-            icon="regular-undo"
-        />
+        <div v-else-if="loaded && !items.length" class="lo-search-all-empty">
+            <mt-empty-state
+                :headline="$tc('ld-ordo-service.returns.emptyTitle')"
+                :description="$tc('ld-ordo-service.returns.emptyText')"
+                icon="regular-undo"
+            />
+            <!-- 1.41 W1: Filter ohne Treffer → Begriff an die Suche für alles -->
+            <lo-search-all :term="term" />
+        </div>
         <template v-else>
             <table class="lo-service-page__table">
                 <thead>
@@ -139,6 +143,11 @@ export default {
         onSearch(value) {
             this.term = value || '';
             window.clearTimeout(this.searchTimer);
+            if (isRunSheetCode(this.term)) {
+                // 1.41 W1: gescannter Laufzettel-Code geht direkt an die Suche für alles
+                this.searchTimer = window.setTimeout(() => this.$router.push(globalSearchRoute(this.term)).catch(() => {}), 300);
+                return;
+            }
             this.searchTimer = window.setTimeout(() => this.go(1), 300);
         },
     },

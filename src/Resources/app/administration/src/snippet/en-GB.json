@@ -1591,7 +1591,8 @@
                 "tracking": "Shipment",
                 "supplier": "Supplier order no.",
                 "customer": "Customer"
-            }
+            },
+            "searchAll": "Search all orders: \"{term}\""
         },
         "customerGlance": {
             "title": "Customer at a glance",

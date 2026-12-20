@@ -477,6 +477,11 @@ export default {
     },
 
     watch: {
+        '$route.query.term'(term) {
+            if (term) {
+                this.searchFromRoute();
+            }
+        },
         ordoOrderId() {
             this.filePosition = null;
         },
@@ -499,6 +504,7 @@ export default {
         // Ü3: Scan ohne Klick ins Feld; Erfassungsphase, damit Enter keinen fokussierten Knopf auslöst
         this.scanReader = createScanReader({ onScan: (term) => this.onScan(term) });
         document.addEventListener('keydown', this.onKeydown, true);
+        this.searchFromRoute();
     },
 
     beforeUnmount() {
@@ -567,6 +573,19 @@ export default {
                 event.preventDefault();
                 event.stopPropagation();
             }
+        },
+
+        /** 1.41 W1: Begriff aus `?term=` (Leerzustand anderer Listen, gescannter Laufzettel) suchen wie in der Leiste. */
+        searchFromRoute() {
+            const term = this.$route?.query?.term;
+            if (typeof term !== 'string' || term.trim().length < 2) {
+                return;
+            }
+            const query = { ...this.$route.query };
+            delete query.term;
+            this.$router.replace({ name: this.$route.name, params: this.$route.params, query }).catch(() => {});
+            this.term = term;
+            this.search();
         },
 
         /** Ü3: Scan ohne Fokus im Feld: Begriff ins Feld übernehmen und suchen wie mit „Suchen“. */
