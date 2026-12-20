@@ -7,7 +7,6 @@
  * (`shipment_problem`, `delivered` erledigt), „Beim Lieferanten stornieren“ (`supplier_cancel`, an einer Position mit kurz umgehängter
  * Lieferantenbestellung), Liste „Hängt seit mehr als 2 Tagen“ und Widget. Räumt alles ab, was es anlegt.
  */
-use Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
 use Lohndruckerei\Ordo\Service\TaskRules;
 use Lohndruckerei\Ordo\Service\TaskService;
@@ -83,13 +82,21 @@ check('TaskSubscriber hört auf PositionStateChangedEvent', (bool) array_filter(
 $position = $db->fetchAssociative('SELECT LOWER(HEX(p.id)) AS id, LOWER(HEX(p.ordo_order_id)) AS ordoOrderId, p.supplier_order_id FROM ld_ordo_position p
     JOIN state_machine_state s ON s.id = p.state_id WHERE s.technical_name NOT IN (\'shipped\', \'delivered\', \'cancelled\') LIMIT 1');
 $supplierOrder = $db->fetchOne('SELECT id FROM ld_ordo_supplier_order WHERE status IN (\'sent\', \'confirmed\') LIMIT 1');
-if ($position !== false && $supplierOrder !== false) {
+// TaskService ist nicht öffentlich: über den Hörer TaskSubscriber holen
+$taskService = null;
+foreach ($dispatcher->getListeners(PositionStateChangedEvent::class) as $listener) {
+    if (is_array($listener) && str_contains($listener[0]::class, 'TaskSubscriber')) {
+        $taskService = (new ReflectionProperty($listener[0], 'tasks'))->getValue($listener[0]);
+    }
+}
+check('TaskService erreichbar', $taskService instanceof TaskService);
+if ($position !== false && $supplierOrder !== false && $taskService instanceof TaskService) {
     $db->executeStatement('UPDATE ld_ordo_position SET supplier_order_id = :so WHERE id = UNHEX(:id)', ['so' => $supplierOrder, 'id' => $position['id']]);
     try {
-        $taskId = $container->get(TaskService::class)->raiseSupplierCancel($position['id'], $position['ordoOrderId'], 'supplier_ordered');
+        $taskId = $taskService->raiseSupplierCancel($position['id'], $position['ordoOrderId'], 'supplier_ordered');
         $row = $taskId !== null ? $db->fetchAssociative('SELECT type, area, JSON_UNQUOTE(JSON_EXTRACT(data, \'$.supplierOrderNumber\')) AS number FROM ld_ordo_task WHERE id = UNHEX(:id)', ['id' => $taskId]) : false;
         check('supplier_cancel angelegt mit Bestellnummer', $row !== false && $row['type'] === 'supplier_cancel' && $row['number'] !== null, (string) ($row['number'] ?? ''));
-        check('supplier_cancel nicht aus „Für Produktion frei“', $container->get(TaskService::class)->raiseSupplierCancel($position['id'], $position['ordoOrderId'], 'released') === null);
+        check('supplier_cancel nicht aus „Für Produktion frei“', $taskService->raiseSupplierCancel($position['id'], $position['ordoOrderId'], 'released') === null);
         if ($taskId !== null) {
             $db->executeStatement('DELETE FROM ld_ordo_event WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, \'$.taskId\')) = :id', ['id' => $taskId]);
             $db->executeStatement('DELETE FROM ld_ordo_task WHERE id = UNHEX(:id)', ['id' => $taskId]);
@@ -102,7 +109,9 @@ if ($position !== false && $supplierOrder !== false) {
 }
 
 // B1: Hängt seit mehr als 2 Tagen
-$stale = $container->get(StatisticsService::class)->stale(new DateTimeZone('Europe/Berlin'));
+$response = $container->get(Lohndruckerei\Ordo\Core\Ordo\Insight\Api\InsightController::class)->statistics('stale', new Symfony\Component\HttpFoundation\Request(), $context);
+$stale = json_decode((string) $response->getContent(), true) ?: [];
+check('Route statistics/stale antwortet 200', $response->getStatusCode() === 200, (string) $response->getStatusCode());
 check('Liste „Hängt“ lesbar', isset($stale['count'], $stale['items']) && $stale['days'] === 2, $stale['count'] . ' Einträge');
 $sorted = array_column($stale['items'], 'days');
 $copy = $sorted;
