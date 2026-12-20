@@ -2807,6 +2807,7 @@ deutsch)}; ohne Inhalt der Mail. Wer: der Benutzer des Kontexts, sonst Automatik
 aufgeräumt). Mails vor 1.40 stehen nicht im Protokoll.
 Die Akte zeigt sie im eingeklappten Abschnitt „Mails an den Kunden“ (`lo-order-mails`, vor „Protokoll“, Admin-Design 7.31), in der Akte des
 Arbeitsplatzes (`lo-order-file`) und in der Seitenleiste der Bestellansicht (`lo-order-panel`),
-Mails an andere Empfänger (Lieferant, intern) nur auf Wunsch. Sichtbar mit `ld_ordo_event:read` und einem von `ld_ordo.service`, `ld_ordo.chef`,
-`ld_ordo.editor` (das Panel erscheint auch in den Akten von Proba, Opus und Vectura); keine neue Route.
+Mails an andere Empfänger (Lieferant, intern) nur auf Wunsch. Sichtbar mit `ld_ordo_event:read` und einem von `ld_ordo.service`, `ld_ordo.chef`
+(das Panel erscheint auch in den Akten von Proba, Opus und Vectura; ab 1.39 nicht mehr mit `ld_ordo.editor`, das auch Logistik und Produktion
+haben – Testtag 20.12.); keine neue Route.
 Für Partner: Wer eigene Mails zu einer Bestellung verschickt, gibt `orderId` bzw. `order` in den Vorlagendaten mit, dann erscheint die Mail hier.

@@ -460,7 +460,7 @@ export default {
         },
         /** Kundenmails nur für Kundenservice, Chef und Ordo-Bearbeiter. */
         canSeeMails() {
-            return this.canReadEvents && ['ld_ordo.service', 'ld_ordo.chef', 'ld_ordo.editor'].some((privilege) => this.acl.can(privilege));
+            return this.canReadEvents && ['ld_ordo.service', 'ld_ordo.chef'].some((privilege) => this.acl.can(privilege));
         },
         notesSummary() {
             const latest = this.notes[0];
