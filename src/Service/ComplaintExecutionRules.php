@@ -152,6 +152,43 @@ final class ComplaintExecutionRules
         return \is_array($replacement) && ($replacement['cancelledAt'] ?? null) === null && ($replacement['shippedAt'] ?? null) === null;
     }
 
+    /** Ersatz fertig produziert und noch nicht versendet (1.38.2, Testtag R-1): `readyAt` gesetzt, offen. */
+    public static function replacementReady(?array $replacement): bool
+    {
+        return self::replacementOpen($replacement) && ($replacement['readyAt'] ?? null) !== null;
+    }
+
+    /**
+     * Zeile für `ordo.shipping_overview::replacementsReady` (1.38.2, 5.7.8) aus einer Reklamationsposition samt Reklamation;
+     * null, wenn der Ersatz nicht versandbereit ist oder die Reklamation erledigt ist.
+     *
+     * @param array<string, mixed> $row Spalten complaintId, complaintNumber, state, orderId, orderNumber, orderLineItemId,
+     *                                  positionNumber, reference, label, quantity, replacement (JSON)
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function readyReplacement(array $row): ?array
+    {
+        $replacement = \is_string($row['replacement'] ?? null) ? json_decode($row['replacement'], true) : ($row['replacement'] ?? null);
+        if (($row['state'] ?? null) === ComplaintRules::RESOLVED || !\is_array($replacement) || !self::replacementReady($replacement)) {
+            return null;
+        }
+
+        return [
+            'complaintId' => (string) $row['complaintId'],
+            'complaintNumber' => (string) $row['complaintNumber'],
+            'orderId' => (string) $row['orderId'],
+            'orderNumber' => $row['orderNumber'] ?? null,
+            'orderLineItemId' => (string) $row['orderLineItemId'],
+            'positionNumber' => $row['positionNumber'] ?? null,
+            'reference' => (string) ($replacement['jobNumber'] ?? $row['reference']),
+            'label' => $row['label'] ?? null,
+            'quantity' => (int) $row['quantity'],
+            'readyAt' => (string) $replacement['readyAt'],
+            'dueDate' => $replacement['dueDate'] ?? null,
+        ];
+    }
+
     /** Ersatz angefordert (und nicht zurückgenommen)? */
     public static function replacementActive(?array $replacement): bool
     {

@@ -167,7 +167,7 @@ class ComplaintProgressService
 
     /**
      * `opus.*` mit `complaintId` (Opus 0.14): `job.created` verknüpft `jobId`/`jobNumber` mit `replacement`,
-     * `job.cancelled` → Aufgabe `complaint_execute`, alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
+     * `job.finished` → `replacement.readyAt` (versandbereit, 1.38.2), `job.cancelled` → Aufgabe `complaint_execute`, alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
      *
      * @param array<string, mixed> $data
      */
@@ -197,6 +197,9 @@ class ComplaintProgressService
                 if ($name === 'opus.job.created') {
                     $this->saveReplacement($p['id'], ['jobId' => $jobId, 'jobNumber' => $jobNumber] + $replacement);
                     $this->notifier->resolveTask($row, TaskRules::COMPLAINT_EXECUTE, 'Opus hat den Ersatz-Job angelegt');
+                } elseif ($name === 'opus.job.finished' && ComplaintExecutionRules::replacementOpen($replacement) && ($replacement['readyAt'] ?? null) === null) {
+                    // 1.38.2 (Testtag R-1): Ersatz fertig → versandbereit; Vectura liest ihn über ordo.shipping_overview::replacementsReady
+                    $this->saveReplacement($p['id'], ['readyAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)] + $replacement);
                 } elseif ($name === 'opus.job.cancelled' && ComplaintExecutionRules::replacementOpen($replacement)) {
                     $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Opus-Job %s abgebrochen – Ersatz prüfen', $jobNumber ?? $p['reference']), ['jobId' => $jobId]);
                 }
@@ -307,7 +310,7 @@ class ComplaintProgressService
     private const OPUS_TEXTS = [
         'opus.job.created' => 'Ersatz-Job in der Produktion angelegt',
         'opus.job.started' => 'Ersatz-Job gestartet',
-        'opus.job.finished' => 'Ersatz-Job fertig',
+        'opus.job.finished' => 'Ersatz-Job fertig, versandbereit',
         'opus.job.cancelled' => 'Ersatz-Job abgebrochen',
         'opus.step.blocked' => 'Ersatz-Job blockiert',
         'opus.step.problem_reported' => 'Problem am Ersatz-Job gemeldet',

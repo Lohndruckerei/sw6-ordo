@@ -10,6 +10,8 @@ use Lohndruckerei\Ordo\Event\OrderFullyShippedEvent;
 use Lohndruckerei\Ordo\Event\OrdoPathFlowEvent;
 use Lohndruckerei\Ordo\Event\PartialDeliveryCancelledEvent;
 use Lohndruckerei\Ordo\Event\PartialDeliveryReleasedEvent;
+use Lohndruckerei\Ordo\Service\ComplaintExecutionRules;
+use Lohndruckerei\Ordo\Service\ComplaintRules;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\PaymentClearance;
 use Lohndruckerei\Ordo\Service\PositionNumber;
@@ -421,6 +423,50 @@ class ShippingService
         }
 
         return $result;
+    }
+
+    /**
+     * Lesedienst für Vecturas Ausgangskorb (1.38.2, 5.7.8, Testtag R-1): fertig produzierte, noch nicht versendete Ersatzteile aus
+     * Reklamationen. Ohne `$orderIds` alle offenen. Wirft nie.
+     *
+     * @param list<string>|null $orderIds
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function replacementsReady(?array $orderIds = null): array
+    {
+        try {
+            $params = [];
+            $types = [];
+            $filter = '';
+            if ($orderIds !== null) {
+                $orderIds = array_values(array_unique(array_filter(array_map('strtolower', $orderIds), [Uuid::class, 'isValid'])));
+                if ($orderIds === []) {
+                    return [];
+                }
+                $filter = ' AND c.order_id IN (:ids)';
+                $params['ids'] = Uuid::fromHexToBytesList($orderIds);
+                $types['ids'] = ArrayParameterType::BINARY;
+            }
+            $rows = $this->connection->fetchAllAssociative(
+                'SELECT LOWER(HEX(c.id)) AS complaintId, c.number AS complaintNumber, c.state, LOWER(HEX(c.order_id)) AS orderId,
+                        o.order_number AS orderNumber, LOWER(HEX(p.order_line_item_id)) AS orderLineItemId, p.position_number AS positionNumber,
+                        p.reference, p.label, p.quantity, p.replacement
+                 FROM ld_ordo_complaint_position p
+                 INNER JOIN ld_ordo_complaint c ON c.id = p.complaint_id
+                 LEFT JOIN `order` o ON o.id = c.order_id AND o.version_id = c.order_version_id
+                 WHERE p.replacement IS NOT NULL AND c.state <> :resolved' . $filter . '
+                 ORDER BY c.number, p.position_index',
+                ['resolved' => ComplaintRules::RESOLVED] + $params,
+                $types
+            );
+
+            return array_values(array_filter(array_map([ComplaintExecutionRules::class, 'readyReplacement'], $rows)));
+        } catch (\Throwable $e) {
+            $this->logger->warning('LdOrdo: replacementsReady nicht lesbar: ' . $e->getMessage());
+
+            return [];
+        }
     }
 
     /**

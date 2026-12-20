@@ -61,6 +61,24 @@ class ComplaintExecutionTest extends TestCase
         static::assertTrue(X::replacementActive(['requestedAt' => 'x', 'shippedAt' => 'y']));
     }
 
+    /** 1.38.2 (Testtag R-1): Ersatz nach „Job fertig“ versandbereit, Zeile für replacementsReady. */
+    public function testReadyReplacement(): void
+    {
+        static::assertTrue(X::replacementReady(['requestedAt' => 'x', 'readyAt' => 'y']));
+        static::assertTrue(!X::replacementReady(['requestedAt' => 'x']), 'noch in Produktion');
+        static::assertTrue(!X::replacementReady(['readyAt' => 'y', 'shippedAt' => 'z']), 'schon versendet');
+        static::assertTrue(!X::replacementReady(['readyAt' => 'y', 'cancelledAt' => 'z']), 'zurückgenommen');
+        $row = ['complaintId' => 'c1', 'complaintNumber' => 'REKLA_2610019 - 1', 'state' => 'executing', 'orderId' => 'o1', 'orderNumber' => '2610019',
+            'orderLineItemId' => 'l1', 'positionNumber' => '2610019 - 1', 'reference' => 'REKLA_2610019 - 1', 'label' => 'Aufkleber', 'quantity' => '1',
+            'replacement' => json_encode(['jobNumber' => 'REKLA_2610019 - 1', 'dueDate' => '2027-01-07', 'readyAt' => '2026-12-20T17:48:17+00:00'])];
+        $ready = X::readyReplacement($row);
+        static::assertSame(['complaintId', 'complaintNumber', 'orderId', 'orderNumber', 'orderLineItemId', 'positionNumber', 'reference', 'label', 'quantity', 'readyAt', 'dueDate'], array_keys($ready));
+        static::assertSame(1, $ready['quantity']);
+        static::assertSame('2027-01-07', $ready['dueDate']);
+        static::assertSame(null, X::readyReplacement(['state' => 'resolved'] + $row), 'Reklamation erledigt');
+        static::assertSame(null, X::readyReplacement(['replacement' => json_encode(['jobNumber' => 'x'])] + $row), 'nicht fertig');
+    }
+
     public function testRefundReleaseUrl(): void
     {
         static::assertSame('#/ld/pecunia/settlement?state=pending&complaint=REKLA_270001%20-%202', X::refundReleaseUrl('REKLA_270001 - 2', 'pending'));
