@@ -17,7 +17,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  */
 class ComplaintSubscriber implements EventSubscriberInterface
 {
-    public const OPUS = ['opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled', 'opus.step.blocked', 'opus.step.problem_reported'];
+    public const OPUS = ['opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled', 'opus.step.blocked', 'opus.step.problem_reported', 'opus.step.unblocked'];
     public const PECUNIA = ['pecunia.complaint.settled', 'pecunia.refund.released', 'pecunia.refund.completed'];
     public const VECTURA_DAMAGE_CLASS = 'Lohndruckerei\Vectura\Event\DamageReportedEvent';
 

@@ -26,7 +26,18 @@ class StatisticsService
     public function __construct(
         private readonly Connection $connection,
         private readonly ?PositionNumber $positionNumber = null,
+        private readonly ?StaleService $stale = null,
     ) {
+    }
+
+    /**
+     * „Hängt seit mehr als 2 Arbeitstagen“ (B1, 1.40, 5.16.7).
+     *
+     * @return array{count: int, days: int, items: list<array<string, mixed>>}
+     */
+    public function stale(\DateTimeZone $zone, int $limit = StaleRules::LIMIT): array
+    {
+        return $this->stale?->list($zone, null, $limit) ?? ['count' => 0, 'days' => StaleRules::DAYS, 'items' => []];
     }
 
     /** Zeitzone des Admin-Benutzers, sonst Europe/Berlin. */

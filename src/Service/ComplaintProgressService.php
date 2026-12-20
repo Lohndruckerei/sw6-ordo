@@ -167,7 +167,7 @@ class ComplaintProgressService
 
     /**
      * `opus.*` mit `complaintId` (Opus 0.14): `job.created` verknüpft `jobId`/`jobNumber` mit `replacement`,
-     * `job.finished` → `replacement.readyAt` (versandbereit, 1.38.2), `job.cancelled` → Aufgabe `complaint_execute`, alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
+     * `job.finished` → `replacement.readyAt` (versandbereit, 1.38.2), `job.cancelled` und ab 1.40 `step.problem_reported` → Aufgabe `complaint_execute` (`step.unblocked` erledigt die Problem-Aufgabe), alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
      *
      * @param array<string, mixed> $data
      */
@@ -202,6 +202,16 @@ class ComplaintProgressService
                     $this->saveReplacement($p['id'], ['readyAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)] + $replacement);
                 } elseif ($name === 'opus.job.cancelled' && ComplaintExecutionRules::replacementOpen($replacement)) {
                     $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Opus-Job %s abgebrochen – Ersatz prüfen', $jobNumber ?? $p['reference']), ['jobId' => $jobId]);
+                } elseif ($name === 'opus.step.problem_reported' && ComplaintExecutionRules::replacementOpen($replacement)) {
+                    // B1 (Testtag 20.12.): Problem am Ersatz-Job erreicht den Kundenservice (StageEvents/PathSubscriber übergehen REKLA_-Jobs)
+                    $text = self::problemText($data);
+                    $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Problem am Ersatz-Job %s%s', $jobNumber ?? $p['reference'], $text !== null ? ': ' . $text : ''),
+                        ['jobId' => $jobId, 'step' => self::STEP_OPUS_PROBLEM]);
+                } elseif ($name === 'opus.step.unblocked') {
+                    $open = $this->notifier->openTask($row, TaskRules::COMPLAINT_EXECUTE);
+                    if ($open !== null && ($open['data']['step'] ?? null) === self::STEP_OPUS_PROBLEM && ($open['data']['jobId'] ?? null) === $jobId) {
+                        $this->notifier->resolveTask($row, TaskRules::COMPLAINT_EXECUTE, 'Problem am Ersatz-Job in Opus gelöst');
+                    }
                 }
             }
             $this->orderFileService->log(self::hex($row['ordo_order_id']), 'complaint_opus_event', \sprintf(
@@ -211,7 +221,7 @@ class ComplaintProgressService
     }
 
     /**
-     * Vectura-Sendung mit `complaintId` (5.7.8): `shipped` → Ersatz versendet, `cancelled` nur Protokoll.
+     * Vectura-Sendung mit `complaintId` (5.7.8): `shipped` → Ersatz versendet; ab B1 (Testtag 20.12.) `cancelled` und `exception` → Aufgabe `complaint_execute`.
      *
      * @param array<string, mixed> $payload
      */
@@ -226,11 +236,24 @@ class ComplaintProgressService
             $shipmentId = \is_string($payload['shipmentId'] ?? null) ? strtolower($payload['shipmentId']) : null;
             $codes = array_values(array_filter(array_map('strval', \is_array($payload['trackingCodes'] ?? null) ? $payload['trackingCodes'] : [])));
             if ($key === StageEvents::VECTURA_SHIPPED) {
+                $open = $this->notifier->openTask($row, TaskRules::COMPLAINT_EXECUTE);
+                if ($open !== null && ($open['data']['step'] ?? null) === 'replacement_shipment_cancelled') {
+                    $this->notifier->resolveTask($row, TaskRules::COMPLAINT_EXECUTE, 'Ersatz neu versendet');
+                }
                 $this->recordShipped($complaintId, StageEvents::lineItemIds($payload), $shipmentId !== null ? [$shipmentId] : [], $codes,
                     \is_string($payload['occurredAt'] ?? null) ? $payload['occurredAt'] : null, $key, $context);
             } elseif ($key === 'ld_vectura.shipment.cancelled') {
                 $this->orderFileService->log(self::hex($row['ordo_order_id']), 'complaint_replacement_shipment_cancelled', \sprintf('%s: Ersatzsendung storniert', $row['number']),
                     ['complaintId' => $complaintId, 'shipmentId' => $shipmentId, 'eventId' => $payload['eventId'] ?? null], $context);
+                // B1: der Ersatz kommt so nie beim Kunden an → Kundenservice entscheidet (neu versenden oder Reklamation abschließen)
+                $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, 'Ersatzsendung storniert – Ersatz neu versenden oder Reklamation abschließen',
+                    ['shipmentId' => $shipmentId, 'step' => 'replacement_shipment_cancelled']);
+            } elseif ($key === 'ld_vectura.shipment.exception') {
+                // B1: Zustellproblem der Ersatzsendung (nicht zustellbar, Rücklauf)
+                $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, 'Zustellproblem bei der Ersatzsendung – mit dem Kunden klären',
+                    ['shipmentId' => $shipmentId, 'trackingCodes' => $codes, 'step' => 'replacement_shipment_exception']);
+                $this->orderFileService->log(self::hex($row['ordo_order_id']), 'complaint_replacement_shipment_exception', \sprintf('%s: Zustellproblem bei der Ersatzsendung', $row['number']),
+                    ['complaintId' => $complaintId, 'shipmentId' => $shipmentId, 'trackingCodes' => $codes, 'eventId' => $payload['eventId'] ?? null], $context);
             }
         });
     }
@@ -307,6 +330,28 @@ class ComplaintProgressService
         });
     }
 
+    /** Kennung (`data.step`) der Aufgabe „Problem am Ersatz-Job“; nur diese erledigt `opus.step.unblocked`. */
+    public const STEP_OPUS_PROBLEM = 'replacement_opus_problem';
+
+    /**
+     * Text einer Opus-Problemmeldung (`opus.text`, `text`, `blockReason`), gekürzt; sonst null.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function problemText(array $data): ?string
+    {
+        $inner = \is_array($data['opus'] ?? null) ? $data['opus'] : (\is_array($data['data'] ?? null) ? $data['data'] : $data);
+        foreach (['text', 'blockReason', 'reason'] as $key) {
+            foreach ([$inner, $data] as $source) {
+                if (\is_string($source[$key] ?? null) && trim($source[$key]) !== '') {
+                    return mb_substr(trim($source[$key]), 0, 200);
+                }
+            }
+        }
+
+        return null;
+    }
+
     private const OPUS_TEXTS = [
         'opus.job.created' => 'Ersatz-Job in der Produktion angelegt',
         'opus.job.started' => 'Ersatz-Job gestartet',
@@ -314,6 +359,7 @@ class ComplaintProgressService
         'opus.job.cancelled' => 'Ersatz-Job abgebrochen',
         'opus.step.blocked' => 'Ersatz-Job blockiert',
         'opus.step.problem_reported' => 'Problem am Ersatz-Job gemeldet',
+        'opus.step.unblocked' => 'Ersatz-Job wieder freigegeben',
     ];
 
     /** @return array<string, mixed>|null */

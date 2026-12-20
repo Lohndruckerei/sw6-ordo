@@ -315,6 +315,11 @@ class ReturnService
             $this->settle($row['id'], $context);
         } else {
             $this->resolve($this->row($row['id']), 'Abgeschlossen (' . $labels[$decision['resolution']] . ')', $context, null);
+            if ($decision['resolution'] === 'replacement') {
+                // B1 (Testtag 20.12., 1.40): „Ersatz“ schließt die Retoure, der Ersatz selbst braucht aber jemanden, der ihn veranlasst
+                $this->task(TaskRules::RETURN_REPLACEMENT, (string) $row['ordoOrderId'], $row['id'],
+                    'Ersatz zur Retoure ' . $row['number'] . ' veranlassen (z. B. Nachbestellung anlegen) – ' . $decision['note'], $context);
+            }
         }
     }
 
@@ -426,6 +431,9 @@ class ReturnService
         $row = $this->row($id);
         if (!ReturnRules::canMove((string) $row['state'], ReturnRules::RECEIVED)) {
             $this->history($id, 'return_received_late', 'Eingang aus Vectura gemeldet, Retoure ist schon „' . $row['state'] . '“', $context);
+            // B1 (1.40): Ware kommt nach Abschluss an – jemand muss sie ansehen (Erstattung, Ersatz, zurücksenden)
+            $this->task(TaskRules::RETURN_REVIEW, (string) $row['ordoOrderId'], $id,
+                'Ware zur Retoure ' . $row['number'] . ' nach Abschluss eingegangen (Retoure „' . $row['state'] . '“) – prüfen', $context);
 
             return;
         }
