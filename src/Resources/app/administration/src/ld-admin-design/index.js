@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.14.0 (0045a52) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.14.0 (Richtung B · Druckbogen) für LdOrdo.
+ * Lohndruckerei Admin-Design 4.14.1 (Richtung B · Druckbogen) für LdOrdo.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -22,7 +22,7 @@ import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 import { installNotifyOnce } from './api';
 
-const VERSION = '4.14.0';
+const VERSION = '4.14.1';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -174,8 +174,9 @@ if (loaded && !replace) {
                 this.$router.replace(home?.route ? { name: home.route } : { name: 'sw.dashboard.index' });
             },
         });
+        // type 'core': Shopware verwirft bei 'plugin' Navigationseinträge der ersten Ebene (module.factory) und addiert 1000 auf die Position
         Shopware.Module.register('ld-main', {
-            type: 'plugin',
+            type: 'core',
             name: 'ld-main',
             title: 'ldd-design.mainMenu.title',
             color: '#1f3a5f',
