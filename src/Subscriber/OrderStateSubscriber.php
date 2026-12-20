@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\OrderStateRules;
+use Lohndruckerei\Ordo\Service\OrderStateSyncMessage;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -15,11 +16,14 @@ use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\StateMachine\Transition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 
 /**
  * Den Shopware-Bestellstatus setzt nur Ordo (Vertrag 1.22, 5.13.11): nach jedem Positionswechsel Ziel aus OrderStateRules,
  * Übergänge über die Zustandsmaschine (Mails wie im Flow Builder eingestellt), Protokoll `order_state_synced`.
- * Abschaltbar mit der Einstellung `ordoControlsOrderState`. Fehler brechen den Positionswechsel nie ab.
+ * Abschaltbar mit der Einstellung `ordoControlsOrderState`. Fehler brechen den Positionswechsel nie ab. „In Bearbeitung“ allein setzt
+ * Ordo ab Testtag 20.12. (B2) über die Nachrichtenwarteschlange kurz verzögert, damit Shopwares Mail „Zahlung eingegangen“ vorher rausgeht.
  */
 class OrderStateSubscriber implements EventSubscriberInterface
 {
@@ -31,6 +35,7 @@ class OrderStateSubscriber implements EventSubscriberInterface
         private readonly OrderFileService $orderFileService,
         private readonly SystemConfigService $systemConfig,
         private readonly LoggerInterface $logger,
+        private readonly ?MessageBusInterface $bus = null,
     ) {
     }
 
@@ -51,7 +56,7 @@ class OrderStateSubscriber implements EventSubscriberInterface
         }
     }
 
-    public function sync(string $ordoOrderId): void
+    public function sync(string $ordoOrderId, bool $now = false): void
     {
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(o.`id`)) AS `orderId`, s.`technical_name` AS `state`
@@ -69,6 +74,11 @@ class OrderStateSubscriber implements EventSubscriberInterface
         $target = OrderStateRules::target(array_map('strval', $states));
         $actions = OrderStateRules::actions((string) $row['state'], $target);
         if ($actions === []) {
+            return;
+        }
+        if (!$now && $this->bus !== null && OrderStateRules::deferred($actions)) {
+            $this->bus->dispatch(new OrderStateSyncMessage($ordoOrderId), [new DelayStamp(OrderStateRules::DEFER_MS)]);
+
             return;
         }
         $context = Context::createDefaultContext();
