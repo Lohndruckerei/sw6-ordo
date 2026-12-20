@@ -21,6 +21,8 @@ use Lohndruckerei\Ordo\Service\TaskService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Content\Flow\Dispatching\Action\SendMailAction;
+use Shopware\Core\Content\MailTemplate\Subscriber\MailSendSubscriberConfig;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -270,6 +272,13 @@ class ShippingService
         }
         $this->orderFileService->log($ordoOrderId, 'order_fully_shipped', 'Komplett versendet' . ($invoiceNote !== null ? ' – ' . $invoiceNote : ''),
             ['shippedAt' => $shippedAt, 'partialDeliveries' => \count($file['partials']), 'invoiceDocumentId' => $invoiceId], Context::createDefaultContext());
+        // Testtag 20.12. F-7: genau diese Rechnung anhängen (wie 5.7.10), unabhängig vom Belegtyp im Flow (ZUGFeRD statt `invoice`);
+        // Shopwares SendMailAction markiert sie dann als versendet (`document.sent`)
+        $mailContext = $context;
+        if ($invoiceId !== null) {
+            $mailContext = clone $context;
+            $mailContext->addExtension(SendMailAction::MAIL_CONFIG_EXTENSION, new MailSendSubscriberConfig(false, [$invoiceId], []));
+        }
         $this->dispatch(new OrderFullyShippedEvent([
             'orderId' => $file['orderId'],
             'shippedAt' => $shippedAt,
@@ -277,7 +286,7 @@ class ShippingService
             'invoiceDocumentId' => $invoiceId,
             'eventId' => Uuid::randomHex(),
             'actor' => $this->actorValue($context),
-        ], $context));
+        ], $mailContext));
     }
 
     /**
