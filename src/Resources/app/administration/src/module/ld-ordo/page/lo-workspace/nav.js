@@ -3,11 +3,12 @@
  * Ohne Shopware-Abhängigkeit (tests/Arbeitsplatz/nav.test.mjs); die Anmeldung in ../../index.js reicht Criteria, Rechte,
  * Register und Übersetzung herein.
  *
- * Zähler je Eintrag = Positionen des Bereichs, die heute fällig sind (wie „Heute fällig“ in der Warteschlange, B4),
+ * Zähler je Eintrag = alle offenen Positionen des Bereichs (Testtag A3/L1: eine Zählregel für Leiste, „Jetzt zu tun“ und Seite;
+ * gleich wie die Server-Zählung der Stationen `list:ld.ordo.workspace/<bereich>` und „Alle Termine“ der Warteschlange),
  * Warnton bei Überfälligem. Alles in EINER Abfrage: ld_ordo_position mit limit 1 und Filter-Aggregationen.
  */
 import { visibleAreas } from './areas.js';
-import { dueFilter, dueLimit, isoToday } from './queue.js';
+import { dueFilter, isoToday } from './queue.js';
 
 /** Ab so vielen Tagen nach der Bestellung gilt „Wartet auf Zahlung“ als zu lang (wie die 2. Zahlungserinnerung). */
 export const PAYMENT_LONG_DAYS = 7;
@@ -33,21 +34,20 @@ export function daysBefore(today, days) {
 }
 
 /**
- * Criteria (limit 1, nur Aggregationen): je Bereich `<name>-due` (heute fällig) und `<name>-overdue`, dazu `all-due`/`all-overdue`
+ * Criteria (limit 1, nur Aggregationen): je Bereich `<name>-open` (alle offenen) und `<name>-overdue`, dazu `all-open`/`all-overdue`
  * über alle Bereiche (Summe ohne Doppelte, Leitstand überschneidet sich mit den anderen) und `payment-long`.
  */
 export function navCriteria(Criteria, names, areas, today, { paymentDays = PAYMENT_LONG_DAYS } = {}) {
     const criteria = new Criteria(1, 1);
-    const due = () => dueFilter(Criteria, dueLimit(today));
     const overdue = () => dueFilter(Criteria, isoToday(today), { undated: false });
     const add = (key, filters) => criteria.addAggregation(Criteria.filter(`f-${key}`, filters, Criteria.count(key, 'ld_ordo_position.id')));
     const all = () => (names.length === 1 ? inArea(Criteria, names[0], areas) : Criteria.multi('OR', names.map((name) => inArea(Criteria, name, areas))));
 
     names.forEach((name) => {
-        add(`${name}-due`, [inArea(Criteria, name, areas), due()]);
+        add(`${name}-open`, [inArea(Criteria, name, areas)]);
         add(`${name}-overdue`, [inArea(Criteria, name, areas), overdue()]);
     });
-    add('all-due', [all(), due()]);
+    add('all-open', [all()]);
     add('all-overdue', [all(), overdue()]);
     if (names.some((name) => areas[name].states.includes('awaiting_payment'))) {
         add('payment-long', [
@@ -88,14 +88,14 @@ function countOf(aggregations, key) {
 /** Ergebnis → `{ entries: { <name>: { count, warn } }, total: { count, warn }, overdue, paymentLong }`. */
 export function navSummary(aggregations, names) {
     const entries = Object.fromEntries(names.map((name) => [name, {
-        count: countOf(aggregations, `${name}-due`),
+        count: countOf(aggregations, `${name}-open`),
         warn: countOf(aggregations, `${name}-overdue`) > 0,
     }]));
     const overdue = countOf(aggregations, 'all-overdue');
 
     return {
         entries,
-        total: { count: countOf(aggregations, 'all-due'), warn: overdue > 0 },
+        total: { count: countOf(aggregations, 'all-open'), warn: overdue > 0 },
         overdue,
         paymentLong: countOf(aggregations, 'payment-long'),
     };

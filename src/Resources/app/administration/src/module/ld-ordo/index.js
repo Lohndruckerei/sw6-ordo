@@ -207,7 +207,7 @@ function loadNav() {
 }
 
 /**
- * Zähler (heute fällig, Warnton bei Überfälligem; wie „Heute fällig“ der Warteschlange, B4) und Hinweise: eine Suche über
+ * Zähler (alle offenen je Bereich, Warnton bei Überfälligem; A3/L1) und Hinweise: eine Suche über
  * ld_ordo_position mit limit 1 und Filter-Aggregationen, dazu bei Leitstand/Kundenservice eine Zählung neuer Reklamationen.
  */
 async function fetchNav() {
@@ -216,19 +216,21 @@ async function fetchNav() {
         return null;
     }
     const names = ownAreas();
-    if (!names.length) {
+    // A3/L1: auch ersetzte Bereiche zählen (z. B. Versandvorbereitung), sie stehen als Station „Liste“ in Arbeitsplätzen
+    const counted = [...new Set([...names, ...Object.keys(AREAS).filter((name) => acl.can(AREAS[name].privilege))])];
+    if (!counted.length) {
         return null;
     }
     const { Criteria } = Shopware.Data;
     const factory = Shopware.Service('repositoryFactory');
-    const criteria = navCriteria(Criteria, names, AREAS, new Date());
+    const criteria = navCriteria(Criteria, counted, AREAS, new Date());
     criteria.setTotalCountMode(0);
     const officeArea = names.includes('chef') || names.includes('service');
     const [result, newComplaints] = await Promise.all([
         factory.create('ld_ordo_position').search(criteria, Shopware.Context.api),
         officeArea && acl.can('ld_ordo_complaint:read') ? countNewComplaints(factory) : 0,
     ]);
-    const summary = navSummary(result.aggregations, names);
+    const summary = navSummary(result.aggregations, counted);
     const registry = workspaces();
     const tc = (key) => (Shopware.Snippet?.tc ? Shopware.Snippet.tc(key) : key);
 

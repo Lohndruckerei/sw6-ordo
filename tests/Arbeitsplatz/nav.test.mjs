@@ -53,11 +53,11 @@ test('navEntries: Snippet-Schlüssel und Icon je Bereich', () => {
     assert.deepEqual(navEntries(['chef'], AREAS), [{ name: 'chef', label: 'ld-ordo.workspace.areas.chef.tab', icon: 'regular-chart-line' }]);
 });
 
-test('navCriteria: eine Abfrage mit limit 1, je Bereich fällig/überfällig, Summe und Zahlung', () => {
+test('navCriteria: eine Abfrage mit limit 1, je Bereich offen/überfällig, Summe und Zahlung', () => {
     const criteria = navCriteria(FakeCriteria, ['chef', 'production'], AREAS, today);
     assert.equal(criteria.limit, 1);
     const names = criteria.aggregations.map((aggregation) => aggregation.aggregation.name);
-    assert.deepEqual(names, ['chef-due', 'chef-overdue', 'production-due', 'production-overdue', 'all-due', 'all-overdue', 'payment-long']);
+    assert.deepEqual(names, ['chef-open', 'chef-overdue', 'production-open', 'production-overdue', 'all-open', 'all-overdue', 'payment-long']);
     const all = criteria.aggregations[4].filter[0];
     assert.equal(all.operator, 'OR');
     assert.equal(all.queries.length, 2);
@@ -68,6 +68,8 @@ test('navCriteria: eine Abfrage mit limit 1, je Bereich fällig/überfällig, Su
     assert.ok(!withoutPayment.aggregations.some((aggregation) => aggregation.aggregation.name === 'payment-long'));
     // Ein Bereich: kein OR um den Bereichsfilter
     assert.equal(withoutPayment.aggregations[2].filter[0].operator, 'AND');
+    // A3/L1: „offen“ ohne Fälligkeitsfilter (nur der Bereich), gleich wie die Server-Zählung der Stationen
+    assert.equal(criteria.aggregations[0].filter.length, 1);
 });
 
 test('inArea: Produktion zählt „Freigegeben“ nur bei interner Fertigung', () => {
@@ -84,9 +86,9 @@ test('daysBefore: Tagesgrenze in Ortszeit', () => {
 
 test('navSummary: Zähler und Warnton je Eintrag, Summe ohne Doppelte', () => {
     const summary = navSummary({
-        'chef-due': { count: 10 }, 'chef-overdue': { count: 2 },
-        'service-due': { count: 4 }, 'service-overdue': { count: 0 },
-        'all-due': { count: 10 }, 'all-overdue': { count: 2 },
+        'chef-open': { count: 10 }, 'chef-overdue': { count: 2 },
+        'service-open': { count: 4 }, 'service-overdue': { count: 0 },
+        'all-open': { count: 10 }, 'all-overdue': { count: 2 },
         'payment-long': { count: 1 },
     }, ['chef', 'service']);
     assert.deepEqual(summary.entries, { chef: { count: 10, warn: true }, service: { count: 4, warn: false } });
