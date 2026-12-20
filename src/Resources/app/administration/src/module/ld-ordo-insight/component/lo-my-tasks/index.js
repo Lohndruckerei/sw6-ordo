@@ -74,7 +74,8 @@ export default {
                 const stations = [];
                 const seen = new Set();
                 (mine?.workspaces || []).filter((workspace) => workspace.mode === 'edit').forEach((workspace) => (workspace.stations || []).forEach((station) => {
-                    if (station.kind !== 'list' && !seen.has(station.id)) {
+                    // Nur Ordo-Stationen: Proba, Opus und Vectura haben eigene Warteschlangen (sonst 404).
+                    if ((station.plugin || 'ordo') === 'ordo' && station.kind !== 'list' && !seen.has(station.id)) {
                         seen.add(station.id);
                         stations.push({ ...station, workspaceId: workspace.id });
                     }
