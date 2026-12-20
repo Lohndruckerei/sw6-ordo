@@ -155,22 +155,24 @@ export default {
             </mt-banner>
 
             <!-- 1.39 (Admin-Design 7.41): Karten statt Tabelle; je Bestellung eine Karte, je Position eine Zeile mit Häkchen,
-                 Termin, Status und „Weiter an …“. Die Sammelleiste wählt je Position (nicht je Karte). -->
-            <div
-                v-if="canWork && positions.length"
-                class="ldd-work-list__bar lo-workspace__bulk"
-                :class="{ 'is--active': selectedIds.length > 0 }"
-                role="region"
-                :aria-label="$tc('ld-ordo.workspace.bulk.label')"
+                 Termin, Status und „Weiter an …“. Ab 4.14 zählt ldd-work-list die Auswahl je Position (selection-keys). -->
+            <ldd-work-list
+                v-if="positions.length"
+                class="lo-workspace__cards"
+                :items="groups"
+                item-key="ordoOrderId"
+                :selectable="canWork"
+                :selected="selectedIds"
+                :selection-keys="positionKeys"
+                :total="total"
+                :page="page"
+                :limit="limit"
+                :loading="isLoading"
+                @page="onPageChange({ page: $event })"
+                @more="loadMore"
+                @update:selected="setSelection"
             >
-                <label class="ldd-work-list__all">
-                    <input type="checkbox" :checked="allSelected" :indeterminate.prop="someSelected" @change="toggleAll($event.target.checked)" />
-                    <span>{{ $tc('ld-ordo.workspace.bulk.selectAll') }}</span>
-                </label>
-                <template v-if="selectedIds.length">
-                    <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
-                    <button type="button" class="ldd-work-list__clear" :disabled="bulkRunning" @click="clearSelection">{{ $tc('ld-ordo.workspace.bulk.clear') }}</button>
-                    <span class="ldd-work-list__spacer"></span>
+                <template #bulk>
                     <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
                     <template v-else>
                         <mt-button
@@ -192,20 +194,6 @@ export default {
                         </span>
                     </template>
                 </template>
-            </div>
-
-            <ldd-work-list
-                v-if="positions.length"
-                class="lo-workspace__cards"
-                :items="groups"
-                item-key="ordoOrderId"
-                :total="total"
-                :page="page"
-                :limit="limit"
-                :loading="isLoading"
-                @page="onPageChange({ page: $event })"
-                @more="loadMore"
-            >
                 <template #card="{ item }">
                     <ldd-work-card
                         dense
@@ -832,8 +820,17 @@ export default {
         },
 
         setGroupSelection(group, ids) {
-            this.selectedIds = ids;
+            this.setSelection(ids);
+        },
+
+        /** Auswahl je Position (4.14 `selection-keys`): aus der Sammelleiste von ldd-work-list und aus den Karten. */
+        setSelection(ids) {
+            this.selectedIds = [...new Set(ids || [])];
             this.loadSelectedTransitions();
+        },
+
+        positionKeys(group) {
+            return (group.positions || []).map((position) => position.id);
         },
 
         positionOf(group, row) {

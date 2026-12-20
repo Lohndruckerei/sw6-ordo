@@ -4,6 +4,7 @@ import './ordo.scss';
 // Stationen Stufe 2 (Vertrag 1.22, 5.13.10/5.13.11): Shopware-Bestellansicht als Akte
 import './extension/sw-order-detail';
 import * as design from '../../ld-admin-design/workspace';
+import { mainMenuEntry } from '../../ld-admin-design/mainmenu';
 import { registerWorkspace, workspaceRoutes, workspaces } from '../../ld-admin-design/workspace';
 import { AREAS } from './constants';
 // Welle 1 O3: Chefin startet im Leitstand
@@ -132,17 +133,8 @@ Shopware.Module.register('ld-ordo', {
         },
     },
 
-    navigation: [
-        {
-            id: 'ld-ordo',
-            label: 'ld-ordo.general.mainMenuItem',
-            color: COLOR,
-            icon: 'regular-clipboard',
-            path: 'ld.ordo.list',
-            privilege: 'ld_ordo.viewer',
-            position: 15,
-        },
-    ],
+    // 4.14 (DESIGN.md 7.44): ein Hauptpunkt „Lohndruckerei“; Ordo hängt nur seine Einrichtung ein, „Arbeitsplatz“ kommt aus der Vorlage
+    navigation: [mainMenuEntry({ path: 'ld.ordo.station.setup', privilege: 'ld_ordo.setup', icon: 'regular-clipboard', color: COLOR })],
 });
 
 // Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten

@@ -349,6 +349,10 @@
         },
         "dateField": {
             "clear": "Clear date"
+        },
+        "mainMenu": {
+            "title": "Lohndruckerei",
+            "workspace": "Workspace"
         }
     }
 }
