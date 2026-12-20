@@ -1,4 +1,4 @@
-import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, decisionDefaults, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { apiErrorText, notifySuccess } from '../../../../ld-admin-design/api';
 
@@ -319,6 +319,8 @@ export default {
 
     created() {
         if (this.action === 'decide') {
+            // A4 (Testtag 20.12.): Vorschlag des Kunden vorbelegen, z. B. den Wunschbetrag beim Preisnachlass
+            Object.assign(this.form, decisionDefaults(this.complaint));
             this.loadDueInfo();
         }
         if (this.supplierOptions.length === 1) {

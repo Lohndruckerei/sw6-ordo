@@ -45,6 +45,20 @@ final class OrderStateRules
      *
      * @return list<string>
      */
+    /** Verzögerung für „in Bearbeitung“ (Testtag 20.12. B2), damit die Mail „Zahlung eingegangen“ zuerst rausgeht. */
+    public const DEFER_MS = 5000;
+
+    /**
+     * Nur der Schritt „in Bearbeitung“ (`process`) wird verzögert: Er entsteht oft mitten im Zahlungswechsel (bezahlt → Ordo gibt frei),
+     * und Shopware führt den Flow des inneren Wechsels vor dem des äußeren aus. Abschluss und Storno bleiben sofort (B15).
+     *
+     * @param list<string> $actions
+     */
+    public static function deferred(array $actions): bool
+    {
+        return $actions === ['process'];
+    }
+
     public static function actions(?string $current, ?string $target): array
     {
         if ($current === null || $target === null || $current === $target || !isset(self::RANK[$current], self::RANK[$target])

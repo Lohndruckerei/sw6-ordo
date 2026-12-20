@@ -175,7 +175,7 @@ export default {
             </ldd-section>
             <!-- B2 (1.40): Mails an den Kunden – eigener Abschnitt vor „Protokoll“ (7.31), lädt erst beim Öffnen -->
             <ldd-section
-                v-if="canReadEvents && mailCount"
+                v-if="canSeeMails && mailCount"
                 name="ordo-panel"
                 icon="regular-envelope"
                 :title="$tc('ld-ordo.mails.title')"
@@ -245,6 +245,10 @@ export default {
         /** Gesendete Mails im geladenen Verlauf (B2); die Karte lädt beim Öffnen selbst alle. */
         mailCount() {
             return (this.file?.events || []).filter((event) => event.type === 'mail_sent' && event.payload?.toCustomer).length;
+        },
+        /** Kundenmails nur für Kundenservice, Chef und Ordo-Bearbeiter (das Panel erscheint auch in Proba, Opus und Vectura). */
+        canSeeMails() {
+            return this.canReadEvents && ['ld_ordo.service', 'ld_ordo.chef', 'ld_ordo.editor'].some((privilege) => this.acl.can(privilege));
         },
         canReadEvents() {
             return this.acl.can('ld_ordo_event:read');

@@ -431,6 +431,9 @@ class ReturnService
         $row = $this->row($id);
         if (!ReturnRules::canMove((string) $row['state'], ReturnRules::RECEIVED)) {
             $this->history($id, 'return_received_late', 'Eingang aus Vectura gemeldet, Retoure ist schon „' . $row['state'] . '“', $context);
+            // B1 (1.40): Ware kommt nach Abschluss an – jemand muss sie ansehen (Erstattung, Ersatz, zurücksenden)
+            $this->task(TaskRules::RETURN_REVIEW, (string) $row['ordoOrderId'], $id,
+                'Ware zur Retoure ' . $row['number'] . ' nach Abschluss eingegangen (Retoure „' . $row['state'] . '“) – prüfen', $context);
 
             return;
         }

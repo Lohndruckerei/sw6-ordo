@@ -35,6 +35,16 @@ class PathRulesTest extends TestCase
         return array_column($actions, 'key');
     }
 
+    /** Testtag 20.12. B2: nur „in Bearbeitung“ allein wird verzögert, Abschluss und Storno nie. */
+    public function testOrderStateDeferredOnlyProcess(): void
+    {
+        static::assertTrue(OrderStateRules::deferred(OrderStateRules::actions('open', 'in_progress')));
+        static::assertTrue(!OrderStateRules::deferred(OrderStateRules::actions('open', 'completed')), 'process + complete sofort');
+        static::assertTrue(!OrderStateRules::deferred(OrderStateRules::actions('in_progress', 'completed')));
+        static::assertTrue(!OrderStateRules::deferred(OrderStateRules::actions('open', 'cancelled')));
+        static::assertTrue(!OrderStateRules::deferred([]));
+    }
+
     public function testFallbackInternalReleased(): void
     {
         $path = PathRules::compose($this->position(), []);

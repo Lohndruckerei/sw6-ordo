@@ -45,6 +45,32 @@ export const ACTION_PATH = {
 };
 
 /** Statusbaustein (DESIGN.md 7.x `ldd-status`): warten auf uns = warn, entschieden/erledigt = ok, abgelehnt = off. */
+/**
+ * Vorbelegung des Entscheidungsdialogs aus dem Vorschlag des Kunden (Testtag 20.12. A4 „Nichts doppelt eintippen“): Art wie
+ * vorgeschlagen; beim Preisnachlass der Wunsch als Prozent bzw. Bruttobetrag (so gibt ihn der Kunde an). Ohne Vorschlag leer.
+ *
+ * @param {{proposalType?: string|null, proposalAmount?: {net: number, gross: number}|null, proposalPercent?: number|null}} complaint
+ * @returns {{resolution: string|null, amountKind: string, amount: number|null, percent: number|null}}
+ */
+export function decisionDefaults(complaint) {
+    const type = RESOLUTIONS.includes(complaint?.proposalType) ? complaint.proposalType : null;
+    const defaults = { resolution: type, amountKind: 'net', amount: null, percent: null };
+    if (type !== 'price_reduction') {
+        return defaults;
+    }
+    if (complaint.proposalPercent > 0) {
+        return { ...defaults, amountKind: 'percent', percent: complaint.proposalPercent };
+    }
+    if (complaint.proposalAmount?.gross > 0) {
+        return { ...defaults, amountKind: 'gross', amount: complaint.proposalAmount.gross };
+    }
+    if (complaint.proposalAmount?.net > 0) {
+        return { ...defaults, amount: complaint.proposalAmount.net };
+    }
+
+    return defaults;
+}
+
 export function complaintStateKind(state, resolution = null) {
     if (state === 'resolved' || state === 'decided' || state === 'executing') {
         return resolution === 'rejected' ? 'off' : 'ok';

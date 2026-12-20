@@ -773,6 +773,11 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="messenger.default_bus" on-invalid="null"/>
+        </service>
+
+        <service id="Lohndruckerei\Ordo\Service\OrderStateSyncHandler">
+            <argument type="service" id="Lohndruckerei\Ordo\Subscriber\OrderStateSubscriber"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\Api\PathController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
