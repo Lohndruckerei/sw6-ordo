@@ -36,11 +36,11 @@ class NumbersController extends AbstractController
         defaults: ['_acl' => ['ld_ordo_order:read']],
         methods: ['GET'],
     )]
-    public function search(Request $request): Response
+    public function search(Request $request, Context $context): Response
     {
         $term = $request->query->get('term');
 
-        return new JsonResponse($this->search->search(\is_string($term) ? $term : ''));
+        return new JsonResponse($this->search->search(\is_string($term) ? $term : '', $context));
     }
 
     #[Route(

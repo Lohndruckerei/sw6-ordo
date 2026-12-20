@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Path\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
@@ -32,6 +33,7 @@ class PathController extends AbstractController
         private readonly PathService $paths,
         private readonly StationQueueService $queues,
         private readonly TaskService $tasks,
+        private readonly ?DeadlineService $deadlines = null,
     ) {
     }
 
@@ -136,12 +138,21 @@ class PathController extends AbstractController
     }
 
     #[Route(path: self::PREFIX . '/station/{stationId}/positions', name: 'api.action.ld-ordo.station.positions', defaults: ['_acl' => ['ld_ordo_position:read']], methods: ['GET'])]
-    public function stationPositions(string $stationId, Request $request): Response
+    public function stationPositions(string $stationId, Request $request, Context $context): Response
     {
         $term = $request->query->get('term');
+        $result = Uuid::isValid($stationId) ? $this->queues->positions(strtolower($stationId), (int) $request->query->get('page', '1'),
+            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null, $request->query->get('sort') === 'dueDate' ? 'dueDate' : null) : null;
+        if (\is_array($result) && $this->deadlines !== null && ($result['positions'] ?? []) !== []) {
+            // 1.41 W3: Liefertermin-Ampel je Zeile (`deadline`, null = keine Aussage)
+            $deadlines = $this->deadlines->forPositions(array_column($result['positions'], 'positionId'), $context);
+            foreach ($result['positions'] as &$row) {
+                $row['deadline'] = $deadlines[$row['positionId']] ?? null;
+            }
+            unset($row);
+        }
 
-        return $this->found(Uuid::isValid($stationId) ? $this->queues->positions(strtolower($stationId), (int) $request->query->get('page', '1'),
-            (int) $request->query->get('limit', '25'), \is_string($term) ? $term : null, $request->query->get('sort') === 'dueDate' ? 'dueDate' : null) : null, false);
+        return $this->found($result, false);
     }
 
     #[Route(path: self::PREFIX . '/order/{ordoOrderId}/history', name: 'api.action.ld-ordo.order.history', defaults: ['_acl' => ['ld_ordo_event:read']], methods: ['GET'])]

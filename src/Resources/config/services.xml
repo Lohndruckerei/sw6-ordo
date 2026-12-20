@@ -413,6 +413,27 @@
         <!-- Nummern (admin-api.md 1.9, 5.6): Suche nach „Best.-Nr. - Pos.“ und Auftragsnummer des Lieferanten -->
         <service id="Lohndruckerei\Ordo\Service\SearchService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <!-- 1.41 W3/W4: Liefertermin-Ampel und Kunde auf einen Blick -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\CustomerGlanceService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\GlanceController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\CustomerGlanceService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
         </service>
 
         <service id="Lohndruckerei\Ordo\Controller\Api\NumbersController" public="true">
@@ -783,6 +804,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
