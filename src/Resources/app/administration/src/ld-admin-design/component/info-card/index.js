@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.13.0 (4e75c2a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.13.1 (b445fcc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 
 /**
