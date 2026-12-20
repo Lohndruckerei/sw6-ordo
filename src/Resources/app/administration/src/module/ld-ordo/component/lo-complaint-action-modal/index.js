@@ -217,10 +217,14 @@ export default {
                 : this.suppliers.filter((supplier) => supplier.notice?.sentAt && !supplier.notice?.decidedAt);
             return open.map((supplier) => ({ value: supplier.id, label: supplier.name }));
         },
-        /** Wen der Schritt erreicht (7.42 A3): Lieferant bei gesendeter Mängelrüge, Kunde bei Rückfrage und Entscheidung. */
+        /** Wen der Schritt erreicht (7.42 A3): Lieferant bei gesendeter Mängelrüge und Ersatzbestellung, Kunde bei Rückfrage und Entscheidung. */
         outboundTo() {
             if (this.action === 'notify_supplier') {
                 return this.form.mode === 'send' ? 'supplier' : null;
+            }
+            // Neuproduktion: Lieferanten-Positionen gehen als Ersatzbestellung an den Lieferanten (Testtag A3)
+            if (this.action === 'replacement') {
+                return (this.complaint.positions || []).some((position) => position.target === 'supplier' && position.supplierId) ? 'supplier' : null;
             }
             return ['request_info', 'decide'].includes(this.action) ? 'customer' : null;
         },
@@ -234,7 +238,7 @@ export default {
         },
 
         modeOptions() {
-            return ['send', 'manual'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.modes.${value}`) }));
+            return ['send', 'manual'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.modeChoices.${value}`) }));
         },
         resultOptions() {
             return SUPPLIER_RESULTS.map((value) => ({ value, label: keyLabel(this, 'supplierResults', value) }));

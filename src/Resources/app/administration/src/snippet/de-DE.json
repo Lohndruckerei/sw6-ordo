@@ -941,6 +941,10 @@
                 "partial": "Teilweise anerkannt",
                 "rejected": "Abgelehnt"
             },
+            "modeChoices": {
+                "send": "Jetzt über LieferLotse senden",
+                "manual": "Schon von Hand gemeldet (Telefon, Portal)"
+            },
             "modes": {
                 "send": "Gesendet",
                 "manual": "Von Hand gemeldet"

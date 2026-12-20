@@ -941,6 +941,10 @@
                 "partial": "Partially accepted",
                 "rejected": "Rejected"
             },
+            "modeChoices": {
+                "send": "Send now via LieferLotse",
+                "manual": "Already reported manually (phone, portal)"
+            },
             "modes": {
                 "send": "Sent",
                 "manual": "Reported manually"
