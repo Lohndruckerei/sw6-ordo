@@ -239,8 +239,8 @@
             },
             "search": {
                 "label": "Suche oder Scan",
-                "placeholder": "Best.-Nr., Best.-Nr. - Pos. oder Auftragsnr. Lieferant …",
-                "help": "Findet Bestellungen und Positionen in allen Bereichen, auch wenn gerade eine Akte offen ist. Ein Scanner funktioniert ohne Einrichtung und ohne Klick ins Feld: Code scannen, ein eindeutiger Treffer öffnet sofort die Akte, mehrere zeigen die Liste. Beispiele: „269453 - 1“ oder „269453-1“ öffnet Position 1, „269453“ die Bestellung, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
+                "placeholder": "Bestellnr., Kunde, Sendungsnr. oder Scan …",
+                "help": "Eine Suche für alles: Bestellnummer, „Nr. - Pos.“, Kundenname, Kundennummer oder Mail, Sendungsnummer, Auftragsnummer des Lieferanten und Laufzettel (Opus) oder Auftragsblatt (Proba). Ein Scanner funktioniert ohne Einrichtung und ohne Klick ins Feld. Ein eindeutiger Treffer öffnet sofort die Akte, mehrere zeigen eine kurze Liste. Beispiele: „269453 - 1“ öffnet Position 1, „Müller“ zeigt die Bestellungen von Kunden namens Müller, „00340434“ die Bestellung mit dieser Sendungsnummer.",
                 "button": "Suchen",
                 "opusTitle": "Laufzettel aus Opus?",
                 "opusText": "„{term}“ ist keine Ordo-Nummer, sondern eine ID, wie sie im QR-Code des Opus-Laufzettels steht. Öffne sie in Opus oder suche hier nach der Bestellnummer, die auf dem Laufzettel steht.",
@@ -1560,6 +1560,61 @@
             "toCount": "Weiter an {station} ({count})",
             "nextStation": "nächste Station",
             "supplier": "den Lieferanten"
+        },
+        "deadline": {
+            "state": {
+                "green": "Termin passt",
+                "yellow": "Wird knapp",
+                "red": "Schafft es nicht"
+            },
+            "basis": {
+                "ready": "Versandbereit, geht am {finish} raus",
+                "supplier": "Lieferant liefert am {finish}",
+                "opus": "Laut Opus etwa am {finish} fertig",
+                "due": "Ohne Schätzung: frühestens am {finish} fertig"
+            },
+            "due": "Liefertermin {due}",
+            "buffer": "Puffer {count} Arbeitstag | Puffer {count} Arbeitstage",
+            "transit": "{count} Tag Laufzeit eingerechnet | {count} Tage Laufzeit eingerechnet",
+            "position": "Pos. {number}",
+            "column": "Liefertermin"
+        },
+        "searchHits": {
+            "title": "1 Treffer für „{term}“ | {count} Treffer für „{term}“",
+            "more": "nur die neuesten 20",
+            "close": "Trefferliste schließen",
+            "showList": "In der Liste zeigen",
+            "match": {
+                "order": "Bestellnummer",
+                "position": "Position",
+                "opus": "Laufzettel",
+                "tracking": "Sendung",
+                "supplier": "Auftragsnr. Lieferant",
+                "customer": "Kunde"
+            },
+            "searchAll": "In allen Bestellungen suchen: „{term}“"
+        },
+        "customerGlance": {
+            "title": "Kunde auf einen Blick",
+            "loading": "Lade Kundendaten …",
+            "failed": "Kundendaten konnten nicht geladen werden.",
+            "customerNumber": "Kd.-Nr. {number}",
+            "orderCount": "1 Bestellung insgesamt | {count} Bestellungen insgesamt",
+            "complaints": "keine Reklamation | 1 Reklamation | {count} Reklamationen",
+            "complaintsOpen": "1 offen | {count} offen",
+            "noOpen": "Keine offenen Rechnungen",
+            "open": "1 offene Rechnung über {amount} | {count} offene Rechnungen über {amount}",
+            "overdue": "1 überfällig | {count} überfällig",
+            "blocked": "Rechnungskauf gesperrt",
+            "collection": "Beim Inkasso",
+            "more": "Mehr",
+            "firstOrder": "Erste Bestellung dieses Kunden.",
+            "orderStates": {
+                "open": "offen",
+                "in_progress": "in Bearbeitung",
+                "completed": "abgeschlossen",
+                "cancelled": "storniert"
+            }
         }
     },
     "global": {

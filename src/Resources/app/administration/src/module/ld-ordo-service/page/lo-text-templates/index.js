@@ -35,6 +35,8 @@ export default {
     :heading="$tc('ld-ordo-service.templates.title')"
     :info="$tc('ld-ordo-service.templates.info')"
 >
+    <!-- 1.41 W1: eine Suche für alles in der Leiste -->
+    <template #search><lo-search /></template>
     <div class="lo-service-page__body">
         <ldd-help-hint :title="$tc('ld-ordo-service.templates.hintTitle')">{{ $tc('ld-ordo-service.templates.hint') }}</ldd-help-hint>
         <sw-skeleton v-if="loading && !loaded" />

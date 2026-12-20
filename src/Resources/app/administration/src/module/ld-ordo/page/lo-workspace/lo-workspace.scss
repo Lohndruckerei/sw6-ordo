@@ -138,6 +138,7 @@
 // Suche mit Scanner im Slot `search` der Kopfleiste (Ü3, Admin-Design 3.0.0): Feld füllt den Slot, der Knopf bleibt schmal.
 // Stile aus ordo.scss (Abstand unten) gelten hier nicht.
 .lo-workspace .ldd-workspace-frame__search .lo-workspace__search {
+    position: relative;
     align-items: center;
     flex-wrap: nowrap;
     gap: 8px;

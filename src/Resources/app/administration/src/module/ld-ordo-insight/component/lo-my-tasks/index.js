@@ -36,6 +36,7 @@ export default {
             >
                 <template #chips>
                     <ldd-chip :label="item.stationName" :icon="item.stationIcon || null" />
+                    <lo-deadline-status :deadline="item.deadline || null" quiet />
                 </template>
                 <template #content>{{ item.label }}</template>
             </ldd-work-card>

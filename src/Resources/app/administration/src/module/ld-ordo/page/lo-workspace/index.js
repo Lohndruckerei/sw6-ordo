@@ -6,6 +6,7 @@ import { refreshWorkspaces } from './nav';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import './lo-workspace.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
+import { fetchDeadlines, worstDeadline } from '../../deadline';
 import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
@@ -49,6 +50,17 @@ export default {
                     <mt-icon name="regular-search" size="14px" />
                     {{ $tc('ld-ordo.workspace.search.button') }}
                 </mt-button>
+                <!-- 1.41 W1: mehrere Treffer als kurze Liste; „In der Liste zeigen“ filtert wie bisher die Warteschlange -->
+                <lo-search-hits
+                    v-if="searchHits"
+                    :hits="searchHits.hits"
+                    :term="searchHits.term"
+                    :more="searchHits.more"
+                    listable
+                    @open="openHit"
+                    @list="showHitsInList"
+                    @close="searchHits = null"
+                />
             </form>
         </template>
 
@@ -155,22 +167,24 @@ export default {
             </mt-banner>
 
             <!-- 1.39 (Admin-Design 7.41): Karten statt Tabelle; je Bestellung eine Karte, je Position eine Zeile mit Häkchen,
-                 Termin, Status und „Weiter an …“. Die Sammelleiste wählt je Position (nicht je Karte). -->
-            <div
-                v-if="canWork && positions.length"
-                class="ldd-work-list__bar lo-workspace__bulk"
-                :class="{ 'is--active': selectedIds.length > 0 }"
-                role="region"
-                :aria-label="$tc('ld-ordo.workspace.bulk.label')"
+                 Termin, Status und „Weiter an …“. Ab 4.14 zählt ldd-work-list die Auswahl je Position (selection-keys). -->
+            <ldd-work-list
+                v-if="positions.length"
+                class="lo-workspace__cards"
+                :items="groups"
+                item-key="ordoOrderId"
+                :selectable="canWork"
+                :selected="selectedIds"
+                :selection-keys="positionKeys"
+                :total="total"
+                :page="page"
+                :limit="limit"
+                :loading="isLoading"
+                @page="onPageChange({ page: $event })"
+                @more="loadMore"
+                @update:selected="setSelection"
             >
-                <label class="ldd-work-list__all">
-                    <input type="checkbox" :checked="allSelected" :indeterminate.prop="someSelected" @change="toggleAll($event.target.checked)" />
-                    <span>{{ $tc('ld-ordo.workspace.bulk.selectAll') }}</span>
-                </label>
-                <template v-if="selectedIds.length">
-                    <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
-                    <button type="button" class="ldd-work-list__clear" :disabled="bulkRunning" @click="clearSelection">{{ $tc('ld-ordo.workspace.bulk.clear') }}</button>
-                    <span class="ldd-work-list__spacer"></span>
+                <template #bulk>
                     <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
                     <template v-else>
                         <mt-button
@@ -192,20 +206,6 @@ export default {
                         </span>
                     </template>
                 </template>
-            </div>
-
-            <ldd-work-list
-                v-if="positions.length"
-                class="lo-workspace__cards"
-                :items="groups"
-                item-key="ordoOrderId"
-                :total="total"
-                :page="page"
-                :limit="limit"
-                :loading="isLoading"
-                @page="onPageChange({ page: $event })"
-                @more="loadMore"
-            >
                 <template #card="{ item }">
                     <ldd-work-card
                         dense
@@ -223,6 +223,9 @@ export default {
                         @substep="onCardSubstep(item, $event)"
                         @action="onCardAction(item, $event)"
                     >
+                        <template #chips>
+                            <lo-deadline-status v-if="deadlineOf(item)" :deadline="deadlineOf(item).deadline" :prefix="deadlineOf(item).prefix" />
+                        </template>
                         <template #content>
                             <span class="ldd-muted">{{ $tc('ld-ordo.workspace.orderedAt', 0, { date: formatDate(item.orderDate) }) }}</span>
                         </template>
@@ -323,9 +326,13 @@ export default {
             searchIds: null,
             isSearching: false,
             opusHint: null,
+            /** 1.41 W1: Trefferliste {term, hits[], positions[], more} */
+            searchHits: null,
             scanReader: null,
             taskKey: 0,
             selectedIds: [],
+            /** 1.41 W3: Liefertermin-Ampel je Position (GET /deadlines), nachgeladen nach der Liste */
+            deadlines: {},
             transitionsById: {},
             bulkLoading: false,
             bulk: null,
@@ -470,6 +477,11 @@ export default {
     },
 
     watch: {
+        '$route.query.term'(term) {
+            if (term) {
+                this.searchFromRoute();
+            }
+        },
         ordoOrderId() {
             this.filePosition = null;
         },
@@ -492,6 +504,7 @@ export default {
         // Ü3: Scan ohne Klick ins Feld; Erfassungsphase, damit Enter keinen fokussierten Knopf auslöst
         this.scanReader = createScanReader({ onScan: (term) => this.onScan(term) });
         document.addEventListener('keydown', this.onKeydown, true);
+        this.searchFromRoute();
     },
 
     beforeUnmount() {
@@ -541,6 +554,7 @@ export default {
                 this.selectedIds = this.selectedIds.filter((id) => this.positions.some((position) => position.id === id));
                 this.transitionsById = {};
                 this.loadSelectedTransitions();
+                this.loadDeadlines();
             } finally {
                 this.isLoading = false;
             }
@@ -559,6 +573,19 @@ export default {
                 event.preventDefault();
                 event.stopPropagation();
             }
+        },
+
+        /** 1.41 W1: Begriff aus `?term=` (Leerzustand anderer Listen, gescannter Laufzettel) suchen wie in der Leiste. */
+        searchFromRoute() {
+            const term = this.$route?.query?.term;
+            if (typeof term !== 'string' || term.trim().length < 2) {
+                return;
+            }
+            const query = { ...this.$route.query };
+            delete query.term;
+            this.$router.replace({ name: this.$route.name, params: this.$route.params, query }).catch(() => {});
+            this.term = term;
+            this.search();
         },
 
         /** Ü3: Scan ohne Fokus im Feld: Begriff ins Feld übernehmen und suchen wie mit „Suchen“. */
@@ -581,8 +608,14 @@ export default {
             }
             this.isSearching = true;
             this.opusHint = null;
+            this.searchHits = null;
             try {
-                const { orders, positions } = isId(term) ? await this.searchId(term) : await this.searchNumber(term);
+                let found = isId(term) ? await this.searchId(term) : await this.searchNumber(term);
+                if (!found.orders.length && isId(term)) {
+                    // 1.41: ID ohne Ordo-Treffer → Server fragt Opus (findByCode, QR-Code vom Laufzettel)
+                    found = await this.searchNumber(term);
+                }
+                const { orders, positions, hits } = found;
                 if (!orders.length && !positions.length) {
                     if (isId(term) && this.hasOpus()) {
                         this.opusHint = { term };
@@ -596,14 +629,11 @@ export default {
                     this.openTask({ ordoOrderId: orders[0], positionId: positions.length === 1 ? positions[0] : null });
                     return;
                 }
-                if (this.ordoOrderId) {
-                    // Akte offen, mehrere Treffer: zurück in die Warteschlange des Bereichs, dort die Treffer
-                    await this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } });
+                if (hits?.length > 1) {
+                    this.searchHits = { term, hits, positions, more: orders.length > hits.length };
+                    return;
                 }
-                this.searchTerm = term;
-                this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
-                this.page = 1;
-                this.load();
+                await this.showInList(term, positions);
             } catch (error) {
                 this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.search.error') });
             } finally {
@@ -614,7 +644,29 @@ export default {
         async searchNumber(term) {
             const headers = authHeaders();
             const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
-            return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [] };
+            return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [], hits: data?.hits || [] };
+        },
+
+        /** Treffer in der Warteschlange des Bereichs zeigen (Akte offen: erst zurück zur Liste). */
+        async showInList(term, positions) {
+            if (this.ordoOrderId) {
+                await this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } });
+            }
+            this.searchTerm = term;
+            this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
+            this.page = 1;
+            this.load();
+        },
+
+        openHit(hit) {
+            this.searchHits = null;
+            this.openTask({ ordoOrderId: hit.ordoOrderId, positionId: hit.positionId || null });
+        },
+
+        showHitsInList() {
+            const { term, positions } = this.searchHits || {};
+            this.searchHits = null;
+            this.showInList(term || '', positions || []);
         },
 
         /** ID aus Scan oder Sprung: Position, Ordo-Auftrag, Shopware-Bestellung oder -Bestellposition. */
@@ -832,8 +884,34 @@ export default {
         },
 
         setGroupSelection(group, ids) {
-            this.selectedIds = ids;
+            this.setSelection(ids);
+        },
+
+        /** Auswahl je Position (4.14 `selection-keys`): aus der Sammelleiste von ldd-work-list und aus den Karten. */
+        setSelection(ids) {
+            this.selectedIds = [...new Set(ids || [])];
             this.loadSelectedTransitions();
+        },
+
+        /** W3: Ampeln der gezeigten Positionen; die Liste wartet nicht darauf. */
+        async loadDeadlines() {
+            const ids = this.positions.map((position) => position.id);
+            this.deadlines = ids.length ? await fetchDeadlines(this.httpClient, authHeaders(), ids) : {};
+        },
+
+        /** Schlechteste Ampel einer Karte; bei mehreren Positionen mit „Pos. n“ davor. */
+        deadlineOf(group) {
+            const list = (group.positions || []).map((position) => (this.deadlines[position.id] ? { ...this.deadlines[position.id], position } : null));
+            const worst = worstDeadline(list);
+            if (!worst) {
+                return null;
+            }
+            const prefix = group.positions.length > 1 ? this.$tc('ld-ordo.deadline.position', 0, { number: worst.position.positionIndex ?? worst.position.orderLineItem?.position ?? '' }) : '';
+            return { deadline: worst, prefix };
+        },
+
+        positionKeys(group) {
+            return (group.positions || []).map((position) => position.id);
         },
 
         positionOf(group, row) {
