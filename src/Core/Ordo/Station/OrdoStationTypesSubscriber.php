@@ -74,7 +74,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     public const LIST_PRIVILEGES = [
         self::ORDO_ROUTE => [
             'chef' => [['ld_ordo.viewer'], ['ld_ordo.chef', 'ld_ordo.editor'], []],
-            'service' => [['ld_ordo.viewer'], ['ld_ordo.service', 'ld_ordo.editor', 'ld_ordo.stage', 'ld_ordo.complaint'], []],
+            // 1.38.1 (Testtag 20.12.): Kundenservice entscheidet Reklamationen (Benutzer 09.12., Testplan)
+            'service' => [['ld_ordo.viewer'], ['ld_ordo.service', 'ld_ordo.editor', 'ld_ordo.stage', 'ld_ordo.complaint', 'ld_ordo.complaint_decide'], []],
             'artwork' => [['ld_ordo.viewer'], ['ld_ordo.artwork'], []],
             'production' => [['ld_ordo.viewer'], ['ld_ordo.production'], []],
             'shipping' => [['ld_ordo.viewer'], ['ld_ordo.shipping'], []],
