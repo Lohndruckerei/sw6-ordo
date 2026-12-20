@@ -9,6 +9,7 @@ import * as design from '../../ld-admin-design/workspace';
  *   öffnen“ liefert Admin-Design (ab 4.2). Mit älterer Vorlage fehlt die Funktion und die Akte öffnet wie bisher.
  */
 Shopware.Component.register('lo-contact-buttons', () => import('./component/lo-contact-buttons'));
+Shopware.Component.register('lo-my-tasks', () => import('./component/lo-my-tasks'));
 Shopware.Component.register('lo-statistics', () => import('./page/lo-statistics'));
 // Startseite aus Widgets (Vertrag 1.32, 5.20, §11.11): Seite der Route ld.ordo.home; ohne Admin-Design 4.6 die bisherige Startseite
 Shopware.Component.register('lo-widget-home', () => import('./page/lo-widget-home'));

@@ -15,7 +15,10 @@ final class WidgetRules
 {
     public const NOW = 'ordo.now';
     public const SIZES = ['S', 'M', 'L'];
-    public const KINDS = ['tile', 'station', 'clock', 'countdown', 'holidays', 'note', 'weather', 'search'];
+    public const KINDS = ['tile', 'station', 'clock', 'countdown', 'holidays', 'note', 'weather', 'search', 'mytasks'];
+
+    /** A5 „Mein Tag“ (Testtag 20.12., Admin-Design 7.41): „Meine Aufgaben“ steht bei jedem direkt unter „Jetzt zu tun“. */
+    public const MY_DAY = 'ordo.my_day';
     public const AREAS = ['general', 'service', 'artwork', 'production', 'logistics', 'accounting', 'chef'];
     public const AREA_LABELS = [
         'general' => ['Für alle und Allgemeines', 'For everyone and general'],
@@ -96,7 +99,7 @@ final class WidgetRules
             'kind' => $kind,
             // ★ in der Vorlage: true = im eigenen Bereich, Liste = in diesen Bereichen (z. B. „Überfällig“ für Chef)
             'standard' => self::standardAreas($raw['standard'] ?? false, $area),
-            'required' => $full === self::NOW,
+            'required' => \in_array($full, [self::NOW, self::MY_DAY], true),
             'settings' => array_values($settings),
             'privilege' => isset($raw['privilege']) && $raw['privilege'] !== '' ? (string) $raw['privilege'] : null,
             'to' => \is_array($raw['to'] ?? null) ? $raw['to'] : null,
@@ -209,7 +212,13 @@ final class WidgetRules
             $items[] = ['key' => $definition['key'], 'size' => \in_array($size, $definition['sizes'], true) ? $size : $definition['size'],
                 'settings' => $settings];
         }
-        $items = array_values(array_filter($items, static fn (array $item): bool => $item['key'] !== self::NOW));
+        $items = array_values(array_filter($items, static fn (array $item): bool => !\in_array($item['key'], [self::NOW, self::MY_DAY], true)));
+        if (isset($definitions[self::MY_DAY])) {
+            $mine = $definitions[self::MY_DAY];
+            $old = array_values(array_filter(\is_array($raw) ? $raw : [], static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::MY_DAY))[0] ?? [];
+            $size = strtoupper((string) ($old['size'] ?? ''));
+            array_unshift($items, ['key' => self::MY_DAY, 'size' => \in_array($size, $mine['sizes'], true) ? $size : $mine['size'], 'settings' => []]);
+        }
         if (isset($definitions[self::NOW])) {
             $now = $definitions[self::NOW];
             $old = array_values(array_filter(\is_array($raw) ? $raw : [], static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::NOW))[0] ?? [];

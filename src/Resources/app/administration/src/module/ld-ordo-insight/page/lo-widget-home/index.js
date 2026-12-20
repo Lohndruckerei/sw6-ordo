@@ -129,6 +129,10 @@ export default {
                             />
                         </div>
 
+                        <!-- A5 „Mein Tag“ (1.39): Meine Aufgaben als Kartenliste, dringendste zuerst -->
+                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing" :key="'my-' + loadedAt" />
+                        <p v-else-if="item.kind === 'mytasks'" class="ldd-muted">{{ item.description }}</p>
+
                         <form v-else-if="item.kind === 'search'" class="lo-widget-home__search" @submit.prevent="search(item)" @click.stop>
                             <mt-icon name="regular-search" size="14px" />
                             <input
@@ -286,7 +290,7 @@ export default {
         },
 
         custom(item) {
-            return ['clock', 'countdown', 'weather', 'note', 'search'].includes(item.kind);
+            return ['clock', 'countdown', 'weather', 'note', 'search', 'mytasks'].includes(item.kind);
         },
 
         emptyText(item) {

@@ -19,6 +19,9 @@ final class OrdoWidgetCatalog
         // Für alle und Allgemeines
         'now' => ['general', 'Jetzt zu tun', 'To do now', 'Was an deinen Stationen und für dich persönlich gerade ansteht. Steht immer oben.',
             'What is waiting at your stations and for you personally. Always on top.', 'M', ['M', 'L'], true, [], null, 'tile', null, null, 0],
+        // A5 „Mein Tag“ (Testtag 20.12.): Pflicht wie „Jetzt zu tun“, Liste kommt im Browser aus den eigenen Stationen
+        'my_day' => ['general', 'Meine Aufgaben', 'My tasks', 'Deine offenen Positionen an deinen Stationen, das Dringendste zuerst, je Position mit „Weiter an …“. Steht immer oben.',
+            'Your open line items at your stations, most urgent first, each with “Continue to …”. Always on top.', 'L', ['M', 'L'], true, [], null, 'mytasks', null, null, 0],
         'follow_ups_today' => ['general', 'Meine Wiedervorlagen', 'My follow-ups', 'Wiedervorlagen, die heute (oder im gewählten Zeitraum) fällig werden. Beispiel: „nur meine“ zeigt nur, was dir zugewiesen ist.',
             'Follow-ups due today (or in the chosen period). Example: „only mine“ shows only what is assigned to you.', 'S', ['S', 'M'], true,
             [['key' => 'period', 'options' => ['today', 'tomorrow', 'week']], ['key' => 'mine', 'default' => true]], null, 'tile', 'ordo.tasks',

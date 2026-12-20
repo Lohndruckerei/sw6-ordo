@@ -120,7 +120,7 @@
             "name": "Name",
             "nameHelp": "So heißt die Station in der Leiste, z. B. „RIP“ oder „Prüfen Folie“.",
             "shortName": "Kurzname",
-            "shortNameHelp": "Kurz für schmale Leisten und den Auftragsweg, höchstens 16 Zeichen, z. B. „RIP“ oder „Mim A“.",
+            "shortNameHelp": "Kurz für schmale Leisten und den Weg, höchstens 16 Zeichen, z. B. „RIP“ oder „Mim A“.",
             "icon": "Symbol",
             "iconHelp": "Name eines Meteor-Symbols, z. B. „regular-printer“ oder „regular-file-search“. Leer = Symbol des Plugins.",
             "color": "Farbe",
@@ -349,7 +349,7 @@
                 "production": "Tage, an denen produziert wird: Lieferzeit, Produktionsplanung.",
                 "shipping": "Tage, an denen wir Sendungen übergeben oder abholen lassen.",
                 "delivery": "Tage, an denen der Versanddienstleister zustellt.",
-                "orders": "Tage, an denen Aufträge angenommen werden und der Datenschluss zählt."
+                "orders": "Tage, an denen Bestellungen angenommen werden und der Datenschluss zählt."
             },
             "free": "frei",
             "saveSettings": "Grundeinstellungen speichern",
@@ -377,7 +377,7 @@
                 "no_production": "Es wird nicht produziert; Büro und Versand laufen. Beispiel: Wartung der Maschinen.",
                 "no_shipping": "Wir übergeben keine Sendungen. Beispiel: Silvester nachmittags geschlossen.",
                 "no_delivery": "Der Versanddienstleister stellt nicht zu. Beispiel: Heiligabend bei der Spedition.",
-                "no_orders": "An diesem Tag nehmen wir keine Aufträge an, auch wenn er kein Feiertag ist; der Datenschluss springt auf den nächsten Annahmetag."
+                "no_orders": "An diesem Tag nehmen wir keine Bestellungen an, auch wenn er kein Feiertag ist; der Datenschluss springt auf den nächsten Annahmetag."
             },
             "carrier": "Versanddienstleister",
             "carrierHelp": "Nur für versand- oder lieferfreie Tage: gilt dann nur für diesen Dienstleister. Leer = für alle. Beispiel: DHL stellt am 24.12. nicht zu.",

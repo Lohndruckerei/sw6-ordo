@@ -1,4 +1,5 @@
 import { MOVE_PREFIX, positionNumber, stateLabel } from '../../constants';
+import { dueDay } from '../../page/lo-workspace/queue';
 import { ON_HOLD, resumeTransition, stateBeforeHold } from '../lo-order-panel/panel';
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
@@ -20,37 +21,40 @@ export default {
 <div class="lo-order-file">
     <sw-skeleton v-if="isLoading && !file" />
     <template v-else-if="file">
-        <ldd-info-card name="detail" :title="$tc('ld-ordo.detail.info.title')">{{ $tc('ld-ordo.detail.info.text') }}</ldd-info-card>
-
-        <!-- Kopfkarte (DESIGN.md 7.5), rechts der Sprung in andere Arbeitsplätze (7.15, Ü1) -->
-        <section class="ldd-header lo-order-file__header" :aria-label="$tc('ld-ordo.detail.summary')">
-            <div class="ldd-header__icon"><mt-icon name="regular-clipboard" size="24px" /></div>
-            <div class="ldd-header__main">
-                <h3 class="ldd-header__title">{{ $tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' }) }}</h3>
-                <div class="ldd-header__meta">
-                    <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
-                    <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
-                    <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
-                </div>
-                <!-- Rechnungskauf gesperrt (Vertrag 1.17, 5.10.2): nur Anzeige, Sperre und Freigabe liegen bei Pecunia -->
-                <div v-if="invoiceBlocked" class="lo-order-file__invoice-blocked" role="status">
-                    <ldd-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
-                    <span>{{ invoiceBlockedText }}</span>
-                    <router-link v-if="invoiceBlockedLink" :to="invoiceBlockedLink">
-                        {{ $tc('ld-ordo.detail.invoiceBlocked.order', 0, { number: invoiceBlocked.orderNumber || '–' }) }}
-                    </router-link>
-                    <sw-help-text :text="$tc('ld-ordo.detail.invoiceBlocked.help')" />
-                </div>
-            </div>
-            <div class="ldd-header__chips">
+        <!-- 1.39 (Admin-Design 7.41 Regel 5): Kopf der Akte über ldd-station-head statt handgebautem ldd-header; Termin-Chip = frühester
+             Termin der Positionen, rechts der Sprung in andere Arbeitsplätze (7.15), darunter „Rechnungskauf gesperrt“ (Vertrag 1.17) -->
+        <ldd-station-head
+            class="lo-order-file__header"
+            name="ordo-akte"
+            :title="$tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' })"
+            :info="$tc('ld-ordo.detail.info.text')"
+        >
+            <template #title-extra>
+                <ldd-urgency-chip v-if="earliestDue" :due="earliestDue" />
+            </template>
+            <template #chips>
+                <ldd-shopware-order-button v-if="order?.id" :order-id="order.id" />
                 <ldd-workplace-jump
                     :order-id="order?.id || null"
                     :order-number="order?.orderNumber || null"
                     :line-item-id="jumpPosition?.orderLineItemId || null"
                     :position-number="jumpPositionIndex"
                 />
-            </div>
-        </section>
+            </template>
+            <template #meta>
+                <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
+                <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
+                <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
+            </template>
+            <template v-if="invoiceBlocked" #notice>
+                <ldd-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
+                <span>{{ invoiceBlockedText }}</span>
+                <router-link v-if="invoiceBlockedLink" :to="invoiceBlockedLink">
+                    {{ $tc('ld-ordo.detail.invoiceBlocked.order', 0, { number: invoiceBlocked.orderNumber || '–' }) }}
+                </router-link>
+                <sw-help-text :text="$tc('ld-ordo.detail.invoiceBlocked.help')" />
+            </template>
+        </ldd-station-head>
 
         <!-- Welle 5 (DESIGN.md 7.20/7.30): Aktionsleiste mit allen gemeinsamen Knöpfen, Hauptschritt zuerst. Im Arbeitsplatz steht sie
              im Slot station-actions des Rahmens (actions-outside), hier nur auf der Admin-Seite der Akte -->
@@ -266,6 +270,25 @@ export default {
                 <ldd-timeline :entries="timelineEntries(log)" :limit="10" group-by-day />
             </ldd-section>
 
+            <!-- 1.39 (5.11.5): Einschübe anderer Plugins (window.ldOrdoFileSlots), eingeklappt unter Ordos Karten -->
+            <ldd-section
+                v-for="slot in fileSlots"
+                :key="'slot-' + slot.key"
+                :name="'ordo-akte-' + slot.key"
+                icon="regular-puzzle-piece"
+                :title="slot.title"
+                :default-open="slot.open"
+            >
+                <component
+                    :is="slot.component"
+                    :order-id="order?.id || null"
+                    :ordo-order-id="ordoOrderId"
+                    :line-item-ids="positions.map((position) => position.orderLineItemId)"
+                    :focus-line-item-id="jumpPosition?.orderLineItemId || null"
+                    @changed="load"
+                />
+            </ldd-section>
+
             <!-- Erklärung zum Zahlungstor (früher offen im Bereich Zahlung) -->
             <ldd-section kind="help" name="ordo-akte">
                 <p><strong>{{ $tc('ld-ordo.payment.info.title') }}</strong></p>
@@ -398,6 +421,30 @@ export default {
         /** Notizen (Typ note) und übriges Protokoll getrennt, neueste zuerst. */
         notes() {
             return this.events.filter((event) => event.type === 'note');
+        },
+        /** Frühester Termin der offenen Positionen (Kopf der Akte, 7.41). */
+        earliestDue() {
+            const days = this.positions
+                .filter((position) => !['shipped', 'delivered', 'cancelled'].includes(position.stateMachineState?.technicalName))
+                .map((position) => dueDay({ ...position, ordoOrder: { order: this.order } }))
+                .filter(Boolean)
+                .sort();
+            return days[0] || null;
+        },
+        /** Einschübe anderer Plugins (Vertrag 1.39, 5.11.5): registriert, Recht vorhanden, nach `order` sortiert. */
+        fileSlots() {
+            const registry = Shopware.Component.getComponentRegistry();
+            const list = Array.isArray(window.ldOrdoFileSlots) ? window.ldOrdoFileSlots : [];
+            return list
+                .filter((slot) => slot && slot.key && slot.component && registry.has(slot.component) && (!slot.privilege || this.acl.can(slot.privilege)))
+                .map((slot) => ({
+                    key: String(slot.key),
+                    component: slot.component,
+                    order: Number(slot.order ?? 500),
+                    open: !!slot.open,
+                    title: slot.label && this.$te(slot.label) ? this.$tc(slot.label) : (slot.label || slot.key),
+                }))
+                .sort((a, b) => a.order - b.order);
         },
         log() {
             return this.events.filter((event) => event.type !== 'note');

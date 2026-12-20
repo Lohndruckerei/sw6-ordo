@@ -97,29 +97,31 @@ class WidgetRulesTest extends TestCase
             ['key' => 'ordo.station', 'settings' => ['stationId' => 'aa']], // gleiche Station
             ['key' => 'ordo.note', 'settings' => ['text' => str_repeat('x', 3000)]],
         ], $ordo, ['aa']);
-        self::assertSame(['ordo.now', 'ordo.clock', 'ordo.orders_today', 'ordo.station', 'ordo.note'], array_column($layout, 'key'));
+        // A5 (1.39): „Meine Aufgaben“ steht wie „Jetzt zu tun“ immer oben
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.clock', 'ordo.orders_today', 'ordo.station', 'ordo.note'], array_column($layout, 'key'));
         self::assertSame('L', $layout[0]['size']);
-        self::assertSame('M', $layout[1]['size']);
-        self::assertSame('S', $layout[2]['size']);                   // L nicht erlaubt
-        self::assertSame(['period' => 'week'], $layout[2]['settings']);
-        self::assertSame(['stationId' => 'aa'], $layout[3]['settings']);
-        self::assertSame(2000, mb_strlen($layout[4]['settings']['text']));
+        self::assertSame('L', $layout[1]['size']);                   // „Meine Aufgaben“ Vorgabe L
+        self::assertSame('M', $layout[2]['size']);
+        self::assertSame('S', $layout[3]['size']);                   // L nicht erlaubt
+        self::assertSame(['period' => 'week'], $layout[3]['settings']);
+        self::assertSame(['stationId' => 'aa'], $layout[4]['settings']);
+        self::assertSame(2000, mb_strlen($layout[5]['settings']['text']));
         // ohne „Jetzt zu tun“ im Layout kommt es trotzdem nach vorn
         self::assertSame('ordo.now', WidgetRules::layout([['key' => 'ordo.clock']], $ordo, [])[0]['key']);
         self::assertSame('ordo.now', WidgetRules::layout('kaputt', $ordo, [])[0]['key']);
-        self::assertSame(true, \count(WidgetRules::layout(array_fill(0, 100, ['key' => 'ordo.station', 'settings' => ['stationId' => 'aa']]), $ordo, ['aa'])) === 2);
+        self::assertSame(true, \count(WidgetRules::layout(array_fill(0, 100, ['key' => 'ordo.station', 'settings' => ['stationId' => 'aa']]), $ordo, ['aa'])) === 3);
     }
 
     public function testDefaultLayoutByArea(): void
     {
         $ordo = self::ordo();
         $service = array_column(WidgetRules::defaultLayout($ordo, ['service']), 'key');
-        self::assertSame(['ordo.now', 'ordo.follow_ups_today', 'ordo.orders_today', 'ordo.inquiries_open', 'ordo.complaints_open'], $service);
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.orders_today', 'ordo.inquiries_open', 'ordo.complaints_open'], $service);
         $chef = array_column(WidgetRules::defaultLayout($ordo, ['chef']), 'key');
-        self::assertSame(['ordo.now', 'ordo.follow_ups_today', 'ordo.overdue', 'ordo.weather', 'ordo.complaints_open', 'ordo.revenue_month', 'ordo.stale'], $chef);
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.overdue', 'ordo.weather', 'ordo.complaints_open', 'ordo.revenue_month', 'ordo.stale'], $chef);
         $accounting = array_column(WidgetRules::defaultLayout($ordo, ['accounting']), 'key');
-        self::assertSame(['ordo.now', 'ordo.follow_ups_today', 'ordo.handover_open', 'ordo.proofs_unconfirmed'], $accounting);
-        self::assertSame(['ordo.now', 'ordo.follow_ups_today'], array_column(WidgetRules::defaultLayout($ordo, []), 'key'));
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.handover_open', 'ordo.proofs_unconfirmed'], $accounting);
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today'], array_column(WidgetRules::defaultLayout($ordo, []), 'key'));
     }
 
     public function testSettings(): void

@@ -1,0 +1,182 @@
+import api from '../../../ld-ordo-station/station-api';
+import { AREAS } from '../../../ld-ordo/constants';
+import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
+import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
+import { byUrgency } from '../../../../ld-admin-design/urgency';
+
+/** Höchstens so viele Stationen und Einträge laden (VM schonen); Knöpfe nur für die obersten Akten. */
+const MAX_STATIONS = 8;
+const PER_STATION = 10;
+const MAX_ACTIONS = 10;
+
+/**
+ * Widget „Meine Aufgaben“ (A5 „Mein Tag“, Testtag 20.12., Admin-Design 7.41): die offenen Positionen an den Stationen, die der
+ * Benutzer bearbeiten darf, dringendste zuerst (`byUrgency`), als `ldd-work-list` mit `ldd-work-card dense`. Je Position die Station
+ * als Chip und der Hauptknopf „Weiter an …“ aus `forward.next` (Vertrag 1.39, 5.13.3); ein Klick auf die Karte öffnet die Akte.
+ * Daten: `stations/mine` → `station/{id}/positions` (sortiert nach Termin) → `order/{id}/actions`; nur lesende Routen plus `action/forward`.
+ */
+export default {
+    template: `
+<div class="lo-my-tasks" @click.stop>
+    <sw-skeleton v-if="loading && !loaded" />
+    <p v-else-if="error" class="ldd-muted">{{ error }}</p>
+    <ldd-work-list v-else :items="shown" item-key="positionId" :total="items.length" :limit="Math.max(items.length, 1)" :loading="loading" @more="limit += 10">
+        <template #card="{ item }">
+            <ldd-work-card
+                dense
+                openable
+                :number="item.positionNumber || '–'"
+                :customer="item.customer || ''"
+                :due="item.dueDate || null"
+                :status="{ state: stateKind(item), label: stateName(item.state) }"
+                :next-step="nextStepOf(item)"
+                :busy="busy === item.positionId"
+                @open="openFile(item)"
+                @next="forward(item, $event)"
+            >
+                <template #chips>
+                    <ldd-chip :label="item.stationName" :icon="item.stationIcon || null" />
+                </template>
+                <template #content>{{ item.label }}</template>
+            </ldd-work-card>
+        </template>
+        <template #empty>
+            <p class="ldd-muted">{{ $tc('ld-ordo-insight.myTasks.empty') }}</p>
+        </template>
+    </ldd-work-list>
+</div>`,
+
+    mixins: [Shopware.Mixin.getByName('notification')],
+
+    data() {
+        return { items: [], actionsByOrder: {}, loading: false, loaded: false, error: null, busy: null, limit: 10 };
+    },
+
+    computed: {
+        httpClient() {
+            return Shopware.Application.getContainer('init').httpClient;
+        },
+        shown() {
+            return this.items.slice(0, this.limit);
+        },
+    },
+
+    created() {
+        this.load();
+    },
+
+    methods: {
+        async load() {
+            this.loading = true;
+            this.error = null;
+            try {
+                const mine = await api.mine();
+                const stations = [];
+                const seen = new Set();
+                (mine?.workspaces || []).filter((workspace) => workspace.mode === 'edit').forEach((workspace) => (workspace.stations || []).forEach((station) => {
+                    if (station.kind !== 'list' && !seen.has(station.id)) {
+                        seen.add(station.id);
+                        stations.push({ ...station, workspaceId: workspace.id });
+                    }
+                }));
+                const lists = await this.pooled(stations.slice(0, MAX_STATIONS), async (station) => {
+                    const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${station.id}/positions`, {
+                        headers: authHeaders(), params: { page: 1, limit: PER_STATION, sort: 'dueDate' },
+                    });
+                    const rows = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
+                    return rows.map((row) => ({ ...row, stationId: station.id, stationName: station.shortName || station.name, stationIcon: station.icon, workspaceId: station.workspaceId }));
+                });
+                const byPosition = new Map();
+                lists.flat().forEach((row) => {
+                    if (!byPosition.has(row.positionId)) {
+                        byPosition.set(row.positionId, row);
+                    }
+                });
+                this.items = [...byPosition.values()]
+                    .map((row) => ({ ...row, due: row.dueDate || null }))
+                    .sort(byUrgency);
+                await this.loadActions();
+            } catch (error) {
+                this.items = [];
+                this.error = apiErrorText(error, this.$tc('ld-ordo-insight.widgets.failedText'));
+            } finally {
+                this.loading = false;
+                this.loaded = true;
+            }
+        },
+
+        /** `run` für jeden Eintrag, höchstens drei gleichzeitig; Fehler ergeben eine leere Liste. */
+        async pooled(entries, run) {
+            const queue = [...entries];
+            const result = [];
+            const worker = async () => {
+                while (queue.length) {
+                    const entry = queue.shift();
+                    try {
+                        // eslint-disable-next-line no-await-in-loop
+                        result.push(await run(entry));
+                    } catch {
+                        result.push([]);
+                    }
+                }
+            };
+            await Promise.all([worker(), worker(), worker()]);
+            return result;
+        },
+
+        async loadActions() {
+            const ids = [...new Set(this.items.slice(0, 20).map((item) => item.ordoOrderId).filter(Boolean))].slice(0, MAX_ACTIONS);
+            const loaded = await this.pooled(ids, async (id) => {
+                const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${id}/actions`, { headers: authHeaders() });
+                return [[id, data?.positions || {}]];
+            });
+            this.actionsByOrder = Object.fromEntries(loaded.flat());
+        },
+
+        nextStepOf(item) {
+            const forward = (this.actionsByOrder[item.ordoOrderId]?.[item.positionId]?.actions || []).find((action) => action.key === 'forward');
+            if (!forward) {
+                return null;
+            }
+            const next = forward.next || {};
+            return {
+                next: { label: labelOf(next.label, Shopware.State.get('session')?.currentLocale || 'de-DE') || this.$tc('ld-ordo.nextStep.nextStation'), final: !!next.final },
+                reasonRequired: !!forward.reasonRequired,
+            };
+        },
+
+        async forward(item, { reason } = {}) {
+            if (this.busy) {
+                return;
+            }
+            this.busy = item.positionId;
+            try {
+                await this.httpClient.post(`/_action/ld-ordo/position/${item.positionId}/action/forward`, { reason: reason || undefined }, { headers: authHeaders() });
+                this.createNotificationSuccess({ message: this.$tc('ld-ordo.workspace.actionDone', 0, { position: item.positionNumber || item.label }) });
+                await this.load();
+            } catch (error) {
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-insight.widgets.failedText')) });
+            } finally {
+                this.busy = null;
+            }
+        },
+
+        openFile(item) {
+            const area = Object.keys(AREAS).find((name) => Shopware.Service('acl').can(AREAS[name].privilege)) || 'service';
+            const query = { position: item.positionId, ordoPosition: item.positionId, station: item.stationId, ws: item.workspaceId };
+            this.$router.push({ name: 'ld.ordo.workspaceOrder', params: { area, id: item.ordoOrderId }, query }).catch(() => {});
+        },
+
+        stateName(state) {
+            const key = `ld-ordo.states.${state}`;
+            return this.$te(key) ? this.$tc(key) : state;
+        },
+
+        stateKind(item) {
+            if (item.state === 'on_hold' || item.offPath) {
+                return 'warn';
+            }
+            return 'ok';
+        },
+    },
+};

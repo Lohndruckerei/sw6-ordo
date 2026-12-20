@@ -1,6 +1,7 @@
 import api from '../../station-api';
 import { urgency } from '../../../ld-ordo/page/lo-workspace/queue';
 import { AREAS } from '../../../ld-ordo/constants';
+import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
 
 import './lo-station-queue.scss';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
@@ -76,56 +77,61 @@ export default {
             icon="regular-check-circle"
         />
         <template v-else>
-            <table class="lo-station-queue__table">
-                <thead>
-                    <tr>
-                        <th>{{ $tc('ld-ordo-station.queue.colOrder') }}</th>
-                        <th>{{ $tc('ld-ordo-station.queue.colPosition') }}</th>
-                        <th>{{ $tc('ld-ordo-station.queue.colCustomer') }}</th>
-                        <th>{{ $tc('ld-ordo-station.queue.colDue') }}</th>
-                        <th>{{ $tc('ld-ordo-station.queue.colState') }}</th>
-                        <th />
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="item in items"
-                        :key="item.positionId"
-                        :class="{ 'is--selected': selected === item.positionId }"
-                        tabindex="0"
-                        @click="selected = selected === item.positionId ? null : item.positionId"
-                        @keydown.enter="selected = selected === item.positionId ? null : item.positionId"
+            <!-- 1.39 (Admin-Design 7.41): eine Karte je Position, Hauptknopf „Weiter an …“ aus forward.next (Vertrag 5.13.3);
+                 Klick auf die Karte zeigt darunter Weg und alle Knöpfe der Position (lo-order-path) -->
+            <ldd-work-list
+                ref="list"
+                :items="items"
+                item-key="positionId"
+                :selectable="bulkNext !== null || picked.length > 0"
+                :selected="picked"
+                :total="total"
+                :page="page"
+                :limit="limit"
+                :loading="loading || bulkRunning"
+                :next-label="bulkNext && !bulkNext.final ? bulkNext.label : ''"
+                @update:selected="picked = $event"
+                @page="go"
+                @more="loadMore"
+                @next-all="forwardPicked"
+            >
+                <template #bulk>
+                    <mt-button v-if="bulkNext && bulkNext.final" size="small" variant="primary" :disabled="bulkRunning" @click="forwardPicked">
+                        <mt-icon name="regular-checkmark" size="12px" />
+                        {{ $tc('ld-ordo.nextStep.finish') }} ({{ picked.length }})
+                    </mt-button>
+                </template>
+                <template #card="{ item, selected: isPicked, toggle }">
+                    <ldd-work-card
+                        dense
+                        openable
+                        :class="{ 'is--focused': selected === item.positionId }"
+                        :number="item.positionNumber || '–'"
+                        :customer="item.customer || ''"
+                        :due="item.dueDate || null"
+                        :status="{ state: stateKind(item), label: stateName(item.state) }"
+                        :flags="item.offPath ? [{ key: 'offPath', label: $tc('ld-ordo.path.offPath'), color: 'c4' }] : []"
+                        :selectable="!!nextStepOf(item)"
+                        :selected="isPicked"
+                        :next-step="nextStepOf(item)"
+                        :busy="busy === item.positionId"
+                        @update:selected="toggle"
+                        @open="selected = selected === item.positionId ? null : item.positionId"
+                        @next="forward(item, $event)"
                     >
-                        <td><b>{{ item.positionNumber || '–' }}</b></td>
-                        <td>
-                            {{ item.label }}
-                            <div v-if="item.supplierName" class="ldd-muted">{{ item.supplierName }}</div>
-                        </td>
-                        <td>{{ item.customer || '–' }}</td>
-                        <td class="lo-station-queue__due">
-                            <ldd-status v-if="item.dueDate" :state="dueState(item.dueDate)" :label="dueLabel(item.dueDate)" />
-                            <span v-else class="ldd-muted">{{ $tc('ld-ordo-station.queue.noDue') }}</span>
-                        </td>
-                        <td>
-                            <ldd-status :state="stateKind(item)" :label="stateName(item.state)" />
-                            <ldd-chip
-                                v-if="item.offPath"
-                                color="neutral"
-                                icon="regular-exclamation-triangle"
-                                :label="$tc('ld-ordo.path.offPath')"
-                                :title="$tc('ld-ordo.path.offPathHelp')"
-                            />
-                        </td>
-                        <td class="lo-station-queue__open">
-                            <!-- ab 1.25 (5.16.3, E17): Mail/Anrufen kompakt, Daten erst beim Klick -->
-                            <lo-contact-buttons v-if="hasContactButtons && item.orderId" compact :order-id="item.orderId" :line-item-id="item.orderLineItemId || null" />
-                            <router-link :to="fileRoute(item)" @click.stop>
-                                {{ $tc('ld-ordo-station.queue.open') }}
-                            </router-link>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        <template #content>
+                            {{ item.label }}<span v-if="item.supplierName" class="ldd-muted"> · {{ item.supplierName }}</span>
+                        </template>
+                        <template #footer>
+                            <span class="lo-station-queue__open">
+                                <!-- ab 1.25 (5.16.3, E17): Mail/Anrufen kompakt, Daten erst beim Klick -->
+                                <lo-contact-buttons v-if="hasContactButtons && item.orderId" compact :order-id="item.orderId" :line-item-id="item.orderLineItemId || null" />
+                                <router-link :to="fileRoute(item)" @click.stop>{{ $tc('ld-ordo-station.queue.open') }}</router-link>
+                            </span>
+                        </template>
+                    </ldd-work-card>
+                </template>
+            </ldd-work-list>
 
             <div v-if="selectedItem" class="lo-station-queue__path">
                 <lo-order-path
@@ -138,11 +144,6 @@ export default {
                 />
             </div>
 
-            <div v-if="total > limit" class="lo-station-queue__pages">
-                <mt-button size="small" variant="secondary" :disabled="page <= 1 || loading" @click="go(page - 1)">{{ $tc('ld-ordo-station.queue.prev') }}</mt-button>
-                <span class="ldd-muted">{{ $tc('ld-ordo-station.queue.page', 0, { page, pages }) }}</span>
-                <mt-button size="small" variant="secondary" :disabled="page >= pages || loading" @click="go(page + 1)">{{ $tc('ld-ordo-station.queue.next') }}</mt-button>
-            </div>
         </template>
     </div>
 </ldd-workspace-frame>`,
@@ -158,6 +159,8 @@ export default {
             items: [], total: 0, page: 1, limit: LIMIT, term: '', loading: false, loaded: false, error: null, selected: null, searchTimer: null,
             // Station und Arbeitsplatz aus `stations/mine` (Überschrift, `?ws=` beim Öffnen der Akte)
             station: null, workspaceId: null, sortByDue: false,
+            // 1.39: Knöpfe je Akte aus `GET order/{id}/actions` (für „Weiter an …“), Auswahl je Position, laufende Aktion
+            actionsByOrder: {}, picked: [], busy: null, bulkRunning: false,
         };
     },
 
@@ -200,11 +203,27 @@ export default {
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
         },
+        /** Gemeinsames Ziel der gewählten Positionen für die Sammelleiste; null, wenn sie verschieden weitergehen. */
+        bulkNext() {
+            const steps = this.items.filter((item) => this.picked.includes(item.positionId)).map((item) => this.nextStepOf(item));
+            if (!steps.length || steps.some((step) => !step || step.reasonRequired)) {
+                return steps.length ? null : this.anyNext;
+            }
+            const [first] = steps;
+            return steps.every((step) => step.next.label === first.next.label && step.next.final === first.next.final) ? first.next : null;
+        },
+        /** Häkchen nur zeigen, wenn mindestens eine Position einen Weiter-Knopf hat. */
+        anyNext() {
+            const step = this.items.map((item) => this.nextStepOf(item)).find(Boolean);
+            return step ? step.next : null;
+        },
     },
 
     watch: {
         stationId() {
             this.page = 1;
+            this.limit = LIMIT;
+            this.picked = [];
             this.term = '';
             this.selected = null;
             this.load();
@@ -246,6 +265,8 @@ export default {
                 });
                 this.items = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
                 this.total = Number(data?.total || 0);
+                this.picked = this.picked.filter((id) => this.items.some((item) => item.positionId === id));
+                this.loadActions();
             } catch (error) {
                 this.items = [];
                 this.total = 0;
@@ -256,6 +277,90 @@ export default {
                 this.loading = false;
                 this.loaded = true;
             }
+        },
+
+        /** Knöpfe je Akte (Vertrag 5.13.3), höchstens drei Anfragen gleichzeitig, damit die VM nicht stockt. */
+        async loadActions() {
+            const ids = [...new Set(this.items.map((item) => item.ordoOrderId).filter(Boolean))];
+            const result = {};
+            const queue = [...ids];
+            const worker = async () => {
+                while (queue.length) {
+                    const id = queue.shift();
+                    try {
+                        // eslint-disable-next-line no-await-in-loop
+                        const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${id}/actions`, { headers: authHeaders() });
+                        result[id] = data?.positions || {};
+                    } catch {
+                        result[id] = {};
+                    }
+                }
+            };
+            await Promise.all([worker(), worker(), worker()]);
+            this.actionsByOrder = result;
+        },
+
+        /** Props von `ldd-next-step` aus `forward` (ab 1.39 mit `next`); ohne `forward` kein Hauptknopf. */
+        nextStepOf(item) {
+            const forward = (this.actionsByOrder[item.ordoOrderId]?.[item.positionId]?.actions || []).find((action) => action.key === 'forward');
+            if (!forward) {
+                return null;
+            }
+            const next = forward.next || {};
+            return {
+                next: { label: labelOf(next.label, Shopware.State.get('session')?.currentLocale || 'de-DE') || this.$tc('ld-ordo.nextStep.nextStation'), final: !!next.final, stationIds: next.stationIds || [] },
+                reasonRequired: !!forward.reasonRequired,
+            };
+        },
+
+        async forward(item, { reason } = {}) {
+            if (this.busy) {
+                return;
+            }
+            this.busy = item.positionId;
+            try {
+                await this.httpClient.post(`/_action/ld-ordo/position/${item.positionId}/action/forward`, { reason: reason || undefined }, { headers: authHeaders() });
+                this.createNotificationSuccess({ message: this.$tc('ld-ordo.workspace.actionDone', 0, { position: item.positionNumber || item.label }) });
+                await this.load();
+            } catch (error) {
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.queue.error')) });
+            } finally {
+                this.busy = null;
+            }
+        },
+
+        /** Sammelleiste: nacheinander „Weiter“ für alle gewählten Positionen; Fehler je Position als Meldung. */
+        async forwardPicked() {
+            const chosen = this.items.filter((item) => this.picked.includes(item.positionId));
+            if (!chosen.length || this.bulkRunning) {
+                return;
+            }
+            this.bulkRunning = true;
+            let done = 0;
+            const failed = [];
+            for (const item of chosen) {
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    await this.httpClient.post(`/_action/ld-ordo/position/${item.positionId}/action/forward`, {}, { headers: authHeaders() });
+                    done += 1;
+                } catch (error) {
+                    failed.push(`${item.positionNumber || item.label}: ${apiErrorText(error, this.$tc('ld-ordo-station.queue.error'))}`);
+                }
+            }
+            this.bulkRunning = false;
+            this.picked = [];
+            if (done) {
+                this.createNotificationSuccess({ message: this.$tc('ld-ordo.workspace.bulk.result', 0, { done, rejected: failed.length }) });
+            }
+            failed.forEach((message) => this.createNotificationError({ message }));
+            await this.load();
+        },
+
+        /** „Mehr laden“ (7.41): mehr Einträge ab Seite 1, ohne zu blättern. */
+        loadMore() {
+            this.limit = this.page * this.limit + LIMIT;
+            this.page = 1;
+            this.load();
         },
 
         async loadStation() {

@@ -1,5 +1,5 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
-import { commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency } from './queue';
+import { commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, rejection, runSequential, sortByUrgency, urgency } from './queue';
 import { createScanReader, isId, normalizeTerm } from './scan';
 import { visibleAreas } from './areas';
 import { refreshWorkspaces } from './nav';
@@ -154,123 +154,81 @@ export default {
                 </ul>
             </mt-banner>
 
+            <!-- 1.39 (Admin-Design 7.41): Karten statt Tabelle; je Bestellung eine Karte, je Position eine Zeile mit Häkchen,
+                 Termin, Status und „Weiter an …“. Die Sammelleiste wählt je Position (nicht je Karte). -->
             <div
-                v-if="canWork && selectedIds.length"
-                class="lo-workspace__bulk"
+                v-if="canWork && positions.length"
+                class="ldd-work-list__bar lo-workspace__bulk"
+                :class="{ 'is--active': selectedIds.length > 0 }"
                 role="region"
                 :aria-label="$tc('ld-ordo.workspace.bulk.label')"
             >
-                <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
-                <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
-                <template v-else>
-                    <mt-button
-                        v-for="item in bulkActions.actions"
-                        :key="item.action"
-                        :variant="bulkVariant(item.action)"
-                        size="large"
-                        :disabled="bulkRunning"
-                        @click="startBulk(item.action)"
-                    >
-                        {{ $tc('ld-ordo.actions.' + item.action) }}
-                    </mt-button>
-                    <mt-button v-if="bulkActions.moves.length" variant="secondary" size="large" :disabled="bulkRunning" @click="startBulk(null)">
-                        {{ $tc('ld-ordo.transition.forward') }}…
-                    </mt-button>
-                    <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="ldd-muted">
-                        {{ $tc('ld-ordo.workspace.bulk.none') }}
-                    </span>
+                <label class="ldd-work-list__all">
+                    <input type="checkbox" :checked="allSelected" :indeterminate.prop="someSelected" @change="toggleAll($event.target.checked)" />
+                    <span>{{ $tc('ld-ordo.workspace.bulk.selectAll') }}</span>
+                </label>
+                <template v-if="selectedIds.length">
+                    <strong class="lo-workspace__bulk-count">{{ $tc('ld-ordo.workspace.bulk.selected', selectedIds.length, { count: selectedIds.length }) }}</strong>
+                    <button type="button" class="ldd-work-list__clear" :disabled="bulkRunning" @click="clearSelection">{{ $tc('ld-ordo.workspace.bulk.clear') }}</button>
+                    <span class="ldd-work-list__spacer"></span>
+                    <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
+                    <template v-else>
+                        <mt-button
+                            v-for="item in bulkActions.actions"
+                            :key="item.action"
+                            :variant="bulkVariant(item.action)"
+                            size="small"
+                            :disabled="bulkRunning"
+                            @click="startBulk(item.action)"
+                        >
+                            <mt-icon v-if="nextOf(item.action)" :name="nextOf(item.action).final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
+                            {{ bulkLabel(item.action) }}
+                        </mt-button>
+                        <mt-button v-if="bulkActions.moves.length" variant="secondary" size="small" :disabled="bulkRunning" @click="startBulk(null)">
+                            {{ $tc('ld-ordo.transition.reroute') }}…
+                        </mt-button>
+                        <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="ldd-muted">
+                            {{ $tc('ld-ordo.workspace.bulk.none') }}
+                        </span>
+                    </template>
                 </template>
-                <mt-button variant="secondary" size="large" :disabled="bulkRunning" @click="clearSelection">
-                    {{ $tc('ld-ordo.workspace.bulk.clear') }}
-                </mt-button>
             </div>
 
-            <div v-if="positions.length" class="lo-workspace__queue-scroll">
-            <table class="lo-workspace__queue">
-                <thead>
-                    <tr>
-                        <th v-if="canWork" class="lo-workspace__select">
-                            <mt-checkbox
-                                :checked="allSelected"
-                                :partial="someSelected"
-                                :aria-label="$tc('ld-ordo.workspace.bulk.selectAll')"
-                                :title="$tc('ld-ordo.workspace.bulk.selectAll')"
-                                @update:checked="toggleAll"
-                            />
-                        </th>
-                        <th>{{ $tc('ld-ordo.workspace.columnOrder') }}</th>
-                        <th>{{ $tc('ld-ordo.detail.columnPosition') }}</th>
-                        <th class="lo-num">{{ $tc('ld-ordo.detail.columnQuantity') }}</th>
-                        <th class="lo-workspace__due-head">
-                            {{ $tc('ld-ordo.workspace.columnDue') }}
-                            <sw-help-text :text="$tc('ld-ordo.workspace.dueHelp')" />
-                        </th>
-                        <th>{{ $tc('ld-ordo.detail.columnState') }}</th>
-                        <th>{{ $tc('ld-ordo.workspace.columnActions') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="position in positions" :key="position.id" :class="{ 'is--selected': isSelected(position) }">
-                        <td v-if="canWork" class="lo-workspace__select">
-                            <mt-checkbox
-                                :checked="isSelected(position)"
-                                :aria-label="$tc('ld-ordo.workspace.bulk.selectOne', 0, { position: title(position) })"
-                                @update:checked="toggle(position, $event)"
-                            />
-                        </td>
-                        <td>
-                            <a href="#" class="lo-workspace__order" @click.prevent="openFile(position)">{{ number(position) }}</a>
-                            <div class="ldd-muted">{{ customerName(position) }} · {{ formatDate(order(position)?.orderDateTime) }}</div>
-                        </td>
-                        <td>
-                            <strong>{{ position.orderLineItem?.label }}</strong>
-                            <div v-if="position.orderLineItem?.payload?.productNumber" class="ldd-muted">{{ position.orderLineItem.payload.productNumber }}</div>
-                            <div v-if="position.supplierReference" class="ldd-muted" :title="$tc('ld-ordo.supplierReference.label')">
-                                {{ $tc('ld-ordo.supplierReference.short', 0, { reference: position.supplierReference }) }}
-                            </div>
-                        </td>
-                        <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
-                        <td class="lo-workspace__due">
-                            <template v-if="due(position).day">
-                                <div>{{ formatDay(due(position).day) }}</div>
-                                <ldd-status v-if="due(position).state" :state="due(position).state" :label="due(position).label" />
-                                <div v-else class="ldd-muted">{{ due(position).label }}</div>
-                            </template>
-                            <span v-else class="ldd-muted">{{ $tc('ld-ordo.workspace.due.none') }}</span>
-                        </td>
-                        <td>
-                            <lo-position-state :state="position.stateMachineState" />
-                            <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
-                        </td>
-                        <td class="lo-workspace__actions">
-                            <mt-button
-                                v-if="completeAction(position) && canWork"
-                                variant="primary"
-                                size="large"
-                                @click="openTransition(position, completeAction(position))"
-                            >
-                                {{ $tc('ld-ordo.actions.' + completeAction(position)) }}
-                            </mt-button>
-                            <mt-button v-if="canWork" variant="secondary" size="large" @click="openTransition(position, null)">
-                                {{ $tc('ld-ordo.transition.forward') }}…
-                            </mt-button>
-                            <mt-button variant="secondary" size="large" @click="openFile(position)">
-                                {{ $tc('ld-ordo.workspace.openFile') }}
-                            </mt-button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
-
-            <sw-pagination
-                v-if="total > limit"
+            <ldd-work-list
+                v-if="positions.length"
+                class="lo-workspace__cards"
+                :items="groups"
+                item-key="ordoOrderId"
+                :total="total"
                 :page="page"
                 :limit="limit"
-                :total="total"
-                :steps="[limit]"
-                @page-change="onPageChange"
-            />
+                :loading="isLoading"
+                @page="onPageChange({ page: $event })"
+                @more="loadMore"
+            >
+                <template #card="{ item }">
+                    <ldd-work-card
+                        dense
+                        openable
+                        :number="item.orderNumber"
+                        :customer="item.customer"
+                        :selectable="canWork"
+                        :selected-ids="selectedIds"
+                        :positions="item.rows"
+                        :actions="cardActions(item)"
+                        :busy="busyOrder === item.ordoOrderId"
+                        @update:selected-ids="setGroupSelection(item, $event)"
+                        @open="openFile(item.positions[0])"
+                        @next="onCardNext(item, $event)"
+                        @substep="onCardSubstep(item, $event)"
+                        @action="onCardAction(item, $event)"
+                    >
+                        <template #content>
+                            <span class="ldd-muted">{{ $tc('ld-ordo.workspace.orderedAt', 0, { date: formatDate(item.orderDate) }) }}</span>
+                        </template>
+                    </ldd-work-card>
+                </template>
+            </ldd-work-list>
 
             <p v-if="!searchIds && dueFilter === 'today' && hiddenLater > 0" class="lo-workspace__hidden-later">
                 {{ $tc('ld-ordo.workspace.dueFilter.hidden', hiddenLater, { count: hiddenLater }) }}
@@ -291,14 +249,23 @@ export default {
             />
         </template>
 
-    <sw-modal
+    <!-- 7.41 Regel 6: Dialog über ldd-reason-modal; „Abbrechen“ links, die Handlung rechts (7.40) -->
+    <ldd-reason-modal
         v-if="bulk && bulk.confirm"
         class="lo-workspace__bulk-modal"
-        :title="bulk.action ? $tc('ld-ordo.actions.' + bulk.action) : $tc('ld-ordo.transition.forward')"
-        variant="small"
-        @modal-close="closeBulk"
+        :title="bulk.action ? actionName(bulk.action) : $tc('ld-ordo.transition.reroute')"
+        :text="$tc(bulk.action ? 'ld-ordo.workspace.bulk.confirmText' : 'ld-ordo.workspace.bulk.forwardText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' })"
+        :label="$tc(bulkReasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
+        :help-text="$tc('ld-ordo.workspace.bulk.reasonHelp')"
+        :placeholder="$tc(bulk.action ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.transition.reasonPlaceholder')"
+        :required="bulkReasonRequired"
+        :confirm-label="bulk.action ? bulkLabel(bulk.action) : $tc('ld-ordo.transition.reroute')"
+        :variant="bulk.action === 'cancel' ? 'critical' : 'primary'"
+        :can-confirm="!!bulkAction"
+        :busy="bulkRunning"
+        @confirm="runBulk($event)"
+        @close="closeBulk"
     >
-        <p>{{ $tc(bulk.action ? 'ld-ordo.workspace.bulk.confirmText' : 'ld-ordo.workspace.bulk.forwardText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' }) }}</p>
         <ul class="lo-workspace__bulk-list">
             <li v-for="position in bulk.positions.slice(0, 8)" :key="position.id">{{ title(position) }}</li>
             <li v-if="bulk.positions.length > 8" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.more', 0, { count: bulk.positions.length - 8 }) }}</li>
@@ -311,27 +278,8 @@ export default {
             :options="bulkTargetOptions"
             required
         />
-        <mt-textarea
-            v-model="bulk.reason"
-            :label="$tc(bulkReasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
-            :help-text="$tc('ld-ordo.workspace.bulk.reasonHelp')"
-            :placeholder="$tc(bulk.action ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.transition.reasonPlaceholder')"
-            :required="bulkReasonRequired"
-        />
         <p v-if="bulkRunning" class="ldd-muted" role="status">{{ $tc('ld-ordo.workspace.bulk.progress', 0, { done: bulkProgress, count: bulk.positions.length }) }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" :disabled="bulkRunning" @click="closeBulk">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button
-                :variant="bulk.action === 'cancel' ? 'critical' : 'primary'"
-                size="small"
-                :disabled="!bulkCanSubmit"
-                :is-loading="bulkRunning"
-                @click="runBulk"
-            >
-                {{ $tc('ld-ordo.workspace.bulk.run', bulk.positions.length, { count: bulk.positions.length }) }}
-            </mt-button>
-        </template>
-    </sw-modal>
+    </ldd-reason-modal>
 
     <lo-transition-modal
         v-if="pending && pending.transitions"
@@ -384,6 +332,7 @@ export default {
             bulkRunning: false,
             bulkProgress: 0,
             bulkResult: null,
+            busyOrder: null,
             today: new Date(),
         };
     },
@@ -462,6 +411,29 @@ export default {
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
         },
+        /** Karten (1.39, 7.41): Positionen je Bestellung, Reihenfolge wie die Dringlichkeit der ersten Position. */
+        groups() {
+            const groups = new Map();
+            this.positions.forEach((position) => {
+                const key = position.ordoOrderId;
+                if (!groups.has(key)) {
+                    const order = this.order(position);
+                    groups.set(key, {
+                        ordoOrderId: key,
+                        orderNumber: order?.orderNumber || this.number(position) || '–',
+                        customer: this.customerName(position),
+                        orderDate: order?.orderDateTime || null,
+                        positions: [],
+                        rows: [],
+                    });
+                }
+                const group = groups.get(key);
+                group.positions.push(position);
+                group.rows.push(this.row(position));
+            });
+
+            return [...groups.values()];
+        },
         selectedPositions() {
             return this.positions.filter((position) => this.selectedIds.includes(position.id));
         },
@@ -503,6 +475,7 @@ export default {
         },
         activeArea() {
             this.searchIds = null;
+            this.limit = 25;
             this.stateFilter = 'all';
             this.dueTotals = { today: null, all: null };
             this.page = 1;
@@ -781,6 +754,143 @@ export default {
             return action === 'start_production' && position.target !== 'internal' ? null : action;
         },
 
+        /** Ziel des Hauptknopfs je Abschluss-Aktion (7.38): Name der nächsten Station, beim Versand „Abschließen“. */
+        nextOf(action) {
+            const area = { release: 'production', ready: 'shipping' }[action];
+            if (area) {
+                return { label: this.$tc(`ld-ordo.workspace.areas.${area}.title`), final: false };
+            }
+            return action === 'ship' ? { label: '', final: true } : null;
+        },
+
+        /** Props von `ldd-next-step` für eine Position; „In Produktion geben“ ist der Nebenschritt „Start“ vor „Weiter an Versand“. */
+        nextStep(position) {
+            const action = this.canWork ? this.completeAction(position) : null;
+            if (!action) {
+                return null;
+            }
+            if (action === 'start_production') {
+                return {
+                    next: this.nextOf('ready'),
+                    substeps: [{ key: action, label: this.$tc('ld-ordo.nextStep.start'), icon: 'regular-play', done: false }],
+                    requiresSubsteps: true,
+                };
+            }
+            const next = this.nextOf(action);
+            return next ? {
+                next,
+                // Abschließen meldet den Versand an den Kunden (Versandmail): nie ohne kurze Bestätigung (7.42 A3)
+                outbound: action === 'ship' ? this.$tc('ld-ordo.nextStep.customer') : '',
+                consequence: action === 'ship' ? this.$tc('ld-ordo.nextStep.shipConsequence') : '',
+            } : null;
+        },
+
+        /** Zeile einer Position in der Karte (`ldd-work-card positions`). */
+        row(position) {
+            const state = position.stateMachineState?.technicalName;
+            const flags = [];
+            if (position.holdReason) {
+                flags.push({ key: 'hold', label: position.holdReason, color: 'c4' });
+            }
+            if (position.supplierReference) {
+                flags.push({ key: 'ref', label: this.$tc('ld-ordo.supplierReference.short', 0, { reference: position.supplierReference }) });
+            }
+            return {
+                id: position.id,
+                label: this.title(position),
+                quantity: position.orderLineItem?.quantity ? this.$tc('ld-ordo.workspace.quantity', 0, { count: position.orderLineItem.quantity }) : '',
+                due: dueDay(position),
+                status: state ? { state: designState(state), label: this.stateNames[state] || state } : null,
+                flags,
+                nextStep: this.nextStep(position),
+            };
+        },
+
+        /** Name einer Aktion für Titel und Knopf (7.40): „Weiter an …“, „Abschließen“, „Start“, sonst der Aktionsname. */
+        actionName(action) {
+            const next = this.nextOf(action);
+            if (next) {
+                return next.final ? this.$tc('ld-ordo.nextStep.finish') : this.$tc('ld-ordo.nextStep.to', 0, { station: next.label });
+            }
+            return action === 'start_production' ? this.$tc('ld-ordo.nextStep.start') : this.$tc(`ld-ordo.actions.${action}`);
+        },
+
+        bulkLabel(action) {
+            const count = this.selectedIds.length;
+            const next = this.nextOf(action);
+            if (next) {
+                return next.final
+                    ? `${this.$tc('ld-ordo.nextStep.finish')} (${count})`
+                    : this.$tc('ld-ordo.nextStep.toCount', 0, { station: next.label, count });
+            }
+            const label = action === 'start_production' ? this.$tc('ld-ordo.nextStep.start') : this.$tc(`ld-ordo.actions.${action}`);
+            return `${label} (${count})`;
+        },
+
+        cardActions() {
+            return this.canWork ? [{ key: 'reroute', label: this.$tc('ld-ordo.transition.reroute') }] : [];
+        },
+
+        setGroupSelection(group, ids) {
+            this.selectedIds = ids;
+            this.loadSelectedTransitions();
+        },
+
+        positionOf(group, row) {
+            return group.positions.find((position) => position.id === row?.id) || null;
+        },
+
+        onCardNext(group, { position: row, reason }) {
+            const position = this.positionOf(group, row);
+            const action = position ? this.completeAction(position) : null;
+            if (action && action !== 'start_production') {
+                this.runAction(group, position, action, reason);
+            }
+        },
+
+        onCardSubstep(group, { position: row, key }) {
+            const position = this.positionOf(group, row);
+            if (position && key === 'start_production') {
+                this.runAction(group, position, key, '');
+            }
+        },
+
+        /** „⋯ → Umleiten“: bei einer Position der bisherige Dialog (Ziel und Grund), bei mehreren die Akte. */
+        onCardAction(group, { key }) {
+            if (key !== 'reroute') {
+                return;
+            }
+            if (group.positions.length === 1) {
+                this.openTransition(group.positions[0], null);
+            } else {
+                this.openFile(group.positions[0]);
+            }
+        },
+
+        async runAction(group, position, action, reason) {
+            if (this.busyOrder) {
+                return;
+            }
+            this.busyOrder = group.ordoOrderId;
+            try {
+                await this.httpClient.post(`/_action/ld-ordo/position/${position.id}/transition/${action}`, { reason: (reason || '').trim() }, { headers: authHeaders() });
+                this.createNotificationSuccess({ message: this.$tc('ld-ordo.workspace.actionDone', 0, { position: this.title(position) }) });
+                refreshWorkspaces();
+                await this.load();
+            } catch (error) {
+                this.createNotificationError({ message: this.rejectionText(rejection(error)) });
+            } finally {
+                this.busyOrder = null;
+            }
+        },
+
+        /** „Mehr laden“ (7.41): nächste Seite dazu, ohne zu blättern. */
+        loadMore() {
+            this.limit = this.page * this.limit + 25;
+            this.page = 1;
+            this.load();
+        },
+
         async openTransition(position, action) {
             this.pending = { position, action, transitions: null };
             try {
@@ -890,12 +1000,13 @@ export default {
             }
         },
 
-        async runBulk() {
+        async runBulk(payload = null) {
             const action = this.bulkAction;
             if (!action || this.bulkRunning) {
                 return;
             }
-            const { positions, reason } = this.bulk;
+            const { positions } = this.bulk;
+            const reason = payload?.reason ?? this.bulk.reason ?? '';
             const headers = authHeaders();
             this.bulkRunning = true;
             this.bulkProgress = 0;

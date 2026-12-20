@@ -23,7 +23,7 @@ export default {
     :help-text="field.help"
     :placeholder="field.placeholder"
     :required="field.required"
-    :confirm-label="$tc('ld-ordo.complaint.actions.' + action + '.submit')"
+    :confirm-label="confirmLabel"
     :variant="critical ? 'critical' : 'primary'"
     :can-confirm="!missing.length"
     :busy="isSaving"
@@ -31,6 +31,10 @@ export default {
     @confirm="submit"
     @close="$emit('close')"
 >
+    <!-- 7.42 A3 (ab 1.39): was Kunde oder Lieferant erreicht, nennt der Dialog vorher; nichts steht auf „senden“ vorbelegt -->
+    <mt-banner v-if="outboundTo" variant="attention" class="lo-complaint-action__outbound">
+        {{ $tc('ldd-design.nextStep.outbound', 0, { recipient: $tc('ld-ordo.nextStep.' + outboundTo) }) }}
+    </mt-banner>
 
     <template v-if="action === 'notify_supplier' || action === 'supplier_decision'">
         <mt-select
@@ -177,7 +181,8 @@ export default {
             dueInfo: null,
             form: {
                 supplierId: null,
-                mode: 'send',
+                // 7.42 A3: kein Weg vorgewählt, wer senden will, entscheidet bewusst
+                mode: null,
                 result: null,
                 supplierReference: '',
                 resolution: null,
@@ -212,6 +217,22 @@ export default {
                 : this.suppliers.filter((supplier) => supplier.notice?.sentAt && !supplier.notice?.decidedAt);
             return open.map((supplier) => ({ value: supplier.id, label: supplier.name }));
         },
+        /** Wen der Schritt erreicht (7.42 A3): Lieferant bei gesendeter Mängelrüge, Kunde bei Rückfrage und Entscheidung. */
+        outboundTo() {
+            if (this.action === 'notify_supplier') {
+                return this.form.mode === 'send' ? 'supplier' : null;
+            }
+            return ['request_info', 'decide'].includes(this.action) ? 'customer' : null;
+        },
+
+        /** Bestätigung nennt die Handlung (7.40/7.42): „Mängelrüge senden“ nur, wenn wirklich gesendet wird. */
+        confirmLabel() {
+            if (this.action === 'notify_supplier' && this.form.mode === 'send') {
+                return this.$tc('ld-ordo.complaint.actions.notify_supplier.button');
+            }
+            return this.$tc(`ld-ordo.complaint.actions.${this.action}.submit`);
+        },
+
         modeOptions() {
             return ['send', 'manual'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.modes.${value}`) }));
         },
