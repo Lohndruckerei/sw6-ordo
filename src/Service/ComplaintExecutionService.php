@@ -134,7 +134,9 @@ class ComplaintExecutionService
             $document = $this->settle($complaintId, $context);
         }
         $message = \is_string($payload['messageToCustomer'] ?? null) && trim($payload['messageToCustomer']) !== '' ? trim($payload['messageToCustomer']) : null;
-        $this->notifier->decided($this->complaints->row($complaintId), $this->complaints->positions($complaintId), $message, $context, $document);
+        $dueDate = $resolution === 'reproduction' && \is_string($payload['dueDate'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}/', $payload['dueDate']) === 1
+            ? substr($payload['dueDate'], 0, 10) : null;
+        $this->notifier->decided($this->complaints->row($complaintId), $this->complaints->positions($complaintId), $message, $context, $document, $dueDate);
     }
 
     /**

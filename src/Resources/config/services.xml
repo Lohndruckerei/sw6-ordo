@@ -801,6 +801,8 @@
             <argument>%kernel.bundles%</argument>
             <argument type="service" id="Shopware\Core\Checkout\Document\Service\DocumentGenerator" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <!-- 1.39 f: aktuelle Opus-Station je Position für shipping_overview (optional) -->
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
         </service>
         <!-- Lesedienst für Vecturas Ausgangskorb (5.15.7) -->
         <service id="ordo.shipping_overview" alias="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService" public="true"/>

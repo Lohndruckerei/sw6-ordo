@@ -57,6 +57,8 @@ class ShippingService
         private readonly array $bundles = [],
         private readonly ?DocumentGenerator $documentGenerator = null,
         private readonly ?PositionNumber $positionNumber = null,
+        /** Opus `JobStatusProvider` (lose, nur `forOrder`), ohne Opus null */
+        private readonly ?object $jobStatus = null,
     ) {
     }
 
@@ -508,6 +510,7 @@ class ShippingService
                 $states = array_column($positions, 'state');
                 $clearance = $this->clearance->evaluate((string) $orderId);
                 $active = array_values(array_filter($positions, static fn (array $p): bool => $p['state'] !== PositionState::CANCELLED));
+                $opusStations = $this->opusStations((string) $orderId, $context);
                 $result[$orderId] = [
                     'ordoOrderId' => $ordoOrderId,
                     'complete' => $active !== [] && array_filter($active, static fn (array $p): bool => !\in_array($p['state'], [PositionState::READY_TO_SHIP, ...ShippingRules::SHIPPED_STATES], true)) === [],
@@ -518,6 +521,8 @@ class ShippingService
                         'label' => $p['label'], 'state' => $p['state'], 'ready' => $p['state'] === PositionState::READY_TO_SHIP,
                         'shipped' => \in_array($p['state'], ShippingRules::SHIPPED_STATES, true), 'stepLabel' => $p['stand'], 'section' => null,
                         'dueDate' => $p['dueDate'], 'onHold' => $p['state'] === PositionState::ON_HOLD,
+                        // 1.39 f (Wunsch Vectura, A1): Opus-Station, an der der Job gerade liegt (wie `config.opusStationIds`), sonst null
+                        'opusStationId' => $opusStations[$p['lineItemId']] ?? null,
                     ], $positions),
                     'partialDeliveries' => array_values(array_filter($file['partials'], static fn (array $p): bool => ($p['status'] ?? null) === ShippingRules::PARTIAL_RELEASED)),
                     'bundleHint' => $hints[$orderId] ?? [],
@@ -534,6 +539,35 @@ class ShippingService
     }
 
     // ------------------------------------------------------------------ Hilfen
+
+    /**
+     * Aktuelle Opus-Station je Position (lineItemId => Opus-Stations-ID) aus Opus `JobStatusProvider::forOrder`
+     * (`currentStation.id`, Opus-Vertrag job-status.schema.json). Ohne Opus oder bei Fehlern leer.
+     *
+     * @return array<string, string>
+     */
+    private function opusStations(string $orderId, ?Context $context): array
+    {
+        if ($this->jobStatus === null || !method_exists($this->jobStatus, 'forOrder')) {
+            return [];
+        }
+        try {
+            $result = [];
+            foreach ((array) $this->jobStatus->forOrder($orderId, $context ?? Context::createDefaultContext()) as $entry) {
+                $lineItemId = \is_array($entry) ? ($entry['lineItemId'] ?? null) : null;
+                $stationId = \is_array($entry) ? ($entry['currentStation']['id'] ?? null) : null;
+                if (\is_string($lineItemId) && \is_string($stationId) && $stationId !== '') {
+                    $result[strtolower($lineItemId)] = strtolower($stationId);
+                }
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Ordo: Opus-Stationen für die Versandübersicht nicht lesbar', ['exception' => $e->getMessage()]);
+
+            return [];
+        }
+    }
 
     /**
      * Sprache des Admin-Benutzers (Locale des Benutzers → Sprache mit dieser Locale), sonst Sprache des Kontexts; null = Systemsprache.

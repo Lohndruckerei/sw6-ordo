@@ -190,4 +190,20 @@ class PathRulesTest extends TestCase
         static::assertSame('regular-printer', \Lohndruckerei\Ordo\Core\Ordo\Station\StationService::iconAlias('regular-print'));
         static::assertSame('regular-cog', \Lohndruckerei\Ordo\Core\Ordo\Station\StationService::iconAlias('regular-cog'));
     }
+
+    /** Vertrag 1.39 (5.13.3): `forward.next` = nächster offener Schritt nach `current`, Name der Station vor dem Schrittnamen. */
+    public function testForwardNext(): void
+    {
+        $path = ['current' => 'b', 'steps' => [
+            ['key' => 'a', 'label' => 'Druck', 'state' => 'done', 'stationIds' => ['s1']],
+            ['key' => 'b', 'label' => 'Schneiden', 'state' => 'current', 'stationIds' => ['s2']],
+            ['key' => 'c', 'label' => 'Laminieren', 'state' => 'skipped', 'stationIds' => ['s3']],
+            ['key' => 'd', 'label' => ['de-DE' => 'Verpacken', 'en-GB' => 'Packing'], 'state' => 'open', 'stationIds' => ['s4']],
+        ]];
+        static::assertSame(['label' => 'Verpackung', 'stationIds' => ['s4'], 'final' => false],
+            PathRules::next($path, $path['steps'][1], ['s4' => 'Verpackung']));
+        static::assertSame(['label' => ['de-DE' => 'Verpacken', 'en-GB' => 'Packing'], 'stationIds' => ['s4'], 'final' => false],
+            PathRules::next($path, $path['steps'][1]), 'ohne Stationsnamen der Schrittname');
+        static::assertSame(['label' => '', 'stationIds' => [], 'final' => true], PathRules::next($path, $path['steps'][3]), 'letzter Schritt');
+    }
 }

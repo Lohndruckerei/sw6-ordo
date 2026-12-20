@@ -353,7 +353,8 @@ final class PathRules
         $own = $current !== null ? self::stepActions($current) : [];
 
         if ($current !== null && \in_array('forward', $own, true) && $allowed($current, 'forward')) {
-            $result[] = ['key' => 'forward', 'kind' => self::RULE, 'reasonRequired' => false];
+            $result[] = ['key' => 'forward', 'kind' => self::RULE, 'reasonRequired' => false,
+                'next' => self::next($path, $current, (array) ($ctx['stationNames'] ?? []))];
         }
 
         $targets = [];
@@ -434,6 +435,41 @@ final class PathRules
         }
 
         return $result;
+    }
+
+    /**
+     * Ziel des Regelwegs für den Weiter-Knopf (1.39, 5.13.3 `forward.next`, Admin-Design 7.38): der nächste offene Schritt nach
+     * `current`. `label` = Name der ersten bekannten Station des Schritts, sonst der Schrittname (Text oder {de-DE, en-GB});
+     * ohne weiteren Schritt `final: true` („Abschließen“). `$stationNames` = Stations-ID => Name.
+     *
+     * @param array<string, mixed>  $current
+     * @param array<string, string> $stationNames
+     *
+     * @return array{label: string|array<string, string>, stationIds: list<string>, final: bool}
+     */
+    public static function next(array $path, array $current, array $stationNames = []): array
+    {
+        $after = false;
+        foreach ($path['steps'] as $step) {
+            if ($step['key'] === $current['key']) {
+                $after = true;
+                continue;
+            }
+            if (!$after || \in_array($step['state'], ['done', 'skipped'], true)) {
+                continue;
+            }
+            $label = $step['label'];
+            foreach ($step['stationIds'] as $id) {
+                if (isset($stationNames[$id]) && $stationNames[$id] !== '') {
+                    $label = $stationNames[$id];
+                    break;
+                }
+            }
+
+            return ['label' => $label, 'stationIds' => $step['stationIds'], 'final' => false];
+        }
+
+        return ['label' => '', 'stationIds' => [], 'final' => true];
     }
 
     /**
