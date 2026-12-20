@@ -1,4 +1,3 @@
-import { DATE_INPUT_FORMAT } from '../lo-complaint-file/complaint';
 import { AREAS, positionNumber } from '../../constants';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
@@ -68,11 +67,10 @@ export default {
     >
         <p><strong>{{ typeLabel(pending.task) }}</strong></p>
         <p>{{ $tc('ld-ordo.taskList.' + pending.mode + 'Text') }}</p>
-        <mt-datepicker
+        <ldd-date-field
             v-if="pending.mode === 'snooze'"
             v-model="until"
             date-type="datetime"
-            :format="dateInputFormat + ' HH:mm'"
             :label="$tc('ld-ordo.taskList.until')"
             :help-text="$tc('ld-ordo.taskList.untilHelp')"
             required
@@ -112,9 +110,6 @@ export default {
 
     computed: {
         /** Welle 1 O13: Datum per Tastatur tippbar („08.12.2026“), unabhängig von der Admin-Sprache. */
-        dateInputFormat() {
-            return DATE_INPUT_FORMAT;
-        },
         hasContactButtons() {
             return Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && Shopware.Service('acl').can('order:read');
         },

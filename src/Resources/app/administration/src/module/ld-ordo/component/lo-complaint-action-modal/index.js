@@ -1,4 +1,4 @@
-import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, decisionDefaults, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, decisionDefaults, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { apiErrorText, notifySuccess } from '../../../../ld-admin-design/api';
 
@@ -109,17 +109,16 @@ export default {
                 :label="$tc('ld-ordo.complaint.fields.startReplacement')"
                 :help-text="$tc('ld-ordo.complaint.fields.startReplacementHelp')"
             />
-            <mt-datepicker
+            <ldd-date-field
                 v-if="form.startReplacement"
                 v-model="form.dueDate"
                 date-type="date"
-                :format="dateInputFormat"
                 :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
                 :required="dueRequired"
-                :hint="dueHint"
             />
+            <p v-if="form.startReplacement && dueHint" class="lo-complaint-action__hint">{{ dueHint }}</p>
         </template>
         <mt-textarea
             v-model="form.messageToCustomer"
@@ -136,10 +135,9 @@ export default {
             :help-text="$tc('ld-ordo.complaint.fields.problemTypeHelp')"
             :options="problemOptions"
         />
-        <mt-datepicker
+        <ldd-date-field
             v-model="form.receivedAt"
             date-type="date"
-            :format="dateInputFormat"
             :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
             :label="$tc('ld-ordo.complaint.fields.receivedAt')"
             :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
@@ -190,7 +188,7 @@ export default {
                 dueDate: null,
                 messageToCustomer: '',
                 problemType: complaint.problemType,
-                receivedAt: complaint.receivedAt,
+                receivedAt: localDay(complaint.receivedAt),
                 description: complaint.description || '',
                 visibleToCustomer: !!complaint.visibleToCustomer,
             },
@@ -198,9 +196,6 @@ export default {
     },
 
     computed: {
-        dateInputFormat() {
-            return DATE_INPUT_FORMAT;
-        },
         /** Prüfung ohne Mängelrüge (submitted mit Lieferanten-Position): Grund Pflicht (5.7.2). */
         reasonRequired() {
             if (this.action === 'review') {
@@ -356,7 +351,7 @@ export default {
                 this.dueInfo = null;
             }
             if (this.dueInfo && !this.form.dueDate) {
-                this.form.dueDate = parseDateInput(this.dueInfo.date);
+                this.form.dueDate = localDay(parseDateInput(this.dueInfo.date));
             }
         },
 

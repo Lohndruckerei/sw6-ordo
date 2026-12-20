@@ -56,7 +56,7 @@ export default {
 
         <div class="lo-station-roles__add">
             <mt-select v-model="substitute[role.id].workspaceId" :label="$tc('ld-ordo-station.roles.substitute')" :help-text="$tc('ld-ordo-station.roles.substituteHelp')" :options="substituteOptions(role)" />
-            <mt-datepicker v-model="substitute[role.id].validUntil" date-type="date" :label="$tc('ld-ordo-station.workspaces.validUntil')" :help-text="$tc('ld-ordo-station.roles.substituteUntilHelp')" />
+            <ldd-date-field v-model="substitute[role.id].validUntil" date-type="date" :label="$tc('ld-ordo-station.workspaces.validUntil')" :help-text="$tc('ld-ordo-station.roles.substituteUntilHelp')" />
             <mt-button size="small" variant="secondary" :disabled="!substitute[role.id].workspaceId || saving" @click="addSubstitute(role)">{{ $tc('ld-ordo-station.roles.substituteAdd') }}</mt-button>
         </div>
 

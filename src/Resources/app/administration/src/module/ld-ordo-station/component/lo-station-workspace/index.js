@@ -60,7 +60,7 @@ export default {
             <tr v-for="(role, index) in form.roles" :key="role.aclRoleId">
                 <td><b>{{ roleName(role.aclRoleId) }}</b></td>
                 <td><mt-select v-model="role.mode" :label="$tc('ld-ordo-station.workspaces.mode')" :help-text="$tc('ld-ordo-station.workspaces.modeHelp')" :options="modeOptions" /></td>
-                <td><mt-datepicker v-model="role.validUntil" date-type="date" :label="$tc('ld-ordo-station.workspaces.validUntil')" :help-text="$tc('ld-ordo-station.workspaces.validUntilHelp')" /></td>
+                <td><ldd-date-field v-model="role.validUntil" date-type="date" :label="$tc('ld-ordo-station.workspaces.validUntil')" :help-text="$tc('ld-ordo-station.workspaces.validUntilHelp')" /></td>
                 <td>
                     <template v-if="role.mode === 'edit'">
                         <mt-checkbox

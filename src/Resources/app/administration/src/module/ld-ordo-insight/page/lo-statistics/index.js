@@ -26,14 +26,14 @@ export default {
         <ldd-tabs :items="tabs" :active="tab" :aria-label="$tc('ld-ordo-insight.statistics.title')" @select="select" />
 
         <div class="lo-statistics__filters">
-            <mt-datepicker
+            <ldd-date-field
                 v-model="from"
                 date-type="date"
                 :label="$tc('ld-ordo-insight.statistics.from')"
                 :help-text="$tc('ld-ordo-insight.statistics.fromHelp')"
                 @update:model-value="load"
             />
-            <mt-datepicker
+            <ldd-date-field
                 v-model="to"
                 date-type="date"
                 :label="$tc('ld-ordo-insight.statistics.to')"

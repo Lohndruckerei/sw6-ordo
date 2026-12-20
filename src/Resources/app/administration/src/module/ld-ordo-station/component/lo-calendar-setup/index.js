@@ -187,8 +187,8 @@ export default {
     <sw-modal v-if="form" :class="lddDesignClass" class="lo-calendar-setup__modal" :title="form.id ? $tc('ld-ordo-station.calendar.editTitle') : $tc('ld-ordo-station.calendar.addTitle')" @modal-close="form = null">
         <mt-text-field v-model="form.name" :label="$tc('ld-ordo-station.calendar.name')" :help-text="$tc('ld-ordo-station.calendar.nameHelp')" :maxlength="120" required />
         <div class="lo-calendar-setup__dates">
-            <mt-datepicker v-model="form.from" date-type="date" :label="$tc('ld-ordo-station.calendar.from')" :help-text="$tc('ld-ordo-station.calendar.fromHelp')" required />
-            <mt-datepicker v-model="form.to" date-type="date" :label="$tc('ld-ordo-station.calendar.to')" :help-text="$tc('ld-ordo-station.calendar.toHelp')" />
+            <ldd-date-field v-model="form.from" date-type="date" :label="$tc('ld-ordo-station.calendar.from')" :help-text="$tc('ld-ordo-station.calendar.fromHelp')" required />
+            <ldd-date-field v-model="form.to" date-type="date" :label="$tc('ld-ordo-station.calendar.to')" :help-text="$tc('ld-ordo-station.calendar.toHelp')" />
         </div>
         <mt-switch v-model="form.yearly" :label="$tc('ld-ordo-station.calendar.yearlyLabel')" :help-text="$tc('ld-ordo-station.calendar.yearlyHelp')" />
         <fieldset class="lo-calendar-setup__kinds">
