@@ -427,13 +427,14 @@ class ShippingService
 
     /**
      * Lesedienst für Vecturas Ausgangskorb (1.38.2, 5.7.8, Testtag R-1): fertig produzierte, noch nicht versendete Ersatzteile aus
-     * Reklamationen. Ohne `$orderIds` alle offenen. Wirft nie.
+     * Reklamationen. Ohne `$orderIds` alle offenen. Nur Einträge mit gültiger Position der Bestellung (`orderLineItemId` immer gesetzt).
+     * Abholung entscheidet Vectura selbst über die Bestellung (`isPickupOrder`). `$context` wie bei `forOrders` (derzeit ungenutzt). Wirft nie.
      *
      * @param list<string>|null $orderIds
      *
      * @return list<array<string, mixed>>
      */
-    public function replacementsReady(?array $orderIds = null): array
+    public function replacementsReady(?array $orderIds = null, ?Context $context = null): array
     {
         try {
             $params = [];
@@ -454,6 +455,7 @@ class ShippingService
                         p.reference, p.label, p.quantity, p.replacement
                  FROM ld_ordo_complaint_position p
                  INNER JOIN ld_ordo_complaint c ON c.id = p.complaint_id
+                 INNER JOIN order_line_item oli ON oli.id = p.order_line_item_id AND oli.version_id = c.order_version_id AND oli.order_id = c.order_id
                  LEFT JOIN `order` o ON o.id = c.order_id AND o.version_id = c.order_version_id
                  WHERE p.replacement IS NOT NULL AND c.state <> :resolved' . $filter . '
                  ORDER BY c.number, p.position_index',
