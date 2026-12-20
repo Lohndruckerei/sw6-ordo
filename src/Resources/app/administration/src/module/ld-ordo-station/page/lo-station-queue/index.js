@@ -121,6 +121,9 @@ export default {
                         @open="selected = selected === item.positionId ? null : item.positionId"
                         @next="forward(item, $event)"
                     >
+                        <template #chips>
+                            <lo-deadline-status :deadline="item.deadline || null" />
+                        </template>
                         <template #content>
                             {{ item.label }}<span v-if="item.supplierName" class="ldd-muted"> · {{ item.supplierName }}</span>
                         </template>

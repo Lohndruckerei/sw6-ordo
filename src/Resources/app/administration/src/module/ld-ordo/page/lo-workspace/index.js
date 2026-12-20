@@ -6,6 +6,7 @@ import { refreshWorkspaces } from './nav';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import './lo-workspace.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
+import { fetchDeadlines, worstDeadline } from '../../deadline';
 import * as fmt from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
@@ -49,6 +50,17 @@ export default {
                     <mt-icon name="regular-search" size="14px" />
                     {{ $tc('ld-ordo.workspace.search.button') }}
                 </mt-button>
+                <!-- 1.41 W1: mehrere Treffer als kurze Liste; „In der Liste zeigen“ filtert wie bisher die Warteschlange -->
+                <lo-search-hits
+                    v-if="searchHits"
+                    :hits="searchHits.hits"
+                    :term="searchHits.term"
+                    :more="searchHits.more"
+                    listable
+                    @open="openHit"
+                    @list="showHitsInList"
+                    @close="searchHits = null"
+                />
             </form>
         </template>
 
@@ -211,6 +223,9 @@ export default {
                         @substep="onCardSubstep(item, $event)"
                         @action="onCardAction(item, $event)"
                     >
+                        <template #chips>
+                            <lo-deadline-status v-if="deadlineOf(item)" :deadline="deadlineOf(item).deadline" :prefix="deadlineOf(item).prefix" />
+                        </template>
                         <template #content>
                             <span class="ldd-muted">{{ $tc('ld-ordo.workspace.orderedAt', 0, { date: formatDate(item.orderDate) }) }}</span>
                         </template>
@@ -311,9 +326,13 @@ export default {
             searchIds: null,
             isSearching: false,
             opusHint: null,
+            /** 1.41 W1: Trefferliste {term, hits[], positions[], more} */
+            searchHits: null,
             scanReader: null,
             taskKey: 0,
             selectedIds: [],
+            /** 1.41 W3: Liefertermin-Ampel je Position (GET /deadlines), nachgeladen nach der Liste */
+            deadlines: {},
             transitionsById: {},
             bulkLoading: false,
             bulk: null,
@@ -529,6 +548,7 @@ export default {
                 this.selectedIds = this.selectedIds.filter((id) => this.positions.some((position) => position.id === id));
                 this.transitionsById = {};
                 this.loadSelectedTransitions();
+                this.loadDeadlines();
             } finally {
                 this.isLoading = false;
             }
@@ -569,8 +589,14 @@ export default {
             }
             this.isSearching = true;
             this.opusHint = null;
+            this.searchHits = null;
             try {
-                const { orders, positions } = isId(term) ? await this.searchId(term) : await this.searchNumber(term);
+                let found = isId(term) ? await this.searchId(term) : await this.searchNumber(term);
+                if (!found.orders.length && isId(term)) {
+                    // 1.41: ID ohne Ordo-Treffer → Server fragt Opus (findByCode, QR-Code vom Laufzettel)
+                    found = await this.searchNumber(term);
+                }
+                const { orders, positions, hits } = found;
                 if (!orders.length && !positions.length) {
                     if (isId(term) && this.hasOpus()) {
                         this.opusHint = { term };
@@ -584,14 +610,11 @@ export default {
                     this.openTask({ ordoOrderId: orders[0], positionId: positions.length === 1 ? positions[0] : null });
                     return;
                 }
-                if (this.ordoOrderId) {
-                    // Akte offen, mehrere Treffer: zurück in die Warteschlange des Bereichs, dort die Treffer
-                    await this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } });
+                if (hits?.length > 1) {
+                    this.searchHits = { term, hits, positions, more: orders.length > hits.length };
+                    return;
                 }
-                this.searchTerm = term;
-                this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
-                this.page = 1;
-                this.load();
+                await this.showInList(term, positions);
             } catch (error) {
                 this.createNotificationError({ message: error?.response?.data?.errors?.[0]?.detail || this.$tc('ld-ordo.search.error') });
             } finally {
@@ -602,7 +625,29 @@ export default {
         async searchNumber(term) {
             const headers = authHeaders();
             const { data } = await this.httpClient.get('/_action/ld-ordo/search', { headers, params: { term } });
-            return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [] };
+            return { orders: data?.ordoOrderIds || [], positions: data?.positionIds || [], hits: data?.hits || [] };
+        },
+
+        /** Treffer in der Warteschlange des Bereichs zeigen (Akte offen: erst zurück zur Liste). */
+        async showInList(term, positions) {
+            if (this.ordoOrderId) {
+                await this.$router.push({ name: 'ld.ordo.workspace', params: { area: this.activeArea } });
+            }
+            this.searchTerm = term;
+            this.searchIds = positions.length ? positions : ['00000000000000000000000000000000'];
+            this.page = 1;
+            this.load();
+        },
+
+        openHit(hit) {
+            this.searchHits = null;
+            this.openTask({ ordoOrderId: hit.ordoOrderId, positionId: hit.positionId || null });
+        },
+
+        showHitsInList() {
+            const { term, positions } = this.searchHits || {};
+            this.searchHits = null;
+            this.showInList(term || '', positions || []);
         },
 
         /** ID aus Scan oder Sprung: Position, Ordo-Auftrag, Shopware-Bestellung oder -Bestellposition. */
@@ -827,6 +872,23 @@ export default {
         setSelection(ids) {
             this.selectedIds = [...new Set(ids || [])];
             this.loadSelectedTransitions();
+        },
+
+        /** W3: Ampeln der gezeigten Positionen; die Liste wartet nicht darauf. */
+        async loadDeadlines() {
+            const ids = this.positions.map((position) => position.id);
+            this.deadlines = ids.length ? await fetchDeadlines(this.httpClient, authHeaders(), ids) : {};
+        },
+
+        /** Schlechteste Ampel einer Karte; bei mehreren Positionen mit „Pos. n“ davor. */
+        deadlineOf(group) {
+            const list = (group.positions || []).map((position) => (this.deadlines[position.id] ? { ...this.deadlines[position.id], position } : null));
+            const worst = worstDeadline(list);
+            if (!worst) {
+                return null;
+            }
+            const prefix = group.positions.length > 1 ? this.$tc('ld-ordo.deadline.position', 0, { number: worst.position.positionIndex ?? worst.position.orderLineItem?.position ?? '' }) : '';
+            return { deadline: worst, prefix };
         },
 
         positionKeys(group) {

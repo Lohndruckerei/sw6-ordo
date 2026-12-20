@@ -13,6 +13,15 @@ import { navAreas, navCriteria, navEntries, navNotices, navSummary } from './pag
 
 // ldd-info-card und ldd-workspace-frame kommen aus ld-admin-design (DESIGN.md 7.9, 7.12)
 Shopware.Component.register('lo-position-state', () => import('./component/lo-position-state'));
+Shopware.Component.register('lo-deadline-status', () => import('./component/lo-deadline-status'));
+Shopware.Component.register('lo-search', () => import('./component/lo-search'));
+Shopware.Component.register('lo-search-hits', () => import('./component/lo-search-hits'));
+Shopware.Component.register('lo-customer-glance', () => import('./component/lo-customer-glance'));
+// 1.41 W4: „Kunde auf einen Blick“ als eingeklappter Einschub der Akte (5.11.5, 5.24.3)
+window.ldOrdoFileSlots = window.ldOrdoFileSlots || [];
+window.ldOrdoFileSlots.push({
+    key: 'customer', component: 'lo-customer-glance', privilege: 'ld_ordo_order:read', order: 100, open: false, label: 'ld-ordo.customerGlance.title',
+});
 Shopware.Component.register('lo-order-list', () => import('./page/lo-order-list'));
 Shopware.Component.register('lo-order-detail', () => import('./page/lo-order-detail'));
 Shopware.Component.register('lo-order-file', () => import('./component/lo-order-file'));

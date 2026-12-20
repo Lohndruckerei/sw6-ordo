@@ -6,6 +6,7 @@ import { activeBlock, blockLink } from './invoice-blocked';
 import { eventMethods } from './events';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { fetchDeadlines } from '../../deadline';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -106,6 +107,7 @@ export default {
                         <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
                         <td>
                             <lo-position-state :state="position.stateMachineState" />
+                            <div v-if="deadlines[position.id]" class="lo-order-file__deadline"><lo-deadline-status :deadline="deadlines[position.id]" /></div>
                             <div v-if="position.holdReason" class="ldd-muted">{{ position.holdReason }}</div>
                             <div v-if="canResetShipping(position)" class="lo-order-detail__reset">
                                 <mt-button size="x-small" variant="secondary" @click="resetting = position">
@@ -347,7 +349,7 @@ export default {
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0 };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0, deadlines: {} };
     },
 
     computed: {
@@ -523,11 +525,17 @@ export default {
                 this.$emit('loaded', this.file);
                 this.reloadKey += 1;
                 this.$emit('path-position', this.pathPosition || null);
-                await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount()]);
+                await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount(), this.loadDeadlines()]);
                 this.$nextTick(() => this.scrollToFocus());
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        /** 1.41 W3: Liefertermin-Ampel je Position (nur Zusatz, Fehler ohne Meldung). */
+        async loadDeadlines() {
+            const ids = (this.file?.positions ? [...this.file.positions] : []).map((position) => position.id);
+            this.deadlines = ids.length ? await fetchDeadlines(this.httpClient, this.headers, ids) : {};
         },
 
         async loadTransitions() {

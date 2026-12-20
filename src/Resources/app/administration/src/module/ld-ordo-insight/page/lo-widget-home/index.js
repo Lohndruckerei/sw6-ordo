@@ -37,6 +37,8 @@ export default {
     admin-route="sw.dashboard.index"
     @nav="onNav"
 >
+    <!-- 1.41 W1: eine Suche für alles in der Leiste -->
+    <template #search><lo-search /></template>
     <div class="lo-widget-home" :class="[lddDesignClass, { 'is--editing': editing }]">
         <div class="ldd-workspace-frame__head">
             <h1 class="ldd-workspace-frame__heading">{{ pageTitle }}</h1>

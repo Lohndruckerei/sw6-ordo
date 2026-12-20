@@ -239,8 +239,8 @@
             },
             "search": {
                 "label": "Search or scan",
-                "placeholder": "Order no., order no. - item or supplier order no. …",
-                "help": "Finds orders and items in all areas, even while a file is open. A scanner works without setup and without clicking into the field: scan the code, a unique match opens the file right away, several show the list. Examples: \"269453 - 1\" or \"269453-1\" opens item 1, \"269453\" the order, \"com-409914\" the items with this supplier order number.",
+                "placeholder": "Order no., customer, tracking no. or scan …",
+                "help": "One search for everything: order number, \"no. - item\", customer name, customer number or email, tracking number, supplier order number and run sheet (Opus) or job sheet (Proba). A scanner works without setup and without clicking into the field. A unique match opens the file right away, several show a short list. Examples: \"269453 - 1\" opens item 1, \"Miller\" shows the orders of customers named Miller, \"00340434\" the order with this tracking number.",
                 "button": "Search",
                 "opusTitle": "Job ticket from Opus?",
                 "opusText": "\"{term}\" is not an Ordo number but an ID, as found in the QR code of the Opus job ticket. Open it in Opus or search here for the order number printed on the job ticket.",
@@ -1560,6 +1560,60 @@
             "toCount": "Continue to {station} ({count})",
             "nextStation": "next station",
             "supplier": "the supplier"
+        },
+        "deadline": {
+            "state": {
+                "green": "On schedule",
+                "yellow": "Getting tight",
+                "red": "Will miss the date"
+            },
+            "basis": {
+                "ready": "Ready to ship, leaves on {finish}",
+                "supplier": "Supplier delivers on {finish}",
+                "opus": "Done around {finish} according to Opus",
+                "due": "No estimate: done on {finish} at the earliest"
+            },
+            "due": "Delivery date {due}",
+            "buffer": "Buffer {count} working day | Buffer {count} working days",
+            "transit": "{count} day transit included | {count} days transit included",
+            "position": "Item {number}",
+            "column": "Delivery date"
+        },
+        "searchHits": {
+            "title": "1 match for \"{term}\" | {count} matches for \"{term}\"",
+            "more": "only the newest 20",
+            "close": "Close matches",
+            "showList": "Show in the list",
+            "match": {
+                "order": "Order number",
+                "position": "Item",
+                "opus": "Run sheet",
+                "tracking": "Shipment",
+                "supplier": "Supplier order no.",
+                "customer": "Customer"
+            }
+        },
+        "customerGlance": {
+            "title": "Customer at a glance",
+            "loading": "Loading customer data …",
+            "failed": "Customer data could not be loaded.",
+            "customerNumber": "Cust. no. {number}",
+            "orderCount": "1 order in total | {count} orders in total",
+            "complaints": "no complaint | 1 complaint | {count} complaints",
+            "complaintsOpen": "1 open | {count} open",
+            "noOpen": "No open invoices",
+            "open": "1 open invoice totalling {amount} | {count} open invoices totalling {amount}",
+            "overdue": "1 overdue | {count} overdue",
+            "blocked": "Invoice purchase blocked",
+            "collection": "With debt collection",
+            "more": "More",
+            "firstOrder": "First order of this customer.",
+            "orderStates": {
+                "open": "open",
+                "in_progress": "in progress",
+                "completed": "completed",
+                "cancelled": "cancelled"
+            }
         }
     },
     "global": {

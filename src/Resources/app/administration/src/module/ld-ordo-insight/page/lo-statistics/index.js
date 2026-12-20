@@ -22,6 +22,8 @@ export default {
     :heading="$tc('ld-ordo-insight.statistics.title')"
     :info="$tc('ld-ordo-insight.statistics.info')"
 >
+    <!-- 1.41 W1: eine Suche für alles in der Leiste -->
+    <template #search><lo-search /></template>
     <div class="lo-statistics__body">
         <ldd-tabs :items="tabs" :active="tab" :aria-label="$tc('ld-ordo-insight.statistics.title')" @select="select" />
 
