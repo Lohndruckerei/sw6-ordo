@@ -1,4 +1,4 @@
-import { DATE_INPUT_FORMAT, PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, decisionDefaults, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
+import { PROBLEM_TYPES, RESOLUTIONS, SUPPLIER_RESULTS, dateOnly, decisionDefaults, formatDate, keyLabel, localDay, parseDateInput, loadOffDays, replacementDueSuggestion, runAction } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { apiErrorText, notifySuccess } from '../../../../ld-admin-design/api';
 
@@ -23,7 +23,7 @@ export default {
     :help-text="field.help"
     :placeholder="field.placeholder"
     :required="field.required"
-    :confirm-label="$tc('ld-ordo.complaint.actions.' + action + '.submit')"
+    :confirm-label="confirmLabel"
     :variant="critical ? 'critical' : 'primary'"
     :can-confirm="!missing.length"
     :busy="isSaving"
@@ -31,6 +31,10 @@ export default {
     @confirm="submit"
     @close="$emit('close')"
 >
+    <!-- 7.42 A3 (ab 1.39): was Kunde oder Lieferant erreicht, nennt der Dialog vorher; nichts steht auf „senden“ vorbelegt -->
+    <mt-banner v-if="outboundTo" variant="attention" class="lo-complaint-action__outbound">
+        {{ $tc('ldd-design.nextStep.outbound', 0, { recipient: $tc('ld-ordo.nextStep.' + outboundTo) }) }}
+    </mt-banner>
 
     <template v-if="action === 'notify_supplier' || action === 'supplier_decision'">
         <mt-select
@@ -109,17 +113,16 @@ export default {
                 :label="$tc('ld-ordo.complaint.fields.startReplacement')"
                 :help-text="$tc('ld-ordo.complaint.fields.startReplacementHelp')"
             />
-            <mt-datepicker
+            <ldd-date-field
                 v-if="form.startReplacement"
                 v-model="form.dueDate"
                 date-type="date"
-                :format="dateInputFormat"
                 :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.dueDate')"
                 :help-text="$tc('ld-ordo.complaint.fields.dueDateHelp')"
                 :required="dueRequired"
-                :hint="dueHint"
             />
+            <p v-if="form.startReplacement && dueHint" class="lo-complaint-action__hint">{{ dueHint }}</p>
         </template>
         <mt-textarea
             v-model="form.messageToCustomer"
@@ -136,10 +139,9 @@ export default {
             :help-text="$tc('ld-ordo.complaint.fields.problemTypeHelp')"
             :options="problemOptions"
         />
-        <mt-datepicker
+        <ldd-date-field
             v-model="form.receivedAt"
             date-type="date"
-            :format="dateInputFormat"
             :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
             :label="$tc('ld-ordo.complaint.fields.receivedAt')"
             :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
@@ -179,7 +181,8 @@ export default {
             dueInfo: null,
             form: {
                 supplierId: null,
-                mode: 'send',
+                // 7.42 A3: kein Weg vorgewählt, wer senden will, entscheidet bewusst
+                mode: null,
                 result: null,
                 supplierReference: '',
                 resolution: null,
@@ -190,7 +193,7 @@ export default {
                 dueDate: null,
                 messageToCustomer: '',
                 problemType: complaint.problemType,
-                receivedAt: complaint.receivedAt,
+                receivedAt: localDay(complaint.receivedAt),
                 description: complaint.description || '',
                 visibleToCustomer: !!complaint.visibleToCustomer,
             },
@@ -198,9 +201,6 @@ export default {
     },
 
     computed: {
-        dateInputFormat() {
-            return DATE_INPUT_FORMAT;
-        },
         /** Prüfung ohne Mängelrüge (submitted mit Lieferanten-Position): Grund Pflicht (5.7.2). */
         reasonRequired() {
             if (this.action === 'review') {
@@ -217,8 +217,28 @@ export default {
                 : this.suppliers.filter((supplier) => supplier.notice?.sentAt && !supplier.notice?.decidedAt);
             return open.map((supplier) => ({ value: supplier.id, label: supplier.name }));
         },
+        /** Wen der Schritt erreicht (7.42 A3): Lieferant bei gesendeter Mängelrüge und Ersatzbestellung, Kunde bei Rückfrage und Entscheidung. */
+        outboundTo() {
+            if (this.action === 'notify_supplier') {
+                return this.form.mode === 'send' ? 'supplier' : null;
+            }
+            // Neuproduktion: Lieferanten-Positionen gehen als Ersatzbestellung an den Lieferanten (Testtag A3)
+            if (this.action === 'replacement') {
+                return (this.complaint.positions || []).some((position) => position.target === 'supplier' && position.supplierId) ? 'supplier' : null;
+            }
+            return ['request_info', 'decide'].includes(this.action) ? 'customer' : null;
+        },
+
+        /** Bestätigung nennt die Handlung (7.40/7.42): „Mängelrüge senden“ nur, wenn wirklich gesendet wird. */
+        confirmLabel() {
+            if (this.action === 'notify_supplier' && this.form.mode === 'send') {
+                return this.$tc('ld-ordo.complaint.actions.notify_supplier.button');
+            }
+            return this.$tc(`ld-ordo.complaint.actions.${this.action}.submit`);
+        },
+
         modeOptions() {
-            return ['send', 'manual'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.modes.${value}`) }));
+            return ['send', 'manual'].map((value) => ({ value, label: this.$tc(`ld-ordo.complaint.modeChoices.${value}`) }));
         },
         resultOptions() {
             return SUPPLIER_RESULTS.map((value) => ({ value, label: keyLabel(this, 'supplierResults', value) }));
@@ -356,7 +376,7 @@ export default {
                 this.dueInfo = null;
             }
             if (this.dueInfo && !this.form.dueDate) {
-                this.form.dueDate = parseDateInput(this.dueInfo.date);
+                this.form.dueDate = localDay(parseDateInput(this.dueInfo.date));
             }
         },
 
@@ -426,9 +446,14 @@ export default {
             this.error = null;
             try {
                 const result = await runAction(this.complaint.id, this.action, this.payload(reason));
-                notifySuccess(this.$tc(`ld-ordo.complaint.actions.${this.action}.done`));
-                refreshWorkspaces();
+                const message = this.$tc(`ld-ordo.complaint.actions.${this.action}.done`);
+                // Testtag 20.12. (insertBefore): erst den Dialog schließen, Meldung und Leiste danach, sonst baut Vue
+                // Leiste und Meldung neu auf, während das Modal entfernt wird (keine Erfolgsmeldung, Konsolenfehler)
                 this.$emit('done', result);
+                window.setTimeout(() => {
+                    notifySuccess(message);
+                    refreshWorkspaces();
+                }, 0);
             } catch (error) {
                 this.error = apiErrorText(error, this.$tc('ld-ordo.complaint.errorAction'));
             } finally {

@@ -168,7 +168,7 @@ export default {
             </table>
             <p class="ldd-muted">{{ $tc('ld-ordo.supplierOrders.reply.partialHelp') }}</p>
         </template>
-        <mt-datepicker
+        <ldd-date-field
             v-if="reply.kind === 'delivery_date' || reply.kind === 'confirmation'"
             v-model="reply.deliveryDate"
             date-type="date"

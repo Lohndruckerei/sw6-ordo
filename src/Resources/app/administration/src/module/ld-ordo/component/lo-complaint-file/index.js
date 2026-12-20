@@ -459,8 +459,11 @@ export default {
 
         onDone() {
             this.pending = null;
-            this.load();
-            this.$emit('changed');
+            // erst nach dem Entfernen des Dialogs neu laden (Testtag 20.12., insertBefore)
+            this.$nextTick(() => {
+                this.load();
+                this.$emit('changed');
+            });
         },
 
         supplierName(position) {

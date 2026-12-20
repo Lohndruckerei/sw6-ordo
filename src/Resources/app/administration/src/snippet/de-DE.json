@@ -2,23 +2,23 @@
     "ld-ordo": {
         "general": {
             "mainMenuItem": "Ordo",
-            "description": "Auftragsworkflow und Leitstand",
+            "description": "Bestellungen, Stationen und Leitstand",
             "showExplanation": "Erklärung anzeigen"
         },
         "list": {
-            "title": "Aufträge",
-            "placeholderSearch": "Aufträge durchsuchen …",
-            "open": "Auftragsakte öffnen",
+            "title": "Bestellungen",
+            "placeholderSearch": "Bestellungen durchsuchen …",
+            "open": "Akte öffnen",
             "columnNumber": "Bestellnummer",
             "columnDate": "Bestelldatum",
             "columnCustomer": "Kunde",
             "columnPositions": "Positionen",
             "columnAmount": "Netto",
-            "emptyTitle": "Keine Aufträge in dieser Ansicht",
+            "emptyTitle": "Keine Bestellungen in dieser Ansicht",
             "emptySubline": "Neue Bestellungen erscheinen hier automatisch. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
             "info": {
-                "title": "Leitstand: alle Aufträge auf einen Blick",
-                "text": "Jede Bestellung bekommt automatisch eine Auftragsakte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Aufträge, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Ein Klick auf die Bestellnummer öffnet die Akte. Die Suche sucht in allen Aufträgen: Findet sie genau einen, öffnet sich gleich seine Akte, z. B. bei „269453 - 1“ direkt bei Position 1."
+                "title": "Leitstand: alle Bestellungen auf einen Blick",
+                "text": "Jede Bestellung bekommt automatisch eine Akte; jede Position hat ihren eigenen Status. „Braucht Aktion“ zeigt Bestellungen, die auf den Kunden warten oder angehalten sind – z. B. fehlende Druckdaten oder offene Vorkasse. Ein Klick auf die Bestellnummer öffnet die Akte. Die Suche sucht in allen Bestellungen: Findet sie genau eine, öffnet sich gleich ihre Akte, z. B. bei „269453 - 1“ direkt bei Position 1."
             },
             "filter": {
                 "action": "Braucht Aktion",
@@ -28,19 +28,19 @@
                 "finished": "Abgeschlossen",
                 "finishedHelp": "Alle Positionen sind komplett versendet, zugestellt oder storniert.",
                 "all": "Alle",
-                "allHelp": "Alle Aufträge ohne Filter."
+                "allHelp": "Alle Bestellungen ohne Filter."
             },
             "entry": {
-                "active": "Gefiltert auf den Auftrag, den du aus einem anderen Arbeitsplatz geöffnet hast (z. B. „In Ordo öffnen“ in Proba).",
-                "clear": "Alle Aufträge zeigen",
-                "emptyTitle": "Kein Auftrag zu dieser Bestellung",
-                "emptySubline": "Zu dieser Bestellung gibt es in Ordo noch keine Auftragsakte. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
+                "active": "Gefiltert auf die Bestellung, die du aus einem anderen Arbeitsplatz geöffnet hast (z. B. „In Ordo öffnen“ in Proba).",
+                "clear": "Alle Bestellungen zeigen",
+                "emptyTitle": "Keine Akte zu dieser Bestellung",
+                "emptySubline": "Zu dieser Bestellung gibt es in Ordo noch keine Akte. Ältere Bestellungen übernimmt der Befehl „bin/console ordo:order:sync“.",
                 "toList": "Zur Liste"
             }
         },
         "detail": {
             "pathTitle": "Nächster Schritt · Position {number}",
-            "title": "Auftrag {number}",
+            "title": "Bestellung {number}",
             "openOrder": "Bestellung in Shopware öffnen",
             "summary": "Überblick",
             "positions": "Positionen",
@@ -52,7 +52,7 @@
             "protocol": "Protokoll",
             "automatic": "Automatik",
             "noteLabel": "Notiz",
-            "noteHelp": "Interne Notiz zur Auftragsakte, sichtbar für alle Mitarbeiter, nie für den Kunden. Beispiel: „Kunde ruft morgen wegen Farbe zurück“.",
+            "noteHelp": "Interne Notiz zur Akte, sichtbar für alle Mitarbeiter, nie für den Kunden. Beispiel: „Kunde ruft morgen wegen Farbe zurück“.",
             "notePlaceholder": "z. B. Kunde wünscht Lieferung erst ab 15.12.",
             "noteSave": "Notiz speichern",
             "confirmText": "„{position}“ wechselt zu „{state}“.",
@@ -63,7 +63,7 @@
             "errorTransition": "Der Status konnte nicht geändert werden. Bitte Seite neu laden und erneut versuchen.",
             "errorNote": "Die Notiz konnte nicht gespeichert werden.",
             "info": {
-                "title": "Auftragsakte",
+                "title": "Akte",
                 "text": "Hier siehst du jede Position mit ihrem Status. Über „Status ändern“ schiebst du eine Position weiter, z. B. von „In Datenprüfung“ zu „Für Produktion frei“. Nur erlaubte Schritte werden angeboten. Jeder Wechsel und jede Notiz landen mit deinem Namen im Protokoll. Die Spalte „Ziel“ zeigt, wohin eine Position geht; „Ändern“ leitet sie bis zur Bestellung um, mit Pflichtgrund."
             },
             "invoiceBlocked": {
@@ -91,7 +91,7 @@
             "cancel": "Stornieren"
         },
         "events": {
-            "created": "Auftragsakte angelegt ({count} Positionen)",
+            "created": "Akte angelegt ({count} Positionen)",
             "positions_added": "{count} Positionen ergänzt",
             "state_changed": "{position}: {from} → {to}",
             "note": "Notiz",
@@ -161,7 +161,8 @@
             "forwardText": "„{position}“ an eine andere Station geben – auch überspringen oder zurückschieben.",
             "target": "Ziel-Station",
             "targetHelp": "Status, in den die Position wechselt. Beispiel: „Versandbereit“, wenn die Weiterverarbeitung entfällt.",
-            "reasonPlaceholder": "z. B. Kaschierung entfällt, direkt in den Versand"
+            "reasonPlaceholder": "z. B. Kaschierung entfällt, direkt in den Versand",
+            "reroute": "Umleiten"
         },
         "workspace": {
             "title": "Ordo-Arbeitsplatz",
@@ -173,7 +174,7 @@
             "openWindowHelp": "Öffnet den Vollbild-Arbeitsplatz ohne Shopware-Menü in einem eigenen Fenster.",
             "filterLabel": "Nach Status filtern",
             "filterAll": "Alle",
-            "columnOrder": "Auftrag",
+            "columnOrder": "Bestellung",
             "columnActions": "Aktionen",
             "columnDue": "Fällig",
             "dueHelp": "Liefertermin der Position, sonst der Bestellung. Sortiert nach Dringlichkeit: zuerst überfällige, dann nach Termin, zuletzt Positionen ohne Termin. Die Sortierung gilt innerhalb der angezeigten Seite (25 Positionen, älteste Bestellung zuerst geladen); bei mehreren Seiten auch die nächste ansehen. Beispiel: „morgen“ vor „in 6 Tagen“.",
@@ -206,7 +207,7 @@
             },
             "openFile": "Akte",
             "emptyTitle": "Nichts zu tun",
-            "emptyText": "In diesem Bereich wartet gerade keine Position. Neue Aufträge erscheinen hier automatisch.",
+            "emptyText": "In diesem Bereich wartet gerade keine Position. Neue Bestellungen erscheinen hier automatisch.",
             "noAreaTitle": "Kein Arbeitsbereich freigegeben",
             "noAreaText": "Deiner Rolle ist noch kein Ordo-Bereich zugeordnet. Bitte den Administrator, z. B. die Rolle „Ordo – Produktion“ zuzuweisen.",
             "areas": {
@@ -218,7 +219,7 @@
                 "service": {
                     "title": "Kundenservice",
                     "tab": "Kundenservice",
-                    "info": "Neue Aufträge, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Die Akte zeigt den ganzen Auftrag; „Weiterleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
+                    "info": "Neue Bestellungen, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Die Akte zeigt die ganze Bestellung; „Umleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
                 },
                 "artwork": {
                     "title": "Datenprüfung",
@@ -239,7 +240,7 @@
             "search": {
                 "label": "Suche oder Scan",
                 "placeholder": "Best.-Nr., Best.-Nr. - Pos. oder Auftragsnr. Lieferant …",
-                "help": "Findet Aufträge und Positionen in allen Bereichen, auch wenn gerade eine Akte offen ist. Ein Scanner funktioniert ohne Einrichtung und ohne Klick ins Feld: Code scannen, ein eindeutiger Treffer öffnet sofort die Akte, mehrere zeigen die Liste. Beispiele: „269453 - 1“ oder „269453-1“ öffnet Position 1, „269453“ den Auftrag, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
+                "help": "Findet Bestellungen und Positionen in allen Bereichen, auch wenn gerade eine Akte offen ist. Ein Scanner funktioniert ohne Einrichtung und ohne Klick ins Feld: Code scannen, ein eindeutiger Treffer öffnet sofort die Akte, mehrere zeigen die Liste. Beispiele: „269453 - 1“ oder „269453-1“ öffnet Position 1, „269453“ die Bestellung, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
                 "button": "Suchen",
                 "opusTitle": "Laufzettel aus Opus?",
                 "opusText": "„{term}“ ist keine Ordo-Nummer, sondern eine ID, wie sie im QR-Code des Opus-Laufzettels steht. Öffne sie in Opus oder suche hier nach der Bestellnummer, die auf dem Laufzettel steht.",
@@ -249,7 +250,7 @@
                 "label": "Fälligkeit",
                 "today": "Heute fällig",
                 "all": "Alle Termine",
-                "help": "„Heute fällig“ zeigt Überfälliges, heute Fälliges und Positionen ohne Termin, Überfälliges zuerst. „Alle Termine“ zeigt auch später Fälliges. Beispiel: Ein Auftrag mit Termin übermorgen erscheint nur unter „Alle Termine“.",
+                "help": "„Heute fällig“ zeigt Überfälliges, heute Fälliges und Positionen ohne Termin, Überfälliges zuerst. „Alle Termine“ zeigt auch später Fälliges. Beispiel: Eine Bestellung mit Termin übermorgen erscheint nur unter „Alle Termine“.",
                 "hidden": "Eine Position ist später fällig und ausgeblendet. | {count} Positionen sind später fällig und ausgeblendet.",
                 "showAll": "Alle Termine zeigen",
                 "emptyTitle": "Heute ist nichts fällig",
@@ -259,7 +260,10 @@
                 "overdue": "Überfällige Positionen: bitte Termine prüfen",
                 "complaints": "Neue Reklamationen warten auf Prüfung",
                 "paymentLong": "Positionen warten seit über einer Woche auf Zahlung"
-            }
+            },
+            "orderedAt": "Bestellt am {date}",
+            "quantity": "{count} Stück",
+            "actionDone": "Erledigt: {position}"
         },
         "assignment": {
             "column": "Ziel",
@@ -467,13 +471,13 @@
         },
         "archive": {
             "title": "Archiv (Druckdaten)",
-            "completedAt": "Auftrag abgeschlossen",
+            "completedAt": "Bestellung abgeschlossen",
             "notCompleted": "noch offen – die Aufbewahrungsfrist beginnt mit dem Abschluss",
             "deletion": "Löschlauf",
             "deletionOn": "aktiv (täglich)",
             "deletionOff": "aus – es wird nichts gelöscht",
             "keep": "Nicht löschen",
-            "keepHelp": "Nimmt alle Archivdateien dieses Auftrags vom Löschlauf aus, egal wie lange die Aufbewahrung eingestellt ist. Beispiel: Stammkunde bestellt jedes Jahr nach.",
+            "keepHelp": "Nimmt alle Archivdateien dieser Bestellung vom Löschlauf aus, egal wie lange die Aufbewahrung eingestellt ist. Beispiel: Stammkunde bestellt jedes Jahr nach.",
             "keepReason": "Grund für „nicht löschen“",
             "keepReasonHelp": "Wird beim Umschalten mit ins Protokoll geschrieben. Beispiel: „Jährlicher Nachdruck Kalender“.",
             "keepReasonPlaceholder": "z. B. Jährlicher Nachdruck Kalender",
@@ -550,7 +554,7 @@
                 "manual_release": "von Hand freigegeben"
             },
             "deferredChip": "Zahlt später",
-            "deferredChipHelp": "Diese Zahlart ist in den Einstellungen als „zahlt später“ eingetragen (z. B. Rechnung); der Auftrag wartet nicht auf die Zahlung.",
+            "deferredChipHelp": "Diese Zahlart ist in den Einstellungen als „zahlt später“ eingetragen (z. B. Rechnung); die Bestellung wartet nicht auf die Zahlung.",
             "method": "Zahlart",
             "paymentState": "Zahlungsstatus (Shopware)",
             "release": "Freigegeben von Hand",
@@ -592,7 +596,7 @@
             "actions": {
                 "release": {
                     "button": "Zahlung freigeben",
-                    "help": "Gibt den Auftrag ohne Zahlungseingang frei; die Druckdaten-Prüfung beginnt sofort. Die Zahlung bleibt in Shopware offen. Beispiel: Großkunde mit Rahmenvertrag, Zahlung kommt mit der Sammelüberweisung.",
+                    "help": "Gibt die Bestellung ohne Zahlungseingang frei; die Druckdaten-Prüfung beginnt sofort. Die Zahlung bleibt in Shopware offen. Beispiel: Großkunde mit Rahmenvertrag, Zahlung kommt mit der Sammelüberweisung.",
                     "confirm": "Die Druckdaten-Prüfung beginnt sofort, obwohl die Zahlung noch offen ist. Erinnerungen an den Kunden hören auf. Wirklich freigeben?",
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Rahmenvertrag, zahlt monatlich per Sammelüberweisung“.",
                     "reasonPlaceholder": "z. B. Rahmenvertrag, zahlt per Sammelüberweisung",
@@ -606,11 +610,11 @@
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Falsche Bestellung freigegeben“.",
                     "reasonPlaceholder": "z. B. Falsche Bestellung freigegeben",
                     "submit": "Freigabe zurücknehmen",
-                    "done": "Freigabe zurückgenommen. Der Auftrag wartet wieder auf die Zahlung."
+                    "done": "Freigabe zurückgenommen. Die Bestellung wartet wieder auf die Zahlung."
                 },
                 "markPaid": {
                     "button": "Als bezahlt markieren",
-                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt den Auftrag frei. Nur Buchhaltung und Chef. Beispiel: Die Überweisung ist auf dem Konto eingegangen. Liegt nur ein Beleg des Kunden vor, gibt der Kundenservice „auf Nachweis“ frei.",
+                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt die Bestellung frei. Nur Buchhaltung und Chef. Beispiel: Die Überweisung ist auf dem Konto eingegangen. Liegt nur ein Beleg des Kunden vor, gibt der Kundenservice „auf Nachweis“ frei.",
                     "confirm": "Die Zahlung wird in Shopware auf „Bezahlt“ gesetzt. Das löst die Flows für Zahlungseingang aus und lässt sich nur in Shopware wieder ändern. Wirklich als bezahlt markieren?",
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Zahlungseingang Sparkasse 05.12.“.",
                     "reasonPlaceholder": "z. B. Zahlungseingang Sparkasse 05.12.",
@@ -672,7 +676,7 @@
             "title": "Auf Teilweise versendet zurücksetzen",
             "text": "„{position}“ gilt danach wieder als teilweise versendet: Der Status geht zurück auf „Beim Lieferanten bestellt“ bzw. „Versandbereit“, der Stand auf „Teilweise versendet“. Die nächste Versandmeldung (mit oder ohne Stückzahl) schaltet wieder auf „Komplett versendet“.",
             "warningTitle": "„Abgeschlossen“ wird zurückgenommen",
-            "warning": "War der Auftrag schon abgeschlossen, wird das zurückgenommen: Die übrigen fertigen Positionen stehen danach wieder auf „Komplett versendet“, und der Kunde sieht im Kundenkonto nicht mehr „Abgeschlossen“.",
+            "warning": "War die Bestellung schon abgeschlossen, wird das zurückgenommen: Die übrigen fertigen Positionen stehen danach wieder auf „Komplett versendet“, und der Kunde sieht im Kundenkonto nicht mehr „Abgeschlossen“.",
             "reason": "Grund",
             "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Lieferant meldete ein Paket ohne Stückzahl, es fehlen noch 200 Stück“.",
             "reasonPlaceholder": "z. B. Kunde meldet: 2 von 5 Kartons fehlen",
@@ -717,7 +721,7 @@
         "search": {
             "label": "Suche",
             "placeholder": "Best.-Nr., Best.-Nr. - Pos. oder Auftragsnr. Lieferant …",
-            "help": "Findet Aufträge und Positionen. Beispiele: „269453 - 1“ oder „269453-1“ öffnet die Position 1, „269453“ den Auftrag, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
+            "help": "Findet Bestellungen und Positionen. Beispiele: „269453 - 1“ oder „269453-1“ öffnet die Position 1, „269453“ die Bestellung, „com-409914“ die Positionen mit dieser Auftragsnummer des Lieferanten.",
             "button": "Suchen",
             "result": "{count} Position zu „{term}“ (alle Bereiche) | {count} Positionen zu „{term}“ (alle Bereiche)",
             "clear": "Suche zurücksetzen",
@@ -730,7 +734,7 @@
             "retryInvoiceFailed": "Rechnung wieder nicht erstellt. Der Grund steht in der Aufgabe und im Protokoll der Akte.",
             "title": "{count} offene Aufgabe | {count} offene Aufgaben",
             "help": "Was hier steht, braucht einen Menschen. Erledigt sich der Anlass (z. B. Zahlung eingegangen), verschwindet die Aufgabe von selbst. Beispiel: „Nummernkreis fast voll“ – Nummernkreis „Bestellung“ unter Einstellungen → Nummernkreise prüfen.",
-            "noOrder": "ohne Auftrag",
+            "noOrder": "ohne Bestellung",
             "since": "seit {date}",
             "done": "Erledigen",
             "snooze": "Zurückstellen",
@@ -750,7 +754,8 @@
             "doneDone": "Aufgabe erledigt.",
             "snoozeDone": "Aufgabe zurückgestellt.",
             "error": "Die Aufgabe konnte nicht geändert werden. Bitte neu laden und erneut versuchen.",
-            "error403": "Keine Berechtigung für Aufgaben dieses Bereichs. Bitte den Administrator fragen."
+            "error403": "Keine Berechtigung für Aufgaben dieses Bereichs. Bitte den Administrator fragen.",
+            "startReplacement": "Neuproduktion anstoßen"
         },
         "orderNumberYear": {
             "noRight": "Den Stand sehen nur Benutzer mit dem Recht „Workflow-Einstellungen und Statuskatalog“ (Ordo, zusätzliche Rechte).",
@@ -813,7 +818,7 @@
             },
             "columns": {
                 "number": "Reklamation",
-                "order": "Auftrag",
+                "order": "Bestellung",
                 "problem": "Problem",
                 "state": "Status",
                 "deadline": "Frist",
@@ -936,6 +941,10 @@
                 "partial": "Teilweise anerkannt",
                 "rejected": "Abgelehnt"
             },
+            "modeChoices": {
+                "send": "Jetzt über LieferLotse senden",
+                "manual": "Schon von Hand gemeldet (Telefon, Portal)"
+            },
             "modes": {
                 "send": "Gesendet",
                 "manual": "Von Hand gemeldet"
@@ -1047,23 +1056,23 @@
                 "title": "Reklamationen",
                 "create": "Reklamation erfassen",
                 "createHelp": "Reklamation von Hand anlegen, z. B. nach einem Anruf des Kunden.",
-                "empty": "Zu diesem Auftrag gibt es keine Reklamation.",
+                "empty": "Zu dieser Bestellung gibt es keine Reklamation.",
                 "window": "Reklamation"
             },
             "list": {
                 "title": "Reklamationen",
                 "search": "REKLA-Nummer oder Bestellnummer …",
-                "toOrders": "Zu den Aufträgen",
+                "toOrders": "Zu den Bestellungen",
                 "open": "Reklamation öffnen",
                 "openHelp": "Alle Reklamationen mit Status und Frist.",
                 "filterLabel": "Reklamationen filtern",
                 "allProblems": "Alle Probleme",
                 "problemHelp": "Nur Reklamationen dieser Art zeigen, z. B. alle Transportschäden.",
                 "emptyTitle": "Keine Reklamationen in dieser Ansicht",
-                "emptySubline": "Reklamationen kommen aus Kundenkonto und Partnerportal oder werden in der Auftragsakte von Hand erfasst.",
+                "emptySubline": "Reklamationen kommen aus Kundenkonto und Partnerportal oder werden in der Akte von Hand erfasst.",
                 "info": {
                     "title": "Reklamationen auf einen Blick",
-                    "text": "Hier stehen alle Reklamationen, verspätete zuerst. „Prüfen“ zeigt, was auf uns wartet, „Beim Lieferanten“ offene Mängelrügen, „Nach Frist“ Reklamationen nach der Meldefrist. Die Suche findet z. B. „REKLA_270001 - 1“ oder „270001“. Neue Reklamationen von Hand legst du in der Auftragsakte an."
+                    "text": "Hier stehen alle Reklamationen, verspätete zuerst. „Prüfen“ zeigt, was auf uns wartet, „Beim Lieferanten“ offene Mängelrügen, „Nach Frist“ Reklamationen nach der Meldefrist. Die Suche findet z. B. „REKLA_270001 - 1“ oder „270001“. Neue Reklamationen von Hand legst du in der Akte an."
                 },
                 "filter": {
                     "open": "Offen",
@@ -1148,7 +1157,7 @@
                 "replacement": {
                     "button": "Neuproduktion anstoßen",
                     "title": "Neuproduktion anstoßen",
-                    "text": "Für {number} wird der Ersatz angestoßen: intern als REKLA-Auftrag in Opus, beim Lieferanten als Ersatzbestellung bzw. Aufgabe.",
+                    "text": "Für {number} wird der Ersatz angestoßen: intern als REKLA-Arbeitsgang in Opus, beim Lieferanten als Ersatzbestellung bzw. Aufgabe.",
                     "submit": "Neuproduktion anstoßen",
                     "done": "Neuproduktion angestoßen.",
                     "help": "Ersatz produzieren lassen, wenn das nicht schon bei der Entscheidung geschehen ist.",
@@ -1213,12 +1222,12 @@
             }
         },
         "panel": {
-            "label": "Auftrag in Ordo",
-            "noAccess": "Für Ordo-Aufträge fehlt dir das Leserecht.",
-            "errorLoad": "Der Auftrag konnte nicht geladen werden.",
+            "label": "Bestellung in Ordo",
+            "noAccess": "Für Ordo-Akten fehlt dir das Leserecht.",
+            "errorLoad": "Die Akte konnte nicht geladen werden.",
             "reload": "Neu laden",
-            "emptyTitle": "Noch kein Ordo-Auftrag",
-            "emptyText": "Zu dieser Bestellung gibt es noch keinen Ordo-Auftrag. Er entsteht, sobald Ordo die Bestellung übernimmt.",
+            "emptyTitle": "Noch keine Ordo-Akte",
+            "emptyText": "Zu dieser Bestellung gibt es noch keine Akte. Sie entsteht, sobald Ordo die Bestellung übernimmt.",
             "open": "In Ordo öffnen",
             "state": "Status",
             "customerStage": "Kunde sieht",
@@ -1241,7 +1250,7 @@
             "log": "Letzte Einträge",
             "noLog": "Noch keine Einträge im Protokoll.",
             "hintTitle": "So geht’s in der Akte",
-            "hint": "Oben steht der Auftragsweg je Position: ✓ erledigt, ● aktuell, ○ geplant. Die Knöpfe darunter gelten für die gewählte Position; Ausnahmen wie Verschieben oder Überspringen brauchen einen Grund und erscheinen im Protokoll."
+            "hint": "Oben steht der Weg je Position: ✓ erledigt, ● aktuell, ○ geplant. Die Knöpfe darunter gelten für die gewählte Position; Ausnahmen wie Verschieben oder Überspringen brauchen einen Grund und erscheinen im Protokoll."
         },
         "path": {
             "offPath": "Weg verlassen",
@@ -1254,11 +1263,11 @@
             "reasonPlaceholder": "z. B. Kunde hat neue Daten geschickt",
             "reasonHelp": "Pflicht; steht im Protokoll der Akte und bei der nächsten Station, z. B. „Farbe passt nicht, bitte neu prüfen“.",
             "problemText": "Was ist das Problem?",
-            "problemPlaceholder": "z. B. Papier für Auftrag 260163 fehlt",
+            "problemPlaceholder": "z. B. Papier für Bestellung 260163 fehlt",
             "problemHelp": "Pflicht; wird zur Aufgabe für den gewählten Arbeitsplatz, z. B. „Kunde nicht erreichbar, Liefertermin klären“.",
             "problemWorkspace": "Arbeitsplatz",
             "problemWorkspaceHelp": "Wer sich darum kümmert; leer = Kundenservice. Beispiel: „Einkauf“ bei fehlendem Material.",
-            "holdJob": "Job anhalten",
+            "holdJob": "Arbeitsgang anhalten",
             "holdJobHelp": "Hält die Position an, bis das Problem gelöst ist; sie bleibt an ihrer Station und zeigt ⚠.",
             "missing": "Bitte Ziel und Grund angeben.",
             "followUp": "Wiedervorlage",
@@ -1271,7 +1280,7 @@
             "history": "Protokoll aller Stationen",
             "done": "{action}: erledigt.",
             "error": "Die Aktion ist fehlgeschlagen.",
-            "foreignOnly": "Diese Aktion gibt es nur an der Station des Plugins. Öffne die Station über den Auftragsweg.",
+            "foreignOnly": "Diese Aktion gibt es nur an der Station des Plugins. Öffne die Station über den Weg.",
             "sections": {
                 "service": "Kundenservice",
                 "artwork": "Datenprüfung",
@@ -1327,7 +1336,7 @@
             "reasonHelp": "Pflicht; steht als Notiz im Protokoll der Ordo-Akte. Danach ist die Statusauswahl bis zum Neuladen frei.",
             "unlockConfirm": "Freigeben",
             "note": "Status in der Bestellansicht von Hand freigegeben: {reason}",
-            "blocked": "Den Bestell- und Lieferstatus setzt Ordo aus dem Auftragsweg. Ändern nur über „Trotzdem ändern“."
+            "blocked": "Den Bestell- und Lieferstatus setzt Ordo aus dem Weg der Positionen. Ändern nur über „Trotzdem ändern“."
         },
         "dispatch": {
             "label": "Zahlung und Versand",
@@ -1360,7 +1369,7 @@
             },
             "handover": {
                 "button": "An Buchhaltung übergeben",
-                "help": "Legt eine Aufgabe in den Übergabekorb der Buchhaltung, z. B. „Kunde hat doppelt bezahlt, bitte 24,90 € erstatten“. Der Auftrag läuft dabei weiter.",
+                "help": "Legt eine Aufgabe in den Übergabekorb der Buchhaltung, z. B. „Kunde hat doppelt bezahlt, bitte 24,90 € erstatten“. Die Bestellung läuft dabei weiter.",
                 "topic": "Thema",
                 "topicHelp": "Worum geht es? Beispiel: „Erstattung“, wenn der Kunde Geld zurückbekommt.",
                 "amount": "Betrag (brutto)",
@@ -1389,7 +1398,7 @@
                 "cancelPlaceholder": "z. B. Kunde wartet doch lieber auf alles",
                 "partialButton": "Teillieferung",
                 "requestButton": "Teillieferung anfragen",
-                "bundle": "Gleicher Kunde hat noch einen offenen Auftrag – zusammen versenden? | Gleicher Kunde hat noch {count} offene Aufträge – zusammen versenden?",
+                "bundle": "Gleicher Kunde hat noch eine offene Bestellung – zusammen versenden? | Gleicher Kunde hat noch {count} offene Bestellungen – zusammen versenden?",
                 "bundleReady": "{ready} von {open} Positionen versandbereit | {ready} von {open} Positionen versandbereit",
                 "sameAddress": "gleiche Lieferadresse",
                 "invoice": "Rechnung",
@@ -1401,7 +1410,7 @@
             "modal": {
                 "proof": {
                     "title": "Auf Nachweis freigeben",
-                    "text": "Der Kunde hat einen Zahlungsbeleg geschickt. Mit dem Beleg geht der Auftrag sofort weiter; die Buchhaltung bestätigt, sobald das Geld da ist.",
+                    "text": "Der Kunde hat einen Zahlungsbeleg geschickt. Mit dem Beleg geht die Bestellung sofort weiter; die Buchhaltung bestätigt, sobald das Geld da ist.",
                     "file": "Beleg",
                     "fileHelp": "1 bis 5 Dateien (PDF, JPG, PNG, HEIC, je bis 20 MB), z. B. der Screenshot der Überweisung.",
                     "amount": "Betrag laut Beleg",
@@ -1423,7 +1432,7 @@
                 },
                 "reject": {
                     "title": "Nachweis ablehnen",
-                    "text": "Das Geld ist nicht gekommen oder der Beleg passt nicht. Der Auftrag wartet dann wieder auf die Zahlung, und der Kundenservice bekommt eine Aufgabe.",
+                    "text": "Das Geld ist nicht gekommen oder der Beleg passt nicht. Die Bestellung wartet dann wieder auf die Zahlung, und der Kundenservice bekommt eine Aufgabe.",
                     "field": "Grund",
                     "fieldHelp": "Pflicht. Der Kundenservice sieht ihn in seiner Aufgabe.",
                     "placeholder": "z. B. Nach 7 Tagen kein Zahlungseingang",
@@ -1432,7 +1441,7 @@
                 },
                 "handover": {
                     "title": "An Buchhaltung übergeben",
-                    "text": "Die Buchhaltung bekommt eine Aufgabe in ihrem Übergabekorb. Der Auftrag wartet nicht darauf.",
+                    "text": "Die Buchhaltung bekommt eine Aufgabe in ihrem Übergabekorb. Die Bestellung wartet nicht darauf.",
                     "field": "Was soll die Buchhaltung tun?",
                     "fieldHelp": "Pflicht. Kurz und konkret.",
                     "placeholder": "z. B. Kunde hat doppelt bezahlt, bitte zweite Zahlung erstatten",
@@ -1541,25 +1550,35 @@
             "showOthers": "Auch Mails an andere Empfänger zeigen ({count})",
             "showOthersHelp": "Zum Beispiel Bestellungen an Lieferanten oder interne Hinweise. Der Kunde hat diese Mails nicht bekommen.",
             "note": "So sieht der Kundenservice, was der Kunde schon weiß: jede Mail, die tatsächlich verschickt wurde, mit Zeitpunkt, Betreff und Auslöser. Erfasst ab Ordo 1.40; ältere Mails stehen hier nicht."
+        },
+        "nextStep": {
+            "start": "Start",
+            "customer": "den Kunden",
+            "shipConsequence": "Die Position gilt danach als komplett versendet; der Kunde bekommt die Versandmeldung.",
+            "finish": "Abschließen",
+            "to": "Weiter an {station}",
+            "toCount": "Weiter an {station} ({count})",
+            "nextStation": "nächste Station",
+            "supplier": "den Lieferanten"
         }
     },
     "global": {
         "entities": {
-            "ld_ordo_order": "Ordo-Auftragsakte",
+            "ld_ordo_order": "Ordo-Akte",
             "ld_ordo_complaint": "Reklamation"
         }
     },
     "sw-privileges": {
         "permissions": {
             "ld_ordo": {
-                "label": "Ordo (Auftragsworkflow)"
+                "label": "Ordo (Bestellungen und Stationen)"
             }
         },
         "additional_permissions": {
             "ld_ordo": {
                 "label": "Ordo – Arbeitsplätze",
                 "chef": "Chef: alle Bereiche, Kennzahlen",
-                "service": "Kundenservice: alle Aufträge, jeder Status",
+                "service": "Kundenservice: alle Bestellungen, jeder Status",
                 "artwork": "Datenprüfung (Warteschlange)",
                 "production": "Produktion (Warteschlange)",
                 "shipping": "Versand (Warteschlange)",
@@ -1577,7 +1596,7 @@
     },
     "sw-flow": {
         "triggers": {
-            "ordo": "Ordo (Auftragsworkflow)",
+            "ordo": "Ordo (Bestellungen und Stationen)",
             "position": "Position",
             "target_changed": "Ziel der Position geändert (Zuteilung oder Umleitung)",
             "targetChanged": "Ziel der Position geändert (Zuteilung oder Umleitung)",
@@ -1597,8 +1616,8 @@
             "reminderDue": "Zahlungserinnerung fällig",
             "info_requested": "Zahlungsinformation erneut senden",
             "infoRequested": "Zahlungsinformation erneut senden",
-            "path_action": "Aktion auf dem Auftragsweg",
-            "pathAction": "Aktion auf dem Auftragsweg",
+            "path_action": "Aktion auf dem Weg einer Position",
+            "pathAction": "Aktion auf dem Weg einer Position",
             "path_left": "Position hat den Weg verlassen",
             "pathLeft": "Position hat den Weg verlassen",
             "step_skipped": "Schritt übersprungen",
@@ -1630,15 +1649,15 @@
             "clipboard": "Text in der Zwischenablage, mit Strg+V einfügen"
         },
         "file": {
-            "title": "Auftrag {number}",
-            "titleShort": "Auftrag"
+            "title": "Bestellung {number}",
+            "titleShort": "Bestellung"
         },
         "dunning": {
             "title": "Hinweis: hohe Mahnstufe beim Kunden",
             "open": "{count} offener Posten ({overdue} überfällig) | {count} offene Posten ({overdue} überfällig)",
             "collection": "an Inkasso übergeben",
             "invoiceBlocked": "Rechnungskauf gesperrt",
-            "onlyHint": "nur Hinweis, der Auftrag läuft weiter"
+            "onlyHint": "nur Hinweis, die Bestellung läuft weiter"
         },
         "statistics": {
             "title": "Statistik",
@@ -1699,7 +1718,7 @@
                 "production": "Produktion",
                 "shipping": "Versand",
                 "sourcing": "Beschaffung",
-                "order": "Auftrag",
+                "order": "Bestellung",
                 "prepress": "Druckvorstufe",
                 "done": "Abgeschlossen"
             },
@@ -1812,6 +1831,9 @@
             "noStationLeft": "Alle deine Stationen stehen schon auf der Startseite.",
             "weatherSetup": "Kein Betriebsort eingetragen (Einstellungen „Startseite (Widgets)“).",
             "weatherUnavailable": "Wetter gerade nicht verfügbar."
+        },
+        "myTasks": {
+            "empty": "Gerade liegt an deinen Stationen nichts an."
         }
     },
     "ld-ordo-service": {
@@ -2017,7 +2039,7 @@
                 "manual": "Von Hand"
             },
             "topics": {
-                "status": "Auftragsstand",
+                "status": "Stand der Bestellung",
                 "artwork": "Neue Druckdaten",
                 "approval": "Freigabe",
                 "shipment": "Sendung",

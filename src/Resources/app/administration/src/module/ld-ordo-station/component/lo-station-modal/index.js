@@ -76,7 +76,7 @@ export default {
             :help-text="$tc('ld-ordo-station.modal.costRateUnitHelp')"
             :options="rateUnitOptions"
         />
-        <mt-datepicker
+        <ldd-date-field
             v-model="form.costRate.validFrom"
             date-type="date"
             :label="$tc('ld-ordo-station.modal.costRateValidFrom')"

@@ -40,8 +40,16 @@ export function pathSteps(steps, locale = 'de-DE', stationRoute = null) {
  * eigenen Formular (`reason: false`), alle anderen mit Pflichtgrund in der Leiste.
  */
 export function actionButtons(actions, locale = 'de-DE', own = {}) {
+    // 1.39 (Admin-Design 7.38): „Weiter an …“ ist der eine Hauptknopf; eine Fachaktion mit `primary` steht dann daneben (sekundär)
+    const hasForward = (actions || []).some((action) => action.key === 'forward');
     return (actions || []).map((action) => {
         const button = { key: action.key, reason: !FORM_ACTIONS.includes(action.key) && !!action.reasonRequired };
+        if (action.key === 'forward') {
+            const next = action.next || {};
+            button.main = true;
+            button.next = { label: labelOf(next.label, locale), final: !!next.final, stationIds: next.stationIds || [] };
+            return button;
+        }
         if (own[action.key]) {
             // eigene Ordo-Aktion ohne Standardschlüssel der Vorlage (z. B. `return` „Zurück auf den Weg“)
             Object.assign(button, { variant: 'secondary' }, own[action.key]);
@@ -50,7 +58,7 @@ export function actionButtons(actions, locale = 'de-DE', own = {}) {
             button.icon = action.icon || 'regular-checkmark';
             button.variant = action.primary ? 'primary' : 'secondary';
             // Hauptschritt der Station (z. B. „Bestand ok“) steht in der Aktionsleiste vorn (DESIGN.md 7.20, Welle 5)
-            if (action.primary) {
+            if (action.primary && !hasForward) {
                 button.main = true;
             }
         }

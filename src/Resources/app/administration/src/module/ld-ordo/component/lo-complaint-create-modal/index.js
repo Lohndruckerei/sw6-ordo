@@ -1,4 +1,4 @@
-import { DATE_INPUT_FORMAT, PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
+import { PROPOSAL_TYPES, STAFF_CHANNELS, createComplaint, dateOnly, formatDate, getOptions, keyLabel } from '../lo-complaint-file/complaint';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 
@@ -76,10 +76,9 @@ export default {
                 :options="channelOptions"
                 required
             />
-            <mt-datepicker
+            <ldd-date-field
                 v-model="form.receivedAt"
                 date-type="date"
-                :format="dateInputFormat"
                 :placeholder="$tc('ld-ordo.complaint.datePlaceholder')"
                 :label="$tc('ld-ordo.complaint.fields.receivedAt')"
                 :help-text="$tc('ld-ordo.complaint.fields.receivedAtHelp')"
@@ -196,9 +195,6 @@ export default {
     },
 
     computed: {
-        dateInputFormat() {
-            return DATE_INPUT_FORMAT;
-        },
         problemOptions() {
             return (this.options?.problemTypes || []).map((type) => ({ value: type.key, label: keyLabel(this, 'problemTypes', type.key, type.label) }));
         },

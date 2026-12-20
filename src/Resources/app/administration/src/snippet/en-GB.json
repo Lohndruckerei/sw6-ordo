@@ -161,7 +161,8 @@
             "forwardText": "Move “{position}” to another station – you can also skip or go back.",
             "target": "Target station",
             "targetHelp": "State the position moves to. Example: “Ready to ship” if finishing is not needed.",
-            "reasonPlaceholder": "e.g. no lamination needed, straight to shipping"
+            "reasonPlaceholder": "e.g. no lamination needed, straight to shipping",
+            "reroute": "Reroute"
         },
         "workspace": {
             "title": "Ordo workspace",
@@ -259,7 +260,10 @@
                 "overdue": "Overdue positions: please check the dates",
                 "complaints": "New complaints are waiting for review",
                 "paymentLong": "Positions have been waiting for payment for more than a week"
-            }
+            },
+            "orderedAt": "Ordered on {date}",
+            "quantity": "{count} pcs",
+            "actionDone": "Done: {position}"
         },
         "assignment": {
             "column": "Target",
@@ -750,7 +754,8 @@
             "doneDone": "Task completed.",
             "snoozeDone": "Task snoozed.",
             "error": "The task could not be changed. Please reload and try again.",
-            "error403": "No permission for tasks of this area. Please ask the administrator."
+            "error403": "No permission for tasks of this area. Please ask the administrator.",
+            "startReplacement": "Start reproduction"
         },
         "orderNumberYear": {
             "noRight": "Only users with the permission \"Workflow settings and stage catalogue\" (Ordo, additional permissions) can see the status.",
@@ -935,6 +940,10 @@
                 "accepted": "Accepted",
                 "partial": "Partially accepted",
                 "rejected": "Rejected"
+            },
+            "modeChoices": {
+                "send": "Send now via LieferLotse",
+                "manual": "Already reported manually (phone, portal)"
             },
             "modes": {
                 "send": "Sent",
@@ -1541,6 +1550,16 @@
             "showOthers": "Also show mails to other recipients ({count})",
             "showOthersHelp": "For example orders to suppliers or internal notices. The customer did not receive these mails.",
             "note": "Shows customer service what the customer already knows: every mail actually sent, with time, subject and trigger. Recorded from Ordo 1.40; older mails are not listed."
+        },
+        "nextStep": {
+            "start": "Start",
+            "customer": "the customer",
+            "shipConsequence": "The line item then counts as fully shipped; the customer receives the shipping notice.",
+            "finish": "Complete",
+            "to": "Continue to {station}",
+            "toCount": "Continue to {station} ({count})",
+            "nextStation": "next station",
+            "supplier": "the supplier"
         }
     },
     "global": {
@@ -1812,6 +1831,9 @@
             "noStationLeft": "All your stations are already on the start page.",
             "weatherSetup": "No site entered (settings „Start page (widgets)“).",
             "weatherUnavailable": "Weather not available right now."
+        },
+        "myTasks": {
+            "empty": "Nothing is waiting at your stations right now."
         }
     },
     "ld-ordo-service": {
