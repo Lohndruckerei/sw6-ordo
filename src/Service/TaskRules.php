@@ -66,6 +66,14 @@ final class TaskRules
     public const RETURN_DECIDE = 'return_decide';
     public const RETURN_REFUND_OPEN = 'return_refund_open';
 
+    /**
+     * B1 „Keine Sackgassen“ (Testtag 20.12., Vertrag 1.40): Position storniert, die beim Lieferanten noch bestellt ist (je Position);
+     * Zustellproblem einer Sendung aus Vectura (je Sendung); Retoure mit Entscheidung „Ersatz“ (je Retoure).
+     */
+    public const SUPPLIER_CANCEL = 'supplier_cancel';
+    public const SHIPMENT_PROBLEM = 'shipment_problem';
+    public const RETURN_REPLACEMENT = 'return_replacement';
+
     /** Bereich Buchhaltung: erledigen dürfen Chef und wer eines dieser Pecunia-Rechte hat (ohne Pecunia: ld_ordo.editor). */
     public const ACCOUNTING_PRIVILEGES = ['ld_pecunia.payment', 'ld_pecunia.refund', 'ld_pecunia.dunning'];
 
@@ -104,6 +112,10 @@ final class TaskRules
         self::RETURN_REFUND_OPEN => 'chef',
         // ab 1.30 (Welle 5)
         self::SUPPLIER_QUESTION => 'service',
+        // ab 1.40 (B1 Keine Sackgassen)
+        self::SUPPLIER_CANCEL => 'service',
+        self::SHIPMENT_PROBLEM => 'service',
+        self::RETURN_REPLACEMENT => 'service',
     ];
 
     /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */
@@ -153,6 +165,25 @@ final class TaskRules
     public static function complaintKey(string $complaintId): string
     {
         return 'complaint:' . strtolower($complaintId);
+    }
+
+    /** Schlüssel der Aufgabe „Zustellproblem“: eine je Sendung. */
+    public static function shipmentProblemKey(string $shipmentId): string
+    {
+        return 'shipment:' . strtolower($shipmentId);
+    }
+
+    /**
+     * Muss beim Lieferanten noch storniert werden? Position kam aus „Beim Lieferanten bestellt“, die Lieferantenbestellung ist
+     * gesendet bzw. bestätigt und die Position dort noch nicht storniert (sonst hat „Stornieren und umleiten“ es schon getan).
+     *
+     * @param list<string> $cancelledLineItemIds
+     */
+    public static function needsSupplierCancel(?string $from, ?string $supplierOrderStatus, string $lineItemId, array $cancelledLineItemIds): bool
+    {
+        return $from === PositionState::SUPPLIER_ORDERED
+            && \in_array($supplierOrderStatus, ['sent', 'confirmed'], true)
+            && !\in_array(strtolower($lineItemId), array_map('strtolower', $cancelledLineItemIds), true);
     }
 
     public static function area(string $type): string

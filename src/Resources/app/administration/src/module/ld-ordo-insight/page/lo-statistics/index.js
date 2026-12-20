@@ -25,7 +25,7 @@ export default {
     <div class="lo-statistics__body">
         <ldd-tabs :items="tabs" :active="tab" :aria-label="$tc('ld-ordo-insight.statistics.title')" @select="select" />
 
-        <div class="lo-statistics__filters">
+        <div v-if="tab !== 'stale'" class="lo-statistics__filters">
             <mt-datepicker
                 v-model="from"
                 date-type="date"
@@ -201,6 +201,44 @@ export default {
             </table>
         </template>
 
+        <!-- B1 (1.40): Hängt seit mehr als 2 Arbeitstagen – ohne Zeitraum, älteste zuerst, Klick in die Akte -->
+        <template v-else-if="data && tab === 'stale'">
+            <div class="lo-statistics__kpis">
+                <div class="lo-statistics__kpi">
+                    <span class="ldd-muted">{{ $tc('ld-ordo-insight.statistics.staleCount', 0, { days: data.days }) }}</span>
+                    <b :class="{ 'is--warn': data.count > 0 }">{{ data.count }}</b>
+                </div>
+            </div>
+            <mt-empty-state
+                v-if="!data.items.length"
+                :headline="$tc('ld-ordo-insight.statistics.noStale')"
+                :description="$tc('ld-ordo-insight.statistics.noStaleText')"
+                icon="regular-check-circle"
+            />
+            <table v-else class="lo-statistics__table">
+                <thead><tr>
+                    <th>{{ $tc('ld-ordo-insight.statistics.staleWhat') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.staleState') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.staleLast') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.staleDays') }}</th>
+                    <th />
+                </tr></thead>
+                <tbody>
+                    <tr v-for="item in data.items" :key="item.kind + item.id">
+                        <td>
+                            <b>{{ item.number || item.orderNumber || '–' }}</b>
+                            <div class="ldd-muted">{{ item.label || $tc('ld-ordo-insight.statistics.staleKinds.' + item.kind) }}</div>
+                        </td>
+                        <td>{{ staleState(item) }}</td>
+                        <td>{{ item.lastText || '–' }}<div class="ldd-muted">{{ dateTime(item.lastAt) }}</div></td>
+                        <td><b :class="{ 'is--warn': item.days > 4 }">{{ $tc('ld-ordo-insight.statistics.staleDaysValue', item.days, { count: item.days }) }}</b></td>
+                        <td><router-link v-if="staleTarget(item)" :to="staleTarget(item)">{{ $tc('ld-ordo-insight.statistics.open') }}</router-link></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="ldd-muted lo-statistics__note">{{ $tc('ld-ordo-insight.statistics.staleNote') }}</p>
+        </template>
+
         <!-- Reklamationen -->
         <template v-else-if="data && tab === 'complaints'">
             <div class="lo-statistics__kpis">
@@ -353,6 +391,7 @@ export default {
                 { name: 'revenue', label: this.$tc('ld-ordo-insight.statistics.tabs.revenue'), icon: 'regular-euro' },
                 { name: 'flow', label: this.$tc('ld-ordo-insight.statistics.tabs.flow'), icon: 'regular-clock' },
                 { name: 'offPath', label: this.$tc('ld-ordo-insight.statistics.tabs.offPath'), icon: 'regular-exclamation-triangle' },
+                { name: 'stale', label: this.$tc('ld-ordo-insight.statistics.tabs.stale'), icon: 'regular-hourglass' },
                 { name: 'complaints', label: this.$tc('ld-ordo-insight.statistics.tabs.complaints'), icon: 'regular-comment' },
             ];
 
@@ -425,6 +464,28 @@ export default {
             this.load();
         },
 
+        /** Stand eines hängenden Eintrags: Positionsstatus bzw. Status der Reklamation/Retoure (B1). */
+        staleState(item) {
+            if (item.kind === 'position') {
+                return item.stateName || item.state;
+            }
+            const key = item.kind === 'complaint' ? `ld-ordo.complaint.states.${item.state}` : `ld-ordo-service.returns.states.${item.state}`;
+            return this.$te(key) ? this.$tc(key) : item.state;
+        },
+
+        /** Klick in die Akte (Position markiert), Reklamationen in die Reklamation. */
+        staleTarget(item) {
+            if (item.kind === 'complaint') {
+                return { name: 'ld.ordo.complaint', params: { id: item.id } };
+            }
+            if (!item.orderId) {
+                return null;
+            }
+            return item.kind === 'position'
+                ? { name: 'sw.order.detail', params: { id: item.orderId }, query: { ordoPosition: item.id } }
+                : { name: 'sw.order.detail', params: { id: item.orderId } };
+        },
+
         params() {
             return { from: isoDay(this.from), to: isoDay(this.to) };
         },
@@ -440,6 +501,8 @@ export default {
                     data = await api.costing({ ...params, by: this.by, onlyDeviation: this.onlyDeviation ? '1' : '0' });
                 } else if (this.tab === 'revenue') {
                     data = await api.statistics('revenue', { ...params, group: this.group, by: this.by });
+                } else if (this.tab === 'stale') {
+                    data = await api.statistics('stale', {});
                 } else if (this.tab === 'offPath') {
                     data = await api.statistics('off-path', { ...params, open: this.openOnly ? '1' : '0' });
                 } else {

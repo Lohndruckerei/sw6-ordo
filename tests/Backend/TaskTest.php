@@ -40,7 +40,7 @@ class TaskTest extends TestCase
             // ab 1.26 (Stationen Stufe 6, 5.17.7)
             'customer_inquiry', 'charge_manual', 'data_service_suggested', 'return_review', 'return_label', 'return_decide', 'return_refund_open',
             // ab 1.30 (Welle 5): Rückfrage des Lieferanten
-            'supplier_question'], array_keys(TaskRules::AREAS));
+            'supplier_question', 'supplier_cancel', 'shipment_problem', 'return_replacement'], array_keys(TaskRules::AREAS));
         foreach (TaskRules::AREAS as $type => $area) {
             // ab 1.9: „Nummernkreis fast voll“, ab 1.10 „Erstattung offen“ gehen an die Geschäftsführung (Bereich chef)
             // ab 1.22: die Anfrage an die Datenprüfung liegt bei der Datenprüfung

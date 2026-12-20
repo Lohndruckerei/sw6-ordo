@@ -188,6 +188,18 @@ class ComplaintNotifier
         ] + $data, null, \sprintf('%s: %s', $row['number'], $message), TaskRules::complaintKey($complaintId));
     }
 
+    /**
+     * Offene Reklamations-Aufgabe einer Art (mit `data`), sonst null.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>|null
+     */
+    public function openTask(array $row, string $type): ?array
+    {
+        return $this->taskService->openOfKey($type, TaskRules::complaintKey(Uuid::fromBytesToHex((string) $row['id'])));
+    }
+
     /** @param array<string, mixed> $row */
     public function resolveTask(array $row, string $type, string $reason): void
     {

@@ -40,6 +40,8 @@ Shopware.Component.register('lo-order-panel', () => import('./component/lo-order
 Shopware.Component.register('lo-order-dispatch', () => import('./component/lo-order-dispatch'));
 Shopware.Component.register('lo-order-charges', () => import('./component/lo-order-charges'));
 Shopware.Component.register('lo-order-returns', () => import('./component/lo-order-returns'));
+// B2 (1.40): Mail-Übersicht in der Akte
+Shopware.Component.register('lo-order-mails', () => import('./component/lo-order-mails'));
 Shopware.Component.register('lo-partial-delivery-modal', () => import('./component/lo-partial-delivery-modal'));
 // Stationen Stufe 2 (Vertrag 1.22, 5.13.10): Auftragsweg mit Knöpfen in der Seitenleiste und der Shopware-Bestellansicht
 Shopware.Component.register('lo-order-path', () => import('./component/lo-order-path'));

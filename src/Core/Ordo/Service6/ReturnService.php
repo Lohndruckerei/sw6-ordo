@@ -315,6 +315,11 @@ class ReturnService
             $this->settle($row['id'], $context);
         } else {
             $this->resolve($this->row($row['id']), 'Abgeschlossen (' . $labels[$decision['resolution']] . ')', $context, null);
+            if ($decision['resolution'] === 'replacement') {
+                // B1 (Testtag 20.12., 1.40): „Ersatz“ schließt die Retoure, der Ersatz selbst braucht aber jemanden, der ihn veranlasst
+                $this->task(TaskRules::RETURN_REPLACEMENT, (string) $row['ordoOrderId'], $row['id'],
+                    'Ersatz zur Retoure ' . $row['number'] . ' veranlassen (z. B. Nachbestellung anlegen) – ' . $decision['note'], $context);
+            }
         }
     }
 

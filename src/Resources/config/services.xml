@@ -756,6 +756,12 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
         </service>
         <!-- Testtag B19 (Vertrag 1.37): Bestellung in Shopware storniert → offene Positionen stornieren -->
+        <!-- B2 Mail-Übersicht in der Akte (Vertrag 1.40, Protokolltyp mail_sent) -->
+        <service id="Lohndruckerei\Ordo\Subscriber\MailProtocolSubscriber">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Subscriber\OrderCancelledSubscriber" public="true">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
@@ -837,9 +843,16 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\TextTemplateService"/>
         </service>
+        <!-- B1 „Hängt seit mehr als 2 Arbeitstagen“ (Vertrag 1.40, 5.16.7) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\StaleService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StaleService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>

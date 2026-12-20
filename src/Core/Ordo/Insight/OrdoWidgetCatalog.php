@@ -90,6 +90,10 @@ final class OrdoWidgetCatalog
             'L', ['M', 'L'], false, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'revenue']], 3],
         'off_path' => ['chef', 'Weg verlassen', 'Off path', 'Positionen, die ihren geplanten Weg verlassen haben (letzte 90 Tage).', 'Positions that left their planned path (last 90 days).',
             'M', ['S', 'M'], false, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'offPath']], 5],
+        // B1 (Testtag 20.12., 1.40): nichts bleibt unbemerkt liegen
+        'stale' => ['chef', 'Hängt seit mehr als 2 Tagen', 'Stuck for more than 2 days', 'Offene Positionen, Reklamationen und Retouren ohne Bewegung seit mehr als 2 Arbeitstagen, die ältesten zuerst; Klick öffnet die Akte. Beispiel: „Banner 2610014 - 2 · 5 Arbeitstage · Beim Lieferanten bestellt“.',
+            'Open positions, complaints and returns without any movement for more than 2 working days, oldest first; click opens the order file.',
+            'M', ['S', 'M'], true, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'stale']], 2],
     ];
 
     /**

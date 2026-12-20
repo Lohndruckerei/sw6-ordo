@@ -152,7 +152,8 @@
             "dunning_sent": "Dunning letter sent",
             "dunning_collection": "Handed over to collection",
             "invoice_blocked": "Invoice payment blocked",
-            "invoice_unblocked": "Invoice payment unblocked"
+            "invoice_unblocked": "Invoice payment unblocked",
+            "mail_sent": "Mail sent"
         },
         "transition": {
             "forward": "Forward",
@@ -449,7 +450,10 @@
                 "return_label": "Create return label",
                 "return_decide": "Decide on return",
                 "return_refund_open": "Refund for return open",
-                "supplier_question": "Supplier question – clarify, reply and mark as done"
+                "supplier_question": "Supplier question – clarify, reply and mark as done",
+                "supplier_cancel": "Cancel at the supplier – position was cancelled, order is still running there",
+                "shipment_problem": "Delivery problem – parcel undeliverable or returned, clarify with the customer",
+                "return_replacement": "Arrange replacement for the return (e.g. create a reorder)"
             }
         },
         "eventDetails": {
@@ -1524,6 +1528,19 @@
                 "mine": "Only mine",
                 "text": "Note"
             }
+        },
+        "mails": {
+            "title": "Mails to the customer",
+            "loading": "Loading mails …",
+            "toCustomer": "to customer",
+            "toOther": "other recipient",
+            "trigger": "Trigger: {trigger}",
+            "manual": "manual or without template",
+            "empty": "No mail has been sent for this order yet.",
+            "emptyCustomer": "No mail has gone to the customer yet.",
+            "showOthers": "Also show mails to other recipients ({count})",
+            "showOthersHelp": "For example orders to suppliers or internal notices. The customer did not receive these mails.",
+            "note": "Shows customer service what the customer already knows: every mail actually sent, with time, subject and trigger. Recorded from Ordo 1.40; older mails are not listed."
         }
     },
     "global": {
@@ -1631,7 +1648,8 @@
                 "flow": "Lead time",
                 "offPath": "Off path",
                 "complaints": "Complaints",
-                "costing": "Post-calculation"
+                "costing": "Post-calculation",
+                "stale": "Stuck"
             },
             "from": "From",
             "fromHelp": "First day of the period, e.g. the 1st of the month",
@@ -1707,7 +1725,21 @@
             "byReason": "By reason",
             "byDecision": "By decision",
             "none": "None",
-            "loadError": "The report could not be loaded."
+            "loadError": "The report could not be loaded.",
+            "staleCount": "Without movement for more than {days} working days",
+            "noStale": "Nothing is stuck",
+            "noStaleText": "All open positions, complaints and returns had a movement in the last 2 working days.",
+            "staleWhat": "What",
+            "staleState": "State",
+            "staleLast": "Last movement",
+            "staleDays": "Since",
+            "staleDaysValue": "{count} working day | {count} working days",
+            "staleKinds": {
+                "position": "Position",
+                "complaint": "Complaint",
+                "return": "Return"
+            },
+            "staleNote": "A movement is any entry in the order file log (state, stage, task, mail, note). Working days come from the working-day calendar (setup). Example: last movement Friday, today Wednesday = 3 working days."
         },
         "costing": {
             "hintTitle": "What does the post-calculation show?",
