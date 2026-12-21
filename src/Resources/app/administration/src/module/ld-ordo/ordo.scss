@@ -664,3 +664,22 @@
 .lo-order-panel__customer {
     flex-basis: 100%;
 }
+
+// G-26: Versandangaben des Kunden in der Akte; „Lieferschein beilegen“ als deutliche Zeile oben
+.lo-dispatch-notes {
+    &__enclose {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+        padding: 8px 12px;
+        border-radius: 4px;
+        background: var(--ldd-warn-bg, #FEF3C7);
+        font-weight: 600;
+    }
+
+    &__sender {
+        margin-left: 8px;
+    }
+}

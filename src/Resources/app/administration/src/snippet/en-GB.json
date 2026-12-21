@@ -1627,6 +1627,20 @@
                 "completed": "completed",
                 "cancelled": "cancelled"
             }
+        },
+        "dispatchNotes": {
+            "title": "Shipping to the customer",
+            "enclose": "Enclose the customer's delivery note",
+            "encloseHelp": "The customer uploaded their own delivery note. Print it and put it in the parcel instead of ours. Example: a reseller ships to their end customer in our name.",
+            "open": "Open delivery note ({name})",
+            "openFailed": "The delivery note could not be opened. Please reload the page or ask customer service.",
+            "fileMissing": "The file is missing – please request it from the customer.",
+            "sender": "Sender",
+            "neutral": "Ship neutrally",
+            "neutralHelp": "The customer is the sender on label and parcel, nothing from Lohndruckerei (no advertising, no invoice). Example: Werbetechnik Muster GmbH supplies its customer directly.",
+            "reference": "Customer reference",
+            "commission": "Commission",
+            "commissionPosition": "Commission item {position}"
         }
     },
     "global": {

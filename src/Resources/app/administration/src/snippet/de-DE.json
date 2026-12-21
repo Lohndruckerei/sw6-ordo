@@ -1627,6 +1627,20 @@
                 "completed": "abgeschlossen",
                 "cancelled": "storniert"
             }
+        },
+        "dispatchNotes": {
+            "title": "Versand an den Kunden",
+            "enclose": "Lieferschein des Kunden beilegen",
+            "encloseHelp": "Der Kunde hat einen eigenen Lieferschein hochgeladen. Ausdrucken und dem Paket beilegen, keinen Lieferschein der Lohndruckerei. Beispiel: Händler verschickt in unserem Namen an seinen Endkunden.",
+            "open": "Lieferschein öffnen ({name})",
+            "openFailed": "Der Lieferschein ließ sich nicht öffnen. Bitte die Seite neu laden oder den Kundenservice fragen.",
+            "fileMissing": "Die Datei fehlt – bitte beim Kunden anfordern.",
+            "sender": "Absender",
+            "neutral": "Neutral versenden",
+            "neutralHelp": "Auf Paketschein und Paket steht der Kunde als Absender, nichts von der Lohndruckerei (keine Werbung, keine Rechnung). Beispiel: Werbetechnik Muster GmbH beliefert ihren Kunden direkt.",
+            "reference": "Referenz des Kunden",
+            "commission": "Kommission",
+            "commissionPosition": "Kommission Pos. {position}"
         }
     },
     "global": {

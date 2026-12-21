@@ -30,6 +30,7 @@ Shopware.Component.register('lo-order-file-actions', () => import('./component/l
 Shopware.Component.register('lo-supplier-orders', () => import('./component/lo-supplier-orders'));
 Shopware.Component.register('lo-archive-files', () => import('./component/lo-archive-files'));
 Shopware.Component.register('lo-payment-gate', () => import('./component/lo-payment-gate'));
+Shopware.Component.register('lo-dispatch-notes', () => import('./component/lo-dispatch-notes'));
 Shopware.Component.register('lo-assignment-modal', () => import('./component/lo-assignment-modal'));
 Shopware.Component.register('lo-transition-modal', () => import('./component/lo-transition-modal'));
 Shopware.Component.register('lo-shipping-reset-modal', () => import('./component/lo-shipping-reset-modal'));
