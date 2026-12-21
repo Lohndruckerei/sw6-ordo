@@ -64,6 +64,46 @@ class DunningHintService
         }
     }
 
+    /** Pecunia ab Zahlungsalltag 1.3: Mahnstand je Bestellung (`forOrders`, G-36). */
+    public function invoiceAvailable(): bool
+    {
+        return $this->customerDunning !== null && method_exists($this->customerDunning, 'forOrders');
+    }
+
+    /**
+     * G-36 (Gesamttest 21.12.): Mahnstand der Rechnung dieser Akte aus Pecunias `forOrders` (ab 1.3) – jüngste nicht
+     * ersetzte Forderung, auch erledigt. Null ohne Pecunia 1.3, ohne Rechnung oder bei Fehler. Wirft nie.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function invoiceForOrdoOrder(string $ordoOrderId): ?array
+    {
+        $ordoOrderId = strtolower($ordoOrderId);
+        if (!$this->invoiceAvailable() || !Uuid::isValid($ordoOrderId)) {
+            return null;
+        }
+        try {
+            $orderId = $this->connection->fetchOne('SELECT LOWER(HEX(`order_id`)) FROM `ld_ordo_order` WHERE `id` = :id',
+                ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))]);
+            if (!\is_string($orderId) || $orderId === '') {
+                return null;
+            }
+            /** @var mixed $result */
+            $result = $this->customerDunning->forOrders([$orderId]);
+            $row = \is_array($result) ? ($result[$orderId] ?? null) : null;
+
+            return \is_array($row) ? array_intersect_key($row, array_flip(self::INVOICE_FIELDS)) : null;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Ordo: Mahnstand der Rechnung aus Pecunia nicht lesbar', ['ordoOrderId' => $ordoOrderId, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** Felder aus `forOrders`, die die Zahlungskarte zeigt (Pecunia-Vertrag Zahlungsalltag 1.3). */
+    public const INVOICE_FIELDS = ['invoiceNumber', 'state', 'closed', 'level', 'levelName', 'kind', 'openAmount', 'feeTotal', 'dueDate', 'overdue',
+        'nextDueDate', 'lastNoticeAt', 'dunningBlocked', 'blockReason', 'collection', 'source', 'sourceDate'];
+
     /** Wie `forOrder`, über die ID der Akte. */
     public function forOrdoOrder(string $ordoOrderId): ?array
     {
