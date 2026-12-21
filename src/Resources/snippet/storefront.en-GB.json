@@ -39,7 +39,8 @@
             "viaMail": {
                 "upload": "We will send you the upload link by e-mail.",
                 "approve": "We will send you the proof by e-mail.",
-                "pay": "We will send you the payment link by e-mail."
+                "pay": "We will send you the payment link by e-mail.",
+                "payPrepayment": "Please transfer the amount to our bank account; the bank details are in your order confirmation."
             }
         },
         "complaint": {

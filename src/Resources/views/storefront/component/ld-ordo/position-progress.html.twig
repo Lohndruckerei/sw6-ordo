@@ -1,6 +1,7 @@
 {#
     Auftragsstand einer Bestellposition im Kundenkonto (KONZEPT E9, Vertrag docs/contract 0.1).
     Erwartet `position` (ein Eintrag aus ldOrdoProgress.positions). Rendert ein <li> für die Positionsliste der Bestellung.
+    Optional `prepayment` (bool, G-40): bei Vorkasse heißt der Hinweis zu „pay“ „überweisen, Bankverbindung in der Bestellbestätigung“.
     Unbekannte Stufen zeigt es wie processing, unbekannte Aktionen wie none (ohne Knopf).
 #}
 {% block ld_ordo_position_progress %}
@@ -15,6 +16,7 @@
     {% if ldOrdoAction not in ['upload', 'approve', 'pay'] %}
         {% set ldOrdoAction = 'none' %}
     {% endif %}
+    {% set ldOrdoMailKey = ldOrdoAction == 'pay' and (prepayment ?? false) ? 'payPrepayment' : ldOrdoAction %}
     {% set ldOrdoUrl = position.action.url ?? null %}
     {% if ldOrdoUrl and not (ldOrdoUrl starts with 'https://' or ldOrdoUrl starts with 'http://') %}
         {% set ldOrdoUrl = null %}
@@ -55,7 +57,7 @@
                             {{ ('ldOrdo.progress.action.' ~ ldOrdoAction)|trans|sw_sanitize }}
                         </a>
                     {% else %}
-                        <span class="ld-ordo-progress-mail">{{ ('ldOrdo.progress.viaMail.' ~ ldOrdoAction)|trans|sw_sanitize }}</span>
+                        <span class="ld-ordo-progress-mail">{{ ('ldOrdo.progress.viaMail.' ~ ldOrdoMailKey)|trans|sw_sanitize }}</span>
                     {% endif %}
                 </div>
             {% endif %}

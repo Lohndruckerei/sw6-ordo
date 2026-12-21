@@ -39,7 +39,8 @@
             "viaMail": {
                 "upload": "Den Link zum Hochladen senden wir Ihnen per E-Mail.",
                 "approve": "Den Korrekturabzug senden wir Ihnen per E-Mail.",
-                "pay": "Den Zahlungslink senden wir Ihnen per E-Mail."
+                "pay": "Den Zahlungslink senden wir Ihnen per E-Mail.",
+                "payPrepayment": "Bitte überweisen Sie den Betrag auf unser Konto, die Bankverbindung steht in Ihrer Bestellbestätigung."
             }
         },
         "complaint": {
