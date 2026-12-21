@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
+    commonActions, defaultDueFilter, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, runSequential, sortByUrgency, urgency,
 } from '../../src/Resources/app/administration/src/module/ld-ordo/page/lo-workspace/queue.js';
 
 const today = new Date(2026, 11, 9, 9, 30); // Mi 09.12.2026, 09:30 Ortszeit
@@ -149,4 +149,10 @@ test('dueFilter: Termin der Position, sonst der Bestellung; ohne Termin nur mit 
 
     const overdue = dueFilter(FakeCriteria, '2026-12-09', { undated: false });
     assert.deepEqual(overdue.queries[1].queries[1], { type: 'range', field: 'ordoOrder.order.customFields.ld_delivery_date', parameters: { lt: '2026-12-09' } });
+});
+
+test('G-7: Versandvorbereitung öffnet mit „Alle Termine“, die anderen Bereiche mit „Heute fällig“', () => {
+    assert.equal(defaultDueFilter('shipping'), 'all');
+    assert.equal(defaultDueFilter('service'), 'today');
+    assert.equal(defaultDueFilter(null), 'today');
 });

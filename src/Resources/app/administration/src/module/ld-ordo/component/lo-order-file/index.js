@@ -71,6 +71,9 @@ export default {
             />
         </mt-card>
 
+        <!-- G-26: Versandangaben des Kunden (Referenz, Kommission, neutraler Absender, Lieferschein beilegen) für Heiner und Lisa -->
+        <lo-dispatch-notes :key="'dispatch-' + reloadKey" :ordo-order-id="ordoOrderId" :position-numbers="lineItemNumbers" />
+
         <lo-payment-gate
             :key="'payment-' + reloadKey"
             :ordo-order-id="ordoOrderId"

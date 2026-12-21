@@ -91,6 +91,7 @@ class TaskTest extends TestCase
         // Art, Proba-Status, anlegen?, noch offen?
         yield 'Daten fehlen' => [TaskRules::ARTWORK_MISSING, 'missing', true, true];
         yield 'extern ausstehend' => [TaskRules::ARTWORK_MISSING, 'external_pending', true, true];
+        yield 'Fehlermeldung unbeantwortet (G-21)' => [TaskRules::ARTWORK_MISSING, 'customer_action', true, true];
         yield 'Daten da' => [TaskRules::ARTWORK_MISSING, 'checking', false, false];
         yield 'ohne Status im Ereignis' => [TaskRules::ARTWORK_MISSING, null, true, false];
         yield 'Freigabe offen' => [TaskRules::APPROVAL_MISSING, 'awaiting_approval', true, true];

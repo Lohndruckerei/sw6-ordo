@@ -1,6 +1,7 @@
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { isPrepaymentMethod } from '../../constants';
 
 const { Mixin } = Shopware;
 
@@ -144,24 +145,24 @@ export default {
                         :disabled="isBusy || action.disabled"
                         @click="open(action.key)"
                     >
-                        {{ $tc('ld-ordo.payment.actions.' + action.key + '.button') }}
+                        {{ $tc('ld-ordo.payment.actions.' + actionSnippet(action.key) + '.button') }}
                     </mt-button>
                 </span>
-                <sw-help-text :text="$tc('ld-ordo.payment.actions.' + action.key + '.help')" />
+                <sw-help-text :text="$tc('ld-ordo.payment.actions.' + actionSnippet(action.key) + '.help')" />
             </span>
         </div>
     </template>
 
-    <sw-modal v-if="pending" :title="$tc('ld-ordo.payment.actions.' + pending + '.button')" variant="small" @modal-close="close">
-        <p>{{ $tc('ld-ordo.payment.actions.' + pending + '.confirm') }}</p>
+    <sw-modal v-if="pending" :title="$tc('ld-ordo.payment.actions.' + actionSnippet(pending) + '.button')" variant="small" @modal-close="close">
+        <p>{{ $tc('ld-ordo.payment.actions.' + actionSnippet(pending) + '.confirm') }}</p>
         <mt-banner v-if="pending === 'request' && paymentRequest" variant="attention" class="lo-payment-gate__replace">
             {{ $tc('ld-ordo.payment.request.replace', 0, { number: paymentRequest.documentNumber || '–' }) }}
         </mt-banner>
         <mt-textarea
             v-model="reason"
             :label="$tc(pendingAction.reasonRequired ? 'ld-ordo.payment.reasonRequired' : 'ld-ordo.payment.reasonOptional')"
-            :help-text="$tc('ld-ordo.payment.actions.' + pending + '.reasonHelp')"
-            :placeholder="$tc('ld-ordo.payment.actions.' + pending + '.reasonPlaceholder')"
+            :help-text="$tc('ld-ordo.payment.actions.' + actionSnippet(pending) + '.reasonHelp')"
+            :placeholder="$tc('ld-ordo.payment.actions.' + actionSnippet(pending) + '.reasonPlaceholder')"
             :required="pendingAction.reasonRequired"
         />
         <template #modal-footer>
@@ -173,7 +174,7 @@ export default {
                 :is-loading="isBusy"
                 @click="submit"
             >
-                {{ $tc('ld-ordo.payment.actions.' + pending + '.submit') }}
+                {{ $tc('ld-ordo.payment.actions.' + actionSnippet(pending) + '.submit') }}
             </mt-button>
         </template>
     </sw-modal>
@@ -334,6 +335,10 @@ export default {
             }
             return actions;
         },
+        /** G-14: Erinnerung heißt nur bei Vorkasse „Vorkasse-Erinnerung“, sonst „Zahlungserinnerung“ (z. B. Testzahlung, PayPal). */
+        isPrepayment() {
+            return isPrepaymentMethod(this.gate?.payment?.technicalName);
+        },
         blockingText() {
             return (this.gate?.blockingPositions || [])
                 .map((position) => [this.positionNumbers[position.lineItemId], `„${position.label}“`].filter(Boolean).join(' '))
@@ -368,6 +373,10 @@ export default {
     },
 
     methods: {
+        actionSnippet(key) {
+            return key === 'remind' && !this.isPrepayment ? 'remindPayment' : key;
+        },
+
         async load() {
             this.loadError = false;
             try {
@@ -459,7 +468,7 @@ export default {
                 );
                 this.gate = data;
                 this.pending = null;
-                this.createNotificationSuccess({ message: this.$tc(`ld-ordo.payment.actions.${key}.done`) });
+                this.createNotificationSuccess({ message: this.$tc(`ld-ordo.payment.actions.${this.actionSnippet(key)}.done`) });
                 refreshWorkspaces();
                 this.$emit('changed');
             } catch (error) {

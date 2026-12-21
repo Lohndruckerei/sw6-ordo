@@ -80,10 +80,32 @@ final class PaymentReminderRules
         return ['level' => self::FINAL_LEVEL, 'dueAt' => $dueAt];
     }
 
+    /**
+     * G-14 (Gesamttest 21.12.): Fälligkeit auf den nächsten Arbeitstag schieben (Betriebsferien, Feiertage, Wochenende aus dem
+     * Kalender 5.19). `$nextWorkday` bekommt die Fälligkeit und liefert den nächsten Arbeitstag als JJJJ-MM-TT (Berliner Zeit,
+     * der Tag selbst zählt mit). Ist es ein anderer Tag, gilt dieser Tag ab 08:00 Uhr Berliner Zeit.
+     *
+     * @param callable(\DateTimeImmutable): string $nextWorkday
+     */
+    public static function onWorkday(\DateTimeImmutable $dueAt, callable $nextWorkday): \DateTimeImmutable
+    {
+        $berlin = new \DateTimeZone('Europe/Berlin');
+        $day = $nextWorkday($dueAt);
+        if ($day === $dueAt->setTimezone($berlin)->format('Y-m-d')) {
+            return $dueAt;
+        }
+        $shifted = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $day . ' 08:00', $berlin);
+
+        return $shifted === false ? $dueAt : $shifted->setTimezone($dueAt->getTimezone());
+    }
+
     /** Stufe, die jetzt fällig ist, oder null. */
-    public static function dueLevel(int $level, \DateTimeImmutable $orderDate, ?\DateTimeImmutable $lastAt, \DateTimeImmutable $now, int $days1, int $days2): ?int
+    public static function dueLevel(int $level, \DateTimeImmutable $orderDate, ?\DateTimeImmutable $lastAt, \DateTimeImmutable $now, int $days1, int $days2, ?callable $nextWorkday = null): ?int
     {
         $next = self::next($level, $orderDate, $lastAt, $days1, $days2);
+        if ($next !== null && $nextWorkday !== null) {
+            $next['dueAt'] = self::onWorkday($next['dueAt'], $nextWorkday);
+        }
 
         return $next !== null && $now >= $next['dueAt'] ? $next['level'] : null;
     }

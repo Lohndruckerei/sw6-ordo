@@ -1,5 +1,5 @@
 import { AREAS, COMPLETE, designState, positionNumber, positionTitle, stateLabel } from '../../constants';
-import { commonActions, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, rejection, runSequential, sortByUrgency, urgency } from './queue';
+import { commonActions, defaultDueFilter, dueDay, dueFilter, dueLimit, needsConfirm, reasonRequired, rejection, runSequential, sortByUrgency, urgency } from './queue';
 import { createScanReader, isId, normalizeTerm } from './scan';
 import { visibleAreas } from './areas';
 import { refreshWorkspaces } from './nav';
@@ -314,8 +314,10 @@ export default {
             stateFilter: 'all',
             // Position der Aktionsleiste in der Akte (lo-order-file meldet sie, Welle 5)
             filePosition: null,
-            // B4: Warteschlange öffnet mit „Heute fällig“; die Wahl bleibt beim Wechsel des Bereichs
-            dueFilter: 'today',
+            // B4: Warteschlange öffnet mit „Heute fällig“, die Versandvorbereitung mit „Alle Termine“ (G-7); eine eigene Wahl bleibt
+            // beim Wechsel des Bereichs
+            dueFilter: defaultDueFilter(this.area),
+            dueFilterChosen: false,
             dueTotals: { today: null, all: null },
             stateNames: {},
             isLoading: false,
@@ -485,10 +487,13 @@ export default {
         ordoOrderId() {
             this.filePosition = null;
         },
-        activeArea() {
+        activeArea(area) {
             this.searchIds = null;
             this.limit = 25;
             this.stateFilter = 'all';
+            if (!this.dueFilterChosen) {
+                this.dueFilter = defaultDueFilter(area);
+            }
             this.dueTotals = { today: null, all: null };
             this.page = 1;
             this.load();
@@ -765,6 +770,7 @@ export default {
                 return;
             }
             this.dueFilter = name;
+            this.dueFilterChosen = true;
             this.page = 1;
             this.load();
         },

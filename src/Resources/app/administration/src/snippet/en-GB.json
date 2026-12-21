@@ -358,14 +358,16 @@
                 },
                 "carrier": "Carrier",
                 "carrierPlaceholder": "e.g. DHL, DPD, UPS",
+                "carrierHelp": "Required: without a carrier the customer gets no tracking link, e.g. “DHL”.",
                 "trackingCodes": "Tracking number(s)",
                 "trackingCodesHelp": "Several numbers separated by comma or one per line, e.g. 00340434161094000000",
+                "sandboxCodes": "Test supplier (sandbox): tracking numbers usually start with “TEST-”. Please check: {codes}",
                 "ordered": "Ordered",
                 "shipped": "Shipped",
                 "partialHelp": "Change quantities only for a partial shipment; otherwise the reply covers the whole order.",
                 "deliveryDate": "Date",
                 "reference": "Supplier's order number",
-                "referenceHelp": "Found in the confirmation or the portal, e.g. com-409914",
+                "referenceHelp": "Found in the confirmation or the portal, e.g. com-409914. If already known (e.g. from the order confirmation), it is prefilled.",
                 "errorText": "Supplier's question",
                 "note": "Note",
                 "save": "Save reply",
@@ -424,6 +426,7 @@
         "tasks": {
             "types": {
                 "artwork_missing": "Contact customer about missing artwork",
+                "artwork_customer_action": "Customer not responding to artwork error notice",
                 "approval_missing": "Contact customer about print approval",
                 "target_open": "Set target (no supplier found)",
                 "supplier_order_failed": "Supplier order failed – resend or redirect",
@@ -629,6 +632,15 @@
                     "reasonPlaceholder": "e.g. customer on the phone, pays today",
                     "submit": "Send prepayment reminder",
                     "done": "Prepayment reminder sent."
+                },
+                "remindPayment": {
+                    "button": "Send payment reminder",
+                    "help": "Sends the customer the next payment reminder now (1st, otherwise the last one asking about cancellation) – even before the days have passed. Counts as this level; after the last one it is sent again. Only before the invoice. Example: the test or PayPal payment failed and the customer should try again.",
+                    "confirm": "The customer will now receive the next payment reminder by email. The automation will not send the same level again. Send reminder?",
+                    "reasonHelp": "Optional, appears in the order file log. Example: “Customer on the phone, pays today”.",
+                    "reasonPlaceholder": "e.g. Customer on the phone, pays today",
+                    "submit": "Send payment reminder",
+                    "done": "Payment reminder sent."
                 },
                 "resendInfo": {
                     "button": "Resend payment information",
@@ -1615,6 +1627,20 @@
                 "completed": "completed",
                 "cancelled": "cancelled"
             }
+        },
+        "dispatchNotes": {
+            "title": "Shipping to the customer",
+            "enclose": "Enclose the customer's delivery note",
+            "encloseHelp": "The customer uploaded their own delivery note. Print it and put it in the parcel instead of ours. Example: a reseller ships to their end customer in our name.",
+            "open": "Open delivery note ({name})",
+            "openFailed": "The delivery note could not be opened. Please reload the page or ask customer service.",
+            "fileMissing": "The file is missing – please request it from the customer.",
+            "sender": "Sender",
+            "neutral": "Ship neutrally",
+            "neutralHelp": "The customer is the sender on label and parcel, nothing from Lohndruckerei (no advertising, no invoice). Example: Werbetechnik Muster GmbH supplies its customer directly.",
+            "reference": "Customer reference",
+            "commission": "Commission",
+            "commissionPosition": "Commission item {position}"
         }
     },
     "global": {
@@ -1888,7 +1914,9 @@
             "weatherUnavailable": "Weather not available right now."
         },
         "myTasks": {
-            "empty": "Nothing is waiting at your stations right now."
+            "empty": "Nothing is waiting at your stations right now.",
+            "emptyOrdo": "Nothing waiting at Ordo stations right now – your work is waiting at these stations:",
+            "others": "Also at your stations:"
         }
     },
     "ld-ordo-service": {

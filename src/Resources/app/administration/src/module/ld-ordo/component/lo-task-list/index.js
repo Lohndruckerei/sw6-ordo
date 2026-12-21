@@ -1,4 +1,4 @@
-import { AREAS, positionNumber } from '../../constants';
+import { AREAS, positionNumber, taskTypeKey } from '../../constants';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
 
@@ -183,7 +183,7 @@ export default {
         },
 
         typeLabel(task) {
-            const key = `ld-ordo.tasks.types.${task.type}`;
+            const key = `ld-ordo.tasks.types.${taskTypeKey(task.type, task.data)}`;
             return this.$te(key) ? this.$tc(key) : task.type;
         },
 

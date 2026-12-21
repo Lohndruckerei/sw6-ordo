@@ -1,6 +1,7 @@
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { knownReference, nonSandboxCodes, replyValid } from './reply';
 
 const { Mixin } = Shopware;
 
@@ -150,8 +151,10 @@ export default {
             :help-text="$tc('ld-ordo.supplierOrders.reply.kindHelp')"
         />
         <template v-if="reply.kind === 'shipment'">
-            <mt-text-field v-model="reply.carrier" :label="$tc('ld-ordo.supplierOrders.reply.carrier')" :placeholder="$tc('ld-ordo.supplierOrders.reply.carrierPlaceholder')" />
+            <mt-text-field v-model="reply.carrier" required :label="$tc('ld-ordo.supplierOrders.reply.carrier')" :placeholder="$tc('ld-ordo.supplierOrders.reply.carrierPlaceholder')" :help-text="$tc('ld-ordo.supplierOrders.reply.carrierHelp')" />
             <mt-textarea v-model="reply.trackingCodes" :label="$tc('ld-ordo.supplierOrders.reply.trackingCodes')" :help-text="$tc('ld-ordo.supplierOrders.reply.trackingCodesHelp')" />
+            <!-- G-10: Testlieferant (Sandbox) meldet Sendungsnummern mit TEST-; echte Nummern hier sind meist ein Versehen -->
+            <mt-banner v-if="sandboxCodes.length" variant="attention">{{ $tc('ld-ordo.supplierOrders.reply.sandboxCodes', 0, { codes: sandboxCodes.join(', ') }) }}</mt-banner>
             <table v-if="reply.items.length" class="lo-order-detail__positions">
                 <thead><tr>
                     <th>{{ $tc('ld-ordo.detail.columnPosition') }}</th>
@@ -217,16 +220,10 @@ export default {
             return ['shipment', 'confirmation', 'delivery_date', 'problem'].map((value) => ({ value, label: this.$tc(`ld-ordo.supplierOrders.reply.kinds.${value}`) }));
         },
         replyValid() {
-            if (!this.reply) {
-                return false;
-            }
-            if (this.reply.kind === 'problem') {
-                return this.reply.errorText.trim() !== '';
-            }
-            if (this.reply.kind === 'delivery_date') {
-                return !!this.reply.deliveryDate;
-            }
-            return true;
+            return replyValid(this.reply);
+        },
+        sandboxCodes() {
+            return this.reply?.kind === 'shipment' ? nonSandboxCodes(this.reply.order, this.reply.trackingCodes) : [];
         },
     },
 
@@ -262,7 +259,7 @@ export default {
             const items = (order.payload?.items || []).filter((item) => item.orderLineItemId).map((item) => ({
                 lineItemId: item.orderLineItemId, label: item.label, ordered: item.quantity, quantity: item.quantity,
             }));
-            this.reply = { order, kind: 'shipment', carrier: '', trackingCodes: '', reference: '', deliveryDate: null, errorText: '', note: '', items, error: null };
+            this.reply = { order, kind: 'shipment', carrier: '', trackingCodes: '', reference: knownReference(order), deliveryDate: null, errorText: '', note: '', items, error: null };
         },
 
         async saveReply() {

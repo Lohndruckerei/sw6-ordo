@@ -164,3 +164,12 @@ export function dueFilter(Criteria, limit, { undated = true } = {}) {
         ]),
     ]);
 }
+
+/**
+ * Standard der Fälligkeit je Bereich (B4, G-7 Gesamttest 21.12.): Die Warteschlange öffnet mit „Heute fällig“; in der
+ * Versandvorbereitung („shipping“) mit „Alle Termine“, denn versandbereite Ware soll nicht hinter dem Filter verschwinden
+ * (Fall: Liefertermin in 17 Tagen, Zähler 1, Liste leer).
+ */
+export function defaultDueFilter(area) {
+    return area === 'shipping' ? 'all' : 'today';
+}

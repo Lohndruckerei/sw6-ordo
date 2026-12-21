@@ -358,14 +358,16 @@
                 },
                 "carrier": "Paketdienst",
                 "carrierPlaceholder": "z. B. DHL, DPD, UPS",
+                "carrierHelp": "Pflicht: ohne Paketdienst bekommt der Kunde keinen Link zur Sendungsverfolgung, z. B. „DHL“.",
                 "trackingCodes": "Sendungsnummer(n)",
                 "trackingCodesHelp": "Mehrere Nummern mit Komma oder je Zeile, z. B. 00340434161094000000",
+                "sandboxCodes": "Testlieferant (Sandbox): Sendungsnummern beginnen sonst mit „TEST-“. Bitte prüfen: {codes}",
                 "ordered": "Bestellt",
                 "shipped": "Versendet",
                 "partialHelp": "Nur bei Teilversand die Mengen ändern; sonst gilt die Meldung für die ganze Bestellung.",
                 "deliveryDate": "Termin",
                 "reference": "Auftragsnummer des Lieferanten",
-                "referenceHelp": "Steht in der Bestätigung oder im Portal, z. B. com-409914",
+                "referenceHelp": "Steht in der Bestätigung oder im Portal, z. B. com-409914. Ist sie schon bekannt (z. B. aus der Auftragsbestätigung), ist sie vorbelegt.",
                 "errorText": "Rückfrage des Lieferanten",
                 "note": "Notiz",
                 "save": "Antwort speichern",
@@ -424,6 +426,7 @@
         "tasks": {
             "types": {
                 "artwork_missing": "Kunden wegen fehlender Druckdaten kontaktieren",
+                "artwork_customer_action": "Kunde reagiert nicht auf Fehlermeldung",
                 "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
@@ -629,6 +632,15 @@
                     "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
                     "submit": "Vorkasse-Erinnerung senden",
                     "done": "Vorkasse-Erinnerung gesendet."
+                },
+                "remindPayment": {
+                    "button": "Zahlungserinnerung senden",
+                    "help": "Schickt dem Kunden jetzt die nächste Zahlungserinnerung (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Gilt nur vor der Rechnung. Beispiel: Die Testzahlung oder PayPal-Zahlung ist fehlgeschlagen und der Kunde soll es noch einmal versuchen.",
+                    "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
+                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
+                    "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
+                    "submit": "Zahlungserinnerung senden",
+                    "done": "Zahlungserinnerung gesendet."
                 },
                 "resendInfo": {
                     "button": "Zahlungsinformation erneut senden",
@@ -1615,6 +1627,20 @@
                 "completed": "abgeschlossen",
                 "cancelled": "storniert"
             }
+        },
+        "dispatchNotes": {
+            "title": "Versand an den Kunden",
+            "enclose": "Lieferschein des Kunden beilegen",
+            "encloseHelp": "Der Kunde hat einen eigenen Lieferschein hochgeladen. Ausdrucken und dem Paket beilegen, keinen Lieferschein der Lohndruckerei. Beispiel: Händler verschickt in unserem Namen an seinen Endkunden.",
+            "open": "Lieferschein öffnen ({name})",
+            "openFailed": "Der Lieferschein ließ sich nicht öffnen. Bitte die Seite neu laden oder den Kundenservice fragen.",
+            "fileMissing": "Die Datei fehlt – bitte beim Kunden anfordern.",
+            "sender": "Absender",
+            "neutral": "Neutral versenden",
+            "neutralHelp": "Auf Paketschein und Paket steht der Kunde als Absender, nichts von der Lohndruckerei (keine Werbung, keine Rechnung). Beispiel: Werbetechnik Muster GmbH beliefert ihren Kunden direkt.",
+            "reference": "Referenz des Kunden",
+            "commission": "Kommission",
+            "commissionPosition": "Kommission Pos. {position}"
         }
     },
     "global": {
@@ -1888,7 +1914,9 @@
             "weatherUnavailable": "Wetter gerade nicht verfügbar."
         },
         "myTasks": {
-            "empty": "Gerade liegt an deinen Stationen nichts an."
+            "empty": "Gerade liegt an deinen Stationen nichts an.",
+            "emptyOrdo": "An Ordo-Stationen liegt gerade nichts an – deine Arbeit wartet an diesen Stationen:",
+            "others": "Außerdem an deinen Stationen:"
         }
     },
     "ld-ordo-service": {

@@ -94,6 +94,8 @@
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReplyService"/>
+            <!-- G-13: Liefertermin nicht in die Betriebsferien -->
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierOrderSubscriber"/>
@@ -256,6 +258,8 @@
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <!-- G-14: Fälligkeit auf den nächsten Arbeitstag (Betriebsferien) -->
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <!-- Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Beleg aus Pecunia, nur als String -->
@@ -454,6 +458,19 @@
         </service>
         <service id="Lohndruckerei\Ordo\Controller\Api\SupplierReplyController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\SupplierReply\ManualReplyService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- Versandangaben des Kunden und Lieferschein (G-26, Vertrag 1.42, admin-api.md 5.25) -->
+        <service id="Lohndruckerei\Ordo\Service\DispatchNoteService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="media.repository"/>
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Api\DispatchNoteController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\DispatchNoteService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

@@ -1,0 +1,27 @@
+// G-5: Arbeit an Stationen anderer Plugins unter „Meine Aufgaben“ (Zeilen wie „Jetzt zu tun“)
+.lo-my-tasks__others {
+    margin-top: 8px;
+
+    p {
+        margin: 0 0 4px;
+    }
+
+    ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 0;
+        border-top: 1px solid var(--color-border-primary-default, #D1D9E0);
+    }
+}
+
+.lo-my-tasks__count.is--warn {
+    color: var(--ldd-warn, #B45309);
+}
