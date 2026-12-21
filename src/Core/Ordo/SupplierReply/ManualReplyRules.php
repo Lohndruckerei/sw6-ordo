@@ -69,6 +69,10 @@ final class ManualReplyRules
         if ($kind === 'problem' && !isset($input['errorText'])) {
             throw new \InvalidArgumentException('Bitte die Rückfrage des Lieferanten eintragen.');
         }
+        // G-10 (Gesamttest 21.12., Vertrag 1.42): ohne Paketdienst gibt es für den Kunden keinen Verfolgungslink
+        if ($kind === 'shipment' && !isset($input['carrier'])) {
+            throw new \InvalidArgumentException('Bitte den Paketdienst angeben, z. B. „DHL“ oder „UPS“. Ohne ihn bekommt der Kunde keinen Link zur Sendungsverfolgung.');
+        }
         if ($kind === 'delivery_date' && !isset($input['deliveryDate'])) {
             throw new \InvalidArgumentException('Bitte den Termin eintragen.');
         }

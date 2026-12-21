@@ -21,7 +21,7 @@ class ManualReplyTest extends TestCase
         static::assertSame(['supplierOrderNumber' => '2610000-COMDATEK', 'orderNumber' => '2610000', 'carrier' => 'DHL',
             'trackingCodes' => ['123', '456'], 'positions' => [['positionReference' => '2610000 - 1', 'quantity' => 50, 'productNumber' => 'SW1']]], $r['input']);
         // ohne Positionen: ganze Bestellung
-        static::assertTrue(!isset(ManualReplyRules::input(['kind' => 'shipment'], self::ORDER, self::ITEMS)['input']['positions']));
+        static::assertTrue(!isset(ManualReplyRules::input(['kind' => 'shipment', 'carrier' => 'UPS'], self::ORDER, self::ITEMS)['input']['positions']));
     }
 
     public function testRejects(): void
@@ -31,7 +31,9 @@ class ManualReplyTest extends TestCase
             ['kind' => 'problem'],
             ['kind' => 'delivery_date'],
             ['kind' => 'confirmation', 'deliveryDate' => '16.12.2026'],
-            ['kind' => 'shipment', 'positions' => [['lineItemId' => 'cc', 'quantity' => 1]]],
+            ['kind' => 'shipment', 'carrier' => 'DHL', 'positions' => [['lineItemId' => 'cc', 'quantity' => 1]]],
+            ['kind' => 'shipment', 'trackingCodes' => '00340434161234567890'], // G-10: Paketdienst Pflicht
+            ['kind' => 'shipment', 'carrier' => '  '],
         ] as $body) {
             try {
                 ManualReplyRules::input($body, self::ORDER, self::ITEMS);
