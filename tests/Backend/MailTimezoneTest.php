@@ -28,4 +28,15 @@ class MailTimezoneTest extends TestCase
         static::assertSame("{{ x|date('d.m.Y', 'UTC') }}", M::berlin("{{ x|date('d.m.Y', 'UTC') }}"), 'eigene Zeitzone bleibt');
         static::assertSame(M::berlin(M::berlin("{{ a|date('d.m.Y') }}")), M::berlin("{{ a|date('d.m.Y') }}"), 'zweimal ausführbar');
     }
+
+    /** Umgebung 21.12.: Rücksendeschein nennt den Anzeigenamen des Paketdiensts, sonst „beim Paketdienst“. */
+    public function testReturnCarrierName(): void
+    {
+        $new = \Lohndruckerei\Ordo\Migration\Migration1795004400ReturnCarrierName::carrierName('geben Sie es{% if return.carrier %} bei {{ return.carrier }}{% endif %} ab.');
+        static::assertSame('geben Sie es {% if return.carrierName %}bei {{ return.carrierName }}{% else %}beim Paketdienst{% endif %} ab.', $new);
+        static::assertSame($new, \Lohndruckerei\Ordo\Migration\Migration1795004400ReturnCarrierName::carrierName($new), 'zweimal ausführbar');
+        static::assertSame('hand it in {% if return.carrierName %}at {{ return.carrierName }}{% else %}at the parcel service{% endif %}.',
+            \Lohndruckerei\Ordo\Migration\Migration1795004400ReturnCarrierName::carrierName('hand it in{% if return.carrier %} at {{ return.carrier }}{% endif %}.'));
+        static::assertSame('von Hand', \Lohndruckerei\Ordo\Migration\Migration1795004400ReturnCarrierName::carrierName('von Hand'));
+    }
 }
