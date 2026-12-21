@@ -3,6 +3,7 @@ import { AREAS } from '../../../ld-ordo/constants';
 import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import { byUrgency } from '../../../../ld-admin-design/urgency';
+import './lo-my-tasks.scss';
 
 /** Höchstens so viele Stationen und Einträge laden (VM schonen); Knöpfe nur für die obersten Akten. */
 const MAX_STATIONS = 8;
@@ -42,10 +43,26 @@ export default {
             </ldd-work-card>
         </template>
         <template #empty>
-            <p class="ldd-muted">{{ $tc('ld-ordo-insight.myTasks.empty') }}</p>
+            <p class="ldd-muted">{{ $tc(others.length ? 'ld-ordo-insight.myTasks.emptyOrdo' : 'ld-ordo-insight.myTasks.empty') }}</p>
         </template>
     </ldd-work-list>
+    <!-- G-5: Arbeit an Stationen anderer Plugins (und „Mir zugewiesen“) wie in „Jetzt zu tun“, mit Sprung dorthin -->
+    <div v-if="others.length" class="lo-my-tasks__others">
+        <p class="ldd-muted">{{ $tc('ld-ordo-insight.myTasks.others') }}</p>
+        <ul>
+            <li v-for="row in others" :key="row.stationId || row.label">
+                <router-link v-if="row.to" :to="row.to">{{ row.label }}</router-link>
+                <span v-else>{{ row.label }}</span>
+                <b class="lo-my-tasks__count" :class="{ 'is--warn': row.warn }">{{ row.value }}</b>
+            </li>
+        </ul>
+    </div>
 </div>`,
+
+    props: {
+        /** Zeilen aus „Jetzt zu tun“ ohne Positionskarten hier: `[{label, value, warn, to}]` */
+        others: { type: Array, required: false, default: () => [] },
+    },
 
     mixins: [Shopware.Mixin.getByName('notification')],
 

@@ -2,7 +2,7 @@ import './lo-widget-home.scss';
 import insightApi from '../../insight-api';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import {
-    addWidget, applySettings, isoWeek, layoutOf, NOW, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
+    addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
 } from '../../widget-model';
 
 const { Mixin } = Shopware;
@@ -132,7 +132,7 @@ export default {
                         </div>
 
                         <!-- A5 „Mein Tag“ (1.39): Meine Aufgaben als Kartenliste, dringendste zuerst -->
-                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing" :key="'my-' + loadedAt" />
+                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing" :key="'my-' + loadedAt" :others="otherRows" />
                         <p v-else-if="item.kind === 'mytasks'" class="ldd-muted">{{ item.description }}</p>
 
                         <form v-else-if="item.kind === 'search'" class="lo-widget-home__search" @submit.prevent="search(item)" @click.stop>
@@ -197,6 +197,14 @@ export default {
     },
 
     computed: {
+        /**
+         * G-5 (Gesamttest 21.12.): Arbeit aus „Jetzt zu tun“, die „Meine Aufgaben“ nicht als Positionskarten zeigt (Stationen von
+         * Proba, Opus, Vectura sowie „Mir zugewiesen“), damit Zähler und Liste zusammenpassen.
+         */
+        otherRows() {
+            return otherWork(this.items);
+        },
+
         homeRoute() {
             return this.$route?.name || 'ld.ordo.home';
         },

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    addWidget, applySettings, isoWeek, layoutOf, NOW, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
+    addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-insight/widget-model.js';
 
 const now = { id: NOW, key: NOW, kind: 'tile', size: 'M', sizes: ['M', 'L'], required: true, settings: {},
@@ -76,4 +76,18 @@ test('Schnellsuche', () => {
     assert.deepEqual(searchTarget('AF-3'), { name: 'ld.ordo.inquiries', query: { term: 'AF-3' } });
     assert.deepEqual(searchTarget('260163-2'), { name: 'ld.ordo.list', query: { term: '260163-2' } });
     assert.equal(searchTarget('  '), null);
+});
+
+test('G-5: Meine Aufgaben zeigt die Arbeit fremder Stationen und „Mir zugewiesen“ aus „Jetzt zu tun“', () => {
+    const items = [{ key: NOW, data: {
+        foreignStations: [{ id: 'proba-1' }, { id: 'vectura-1' }],
+        rows: [
+            { label: 'Datenprüfung', value: 8, stationId: 'proba-1' },
+            { label: 'Zu versenden', value: 0, stationId: 'vectura-1' },
+            { label: 'Bestellen', value: 2, stationId: 'ordo-1' },
+            { label: 'Mir zugewiesen', value: 1, stationId: null },
+        ],
+    } }];
+    assert.deepEqual(otherWork(items).map((row) => row.label), ['Datenprüfung', 'Mir zugewiesen']);
+    assert.deepEqual(otherWork([]), []);
 });

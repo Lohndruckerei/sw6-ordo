@@ -145,6 +145,17 @@ export function withNav(items, nav) {
     });
 }
 
+/**
+ * G-5 (Gesamttest 21.12.): Zeilen aus „Jetzt zu tun“, die „Meine Aufgaben“ nicht als Positionskarten zeigt – Stationen anderer
+ * Plugins (Proba, Opus, Vectura) und „Mir zugewiesen“ –, damit Zähler und Liste zusammenpassen. Nur Zeilen mit Arbeit.
+ */
+export function otherWork(items) {
+    const now = (items || []).find((item) => item.key === NOW);
+    const foreign = new Set((now?.data?.foreignStations || []).map((station) => station.id));
+
+    return (now?.data?.rows || []).filter((row) => Number(row.value) > 0 && (!row.stationId || foreign.has(row.stationId)));
+}
+
 /** ISO-Kalenderwoche. */
 export function isoWeek(date) {
     const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));

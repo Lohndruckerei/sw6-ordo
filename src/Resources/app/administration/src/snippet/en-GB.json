@@ -1888,7 +1888,9 @@
             "weatherUnavailable": "Weather not available right now."
         },
         "myTasks": {
-            "empty": "Nothing is waiting at your stations right now."
+            "empty": "Nothing is waiting at your stations right now.",
+            "emptyOrdo": "Nothing waiting at Ordo stations right now – your work is waiting at these stations:",
+            "others": "Also at your stations:"
         }
     },
     "ld-ordo-service": {
