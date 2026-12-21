@@ -2,6 +2,7 @@ import '../../page/lo-service-page.scss';
 import api, { day } from '../../service-api';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { decidePayload, needsConfirmation, nothingLeft, showWarning, suggestedQuantities } from './double-settlement';
 
 /** Status der Retoure → Status-Baustein (DESIGN.md 3). */
 export const RETURN_STATES = { requested: 'warn', approved: 'ok', label_sent: 'ok', received: 'warn', decided: 'warn', resolved: 'ok', rejected: 'off', cancelled: 'off' };
@@ -64,6 +65,35 @@ export default {
                     <mt-number-field v-model="form.amountNet" :label="$tc('ld-ordo-service.returns.amountNet')" :help-text="$tc('ld-ordo-service.returns.amountNetHelp')" :min="0" :digits="2" number-type="float" />
                     <mt-number-field v-model="form.percent" :label="$tc('ld-ordo-service.returns.percent')" :help-text="$tc('ld-ordo-service.returns.percentHelp')" :min="0" :max="99" number-type="float" />
                 </div>
+                <template v-if="doubleWarning">
+                    <mt-banner variant="attention" :title="$tc('ld-ordo-service.returns.double.title')">
+                        {{ $tc('ld-ordo-service.returns.double.text') }}
+                        <ul>
+                            <li v-for="c in item.replacementConflicts" :key="c.orderLineItemId">
+                                {{ c.positionNumber ? c.positionNumber + ' · ' : '' }}{{ c.label }}: {{ $tc('ld-ordo-service.returns.double.line', 0, { replaced: c.replaced, returned: c.returned, sources: c.sources.join(', ') }) }}
+                            </li>
+                        </ul>
+                    </mt-banner>
+                    <div class="lo-service-page__row">
+                        <mt-number-field
+                            v-for="c in item.replacementConflicts"
+                            :key="c.orderLineItemId"
+                            v-model="form.quantities[c.orderLineItemId]"
+                            :label="$tc('ld-ordo-service.returns.double.quantity', 0, { label: c.label })"
+                            :help-text="$tc('ld-ordo-service.returns.double.quantityHelp', 0, { suggested: c.suggested })"
+                            :min="0"
+                            :max="c.returned"
+                            number-type="int"
+                        />
+                    </div>
+                    <mt-banner v-if="doubleNothingLeft" variant="info">{{ $tc('ld-ordo-service.returns.double.nothingLeft') }}</mt-banner>
+                    <mt-checkbox
+                        v-if="doubleConfirm"
+                        v-model:checked="form.confirmDouble"
+                        :label="$tc('ld-ordo-service.returns.double.confirm')"
+                        :help-text="$tc('ld-ordo-service.returns.double.confirmHelp')"
+                    />
+                </template>
             </template>
             <mt-textarea
                 v-model="form.note"
@@ -145,9 +175,19 @@ export default {
                 case 'upload': return !!this.file;
                 case 'received': return !!f.condition;
                 case 'decide':
-                    return !!f.resolution && !!note && (f.resolution !== 'refund_partial' || (Number(f.amountNet) > 0) !== (Number(f.percent) > 0));
+                    return !!f.resolution && !!note && (f.resolution !== 'refund_partial' || (Number(f.amountNet) > 0) !== (Number(f.percent) > 0))
+                        && !this.doubleNothingLeft && (!this.doubleConfirm || f.confirmDouble === true);
                 default: return !this.noteRequired || !!note;
             }
+        },
+        doubleWarning() {
+            return this.action === 'decide' && showWarning(this.form.resolution, this.item?.replacementConflicts);
+        },
+        doubleConfirm() {
+            return this.doubleWarning && needsConfirmation(this.form.resolution, this.item.replacementConflicts, this.form.quantities);
+        },
+        doubleNothingLeft() {
+            return this.doubleWarning && nothingLeft(this.item.positions, this.item.replacementConflicts, this.form.quantities);
         },
         amountText() {
             const a = this.item?.amount;
@@ -199,7 +239,7 @@ export default {
             }
             this.action = action;
             this.file = null;
-            this.form = { label: this.item.vectura ? 'auto' : 'manual', condition: 'ok', resolution: null, amountNet: null, percent: null, note: '', carrier: '', trackingCode: '' };
+            this.form = { label: this.item.vectura ? 'auto' : 'manual', condition: 'ok', resolution: null, amountNet: null, percent: null, note: '', carrier: '', trackingCode: '', quantities: suggestedQuantities(this.item.replacementConflicts), confirmDouble: false };
         },
         onFile(event) {
             this.file = event.target.files?.[0] || null;
@@ -218,7 +258,10 @@ export default {
                     return api.returnLabelUpload(id, form);
                 },
                 received: () => api.returnAction(id, 'received', { condition: f.condition, note: f.note || null }),
-                decide: () => api.returnAction(id, 'decide', { resolution: f.resolution, amountNet: f.amountNet || null, percent: f.percent || null, note: f.note }),
+                decide: () => api.returnAction(id, 'decide', {
+                    resolution: f.resolution, amountNet: f.amountNet || null, percent: f.percent || null, note: f.note,
+                    ...decidePayload(f.resolution, this.item.replacementConflicts, f.quantities, f.confirmDouble),
+                }),
                 rejected: () => api.returnAction(id, 'state', { state: 'rejected', reason: f.note }),
                 cancelled: () => api.returnAction(id, 'state', { state: 'cancelled', reason: f.note }),
                 resolved: () => api.returnAction(id, 'state', { state: 'resolved', reason: f.note }),
