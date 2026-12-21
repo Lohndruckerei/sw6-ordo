@@ -256,6 +256,8 @@
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <!-- G-14: Fälligkeit auf den nächsten Arbeitstag (Betriebsferien) -->
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <!-- Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Beleg aus Pecunia, nur als String -->

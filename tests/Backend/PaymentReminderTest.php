@@ -70,6 +70,25 @@ class PaymentReminderTest extends TestCase
         static::assertSame(null, PaymentReminderRules::next(2, $order, null, 3, 7));
     }
 
+    /** G-14: Betriebsferien 24.12.–01.01., nächster Arbeitstag 04.01. (wie Kalender 5.19). */
+    public function testOnWorkday(): void
+    {
+        $calendar = static function (\DateTimeImmutable $day): string {
+            $d = $day->setTimezone(new \DateTimeZone('Europe/Berlin'))->format('Y-m-d');
+
+            return $d >= '2026-12-24' && $d <= '2027-01-03' ? '2027-01-04' : $d;
+        };
+        $due = new \DateTimeImmutable('2026-12-24T07:30:00+00:00');
+        static::assertSame('2027-01-04T07:00:00+00:00', PaymentReminderRules::onWorkday($due, $calendar)->format(\DATE_ATOM), '08:00 Berliner Zeit');
+        $work = new \DateTimeImmutable('2026-12-22T09:15:00+00:00');
+        static::assertSame($work, PaymentReminderRules::onWorkday($work, $calendar), 'Arbeitstag bleibt');
+        // Stufe 1 wäre am 24.12. fällig: am 28.12. noch nicht, am 04.01. ab 08:00
+        $order = new \DateTimeImmutable('2026-12-21T09:00:00+00:00');
+        static::assertSame(null, PaymentReminderRules::dueLevel(0, $order, null, new \DateTimeImmutable('2026-12-28T10:00:00+00:00'), 3, 7, $calendar));
+        static::assertSame(1, PaymentReminderRules::dueLevel(0, $order, null, new \DateTimeImmutable('2027-01-04T07:05:00+00:00'), 3, 7, $calendar));
+        static::assertSame(1, PaymentReminderRules::dueLevel(0, $order, null, new \DateTimeImmutable('2026-12-28T10:00:00+00:00'), 3, 7), 'ohne Kalender wie bisher');
+    }
+
     public function testRemindable(): void
     {
         static::assertSame(true, PaymentReminderRules::remindable('open'));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar;
 use Lohndruckerei\Ordo\Event\PaymentInfoRequestedEvent;
 use Lohndruckerei\Ordo\Event\PaymentNoticeEvent;
 use Lohndruckerei\Ordo\Event\PaymentReminderDueEvent;
@@ -43,7 +44,25 @@ class PaymentReminderService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
         private readonly ?PositionNumber $positionNumber = null,
+        private readonly ?WorkCalendar $workCalendar = null,
     ) {
+    }
+
+    /** G-14: nächster Arbeitstag aus dem Kalender (Betriebsferien), ohne Kalender null = Fälligkeit unverändert. */
+    private function nextWorkday(): ?callable
+    {
+        $calendar = $this->workCalendar;
+        if ($calendar === null) {
+            return null;
+        }
+
+        return static function (\DateTimeImmutable $day) use ($calendar): string {
+            try {
+                return $calendar->nextDay($day, 'work');
+            } catch (\Throwable) {
+                return $day->setTimezone(new \DateTimeZone('Europe/Berlin'))->format('Y-m-d');
+            }
+        };
     }
 
     /**
@@ -91,7 +110,7 @@ class PaymentReminderService
                 if ($file === null || $file['cancelled']) {
                     continue;
                 }
-                $level = PaymentReminderRules::dueLevel($file['level'], $file['orderDate'], $file['lastAt'], $now, $days1, $days2);
+                $level = PaymentReminderRules::dueLevel($file['level'], $file['orderDate'], $file['lastAt'], $now, $days1, $days2, $this->nextWorkday());
                 if ($level === null) {
                     continue;
                 }
@@ -215,6 +234,10 @@ class PaymentReminderService
         if (!$file['cancelled'] && $clearance['payment'] !== null && !$clearance['cleared'] && PaymentReminderRules::remindable($clearance['payment']['state'] ?? null) && ($from === null || $file['orderDate'] >= $from)) {
             [$days1, $days2] = $this->days();
             $step = PaymentReminderRules::next($file['level'], $file['orderDate'], $file['lastAt'], $days1, $days2);
+            $nextWorkday = $this->nextWorkday();
+            if ($step !== null && $nextWorkday !== null) {
+                $step['dueAt'] = PaymentReminderRules::onWorkday($step['dueAt'], $nextWorkday);
+            }
             $next = $step === null ? null : ['level' => $step['level'], 'dueAt' => $step['dueAt']->format(\DATE_ATOM)];
         }
 
