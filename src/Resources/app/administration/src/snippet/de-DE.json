@@ -1928,6 +1928,8 @@
             "resetTemplateDone": "Vorlage zurückgesetzt: neue Benutzer starten wieder mit den Standard-Widgets (★).",
             "templateHelp": "Als Vorlage gilt diese Startseite für alle im Arbeitsplatz „{name}“, die sie noch nicht selbst umgebaut haben, und für „Zurücksetzen“.",
             "templateHelpOverall": "Als Vorlage gilt diese Startseite für alle, die ihre Gesamt-Startseite noch nicht selbst umgebaut haben, und für „Zurücksetzen“.",
+            "viewOnly": "Du siehst die Startseite von {name} nur an: Die Zahlen gelten für diesen Arbeitsplatz. Bearbeiten kann nur, wer dort arbeitet.",
+            "viewOnlyTasks": "„Meine Aufgaben“ zeigt nur die Startseite deines eigenen Arbeitsplatzes.",
             "editHelp": "Widgets ziehen zum Verschieben, Größe S/M/L wählen, ✕ entfernt. „Jetzt zu tun“ bleibt immer oben. Gespeichert wird sofort, nur für dich.",
             "failedTitle": "Startseite nicht geladen",
             "failedText": "Die Startseite ließ sich gerade nicht laden. Bitte die Seite neu laden.",

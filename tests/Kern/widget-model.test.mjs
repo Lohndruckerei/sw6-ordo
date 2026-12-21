@@ -59,6 +59,19 @@ test('Zähler der Leiste in „Jetzt zu tun“ und Stations-Widgets', () => {
     assert.deepEqual(withNav([clock], null), [clock]);
 });
 
+test('Volltest 2 A-1/A-2: Infolisten zählen nicht in „Jetzt zu tun“ und sind grau', () => {
+    const nav = { workspaces: [{ stations: [
+        { id: 'p1', count: 10, warn: true, info: true, to: { name: 'ld.vectura.dispatch' }, label: 'Heute versendet' },
+        { id: 's1', count: 2, to: { name: 'x' } },
+    ] }] };
+    const station = { id: 'ordo.station#p1', key: 'ordo.station', kind: 'station', stationId: 'p1', data: null, to: null };
+    const [mixedNow, mixedStation] = withNav([now, station], nav);
+    assert.equal(mixedNow.data.value, 2, 'nur die Arbeit an s1');
+    assert.deepEqual(mixedNow.data.rows.map((r) => r.label), ['Lagerprüfung']);
+    assert.equal(mixedStation.data.value, 10);
+    assert.equal(mixedStation.data.state, 'muted');
+});
+
 test('Kalenderwoche und Restzeit', () => {
     assert.equal(isoWeek(new Date(2026, 11, 16)), 51);
     assert.equal(isoWeek(new Date(2027, 0, 1)), 53);

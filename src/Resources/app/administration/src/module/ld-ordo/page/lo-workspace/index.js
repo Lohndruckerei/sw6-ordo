@@ -366,6 +366,11 @@ export default {
             if (this.area && AREAS[this.area] && this.acl.can(AREAS[this.area].privilege)) {
                 return this.area;
             }
+            // Volltest 2 A-5: Eine fremde Liste (Station „ansehen“, z. B. Versandvorbereitung für den Kundenservice) zeigt ihren eigenen
+            // Inhalt zum Ansehen statt still eine andere Liste; Aktionen gibt es dort nur mit dem Bereichsrecht (canWork)
+            if (this.area && AREAS[this.area] && this.acl.can('ld_ordo.viewer')) {
+                return this.area;
+            }
             return this.allowedAreas[0] || null;
         },
         areaStates() {
@@ -413,6 +418,10 @@ export default {
         /** Bearbeiten im Arbeitsplatz; bei „Nur ansehen“ (2.3.0, editPrivilege fehlt) alle Aktionen ausblenden. */
         canWork() {
             if (workspaces()?.canEdit?.('ld.ordo.workspace') === false) {
+                return false;
+            }
+            // Volltest 2 A-5: angesehener Bereich ohne eigenes Bereichsrecht nur lesen
+            if (this.activeArea && AREAS[this.activeArea] && !this.acl.can(AREAS[this.activeArea].privilege)) {
                 return false;
             }
             return ['ld_ordo.editor', 'ld_ordo.artwork', 'ld_ordo.production', 'ld_ordo.shipping'].some((key) => this.acl.can(key));
@@ -538,6 +547,7 @@ export default {
                 return;
             }
             this.isLoading = true;
+            const area = this.activeArea;
             const states = this.stateFilter === 'all' ? this.areaStates : [this.stateFilter];
             // Suchtreffer (Vertrag 1.9, 5.6): genau diese Positionen, über alle Bereiche und Status
             const criteria = this.searchIds ? new Criteria(this.page, this.limit) : this.criteria(states);
@@ -551,6 +561,9 @@ export default {
             criteria.setTotalCountMode(1);
             try {
                 const result = await this.repository.search(criteria);
+                if (area !== this.activeArea) {
+                    return; // Volltest 2 A-4 (b): Liste eines inzwischen verlassenen Bereichs verwerfen
+                }
                 // Dringlichkeit (O1) innerhalb der geladenen Seite: Die DAL kann nicht nach Termin der Position mit
                 // Ersatz aus der Bestellung und „ohne Termin zuletzt“ sortieren; der Server liefert älteste Bestellung zuerst.
                 this.today = new Date();
@@ -730,6 +743,7 @@ export default {
         },
 
         async loadCounts() {
+            const area = this.activeArea;
             const criteria = this.criteria(this.areaStates);
             criteria.setLimit(1);
             criteria.addAggregation(Criteria.terms('states', 'stateMachineState.technicalName', null, null, null));
@@ -743,6 +757,9 @@ export default {
                 this.repository.search(criteria),
                 this.repository.search(otherCriteria),
             ]);
+            if (area !== this.activeArea) {
+                return; // Volltest 2 A-4 (b): Zähler eines inzwischen verlassenen Bereichs nicht übernehmen
+            }
             const buckets = result.aggregations?.states?.buckets || [];
             this.counts = Object.fromEntries(buckets.map((bucket) => [bucket.key, bucket.count]));
             const current = Object.values(this.counts).reduce((sum, count) => sum + count, 0);

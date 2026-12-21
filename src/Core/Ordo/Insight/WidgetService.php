@@ -86,6 +86,9 @@ class WidgetService
 
         return [
             'workspaceId' => $scope['workspaceId'],
+            // Volltest 2 A-7: Name und Modus der Seite (Überschrift auch ohne Leiste; Ansehen ohne „Meine Aufgaben“)
+            'workspaceName' => $scope['pageName'],
+            'mode' => $scope['pageMode'],
             'custom' => $stored !== null,
             'template' => $template !== null,
             'mayTemplate' => self::mayTemplate($context),
@@ -269,6 +272,11 @@ class WidgetService
             'workspaceId' => $workspaceId,
             'stations' => $stations,
             'editStations' => $editStations,
+            'pageStations' => $pageStations,
+            // Volltest 2 A-7: Startseite eines Arbeitsplatzes, den die Person nur ansieht
+            'pageMode' => $page !== [] && array_filter($page, static fn (array $w): bool => $w['mode'] === WorkspaceRoleDefinition::MODE_EDIT) === []
+                ? WorkspaceRoleDefinition::MODE_VIEW : WorkspaceRoleDefinition::MODE_EDIT,
+            'pageName' => $workspaceId !== null && $page !== [] ? (string) ($page[0]['name'] ?? '') : null,
             'groups' => $groups,
             'pageGroups' => $pageGroups,
             'chef' => $chef,
@@ -445,7 +453,9 @@ class WidgetService
     private function now(array $result, array $scope, Context $context, bool $german): array
     {
         $t = static fn (string $de, string $en): string => $german ? $de : $en;
-        $ordo = array_filter($scope['editStations'], static fn (array $s): bool => $s['plugin'] === 'ordo' && $s['typeKey'] !== 'ordo.statistics');
+        // Volltest 2 A-7: Auf der Startseite eines Arbeitsplatzes zählt dessen Arbeit, auch wenn ich ihn nur ansehe (sonst „Alles erledigt“)
+        $work = $scope['workspaceId'] !== null ? $scope['pageStations'] : $scope['editStations'];
+        $ordo = array_filter($work, static fn (array $s): bool => $s['plugin'] === 'ordo' && $s['typeKey'] !== 'ordo.statistics');
         $counts = $ordo !== [] ? $this->queue->counts(array_keys($ordo)) : [];
         $rows = [];
         $total = 0;
@@ -462,7 +472,7 @@ class WidgetService
                 'to' => \in_array($station['typeKey'], self::ROUTED_TYPES, true) ? null
                     : ['name' => 'ld.ordo.station.queue', 'params' => ['stationId' => $id], 'query' => ['ws' => $station['workspaceId']]]];
         }
-        $userId = self::userId($context);
+        $userId = $scope['pageMode'] === WorkspaceRoleDefinition::MODE_EDIT ? self::userId($context) : null;
         if ($userId !== null) {
             $assigned = (int) $this->connection->fetchOne(
                 'SELECT COUNT(*) FROM `ld_ordo_task` WHERE `status` = :open AND `assigned_user_id` = :user AND (`snoozed_until` IS NULL OR `snoozed_until` <= UTC_TIMESTAMP(3))',
@@ -477,7 +487,7 @@ class WidgetService
         usort($rows, static fn (array $a, array $b): int => [$b['warn'] > 0, $b['value']] <=> [$a['warn'] > 0, $a['value']]);
         $foreign = array_values(array_map(static fn (array $s): array => ['id' => $s['id'], 'typeKey' => $s['typeKey'], 'plugin' => $s['plugin'],
             'name' => $s['name'], 'workspaceId' => $s['workspaceId']],
-            array_filter($scope['editStations'], static fn (array $s): bool => $s['plugin'] !== 'ordo')));
+            array_filter($work, static fn (array $s): bool => $s['plugin'] !== 'ordo')));
 
         $result['data'] = ['key' => 'now', 'plugin' => 'ordo', 'label' => $result['label'], 'value' => $total, 'format' => 'number',
             'state' => $warn ? 'warn' : ($total > 0 ? 'ok' : 'muted'),
