@@ -106,6 +106,15 @@ class ReturnRulesTest extends TestCase
         self::assertSame(0, $short[0]['overlap']);
         self::assertSame(2, $short[0]['suggested']);
         ReturnRules::assertNoDoubleSettlement('refund_partial', $short, null);
+
+        // Feinheit (Nachtest 21.12.): 1 Stück ersetzt und schon über RT-10000 verrechnet → zweites Stück frei
+        $one = ['aa' => [['quantity' => 1, 'source' => 'Neuproduktion RK-1']]];
+        self::assertSame([], ReturnRules::consumeReplaced($one, ['aa' => 1]));
+        self::assertSame([], ReturnRules::replacementConflicts([['orderLineItemId' => 'aa', 'quantity' => 1]], ReturnRules::consumeReplaced($one, ['aa' => 1])));
+        $two = ['aa' => [['quantity' => 1, 'source' => 'Neuproduktion RK-1'], ['quantity' => 2, 'source' => 'Ersatz zur Retoure RT-1']]];
+        self::assertSame(['aa' => [['quantity' => 2, 'source' => 'Ersatz zur Retoure RT-1']]], ReturnRules::consumeReplaced($two, ['aa' => 1, 'bb' => 4]));
+        self::assertSame(['aa' => [['quantity' => 1, 'source' => 'Ersatz zur Retoure RT-1']]], ReturnRules::consumeReplaced($two, ['aa' => 2]));
+        self::assertSame($two, ReturnRules::consumeReplaced($two, []));
         self::assertSame(null, ReturnRules::refundQuantities(null, $positions));
         foreach ([['aa' => 4], ['aa' => -1], 'x', ['aa' => 0, 'bb' => 0]] as $bad) {
             try {
