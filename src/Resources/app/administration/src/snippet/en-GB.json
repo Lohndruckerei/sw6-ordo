@@ -424,6 +424,7 @@
         "tasks": {
             "types": {
                 "artwork_missing": "Contact customer about missing artwork",
+                "artwork_customer_action": "Customer not responding to artwork error notice",
                 "approval_missing": "Contact customer about print approval",
                 "target_open": "Set target (no supplier found)",
                 "supplier_order_failed": "Supplier order failed – resend or redirect",

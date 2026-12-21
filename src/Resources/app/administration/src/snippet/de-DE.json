@@ -424,6 +424,7 @@
         "tasks": {
             "types": {
                 "artwork_missing": "Kunden wegen fehlender Druckdaten kontaktieren",
+                "artwork_customer_action": "Kunde reagiert nicht auf Fehlermeldung",
                 "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
                 "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",

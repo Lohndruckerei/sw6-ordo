@@ -67,3 +67,11 @@ export function positionTitle(position, orderNumber = null) {
     const label = position?.orderLineItem?.label || position?.label || '';
     return [number, label].filter(Boolean).join(' · ');
 }
+
+/**
+ * Snippet-Schlüssel der Aufgabenart (unter `ld-ordo.tasks.types`). G-21 (Gesamttest 21.12.): „Daten fehlen“ nach einer
+ * unbeantworteten Fehlermeldung (Proba-Status `customer_action`) heißt „Kunde reagiert nicht auf Fehlermeldung“.
+ */
+export function taskTypeKey(type, data = null) {
+    return type === 'artwork_missing' && data?.status === 'customer_action' ? 'artwork_customer_action' : type;
+}

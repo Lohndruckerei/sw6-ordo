@@ -1,4 +1,5 @@
 import * as fmt from '../../../../ld-admin-design/format';
+import { taskTypeKey } from '../../constants';
 
 /** Färbung des Punkts in `ldd-timeline` je Ereignis (immer mit Text daneben). */
 const EVENT_STATES = {
@@ -65,7 +66,7 @@ export const eventMethods = {
             });
         }
         if (['task_created', 'task_done', 'task_snoozed'].includes(event.type)) {
-            const typeKey = `ld-ordo.tasks.types.${payload.type}`;
+            const typeKey = `ld-ordo.tasks.types.${taskTypeKey(payload.type, payload)}`;
             const position = event.positionId ? this.positionLabel(event.positionId) : '';
             return this.$tc(`ld-ordo.events.${event.type}`, {
                 type: this.$te(typeKey) ? this.$tc(typeKey) : (payload.type || ''),
