@@ -168,6 +168,13 @@ class PaymentReminderTest extends TestCase
             static::assertTrue(str_contains($reminder[$lang]['plain'], '{% if reminder.final %}'), '{% if reminder.final %}');
             static::assertTrue(str_contains($info[$lang]['subject'], 'order.orderNumber'), 'order.orderNumber');
         }
+        static::assertTrue(!str_contains($info['de']['html'] . $info['de']['plain'], 'noch einmal'), 'V-9: erste Zahlungsinformation ohne „noch einmal“');
+        static::assertTrue(!str_contains($info['en']['html'] . $info['en']['plain'], 'once more'), 'V-9: first payment information without “once more”');
+        $old = '<p>hier sind noch einmal die Angaben zur Zahlung Ihrer Bestellung:</p>';
+        $fixed = \Lohndruckerei\Ordo\Migration\Migration1795004500PaymentInfoWording::wording($old);
+        static::assertSame('<p>hier sind die Angaben zur Zahlung Ihrer Bestellung:</p>', $fixed);
+        static::assertSame($fixed, \Lohndruckerei\Ordo\Migration\Migration1795004500PaymentInfoWording::wording($fixed), 'zweimal ausführbar');
+        static::assertTrue(str_contains($info['de']['html'], $fixed), 'Neuinstallation und Migration gleich');
         static::assertTrue(str_contains($reminder['de']['html'], 'Möchten Sie Ihre Bestellung stornieren?'), 'Möchten Sie Ihre Bestellung stornieren?');
         static::assertTrue(str_contains($reminder['en']['plain'], 'Would you like to cancel your order?'), 'Would you like to cancel your order?');
         static::assertSame(PaymentReminderRules::CONFIG_FROM, Migration1795001400PaymentReminder::CONFIG_FROM);
