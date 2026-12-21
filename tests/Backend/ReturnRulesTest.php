@@ -79,6 +79,48 @@ class ReturnRulesTest extends TestCase
             ReturnRules::settleArgs('refund_partial', $positions, ['net' => null, 'gross' => null, 'percent' => 30]));
     }
 
+    /** G-35 (Gesamttest 21.12.): Ersatz und Geld für dasselbe Stück nur mit Bestätigung; Menge um Ersetztes gekürzt. */
+    public function testDoubleSettlement(): void
+    {
+        $positions = [['orderLineItemId' => 'aa', 'quantity' => 3, 'label' => 'Flyer'], ['orderLineItemId' => 'bb', 'quantity' => 2, 'label' => 'Stift']];
+        $replaced = ['aa' => [['quantity' => 1, 'source' => 'Neuproduktion RK-1'], ['quantity' => 5, 'source' => 'Neuproduktion RK-1']]];
+        $conflicts = ReturnRules::replacementConflicts($positions, $replaced);
+        self::assertSame([['orderLineItemId' => 'aa', 'label' => 'Flyer', 'positionNumber' => null, 'returned' => 3, 'replaced' => 3, 'sources' => ['Neuproduktion RK-1'],
+            'suggested' => 0, 'overlap' => 3]], $conflicts);
+        self::assertSame([], ReturnRules::replacementConflicts($positions, []));
+
+        try {
+            ReturnRules::assertNoDoubleSettlement('refund_full', $conflicts, null);
+            self::fail('keine Ausnahme');
+        } catch (\DomainException $e) {
+            self::assertTrue(str_contains($e->getMessage(), 'Flyer') && str_contains($e->getMessage(), 'RK-1'));
+        }
+        ReturnRules::assertNoDoubleSettlement('refund_full', $conflicts, true);
+        ReturnRules::assertNoDoubleSettlement('none', $conflicts, null);
+        ReturnRules::assertNoDoubleSettlement('replacement', $conflicts, null);
+
+        // gekürzte Menge: keine Überschneidung mehr, keine Bestätigung nötig
+        $refund = ReturnRules::refundQuantities(['aa' => 0], $positions);
+        self::assertSame(['aa' => 0, 'bb' => 2], $refund);
+        $short = ReturnRules::replacementConflicts($positions, ['aa' => [['quantity' => 1, 'source' => 'Neuproduktion RK-1']]], ['aa' => 2, 'bb' => 2]);
+        self::assertSame(0, $short[0]['overlap']);
+        self::assertSame(2, $short[0]['suggested']);
+        ReturnRules::assertNoDoubleSettlement('refund_partial', $short, null);
+        self::assertSame(null, ReturnRules::refundQuantities(null, $positions));
+        foreach ([['aa' => 4], ['aa' => -1], 'x', ['aa' => 0, 'bb' => 0]] as $bad) {
+            try {
+                ReturnRules::refundQuantities($bad, $positions);
+                self::fail('keine Ausnahme: ' . json_encode($bad));
+            } catch (\InvalidArgumentException $e) {
+                self::assertTrue($e->getMessage() !== '');
+            }
+        }
+
+        // Pecunia bekommt nur die gekürzte Menge, Positionen mit 0 entfallen
+        self::assertSame(['positions' => [['orderLineItemId' => 'bb', 'quantity' => 2]], 'type' => 'credit_full', 'amount' => null, 'percent' => null],
+            ReturnRules::settleArgs('refund_full', $positions, ['quantities' => ['aa' => 0, 'bb' => 2]]));
+    }
+
     public function testCustomHint(): void
     {
         self::assertSame(null, ReturnRules::customHint([['custom' => true]], 'goodwill'));
