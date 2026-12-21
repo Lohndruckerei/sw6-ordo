@@ -2,6 +2,7 @@ import { refreshWorkspaces } from '../../page/lo-workspace/nav';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
 import { isPrepaymentMethod } from '../../constants';
+import * as invoiceDunningModel from './invoice-dunning';
 
 const { Mixin } = Shopware;
 
@@ -44,6 +45,8 @@ export default {
     <template v-else>
         <div class="lo-payment-gate__state">
             <ldd-status :state="statusState" :label="statusLabel" />
+            <!-- G-36: Mahnstand der Rechnung aus Pecunia (forOrders, ab 1.3) -->
+            <ldd-status v-if="invoiceDunning" :state="invoiceStatusState" :label="invoiceStatusLabel" />
             <ldd-chip
                 v-if="gate.payment?.deferred"
                 color="c1"
@@ -73,7 +76,13 @@ export default {
                 <dt>{{ $tc('ld-ordo.payment.withdrawal') }}</dt>
                 <dd>{{ byLine(gate.withdrawal) }}<div v-if="gate.withdrawal.reason" class="ldd-muted">{{ gate.withdrawal.reason }}</div></dd>
             </template>
-            <template v-if="reminder && gate.payment">
+            <template v-if="invoiceDunning">
+                <template v-for="row in invoiceRows" :key="row.term">
+                    <dt>{{ $tc('ld-ordo.payment.invoice.terms.' + row.term) }}</dt>
+                    <dd>{{ $tc('ld-ordo.payment.invoice.' + row.key, 0, row.values) }}</dd>
+                </template>
+            </template>
+            <template v-if="reminder && gate.payment && showPrepaymentReminder">
                 <dt>{{ $tc('ld-ordo.payment.reminderLevel') }}</dt>
                 <dd>
                     {{ reminderLevelText }}
@@ -253,9 +262,37 @@ export default {
         waitingSince() {
             return this.orderDate;
         },
+        /** G-36: Mahnstand der Rechnung (Pecunia 1.3, nur mit Recht) oder null. */
+        invoiceDunning() {
+            return this.gate?.invoiceDunning || null;
+        },
+        /** Rechnung offen und Mahnwesen läuft: dann nie „Zahlung geklärt“ (G-36). */
+        invoiceDunningActive() {
+            return invoiceDunningModel.isDunning(this.invoiceDunning);
+        },
+        invoiceStatusState() {
+            return invoiceDunningModel.statusState(this.invoiceDunning);
+        },
+        invoiceStatusLabel() {
+            const text = invoiceDunningModel.statusText(this.invoiceDunning);
+            return this.$tc(`ld-ordo.payment.invoice.${text.key}`, 0, text.values);
+        },
+        invoiceRows() {
+            return invoiceDunningModel.rows(this.invoiceDunning, {
+                day: (value) => (value ? this.formatDate(value) : ''),
+                money: (value) => fmt.formatMoney(Number(value)),
+            });
+        },
+        /** Ordos Vorkasse-Erinnerungen nur zeigen, wenn es keine Rechnung mit Mahnstand gibt oder schon eine verschickt ist. */
+        showPrepaymentReminder() {
+            return !this.invoiceDunning || (this.reminder?.level || 0) > 0;
+        },
         statusState() {
             if (!this.gate.payment) {
                 return 'off';
+            }
+            if (this.gate.cleared && this.invoiceDunningActive) {
+                return 'warn';
             }
             return this.gate.cleared ? 'ok' : 'warn';
         },
@@ -267,6 +304,13 @@ export default {
                 return this.$tc('ld-ordo.payment.waiting', 0, { since: this.formatDate(this.waitingSince) });
             }
             const reasonKey = `ld-ordo.payment.reasons.${this.gate.reason}`;
+            if (this.invoiceDunningActive) {
+                // G-36: Das Tor ist offen (Produktion läuft), die Rechnung aber nicht bezahlt
+                return this.$tc('ld-ordo.payment.gateOpenUnpaid', 0, {
+                    reason: this.$te(reasonKey) ? this.$tc(reasonKey) : (this.gate.reason || ''),
+                    at: this.formatDate(this.gate.at),
+                });
+            }
             return this.$tc('ld-ordo.payment.cleared', 0, {
                 reason: this.$te(reasonKey) ? this.$tc(reasonKey) : (this.gate.reason || ''),
                 at: this.formatDate(this.gate.at),
@@ -291,7 +335,7 @@ export default {
                 });
             }
             if (this.gate.cleared) {
-                return this.$tc('ld-ordo.payment.nextNoneCleared');
+                return this.$tc(this.invoiceDunningActive ? 'ld-ordo.payment.nextNoneInvoice' : 'ld-ordo.payment.nextNoneCleared');
             }
             if ((this.reminder?.level || 0) >= 2) {
                 return this.$tc('ld-ordo.payment.nextNoneFinal');

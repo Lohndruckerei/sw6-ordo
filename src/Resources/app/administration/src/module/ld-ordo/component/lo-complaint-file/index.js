@@ -92,7 +92,10 @@ export default {
                     {{ $tc('ld-ordo-service.returns.fromComplaint') }}
                 </mt-button>
             </div>
-            <lo-return-create v-if="returnOpen" :order-id="complaint.orderId" :complaint-id="complaint.id" @close="returnOpen = false" @created="returnOpen = false" />
+            <!-- G-34: sw-modal hängt sich an <body>; v-if an einer eigenen Hülle, sonst „insertBefore“ beim Schließen -->
+            <div v-if="returnOpen" class="lo-modal-host">
+                <lo-return-create :order-id="complaint.orderId" :complaint-id="complaint.id" @close="returnOpen = false" @created="returnOpen = false" />
+            </div>
         </section>
 
         <mt-banner v-if="complaint.state === 'waiting_for_customer'" variant="info" class="lo-complaint-file__banner">

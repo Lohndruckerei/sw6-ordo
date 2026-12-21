@@ -141,13 +141,114 @@ final class ReturnRules
      */
     public static function settleArgs(string $resolution, array $positions, array $amount): array
     {
-        $positions = array_map(static fn (array $p): array => ['orderLineItemId' => $p['orderLineItemId'], 'quantity' => (int) $p['quantity']], $positions);
+        $quantities = \is_array($amount['quantities'] ?? null) ? $amount['quantities'] : null;
+        $positions = array_map(static fn (array $p): array => [
+            'orderLineItemId' => $p['orderLineItemId'],
+            'quantity' => $quantities !== null && \array_key_exists($p['orderLineItemId'], $quantities) ? min((int) $p['quantity'], (int) $quantities[$p['orderLineItemId']]) : (int) $p['quantity'],
+        ], $positions);
+        $positions = array_values(array_filter($positions, static fn (array $p): bool => $p['quantity'] > 0));
         if ($resolution === 'refund_full') {
             return ['positions' => $positions, 'type' => 'credit_full', 'amount' => null, 'percent' => null];
         }
         $percent = isset($amount['percent']) && $amount['percent'] !== null ? (float) $amount['percent'] : null;
 
         return ['positions' => $positions, 'type' => 'price_reduction', 'amount' => $percent === null && isset($amount['gross']) ? (float) $amount['gross'] : null, 'percent' => $percent];
+    }
+
+    /**
+     * G-35 (Gesamttest 21.12.): Zu erstattende Menge je Position aus der Eingabe `refundQuantities`
+     * ({orderLineItemId: Menge}); ohne Eingabe `null` (= ganze Retourenmenge). Jede Menge 0 bis Retourenmenge.
+     *
+     * @param list<array{orderLineItemId: string, quantity: int}> $positions
+     *
+     * @return array<string, int>|null
+     */
+    public static function refundQuantities(mixed $input, array $positions): ?array
+    {
+        if ($input === null || $input === []) {
+            return null;
+        }
+        if (!\is_array($input)) {
+            throw new \InvalidArgumentException('Feld „refundQuantities“: je Position die zu erstattende Menge.');
+        }
+        $result = [];
+        foreach ($positions as $p) {
+            $id = (string) $p['orderLineItemId'];
+            $value = $input[$id] ?? $input[strtoupper($id)] ?? null;
+            if ($value === null) {
+                $result[$id] = (int) $p['quantity'];
+                continue;
+            }
+            if (!is_numeric($value) || (int) $value < 0 || (int) $value > (int) $p['quantity']) {
+                throw new \InvalidArgumentException(\sprintf('Erstattungsmenge für „%s“: 0 bis %d.', $p['label'] ?? $id, (int) $p['quantity']));
+            }
+            $result[$id] = (int) $value;
+        }
+        if (array_sum($result) === 0) {
+            throw new \InvalidArgumentException('Es bleibt nichts zu erstatten – alles ist schon ersetzt. Bitte „Nichts erstatten“ wählen.');
+        }
+
+        return $result;
+    }
+
+    /**
+     * G-35: Positionen der Retoure, für die schon Ersatz läuft (Neuproduktion einer Reklamation bzw. Retoure mit „Ersatz“),
+     * mit vorgeschlagener Erstattungsmenge (Retourenmenge minus Ersetztes) und Überschneidung bei der gewählten Menge.
+     * Leer = kein Ersatz, keine Warnung.
+     *
+     * @param list<array{orderLineItemId: string, quantity: int, label?: string, positionNumber?: ?string}> $positions
+     * @param array<string, list<array{quantity: int, source: string}>>                                      $replaced Bestellposition => Ersatz-Quellen
+     * @param array<string, int>|null                                                                        $refund   gewählte Erstattungsmenge
+     *
+     * @return list<array{orderLineItemId: string, label: string, positionNumber: ?string, returned: int, replaced: int, sources: list<string>, suggested: int, overlap: int}>
+     */
+    public static function replacementConflicts(array $positions, array $replaced, ?array $refund = null): array
+    {
+        $result = [];
+        foreach ($positions as $p) {
+            $id = (string) $p['orderLineItemId'];
+            $sources = $replaced[$id] ?? [];
+            if ($sources === []) {
+                continue;
+            }
+            $returned = (int) $p['quantity'];
+            $replacedQty = min($returned, array_sum(array_map(static fn (array $s): int => (int) $s['quantity'], $sources)));
+            $suggested = max(0, $returned - $replacedQty);
+            $chosen = $refund !== null && \array_key_exists($id, $refund) ? (int) $refund[$id] : $returned;
+            $result[] = [
+                'orderLineItemId' => $id,
+                'label' => (string) ($p['label'] ?? $id),
+                'positionNumber' => $p['positionNumber'] ?? null,
+                'returned' => $returned,
+                'replaced' => $replacedQty,
+                'sources' => array_values(array_unique(array_map(static fn (array $s): string => (string) $s['source'], $sources))),
+                'suggested' => $suggested,
+                'overlap' => max(0, $chosen - $suggested),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * G-35: Erstattung trotz Ersatz nur mit ausdrücklicher Bestätigung (`confirmDoubleSettlement: true`), sonst
+     * DomainException (400) mit Hinweis.
+     *
+     * @param list<array{label: string, replaced: int, sources: list<string>, overlap: int}> $conflicts
+     */
+    public static function assertNoDoubleSettlement(string $resolution, array $conflicts, mixed $confirmed): void
+    {
+        if (!self::needsSettlement($resolution) || $confirmed === true) {
+            return;
+        }
+        $hits = array_filter($conflicts, static fn (array $c): bool => $c['overlap'] > 0);
+        if ($hits === []) {
+            return;
+        }
+        throw new \DomainException(\sprintf(
+            'Achtung, Ersatz und Geld: Für %s läuft schon Ersatz. Erstattungsmenge kürzen oder die doppelte Regulierung ausdrücklich bestätigen.',
+            implode(', ', array_map(static fn (array $c): string => \sprintf('„%s“ (%d Stück, %s)', $c['label'], $c['replaced'], implode(', ', $c['sources'])), $hits)),
+        ));
     }
 
     /** Hinweis bei individuell gefertigter Ware (vom Widerruf ausgeschlossen, keine Sperre). */

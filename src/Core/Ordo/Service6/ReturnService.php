@@ -13,6 +13,7 @@ use Lohndruckerei\Ordo\Event\ReturnLabelSentEvent;
 use Lohndruckerei\Ordo\Event\ReturnReceivedEvent;
 use Lohndruckerei\Ordo\Event\ReturnResolvedEvent;
 use Lohndruckerei\Ordo\Migration\Migration1795003500Return;
+use Lohndruckerei\Ordo\Service\ComplaintExecutionRules;
 use Lohndruckerei\Ordo\Service\ComplaintRules;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\PaymentReminderService;
@@ -100,6 +101,7 @@ class ReturnService
         $item['history'] = \is_array($history) ? array_reverse($history) : [];
         $item['vectura'] = $this->vecturaLabel !== null && method_exists($this->vecturaLabel, 'create');
         $item['pecunia'] = $this->settlement !== null && method_exists($this->settlement, 'settle');
+        $item['replacementConflicts'] = ReturnRules::replacementConflicts($item['positions'], $this->replaced($row));
 
         return $item;
     }
@@ -296,12 +298,27 @@ class ReturnService
         $row = $this->row($id);
         ReturnRules::assertMove((string) $row['state'], ReturnRules::DECIDED);
         $decision = ReturnRules::decision($input['resolution'] ?? null, $input['amountNet'] ?? null, $input['percent'] ?? null, $input['note'] ?? null);
+        $positions = json_decode((string) $row['positions'], true) ?: [];
+        // G-35: Ersatz und Geld für dasselbe Stück nur mit ausdrücklicher Bestätigung
+        $refundQuantities = ReturnRules::needsSettlement($decision['resolution']) ? ReturnRules::refundQuantities($input['refundQuantities'] ?? null, $positions) : null;
+        $conflicts = ReturnRules::replacementConflicts($positions, $this->replaced($row), $refundQuantities);
+        ReturnRules::assertNoDoubleSettlement($decision['resolution'], $conflicts, $input['confirmDoubleSettlement'] ?? null);
         $amount = null;
         if ($decision['amountNet'] !== null) {
-            $rate = $this->taxRate((string) $row['orderId'], json_decode((string) $row['positions'], true) ?: []);
+            $rate = $this->taxRate((string) $row['orderId'], $positions);
             $amount = ['net' => $decision['amountNet'], 'gross' => round($decision['amountNet'] * (1 + $rate / 100), 2), 'percent' => null];
         } elseif ($decision['percent'] !== null) {
             $amount = ['net' => null, 'gross' => null, 'percent' => $decision['percent']];
+        }
+        if ($refundQuantities !== null && array_filter($positions, static fn (array $p): bool => $refundQuantities[$p['orderLineItemId']] < (int) $p['quantity']) !== []) {
+            $amount = ($amount ?? ['net' => null, 'gross' => null, 'percent' => null]) + ['quantities' => $refundQuantities];
+        }
+        $overlap = array_filter($conflicts, static fn (array $c): bool => $c['overlap'] > 0);
+        if ($overlap !== [] && ReturnRules::needsSettlement($decision['resolution'])) {
+            $text = 'Erstattung trotz Ersatz ausdrücklich bestätigt: ' . implode(', ', array_map(
+                static fn (array $c): string => \sprintf('%s (%d ersetzt: %s)', $c['label'], $c['replaced'], implode(', ', $c['sources'])), $overlap));
+            $this->history($row['id'], 'return_double_settlement', $text, $context);
+            $this->orderFiles->log((string) $row['ordoOrderId'], 'return_double_settlement', $row['number'] . ': ' . $text, ['returnId' => $row['id'], 'conflicts' => array_values($overlap)], $context);
         }
         $this->connection->update('ld_ordo_return', [
             'resolution' => $decision['resolution'],
@@ -440,6 +457,46 @@ class ReturnService
         $actor = \is_array($values['actor'] ?? null) ? ($values['actor']['name'] ?? null) : null;
         $condition = \is_string($values['condition'] ?? null) && \in_array($values['condition'], ReturnRules::CONDITIONS, true) ? $values['condition'] : 'ok';
         $this->received($id, $condition, $values['note'] ?? null, $values['receivedAt'] ?? null, $context, \is_string($actor) ? $actor . ' (Vectura)' : 'Vectura');
+    }
+
+    /**
+     * G-35: Ersatz je Bestellposition derselben Bestellung – Reklamationen mit Neuproduktion (Ersatz nicht
+     * zurückgenommen; ohne angestoßenen Ersatz nur, solange die Reklamation entschieden bzw. in Ausführung ist) und
+     * andere Retouren mit Ergebnis „Ersatz“.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, list<array{quantity: int, source: string}>>
+     */
+    private function replaced(array $row): array
+    {
+        $result = [];
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT LOWER(HEX(cp.`order_line_item_id`)) AS lineItemId, cp.`quantity`, cp.`replacement`, c.`number`, c.`state`
+             FROM `ld_ordo_complaint_position` cp JOIN `ld_ordo_complaint` c ON c.`id` = cp.`complaint_id`
+             WHERE c.`order_id` = :order AND c.`resolution` = 'reproduction'",
+            ['order' => Uuid::fromHexToBytes((string) $row['orderId'])]
+        );
+        foreach ($rows as $r) {
+            $replacement = \is_string($r['replacement']) ? json_decode($r['replacement'], true) : null;
+            $active = \is_array($replacement)
+                ? ComplaintExecutionRules::replacementActive($replacement)
+                : \in_array($r['state'], [ComplaintRules::DECIDED, ComplaintRules::EXECUTING], true);
+            if ($active) {
+                $result[(string) $r['lineItemId']][] = ['quantity' => (int) $r['quantity'], 'source' => 'Neuproduktion ' . $r['number']];
+            }
+        }
+        $returns = $this->connection->fetchAllAssociative(
+            "SELECT `number`, `positions` FROM `ld_ordo_return` WHERE `order_id` = :order AND `id` <> :id AND `resolution` = 'replacement' AND `state` NOT IN ('rejected', 'cancelled')",
+            ['order' => Uuid::fromHexToBytes((string) $row['orderId']), 'id' => Uuid::fromHexToBytes((string) $row['id'])]
+        );
+        foreach ($returns as $r) {
+            foreach (json_decode((string) $r['positions'], true) ?: [] as $p) {
+                $result[strtolower((string) $p['orderLineItemId'])][] = ['quantity' => (int) $p['quantity'], 'source' => 'Ersatz zur Retoure ' . $r['number']];
+            }
+        }
+
+        return $result;
     }
 
     /** @return array<string, mixed> */

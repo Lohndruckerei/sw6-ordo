@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Insight\Api\GlanceController;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PaymentGateService;
@@ -44,8 +45,15 @@ class PaymentController extends AbstractController
     public function view(string $ordoOrderId, Context $context): Response
     {
         // ab 1.25 (5.16.7): Mahnstand des Kunden aus Pecunia (oder null) für den Hinweis in der Seitenleiste
+        // ab 1.43 (5.26, G-36): Mahnstand der Rechnung dieser Bestellung (Pecunia 1.3 `forOrders`), Recht wie W4
+        $mayRead = GlanceController::mayReadDunning($context);
+
         return $this->run(fn (): array => $this->paymentGate->view($ordoOrderId, $context)
-            + ['dunning' => $this->dunningHints?->forOrdoOrder($ordoOrderId)]);
+            + ['dunning' => $this->dunningHints?->forOrdoOrder($ordoOrderId)]
+            + [
+                'invoiceDunning' => $mayRead ? $this->dunningHints?->invoiceForOrdoOrder($ordoOrderId) : null,
+                'invoiceDunningAvailable' => $mayRead && ($this->dunningHints?->invoiceAvailable() ?? false),
+            ]);
     }
 
     #[Route(

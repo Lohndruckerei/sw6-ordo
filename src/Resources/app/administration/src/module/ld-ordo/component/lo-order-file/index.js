@@ -263,6 +263,25 @@ export default {
                 <lo-order-complaints :ordo-order-id="ordoOrderId" :position-id="focusPositionId" @changed="onComplaintsChanged" />
             </ldd-section>
 
+            <!-- G-34 (Gesamttest 21.12.): Retouren der Akte mit „Retoure anlegen“ (Vertrag 5.17.5), auch im Kundenservice-Arbeitsplatz -->
+            <ldd-section
+                v-if="order?.id && (returnCount || canCreateReturn)"
+                name="ordo-akte-retouren"
+                icon="regular-undo"
+                :title="$tc('ld-ordo-service.returns.title')"
+                :count="returnCount || null"
+                :summary="returnCount ? '' : $tc('ld-ordo-service.returns.orderEmpty')"
+            >
+                <lo-order-returns
+                    :key="'returns-' + reloadKey"
+                    :ordo-order-id="ordoOrderId"
+                    :order-id="order.id"
+                    embedded
+                    :can-create="canCreateReturn"
+                    @loaded="returnCount = $event"
+                />
+            </ldd-section>
+
             <ldd-section v-if="acl.can('ld_ordo.archive')" name="ordo-akte-archiv" icon="regular-archive" :title="$tc('ld-ordo.archive.title')">
                 <lo-archive-files
                     :key="'archive-' + reloadKey"
@@ -352,7 +371,7 @@ export default {
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0, deadlines: {} };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0, returnCount: 0, deadlines: {} };
     },
 
     computed: {
@@ -482,6 +501,9 @@ export default {
         },
         hasSupplierPositions() {
             return this.supplierPositionCount > 0 || Object.values(this.assignments || {}).some((assignment) => assignment?.target && assignment.target !== 'internal');
+        },
+        canCreateReturn() {
+            return this.loCanEdit && this.acl.can('ld_ordo.complaint') && Shopware.Component.getComponentRegistry().has('lo-return-create');
         },
         canCreateComplaint() {
             return this.loCanEdit && this.acl.can('ld_ordo.complaint');

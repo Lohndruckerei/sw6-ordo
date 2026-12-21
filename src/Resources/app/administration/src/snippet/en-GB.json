@@ -680,6 +680,35 @@
                 "unavailable": "Payment requests as documents require the Pecunia plugin (document type missing).",
                 "replace": "Payment request {number} already exists. A new document will be created; payment reminder and payment information attach the latest one from then on.",
                 "documentError": "The document could not be loaded. Check the order's \"Documents\" or create the payment request again."
+            },
+            "gateOpenUnpaid": "Production released: {reason} ({at}) – invoice still open",
+            "nextNoneInvoice": "no prepayment reminder (invoice is in dunning)",
+            "invoice": {
+                "statusLevel": "Invoice {number}: {level}",
+                "statusCollection": "Invoice {number}: handed to debt collection",
+                "statusOverdue": "Invoice {number}: overdue",
+                "statusOpen": "Invoice {number}: open",
+                "statusPaid": "Invoice {number}: paid",
+                "statusPaidAfter": "Invoice {number}: paid after {level}",
+                "terms": {
+                    "level": "Dunning level",
+                    "open": "Open",
+                    "fees": "Dunning fees",
+                    "blocked": "Dunning block",
+                    "next": "Next level",
+                    "source": "Source"
+                },
+                "levelAt": "{level} on {at}",
+                "levelValue": "{level}",
+                "levelNone": "No reminder or dunning letter yet",
+                "openDue": "{amount}, due on {due}",
+                "openValue": "{amount}",
+                "feesValue": "{amount}",
+                "blockedReason": "Yes: {reason}",
+                "blockedValue": "Yes",
+                "nextValue": "from {at}",
+                "sourceLexware": "Lexware open items list",
+                "sourceLexwareAt": "Lexware open items list of {at}"
             }
         },
         "shippingReset": {
@@ -2238,7 +2267,19 @@
                 "cancelled": "Cancel"
             },
             "fromComplaint": "Request return",
-            "fromComplaintHelp": "Creates a return linked to this complaint (reason “From complaint”); return label and receipt then run via the return."
+            "fromComplaintHelp": "Creates a return linked to this complaint (reason “From complaint”); return label and receipt then run via the return.",
+            "double": {
+                "title": "Caution: replacement and money",
+                "text": "A replacement is already under way for these items. Whoever gets a replacement does not get the money for it back as well. The refund quantity is therefore reduced by what has been replaced.",
+                "line": "{replaced} of {returned} already replaced ({sources})",
+                "quantity": "Refund: {label} (pcs)",
+                "quantityHelp": "Suggestion {suggested} = returned minus already replaced. Example: 3 returned, 1 reproduced → refund 2.",
+                "nothingLeft": "Everything has been replaced; nothing is left to refund. Please choose “No refund”.",
+                "confirm": "I know the customer gets both a replacement and money for these items",
+                "confirmHelp": "Only in exceptional cases, e.g. if the replacement is cancelled or as an extra goodwill gesture. The confirmation is recorded in the history."
+            },
+            "orderEmpty": "No return yet",
+            "fromComplaintShort": "from complaint"
         }
     }
 }

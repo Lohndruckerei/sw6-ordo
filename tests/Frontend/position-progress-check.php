@@ -124,6 +124,17 @@ ldOrdoExpect(!str_contains($html, '<script>') && !str_contains($html, '<b>X1') &
 $html = ldOrdoRender($snippets, 'de-DE', 'position-progress.html.twig', ['position' => ['stage' => 'shipped', 'tracking' => [['code' => 'X2', 'carrier' => null, 'url' => 'https://track.test/?a=1&b=2']]] + $base]);
 ldOrdoExpect(str_contains($html, 'href="https://track.test/?a=1&amp;b=2"') && str_contains($html, 'rel="noopener noreferrer"'), 'Tracking-Link mit &');
 
+// G-40 (Gesamttest 21.12.): Vorkasse – Bankverbindung statt Zahlungslink; andere Zahlarten wie bisher
+$pay = ['stage' => 'payment_open', 'blocking' => true, 'action' => ['type' => 'pay', 'url' => null]] + $base;
+$html = ldOrdoRender($snippets, 'de-DE', 'position-progress.html.twig', ['position' => $pay, 'prepayment' => true]);
+ldOrdoExpect(str_contains($html, 'Bankverbindung') && !str_contains($html, 'Zahlungslink'), 'Vorkasse: Bankverbindung statt Zahlungslink');
+$html = ldOrdoRender($snippets, 'en-GB', 'position-progress.html.twig', ['position' => $pay, 'prepayment' => true]);
+ldOrdoExpect(str_contains($html, 'bank details'), 'Vorkasse (en): bank details');
+$html = ldOrdoRender($snippets, 'de-DE', 'position-progress.html.twig', ['position' => $pay]);
+ldOrdoExpect(str_contains($html, 'Zahlungslink'), 'ohne Vorkasse: Zahlungslink');
+$html = ldOrdoRender($snippets, 'de-DE', 'position-progress.html.twig', ['position' => ['stage' => 'artwork_missing', 'blocking' => true, 'action' => ['type' => 'upload', 'url' => null]] + $base, 'prepayment' => true]);
+ldOrdoExpect(str_contains($html, 'Hochladen') && !str_contains($html, 'Bankverbindung'), 'Vorkasse ändert nur den Zahlungshinweis');
+
 ldOrdoExpect(trim(ldOrdoRender($snippets, 'de-DE', 'order-summary.html.twig', ['progress' => null])) === '', 'Zusammenfassung ohne Erweiterung leer');
 
 // 3. Lesbarkeit: Badges nur mit text-bg-* (Bootstrap 5.3 wählt die Schriftfarbe passend zur Theme-Farbe, ≥ 4,5:1).

@@ -7,9 +7,12 @@
     {% set ldOrdoOrder = order ?? page.order ?? null %}
     {% set ldOrdoProgress = order.extensions.ldOrdoProgress ?? page.order.extensions.ldOrdoProgress ?? null %}
     {% if ldOrdoProgress and ldOrdoProgress.tracked %}
+        {# G-40: Vorkasse (Shopware PrePayment bzw. „prepayment“/„vorkasse“ im technischen Namen) → Bankverbindung statt Zahlungslink #}
+        {% set ldOrdoPaymentMethod = ldOrdoOrder ? (ldOrdoOrder.transactions.last.paymentMethod ?? null) : null %}
+        {% set ldOrdoPrepayment = ldOrdoPaymentMethod is not null and (((ldOrdoPaymentMethod.technicalName ?? '')|lower matches '/prepayment|vorkasse/') or ((ldOrdoPaymentMethod.handlerIdentifier ?? '') ends with 'PrePayment')) %}
         {% for ldOrdoPosition in ldOrdoProgress.positions %}
             {% if ldOrdoPosition.lineItemId == lineItem.id %}
-                {% sw_include '@LdOrdo/storefront/component/ld-ordo/position-progress.html.twig' with { position: ldOrdoPosition } %}
+                {% sw_include '@LdOrdo/storefront/component/ld-ordo/position-progress.html.twig' with { position: ldOrdoPosition, prepayment: ldOrdoPrepayment } %}
             {% endif %}
         {% endfor %}
     {% endif %}
