@@ -50,7 +50,7 @@ class ManualReplyService
             throw new \DomainException('Antworten von Hand erfassen braucht LieferLotse mit dem Dienst „Antwort eines Lieferanten von Hand erfassen“.');
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(so.`ordo_order_id`)) AS `ordoOrderId`, LOWER(HEX(so.`supplier_id`)) AS `supplierId`, so.`number`, so.`line_item_ids`,
+            'SELECT LOWER(HEX(so.`ordo_order_id`)) AS `ordoOrderId`, LOWER(HEX(so.`supplier_id`)) AS `supplierId`, so.`number`, so.`supplier_number` AS `supplierNumber`, so.`line_item_ids`,
                     o.`order_number` AS `orderNumber`
              FROM `ld_ordo_supplier_order` so
              JOIN `ld_ordo_order` oo ON oo.`id` = so.`ordo_order_id`
@@ -62,7 +62,7 @@ class ManualReplyService
             throw new \OutOfBoundsException();
         }
         $lineItemIds = array_values(array_filter(array_map('strtolower', (array) json_decode((string) $row['line_item_ids'], true)), [Uuid::class, 'isValid']));
-        $request = ManualReplyRules::input($body, ['supplierOrderNumber' => (string) $row['number'], 'orderNumber' => (string) $row['orderNumber']],
+        $request = ManualReplyRules::input($body, ['supplierOrderNumber' => (string) $row['number'], 'orderNumber' => (string) $row['orderNumber'], 'supplierNumber' => $row['supplierNumber']],
             $this->lineItems((string) $row['ordoOrderId'], $lineItemIds));
 
         $result = $context->scope(Context::SYSTEM_SCOPE, fn (Context $system): array => $this->manualSupplierReply->record(

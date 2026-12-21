@@ -122,9 +122,9 @@ export default {
                 </span>
             </div>
 
-            <!-- Welle 1 O12: Sammelhinweis nur für die Logistik -->
+            <!-- Welle 1 O12: Sammelhinweis nur für die Logistik; G-26 (Benutzer 21.12.): vor dem Test nur der Hinweis, gemeinsame Sendung später -->
             <mt-banner v-if="shipping.bundleHint?.length && isLogistics" variant="info" class="lo-order-dispatch__bundle">
-                {{ $tc('ld-ordo.dispatch.shipping.bundle', shipping.bundleHint.length, { count: shipping.bundleHint.length }) }}
+                {{ $tc('ld-ordo.dispatch.shipping.bundle', shipping.bundleHint.length, { count: shipping.bundleHint.length, numbers: shipping.bundleHint.map((hint) => hint.orderNumber).join(', ') }) }}
                 <ul>
                     <li v-for="hint in shipping.bundleHint" :key="hint.orderId">
                         <router-link :to="{ name: 'sw.order.detail', params: { id: hint.orderId } }">{{ hint.orderNumber }}</router-link>

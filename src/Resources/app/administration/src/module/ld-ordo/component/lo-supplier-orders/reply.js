@@ -1,7 +1,7 @@
 /**
  * Regeln für „Antwort erfassen“ (Vertrag 1.38, 5.22), ohne Shopware testbar.
  * G-10 (Gesamttest 21.12.): Paketdienst bei der Versandmeldung Pflicht (Server prüft auch); beim Testlieferanten (Sandbox,
- * Lieferantennummer `SANDBOX`) Hinweis bei Sendungsnummern ohne `TEST-`.
+ * Lieferantennummer `SANDBOX`) Sendungsnummern nur mit `TEST-`; V-6 (Volltest 2): sonst Speichern gesperrt.
  * G-17: Auftragsnummer des Lieferanten mit der schon bekannten (z. B. aus der Auftragsbestätigung, `CD-GT-1`) vorbelegen.
  */
 export const SANDBOX_SUPPLIER_NUMBER = 'SANDBOX';

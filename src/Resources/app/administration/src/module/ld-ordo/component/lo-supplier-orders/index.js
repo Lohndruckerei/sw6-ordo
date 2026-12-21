@@ -153,8 +153,8 @@ export default {
         <template v-if="reply.kind === 'shipment'">
             <mt-text-field v-model="reply.carrier" required :label="$tc('ld-ordo.supplierOrders.reply.carrier')" :placeholder="$tc('ld-ordo.supplierOrders.reply.carrierPlaceholder')" :help-text="$tc('ld-ordo.supplierOrders.reply.carrierHelp')" />
             <mt-textarea v-model="reply.trackingCodes" :label="$tc('ld-ordo.supplierOrders.reply.trackingCodes')" :help-text="$tc('ld-ordo.supplierOrders.reply.trackingCodesHelp')" />
-            <!-- G-10: Testlieferant (Sandbox) meldet Sendungsnummern mit TEST-; echte Nummern hier sind meist ein Versehen -->
-            <mt-banner v-if="sandboxCodes.length" variant="attention">{{ $tc('ld-ordo.supplierOrders.reply.sandboxCodes', 0, { codes: sandboxCodes.join(', ') }) }}</mt-banner>
+            <!-- G-10/V-6: Testlieferant (Sandbox) nur mit TEST-Nummern; echte Nummern sind gesperrt (Server prüft auch) -->
+            <mt-banner v-if="sandboxCodes.length" variant="critical">{{ $tc('ld-ordo.supplierOrders.reply.sandboxCodes', 0, { codes: sandboxCodes.join(', ') }) }}</mt-banner>
             <table v-if="reply.items.length" class="lo-order-detail__positions">
                 <thead><tr>
                     <th>{{ $tc('ld-ordo.detail.columnPosition') }}</th>
@@ -220,7 +220,7 @@ export default {
             return ['shipment', 'confirmation', 'delivery_date', 'problem'].map((value) => ({ value, label: this.$tc(`ld-ordo.supplierOrders.reply.kinds.${value}`) }));
         },
         replyValid() {
-            return replyValid(this.reply);
+            return replyValid(this.reply) && this.sandboxCodes.length === 0;
         },
         sandboxCodes() {
             return this.reply?.kind === 'shipment' ? nonSandboxCodes(this.reply.order, this.reply.trackingCodes) : [];

@@ -79,8 +79,8 @@ final class OrdoWidgetCatalog
             ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'shipping']], 49],
         'incomplete_orders' => ['logistics', 'Unvollständige Bestellungen', 'Incomplete orders', 'Teils versandbereit, Rest noch in Arbeit.', 'Partly ready, rest still in progress.',
             'S', ['S'], false, [], null, 'tile', 'ordo.partial_delivery', ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'shipping']], 51],
-        'bundle_hints' => ['logistics', 'Sammelhinweise', 'Bundle hints', 'Kunden mit weiteren versandbereiten Bestellungen (zusammen versenden).',
-            'Customers with more orders ready to ship (ship together).', 'S', ['S'], false, [], null, 'tile', null, ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'shipping']], 52],
+        'bundle_hints' => ['logistics', 'Sammelhinweise', 'Bundle hints', 'Kunden mit weiteren versandbereiten Bestellungen.',
+            'Customers with more orders ready to ship.', 'S', ['S'], false, [], null, 'tile', null, ['name' => 'ld.ordo.workspace', 'params' => ['area' => 'shipping']], 52],
         // Buchhaltung
         'handover_open' => ['accounting', 'Übergabekorb', 'Handover basket', 'Offene Übergaben an die Buchhaltung.', 'Open handovers to accounting.', 'S', ['S'], true, [], null, 'tile',
             'ordo.handover', null, 60],
