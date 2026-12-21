@@ -75,3 +75,8 @@ export function positionTitle(position, orderNumber = null) {
 export function taskTypeKey(type, data = null) {
     return type === 'artwork_missing' && data?.status === 'customer_action' ? 'artwork_customer_action' : type;
 }
+
+/** G-14: Vorkasse (Shopware `payment_prepayment` oder eine eigene Zahlart mit „prepayment“ im technischen Namen). */
+export function isPrepaymentMethod(technicalName) {
+    return /prepayment|vorkasse/i.test(String(technicalName || ''));
+}

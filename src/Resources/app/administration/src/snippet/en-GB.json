@@ -633,6 +633,15 @@
                     "submit": "Send prepayment reminder",
                     "done": "Prepayment reminder sent."
                 },
+                "remindPayment": {
+                    "button": "Send payment reminder",
+                    "help": "Sends the customer the next payment reminder now (1st, otherwise the last one asking about cancellation) – even before the days have passed. Counts as this level; after the last one it is sent again. Only before the invoice. Example: the test or PayPal payment failed and the customer should try again.",
+                    "confirm": "The customer will now receive the next payment reminder by email. The automation will not send the same level again. Send reminder?",
+                    "reasonHelp": "Optional, appears in the order file log. Example: “Customer on the phone, pays today”.",
+                    "reasonPlaceholder": "e.g. Customer on the phone, pays today",
+                    "submit": "Send payment reminder",
+                    "done": "Payment reminder sent."
+                },
                 "resendInfo": {
                     "button": "Resend payment information",
                     "help": "Sends the customer the payment information (e.g. bank details and reference) again without counting as a reminder. Example: the customer no longer has the order confirmation.",

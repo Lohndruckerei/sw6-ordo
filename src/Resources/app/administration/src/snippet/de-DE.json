@@ -633,6 +633,15 @@
                     "submit": "Vorkasse-Erinnerung senden",
                     "done": "Vorkasse-Erinnerung gesendet."
                 },
+                "remindPayment": {
+                    "button": "Zahlungserinnerung senden",
+                    "help": "Schickt dem Kunden jetzt die nächste Zahlungserinnerung (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Gilt nur vor der Rechnung. Beispiel: Die Testzahlung oder PayPal-Zahlung ist fehlgeschlagen und der Kunde soll es noch einmal versuchen.",
+                    "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
+                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
+                    "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
+                    "submit": "Zahlungserinnerung senden",
+                    "done": "Zahlungserinnerung gesendet."
+                },
                 "resendInfo": {
                     "button": "Zahlungsinformation erneut senden",
                     "help": "Schickt dem Kunden die Zahlungsinformation (z. B. Bankverbindung und Verwendungszweck) noch einmal, ohne als Erinnerung zu zählen. Beispiel: Kunde hat die Bestellbestätigung nicht mehr.",
