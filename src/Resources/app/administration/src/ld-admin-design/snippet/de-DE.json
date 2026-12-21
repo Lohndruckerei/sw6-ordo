@@ -353,6 +353,22 @@
         "mainMenu": {
             "title": "Lohndruckerei",
             "workspace": "Arbeitsplatz"
+        },
+        "emptyState": {
+            "title": "Nichts zu tun",
+            "filterTitle": "Nichts gefunden",
+            "filterText": "Mit dem Filter „{filter}“ gibt es hier nichts. Wähle oben einen anderen Filter.",
+            "loading": "Wird geladen …"
+        },
+        "viewNote": {
+            "generic": "Du siehst diese Seite nur an.",
+            "station": "Du siehst {station} nur an.",
+            "who": "Bearbeiten darf {who}.",
+            "onlyAction": "Nur {who} kann {action}."
+        },
+        "reload": {
+            "text": "Es gibt eine neue Version. Bitte lade die Seite neu, damit alles wieder funktioniert.",
+            "button": "Seite neu laden"
         }
     }
 }
