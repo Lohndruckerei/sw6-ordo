@@ -8,6 +8,7 @@ use Lohndruckerei\LieferLotse\Service\Order\SupplierOrder;
 use Lohndruckerei\LieferLotse\Service\Order\SupplierOrderBuilder;
 use Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService;
 use Lohndruckerei\LieferLotse\Transport\CancelTransportInterface;
+use Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar;
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderEntity;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionEntity;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderCollection;
@@ -73,6 +74,7 @@ class SupplierOrderManager
         private readonly ?SupplierOrderService $sender = null,
         private readonly ?TaskService $tasks = null,
         private readonly ?SupplierReplyService $replies = null,
+        private readonly ?WorkCalendar $workCalendar = null,
     ) {
     }
 
@@ -735,6 +737,8 @@ class SupplierOrderManager
             throw new \DomainException('LieferLotse konnte die Bestellung nicht bauen: ' . $e->getMessage(), 0, $e);
         }
 
+        $this->onWorkday($supplierOrder);
+
         // Folgebestellungen beim selben Lieferanten bekommen einen Zähler: 10006-COMDATEK-2
         $sent = ($file->getSupplierOrders() ?? new OrdoSupplierOrderCollection())->filter(
             static fn ($o): bool => $o->getSupplierId() === $supplierId && \in_array($o->getStatus(), SupplierOrderDefinition::ACTIVE, true)
@@ -772,6 +776,27 @@ class SupplierOrderManager
         }
 
         return $result;
+    }
+
+    /** G-13: Liefertermin nicht auf einen freien Tag (Betriebsferien) – letzter Arbeitstag davor, sonst danach. */
+    private function onWorkday(object $supplierOrder): void
+    {
+        $date = method_exists($supplierOrder, 'getDeliveryDate') ? $supplierOrder->getDeliveryDate() : null;
+        if ($this->workCalendar === null || !$date instanceof \DateTimeImmutable || !method_exists($supplierOrder, 'setDeliveryDate')) {
+            return;
+        }
+        $calendar = $this->workCalendar;
+        try {
+            $day = $date->format('Y-m-d');
+            $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')))->format('Y-m-d');
+            $adjusted = SupplierDeliveryDateRules::adjust($day, $today, static fn (string $d): bool => $calendar->isDay($d, 'work'));
+        } catch (\Throwable) {
+            return;
+        }
+        if ($adjusted !== $day) {
+            $source = method_exists($supplierOrder, 'getDeliveryDateSource') ? $supplierOrder->getDeliveryDateSource() : null;
+            $supplierOrder->setDeliveryDate(new \DateTimeImmutable($adjusted, $date->getTimezone()), $source);
+        }
     }
 
     private function file(string $ordoOrderId, Context $context): OrdoOrderEntity

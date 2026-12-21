@@ -94,6 +94,8 @@
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Order\SupplierOrderService" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierReplyService"/>
+            <!-- G-13: Liefertermin nicht in die Betriebsferien -->
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Subscriber\SupplierOrderSubscriber"/>
