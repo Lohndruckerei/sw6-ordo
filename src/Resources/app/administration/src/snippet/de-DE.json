@@ -680,6 +680,35 @@
                 "unavailable": "Zahlungsaufforderung als Beleg gibt es erst mit dem Plugin Pecunia (Belegtyp fehlt).",
                 "replace": "Es gibt schon die Zahlungsaufforderung {number}. Es entsteht ein neuer Beleg; Zahlungserinnerung und Zahlungsinformation hängen ab dann den jüngsten an.",
                 "documentError": "Der Beleg konnte nicht geladen werden. In der Bestellung unter „Dokumente“ nachsehen oder die Zahlungsaufforderung neu erzeugen."
+            },
+            "gateOpenUnpaid": "Produktion freigegeben: {reason} ({at}) – Rechnung noch offen",
+            "nextNoneInvoice": "keine Vorkasse-Erinnerung (Rechnung läuft im Mahnwesen)",
+            "invoice": {
+                "statusLevel": "Rechnung {number}: {level}",
+                "statusCollection": "Rechnung {number}: an Inkasso übergeben",
+                "statusOverdue": "Rechnung {number}: überfällig",
+                "statusOpen": "Rechnung {number}: offen",
+                "statusPaid": "Rechnung {number}: bezahlt",
+                "statusPaidAfter": "Rechnung {number}: bezahlt nach {level}",
+                "terms": {
+                    "level": "Mahnstufe",
+                    "open": "Offen",
+                    "fees": "Mahngebühren",
+                    "blocked": "Mahnsperre",
+                    "next": "Nächste Stufe",
+                    "source": "Stand aus"
+                },
+                "levelAt": "{level} am {at}",
+                "levelValue": "{level}",
+                "levelNone": "Noch keine Erinnerung oder Mahnung",
+                "openDue": "{amount}, fällig am {due}",
+                "openValue": "{amount}",
+                "feesValue": "{amount}",
+                "blockedReason": "Ja: {reason}",
+                "blockedValue": "Ja",
+                "nextValue": "ab {at}",
+                "sourceLexware": "Lexware-OP-Liste",
+                "sourceLexwareAt": "Lexware-OP-Liste vom {at}"
             }
         },
         "shippingReset": {
