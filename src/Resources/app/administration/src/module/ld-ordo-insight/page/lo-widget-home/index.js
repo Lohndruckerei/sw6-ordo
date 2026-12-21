@@ -294,7 +294,7 @@ export default {
                 }
                 this.failed = false;
                 this.page = page;
-                this.items = withNav(page.items || [], this.nav);
+                this.items = this.forView(withNav(page.items || [], this.nav));
             }).catch((error) => {
                 if (wanted !== this.workspaceId) {
                     return;
@@ -309,8 +309,13 @@ export default {
         onNav(nav) {
             this.nav = nav;
             if (this.page && !this.editing) {
-                this.items = withNav(this.page.items || [], nav);
+                this.items = this.forView(withNav(this.page.items || [], nav));
             }
+        },
+
+        /** Volltest 2 A-7 (Admin-Design 7.46): im Ansehen-Modus alle Zahlen grau, es ist nicht meine Arbeit. */
+        forView(items) {
+            return this.viewOnly ? items.map((item) => (item.data ? { ...item, data: { ...item.data, state: 'muted' } } : item)) : items;
         },
 
         custom(item) {
