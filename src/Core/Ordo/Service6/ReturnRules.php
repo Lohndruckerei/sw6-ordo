@@ -204,6 +204,50 @@ final class ReturnRules
      */
     public static function replacementConflicts(array $positions, array $replaced, ?array $refund = null): array
     {
+        return self::conflicts($positions, $replaced, $refund);
+    }
+
+    /**
+     * G-35 Feinheit (Nachtest 21.12.): Ersatz, der schon mit einer früheren Retoure derselben Position verrechnet ist,
+     * zählt für spätere Retouren nicht mehr. Zieht die verbrauchte Menge je Bestellposition von den Ersatz-Quellen ab
+     * (in deren Reihenfolge); Positionen ohne Rest fallen heraus.
+     *
+     * @param array<string, list<array{quantity: int, source: string}>> $replaced
+     * @param array<string, int>                                         $consumed Bestellposition => schon verrechnete Menge
+     *
+     * @return array<string, list<array{quantity: int, source: string}>>
+     */
+    public static function consumeReplaced(array $replaced, array $consumed): array
+    {
+        $result = [];
+        foreach ($replaced as $id => $sources) {
+            $left = max(0, (int) ($consumed[$id] ?? 0));
+            $rest = [];
+            foreach ($sources as $s) {
+                $qty = (int) $s['quantity'];
+                $take = min($qty, $left);
+                $left -= $take;
+                if ($qty - $take > 0) {
+                    $rest[] = ['quantity' => $qty - $take, 'source' => (string) $s['source']];
+                }
+            }
+            if ($rest !== []) {
+                $result[$id] = $rest;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<array{orderLineItemId: string, quantity: int, label?: string, positionNumber?: ?string}> $positions
+     * @param array<string, list<array{quantity: int, source: string}>>                                      $replaced
+     * @param array<string, int>|null                                                                        $refund
+     *
+     * @return list<array{orderLineItemId: string, label: string, positionNumber: ?string, returned: int, replaced: int, sources: list<string>, suggested: int, overlap: int}>
+     */
+    private static function conflicts(array $positions, array $replaced, ?array $refund): array
+    {
         $result = [];
         foreach ($positions as $p) {
             $id = (string) $p['orderLineItemId'];

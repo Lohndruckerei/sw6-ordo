@@ -227,6 +227,7 @@ class ReturnService
         if (($result['success'] ?? false) === true && empty($result['manual'])) {
             $label = [
                 'shipmentId' => self::str($result['shipmentId'] ?? null), 'carrier' => self::str($result['carrier'] ?? null),
+                'carrierName' => self::str($result['carrierName'] ?? null),
                 'trackingCode' => self::str($result['trackingCode'] ?? null), 'documentId' => self::str($result['documentId'] ?? null),
                 'mediaId' => self::str($result['mediaId'] ?? null), 'createdAt' => (new \DateTimeImmutable())->format(\DATE_ATOM), 'manual' => false,
             ];
@@ -260,7 +261,7 @@ class ReturnService
             Migration1795003500Return::MEDIA_FOLDER_ENTITY, null, true,
         ));
         $this->labelSent($row, [
-            'shipmentId' => null, 'carrier' => self::str($carrier), 'trackingCode' => self::str($trackingCode), 'documentId' => null,
+            'shipmentId' => null, 'carrier' => self::str($carrier), 'carrierName' => self::str($carrier), 'trackingCode' => self::str($trackingCode), 'documentId' => null,
             'mediaId' => $mediaId, 'fileName' => mb_substr($fileName, 0, 255), 'createdAt' => (new \DateTimeImmutable())->format(\DATE_ATOM), 'manual' => true,
         ], $context);
     }
@@ -495,8 +496,26 @@ class ReturnService
                 $result[strtolower((string) $p['orderLineItemId'])][] = ['quantity' => (int) $p['quantity'], 'source' => 'Ersatz zur Retoure ' . $r['number']];
             }
         }
+        if ($result === []) {
+            return $result;
+        }
 
-        return $result;
+        // G-35 Feinheit: Frühere Retouren derselben Bestellung (nicht abgelehnt/storniert, nicht selbst „Ersatz“) haben
+        // den Ersatz für ihre Menge schon verbraucht; nur der Rest sperrt diese Retoure.
+        $earlier = $this->connection->fetchAllAssociative(
+            "SELECT `positions` FROM `ld_ordo_return` WHERE `order_id` = :order AND `id` <> :id AND `created_at` < :created
+               AND `state` NOT IN ('rejected', 'cancelled') AND (`resolution` IS NULL OR `resolution` <> 'replacement')",
+            ['order' => Uuid::fromHexToBytes((string) $row['orderId']), 'id' => Uuid::fromHexToBytes((string) $row['id']), 'created' => (string) $row['createdAt']]
+        );
+        $consumed = [];
+        foreach ($earlier as $r) {
+            foreach (json_decode((string) $r['positions'], true) ?: [] as $p) {
+                $key = strtolower((string) $p['orderLineItemId']);
+                $consumed[$key] = ($consumed[$key] ?? 0) + (int) $p['quantity'];
+            }
+        }
+
+        return ReturnRules::consumeReplaced($result, $consumed);
     }
 
     /** @return array<string, mixed> */
@@ -747,7 +766,7 @@ class ReturnService
             $values = [
                 'id' => $item['id'], 'number' => $item['number'], 'orderId' => $item['orderId'], 'state' => $item['state'], 'reason' => $item['reason'],
                 'positions' => $item['positions'], 'labelMode' => $item['labelMode'], 'returnAddress' => $this->returnAddress($order['salesChannelId']),
-                'carrier' => $label['carrier'] ?? null, 'trackingCode' => $label['trackingCode'] ?? null, 'resolution' => $item['resolution'],
+                'carrier' => $label['carrier'] ?? null, 'carrierName' => $label['carrierName'] ?? null, 'trackingCode' => $label['trackingCode'] ?? null, 'resolution' => $item['resolution'],
                 'amountGross' => $settlement['amountGross'] ?? ($item['amount']['gross'] ?? null), 'currencyIsoCode' => $settlement['currencyIsoCode'] ?? null,
                 'documentNumber' => $settlement['documentNumber'] ?? null, 'complaintId' => $item['complaintId'], 'inquiryId' => $item['inquiryId'],
                 'eventId' => Uuid::randomHex(),
