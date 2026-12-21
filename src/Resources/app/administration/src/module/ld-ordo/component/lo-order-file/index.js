@@ -550,7 +550,7 @@ export default {
                 this.$emit('loaded', this.file);
                 this.reloadKey += 1;
                 this.$emit('path-position', this.pathPosition || null);
-                await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount(), this.loadDeadlines()]);
+                await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount(), this.loadReturnCount(), this.loadDeadlines()]);
                 this.$nextTick(() => this.scrollToFocus());
             } finally {
                 this.isLoading = false;
@@ -598,6 +598,19 @@ export default {
                 this.complaintCount = result.total || 0;
             } catch {
                 this.complaintCount = 0;
+            }
+        },
+
+        /**
+         * G-44 (Schlussprüfung 21.12.): Zahl der Retouren schon beim Öffnen der Akte, nicht erst beim Aufklappen –
+         * sonst zeigt der eingeklappte Abschnitt „Noch keine Retoure“, obwohl es welche gibt.
+         */
+        async loadReturnCount() {
+            try {
+                const { data } = await this.httpClient.get(`/_action/ld-ordo/order/${this.ordoOrderId}/returns`, { headers: this.headers });
+                this.returnCount = (data?.returns || []).length;
+            } catch {
+                this.returnCount = 0;
             }
         },
 
