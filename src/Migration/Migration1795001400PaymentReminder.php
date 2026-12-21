@@ -194,12 +194,12 @@ TWIG;
             'de' => [
                 'subject' => 'Zahlungsinformation zu Ihrer Bestellung {{ order.orderNumber }}',
                 'html' => $style . "\n<p>Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
-                    . "<p>hier sind noch einmal die Angaben zur Zahlung Ihrer Bestellung:</p>\n"
+                    . "<p>hier sind die Angaben zur Zahlung Ihrer Bestellung:</p>\n"
                     . self::PAYMENT_DE . "\n"
                     . "<p>Haben Sie Fragen? Antworten Sie einfach auf diese E-Mail.</p>\n"
                     . "<p>Mit freundlichen Grüßen<br>{{ salesChannel.translated.name }}</p>\n</div>",
                 'plain' => "Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
-                    . "hier sind noch einmal die Angaben zur Zahlung Ihrer Bestellung:\n\n"
+                    . "hier sind die Angaben zur Zahlung Ihrer Bestellung:\n\n"
                     . self::PLAIN_PAYMENT_DE . "\n"
                     . "Haben Sie Fragen? Antworten Sie einfach auf diese E-Mail.\n\n"
                     . "Mit freundlichen Grüßen\n{{ salesChannel.translated.name }}",
@@ -207,12 +207,12 @@ TWIG;
             'en' => [
                 'subject' => 'Payment information for your order {{ order.orderNumber }}',
                 'html' => $style . "\n<p>Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
-                    . "<p>here are the payment details for your order once more:</p>\n"
+                    . "<p>here are the payment details for your order:</p>\n"
                     . self::PAYMENT_EN . "\n"
                     . "<p>Any questions? Just reply to this e-mail.</p>\n"
                     . "<p>Kind regards<br>{{ salesChannel.translated.name }}</p>\n</div>",
                 'plain' => "Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
-                    . "here are the payment details for your order once more:\n\n"
+                    . "here are the payment details for your order:\n\n"
                     . self::PLAIN_PAYMENT_EN . "\n"
                     . "Any questions? Just reply to this e-mail.\n\n"
                     . "Kind regards\n{{ salesChannel.translated.name }}",
