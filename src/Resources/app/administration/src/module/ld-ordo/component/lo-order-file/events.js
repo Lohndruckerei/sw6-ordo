@@ -40,6 +40,12 @@ export const eventMethods = {
 
     eventText(event) {
         const payload = event.payload || {};
+        if (event.type === 'vectura_method_changed') {
+            const money = (value) => (value === null || value === undefined ? '–' : fmt.formatMoney(value));
+            return this.$tc('ld-ordo.events.vectura_method_changed', {
+                from: payload.from || '–', to: payload.to || '–', before: money(payload.shippingBefore), after: money(payload.shippingAfter),
+            });
+        }
         if (event.type === 'state_changed') {
             return this.$tc('ld-ordo.events.state_changed', {
                 position: this.positionLabel(event.positionId),

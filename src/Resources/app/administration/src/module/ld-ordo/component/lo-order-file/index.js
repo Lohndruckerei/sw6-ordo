@@ -4,6 +4,7 @@ import { ON_HOLD, resumeTransition, stateBeforeHold } from '../lo-order-panel/pa
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
 import { eventMethods } from './events';
+import { withMethodEvents } from './vectura-method';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
 import { fetchDeadlines } from '../../deadline';
@@ -385,7 +386,8 @@ export default {
             return [...(this.file?.positions || [])].sort((a, b) => (a.orderLineItem?.position ?? 0) - (b.orderLineItem?.position ?? 0));
         },
         events() {
-            return [...(this.file?.events || [])].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+            // Versandart umgestellt (Vectura sendungen.md 8.4): nur gelesen aus order.customFields, im Protokoll mit Ordos Ereignissen
+            return withMethodEvents(this.file?.events, this.file?.order);
         },
         canEdit() {
             // Arbeitsbereiche (Datenprüfung, Produktion, Versand) dürfen in ihrer Warteschlange schalten; der Server prüft

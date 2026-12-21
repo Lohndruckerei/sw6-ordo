@@ -91,6 +91,7 @@
             "cancel": "Cancel"
         },
         "events": {
+            "vectura_method_changed": "Shipping method changed: {from} → {to}, shipping costs {before} → {after}",
             "created": "Order file created ({count} items)",
             "positions_added": "{count} items added",
             "state_changed": "{position}: {from} → {to}",
