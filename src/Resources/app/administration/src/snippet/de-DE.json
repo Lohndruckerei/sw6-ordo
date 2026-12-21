@@ -2248,7 +2248,9 @@
                 "nothingLeft": "Alles ist schon ersetzt, es bleibt nichts zu erstatten. Bitte „Nichts erstatten“ wählen.",
                 "confirm": "Ich weiß, dass der Kunde für diese Stücke Ersatz und Geld bekommt",
                 "confirmHelp": "Nur in Ausnahmen, z. B. wenn der Ersatz storniert wird oder als Kulanz zusätzlich. Die Bestätigung steht im Verlauf."
-            }
+            },
+            "orderEmpty": "Noch keine Retoure",
+            "fromComplaintShort": "aus Reklamation"
         }
     }
 }

@@ -2248,7 +2248,9 @@
                 "nothingLeft": "Everything has been replaced; nothing is left to refund. Please choose “No refund”.",
                 "confirm": "I know the customer gets both a replacement and money for these items",
                 "confirmHelp": "Only in exceptional cases, e.g. if the replacement is cancelled or as an extra goodwill gesture. The confirmation is recorded in the history."
-            }
+            },
+            "orderEmpty": "No return yet",
+            "fromComplaintShort": "from complaint"
         }
     }
 }
