@@ -91,6 +91,7 @@
             "cancel": "Stornieren"
         },
         "events": {
+            "vectura_method_changed": "Versandart geändert: {from} → {to}, Versandkosten {before} → {after}",
             "created": "Akte angelegt ({count} Positionen)",
             "positions_added": "{count} Positionen ergänzt",
             "state_changed": "{position}: {from} → {to}",

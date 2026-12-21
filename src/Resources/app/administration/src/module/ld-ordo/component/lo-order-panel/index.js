@@ -1,6 +1,7 @@
 import { AREAS, positionNumber, positionTitle, stateLabel } from '../../constants';
 import { languageContext } from '../../service/admin-language';
 import { eventMethods } from '../lo-order-file/events';
+import { withMethodEvents } from '../lo-order-file/vectura-method';
 import { visibleAreas } from '../../page/lo-workspace/areas';
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { ON_HOLD, hasMoves, resumeTransition, splitEvents, stateBeforeHold } from './panel';
@@ -288,7 +289,7 @@ export default {
             return this.showOthers ? [...this.focusPositions, ...this.otherPositions] : this.focusPositions;
         },
         allEvents() {
-            return this.file?.events ? [...this.file.events] : [];
+            return withMethodEvents(this.file?.events, this.file?.order);
         },
         events() {
             return splitEvents(this.allEvents, this.focusId);
