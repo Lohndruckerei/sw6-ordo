@@ -45,4 +45,25 @@ class ManualReplyTest extends TestCase
         static::assertSame('2026-12-18', ManualReplyRules::input(['kind' => 'delivery_date', 'deliveryDate' => '2026-12-18'], self::ORDER, self::ITEMS)['input']['deliveryDate']);
         static::assertSame('Farbe?', ManualReplyRules::input(['kind' => 'problem', 'errorText' => 'Farbe?'], self::ORDER, self::ITEMS)['input']['errorText']);
     }
+
+    public function testSandboxCodes(): void
+    {
+        $sandbox = self::ORDER + ['supplierNumber' => ManualReplyRules::SANDBOX_SUPPLIER_NUMBER];
+        $ok = ManualReplyRules::input(['kind' => 'shipment', 'carrier' => 'DHL', 'trackingCodes' => 'TEST-SBX-1',
+            'positions' => [['lineItemId' => 'aa', 'quantity' => 1, 'trackingCodes' => 'TEST-SBX-2']]], $sandbox, self::ITEMS);
+        static::assertSame(['TEST-SBX-1'], $ok['input']['trackingCodes']);
+        foreach ([
+            ['kind' => 'shipment', 'carrier' => 'DHL', 'trackingCodes' => 'TEST-SBX-1, 00340434161234567890'],
+            ['kind' => 'shipment', 'carrier' => 'DHL', 'positions' => [['lineItemId' => 'aa', 'quantity' => 1, 'trackingCodes' => '00340434161234567890']]],
+        ] as $body) {
+            try {
+                ManualReplyRules::input($body, $sandbox, self::ITEMS);
+                static::fail('V-6: echte Sendungsnummer beim Testlieferanten muss abgelehnt werden');
+            } catch (\InvalidArgumentException $e) {
+                static::assertTrue(str_contains($e->getMessage(), '00340434161234567890'), 'nennt die Nummer');
+            }
+        }
+        // andere Lieferanten unverändert
+        static::assertSame(['00340434161234567890'], ManualReplyRules::input(['kind' => 'shipment', 'carrier' => 'DHL', 'trackingCodes' => '00340434161234567890'], self::ORDER, self::ITEMS)['input']['trackingCodes']);
+    }
 }

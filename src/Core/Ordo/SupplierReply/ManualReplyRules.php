@@ -12,9 +12,13 @@ final class ManualReplyRules
 {
     public const KINDS = ['confirmation', 'delivery_date', 'shipment', 'problem'];
 
+    /** Testlieferant (Sandbox) und seine Sendungsnummern (G-10, V-6). */
+    public const SANDBOX_SUPPLIER_NUMBER = 'SANDBOX';
+    public const SANDBOX_TRACKING_PREFIX = 'TEST-';
+
     /**
      * @param array<string, mixed>                                                   $body           Anfrage aus der Akte
-     * @param array{supplierOrderNumber: string, orderNumber: string}                $order          Lieferantenbestellung
+     * @param array{supplierOrderNumber: string, orderNumber: string, supplierNumber?: ?string} $order Lieferantenbestellung
      * @param array<string, array{positionReference: ?string, productNumber: ?string}> $lineItems      erlaubte Positionen (lineItemId => Angaben)
      *
      * @return array{kind: string, input: array<string, mixed>}
@@ -72,6 +76,17 @@ final class ManualReplyRules
         // G-10 (Gesamttest 21.12., Vertrag 1.42): ohne Paketdienst gibt es für den Kunden keinen Verfolgungslink
         if ($kind === 'shipment' && !isset($input['carrier'])) {
             throw new \InvalidArgumentException('Bitte den Paketdienst angeben, z. B. „DHL“ oder „UPS“. Ohne ihn bekommt der Kunde keinen Link zur Sendungsverfolgung.');
+        }
+        // V-6 (Volltest 2, 21.12.): Beim Testlieferanten keine echte Sendungsnummer, sonst bekommt der Kunde „komplett versandt“ mit ihr
+        if ($kind === 'shipment' && ($order['supplierNumber'] ?? null) === self::SANDBOX_SUPPLIER_NUMBER) {
+            $wrong = array_values(array_filter(
+                array_merge($input['trackingCodes'] ?? [], ...array_map(static fn (array $p): array => $p['trackingCodes'] ?? [], $positions)),
+                static fn (string $code): bool => !str_starts_with($code, self::SANDBOX_TRACKING_PREFIX),
+            ));
+            if ($wrong !== []) {
+                throw new \InvalidArgumentException(\sprintf('Testlieferant (Sandbox): Sendungsnummern müssen mit „%s“ beginnen, z. B. „TEST-SBX-1“. Nicht erlaubt: %s',
+                    self::SANDBOX_TRACKING_PREFIX, implode(', ', array_unique($wrong))));
+            }
         }
         if ($kind === 'delivery_date' && !isset($input['deliveryDate'])) {
             throw new \InvalidArgumentException('Bitte den Termin eintragen.');
