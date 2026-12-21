@@ -52,7 +52,7 @@ class ArchiveController extends AbstractController
         if ($file->getDeletedAt() !== null) {
             return new JsonResponse(['errors' => [['code' => 'LD_ORDO__ARCHIVE_DELETED', 'detail' => \sprintf(
                 'Die Datei wurde am %s nach der Aufbewahrungsregel gelöscht (%s).',
-                $file->getDeletedAt()->format('d.m.Y'),
+                $file->getDeletedAt()->setTimezone(new \DateTimeZone('Europe/Berlin'))->format('d.m.Y'),
                 (string) ($file->getDeletion()['rule'] ?? '–'),
             )]]], Response::HTTP_GONE);
         }
