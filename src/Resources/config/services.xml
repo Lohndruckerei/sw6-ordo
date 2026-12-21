@@ -459,6 +459,19 @@
             </call>
         </service>
 
+        <!-- Versandangaben des Kunden und Lieferschein (G-26, Vertrag 1.42, admin-api.md 5.25) -->
+        <service id="Lohndruckerei\Ordo\Service\DispatchNoteService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="media.repository"/>
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Controller\Api\DispatchNoteController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\DispatchNoteService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="Lohndruckerei\Ordo\Controller\Api\OrdoController" public="true">
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
