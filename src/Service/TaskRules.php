@@ -137,11 +137,18 @@ final class TaskRules
         'proba.artwork.approval_reminders_exhausted' => self::APPROVAL_MISSING,
     ];
 
-    /** Proba-Status, in denen der Anlass noch besteht. */
+    /**
+     * Proba-Status, in denen der Anlass noch besteht. `customer_action` (Fehlermeldung an den Kunden, G-21, entschieden 21.12.:
+     * „wie fehlende Daten“): Proba schickt nach den Erinnerungen dasselbe `reminders_exhausted` mit diesem Status; die Aufgabe
+     * bleibt `artwork_missing`, die Oberfläche beschriftet sie „Kunde reagiert nicht auf Fehlermeldung“.
+     */
     public const PROBA_OPEN_STATUS = [
-        self::ARTWORK_MISSING => ['missing', 'external_pending'],
+        self::ARTWORK_MISSING => ['missing', 'external_pending', self::PROBA_CUSTOMER_ACTION],
         self::APPROVAL_MISSING => ['awaiting_approval'],
     ];
+
+    /** Proba-Status „Kunde muss die Daten korrigieren“ (Fehlermeldung verschickt). */
+    public const PROBA_CUSTOMER_ACTION = 'customer_action';
 
     public const MAX_REASON = 500;
 
