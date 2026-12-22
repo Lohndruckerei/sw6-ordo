@@ -1,6 +1,7 @@
 import api from '../../../ld-ordo-station/station-api';
 import { AREAS } from '../../../ld-ordo/constants';
 import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
+import { taskTypeKey } from '../../../ld-ordo/constants';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import { byUrgency } from '../../../../ld-admin-design/urgency';
 import './lo-my-tasks.scss';
@@ -15,6 +16,8 @@ const MAX_ACTIONS = 10;
  * Benutzer bearbeiten darf, dringendste zuerst (`byUrgency`), als `ldd-work-list` mit `ldd-work-card dense`. Je Position die Station
  * als Chip und der Hauptknopf „Weiter an …“ aus `forward.next` (Vertrag 1.39, 5.13.3); ein Klick auf die Karte öffnet die Akte.
  * Daten: `stations/mine` → `station/{id}/positions` (sortiert nach Termin) → `order/{id}/actions`; nur lesende Routen plus `action/forward`.
+ * Volltest 2 Teil 2 V-18: Aufgaben ohne Position an der Station „Aufgaben“ (z. B. „Reklamation ausführen“) stehen als eigene Karte
+ * dabei (`ld_ordo_task`, gleiche Auswahl wie die Station: offen, nicht zurückgestellt, ggf. nur ihr Arbeitsplatz); Klick öffnet die Akte.
  */
 export default {
     template: `
@@ -29,7 +32,7 @@ export default {
                 :number="item.positionNumber || '–'"
                 :customer="item.customer || ''"
                 :due="item.dueDate || null"
-                :status="{ state: stateKind(item), label: stateName(item.state) }"
+                :status="{ state: stateKind(item), label: item.isTask ? $tc('ld-ordo-insight.myTasks.task') : stateName(item.state) }"
                 :next-step="nextStepOf(item)"
                 :busy="busy === item.positionId"
                 @open="openFile(item)"
@@ -66,6 +69,8 @@ export default {
         workspaceId: { type: String, required: false, default: null },
     },
 
+    inject: ['repositoryFactory'],
+
     mixins: [Shopware.Mixin.getByName('notification')],
 
     data() {
@@ -92,12 +97,16 @@ export default {
             try {
                 const mine = await api.mine();
                 const stations = [];
+                const taskStations = [];
                 const seen = new Set();
                 (mine?.workspaces || []).filter((workspace) => workspace.mode === 'edit' && (!this.workspaceId || workspace.id === this.workspaceId)).forEach((workspace) => (workspace.stations || []).forEach((station) => {
                     // Nur Ordo-Stationen: Proba, Opus und Vectura haben eigene Warteschlangen (sonst 404).
                     if ((station.plugin || 'ordo') === 'ordo' && station.kind !== 'list' && !seen.has(station.id)) {
                         seen.add(station.id);
                         stations.push({ ...station, workspaceId: workspace.id });
+                        if (station.typeKey === 'ordo.tasks') {
+                            taskStations.push({ ...station, workspaceId: workspace.id });
+                        }
                     }
                 }));
                 const lists = await this.pooled(stations.slice(0, MAX_STATIONS), async (station) => {
@@ -113,7 +122,8 @@ export default {
                         byPosition.set(row.positionId, row);
                     }
                 });
-                this.items = [...byPosition.values()]
+                const tasks = await this.loadTasks(taskStations);
+                this.items = [...byPosition.values(), ...tasks]
                     .map((row) => ({ ...row, due: row.dueDate || null }))
                     .sort(byUrgency);
                 await this.loadActions();
@@ -124,6 +134,53 @@ export default {
                 this.loading = false;
                 this.loaded = true;
             }
+        },
+
+        /** V-18: offene Aufgaben ohne Position an den Aufgaben-Stationen (mit Position erscheinen sie schon über die Positionen). */
+        async loadTasks(taskStations) {
+            const lists = await this.pooled(taskStations.slice(0, MAX_STATIONS), async (station) => {
+                const criteria = new Shopware.Data.Criteria(1, PER_STATION);
+                criteria.addFilter(Shopware.Data.Criteria.equals('status', 'open'));
+                criteria.addFilter(Shopware.Data.Criteria.equals('positionId', null));
+                criteria.addFilter(Shopware.Data.Criteria.not('AND', [Shopware.Data.Criteria.equals('ordoOrderId', null)]));
+                criteria.addFilter(Shopware.Data.Criteria.multi('OR', [
+                    Shopware.Data.Criteria.equals('snoozedUntil', null),
+                    Shopware.Data.Criteria.range('snoozedUntil', { lte: new Date().toISOString() }),
+                ]));
+                const workspaceId = station.config?.workspaceId;
+                if (typeof workspaceId === 'string' && workspaceId) {
+                    criteria.addFilter(Shopware.Data.Criteria.equals('workspaceId', workspaceId));
+                }
+                criteria.addAssociation('ordoOrder.order.orderCustomer');
+                criteria.addSorting(Shopware.Data.Criteria.sort('createdAt', 'ASC'));
+                const result = await this.repositoryFactory.create('ld_ordo_task').search(criteria);
+                return [...result].map((task) => this.taskItem(task, station));
+            });
+            const byId = new Map();
+            lists.flat().forEach((item) => byId.has(item.positionId) || byId.set(item.positionId, item));
+            return [...byId.values()];
+        },
+
+        taskItem(task, station) {
+            const order = task.ordoOrder?.order || null;
+            const customer = order?.orderCustomer ? [order.orderCustomer.company, [order.orderCustomer.firstName, order.orderCustomer.lastName].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '';
+            const key = `ld-ordo.tasks.types.${taskTypeKey(task.type, task.data)}`;
+            const type = this.$te(key) ? this.$tc(key) : task.type;
+            const text = task.data?.supplier || task.data?.message || task.data?.errorText || '';
+            return {
+                positionId: `task-${task.id}`,
+                isTask: true,
+                taskId: task.id,
+                ordoOrderId: task.ordoOrderId,
+                positionNumber: order?.orderNumber || task.data?.orderNumber || '',
+                customer,
+                dueDate: task.dueAt || null,
+                label: text ? `${type} · ${text}` : type,
+                stationId: station.id,
+                stationName: station.shortName || station.name,
+                stationIcon: station.icon,
+                workspaceId: station.workspaceId,
+            };
         },
 
         /** `run` für jeden Eintrag, höchstens drei gleichzeitig; Fehler ergeben eine leere Liste. */
@@ -155,6 +212,9 @@ export default {
         },
 
         nextStepOf(item) {
+            if (item.isTask) {
+                return null;
+            }
             const forward = (this.actionsByOrder[item.ordoOrderId]?.[item.positionId]?.actions || []).find((action) => action.key === 'forward');
             if (!forward) {
                 return null;
@@ -184,7 +244,9 @@ export default {
 
         openFile(item) {
             const area = Object.keys(AREAS).find((name) => Shopware.Service('acl').can(AREAS[name].privilege)) || 'service';
-            const query = { position: item.positionId, ordoPosition: item.positionId, station: item.stationId, ws: item.workspaceId };
+            const query = item.isTask
+                ? { station: item.stationId, ws: item.workspaceId }
+                : { position: item.positionId, ordoPosition: item.positionId, station: item.stationId, ws: item.workspaceId };
             this.$router.push({ name: 'ld.ordo.workspaceOrder', params: { area, id: item.ordoOrderId }, query }).catch(() => {});
         },
 
@@ -194,6 +256,9 @@ export default {
         },
 
         stateKind(item) {
+            if (item.isTask) {
+                return item.dueDate && new Date(item.dueDate) < new Date() ? 'warn' : 'ok';
+            }
             if (item.state === 'on_hold' || item.offPath) {
                 return 'warn';
             }

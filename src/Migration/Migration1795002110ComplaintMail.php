@@ -17,7 +17,8 @@ use Shopware\Core\Migration\Traits\Translations;
  * - „Ordo: Reklamation – Rückfrage“ (`ordo.complaint.info_requested`, Kunde, Nachricht + Link ins Kundenkonto)
  * - „Ordo: Reklamation entschieden“ (`ordo.complaint.decided`, Kunde; ohne `documentTypeIds`, der Beleg hängt über
  *   die `documentId` aus Pecunias `settle()` an)
- * - „Ordo: Neue Reklamation“ (`ordo.complaint.created`, Mitarbeiter: Empfänger „Shop-Admin“, im Flow änderbar)
+ * - „Ordo: Neue Reklamation“ (`ordo.complaint.created`, Mitarbeiter: Postfach des Shops aus den Stammdaten, ohne Adresse
+ *   „Shop-Admin“; seit G-31, Migration 1795004610; im Flow änderbar)
  * Kundenmails gehen an den Kunden der Bestellung (Empfänger „Standard“); bei nicht sichtbaren Reklamationen gibt das
  * Ereignis keine Empfänger mit, dann geht keine Mail hinaus. Vorhandenes bleibt unverändert (Anpassungen bleiben).
  */
@@ -43,6 +44,12 @@ class Migration1795002110ComplaintMail extends MigrationStep
 
     private const TYPES_DE = "{% set ldTypes = {transport_damage: 'Transportschaden', print_error: 'Druckfehler', wrong_item: 'Falscher Artikel', wrong_quantity: 'Falsche Menge', wrong_config: 'Falsche Ausführung', other: 'Sonstiges'} %}";
     private const TYPES_EN = "{% set ldTypes = {transport_damage: 'Transport damage', print_error: 'Printing error', wrong_item: 'Wrong item', wrong_quantity: 'Wrong quantity', wrong_config: 'Wrong configuration', other: 'Other'} %}";
+
+    /** Volltest 2 Teil 2 V-15: Herkunft der Reklamation in Worten (`ComplaintRules::CHANNELS`) */
+    public const CHANNELS_DE = "{% set ldChannels = {portal: 'Partnerportal', storefront: 'Kundenkonto im Shop', phone: 'Telefon', mail: 'E-Mail', other: 'Sonstiges'} %}";
+    public const IN_TIME_DE = "Ihre Meldung ist fristgerecht eingegangen (Meldefrist bis {{ complaint.deadlineAt|date('d.m.Y') }}).";
+    public const IN_TIME_EN = "Your report was received within the notification period (until {{ complaint.deadlineAt|date('d/m/Y') }}).";
+    public const CHANNELS_EN = "{% set ldChannels = {portal: 'Partner portal', storefront: 'Customer account in the shop', phone: 'Phone', mail: 'E-mail', other: 'Other'} %}";
 
     private const POSITIONS_DE = <<<'TWIG'
 <table cellpadding="4" cellspacing="0" style="border-collapse:collapse">
@@ -117,7 +124,7 @@ TWIG;
                 'names' => ['Ordo: Neue Reklamation', 'Ordo: new complaint'],
                 'descriptions' => ['Ordo: Hinweis auf eine neue Reklamation an die Mitarbeiter', 'Ordo: notice of a new complaint to staff'],
                 'flow' => 'Ordo: Neue Reklamation (Mitarbeiter)',
-                'flowDescription' => 'Mitgeliefert von Ordo (Reklamationen). Meldet eine neue Reklamation an die Shop-Admins; Empfänger in der Aktion „E-Mail senden“ änderbar.' . \sprintf($hint, 'Ordo: Neue Reklamation'),
+                'flowDescription' => 'Mitgeliefert von Ordo (Reklamationen). ' . Migration1795004610ComplaintStaffRecipient::DESCRIPTION_NEW . \sprintf($hint, 'Ordo: Neue Reklamation'),
             ],
         ];
     }
@@ -138,6 +145,10 @@ TWIG;
         $shop = '{{ salesChannel.translated.name }}';
         $lateDe = "Ihre Meldung ist nach der Meldefrist{% if complaint.deadlineAt %} (bis {{ complaint.deadlineAt|date('d.m.Y') }}){% endif %} eingegangen. Wir prüfen sie trotzdem; Ansprüche können dadurch eingeschränkt sein.";
         $lateEn = "Your report was received after the notification period{% if complaint.deadlineAt %} (until {{ complaint.deadlineAt|date('d/m/Y') }}){% endif %}. We will still review it; your claims may be limited as a result.";
+
+        // Volltest 2 Teil 2 V-16: Eingangsbestätigung nennt die Meldefrist auch bei rechtzeitiger Meldung
+        $inTimeDe = self::IN_TIME_DE;
+        $inTimeEn = self::IN_TIME_EN;
 
         $decisionDe = "{% set ldAmount = complaint.decisionAmount is not null and complaint.currencyIsoCode ? complaint.decisionAmount|currency(complaint.currencyIsoCode) : '' %}"
             . "{% if complaint.resolution == 'reproduction' %}Wir fertigen die betroffenen Positionen für Sie neu an. {% if complaint.replacementDueDate %}Die Lieferung ist voraussichtlich am {{ complaint.replacementDueDate|date('d.m.Y') }}.{% else %}Den Liefertermin teilen wir Ihnen mit.{% endif %}"
@@ -160,12 +171,14 @@ TWIG;
                         . "<p>vielen Dank für Ihre Meldung zur Bestellung {{ order.orderNumber }}. Wir haben Ihre Reklamation unter der Nummer <strong>{{ complaint.number }}</strong> aufgenommen ({{ ldTypes[complaint.problemType] ?? complaint.problemType }}) und prüfen sie.</p>\n"
                         . self::POSITIONS_DE . "\n"
                         . "{% if complaint.late %}<p><strong>Hinweis:</strong> {$lateDe}</p>{% endif %}\n"
+                        . "{% if not complaint.late and complaint.deadlineAt %}<p>{$inTimeDe}</p>{% endif %}\n"
                         . "<p>Sobald wir entschieden haben oder noch etwas von Ihnen brauchen, melden wir uns.</p>\n"
                         . "<p>{$byeDe}<br>{$shop}</p>\n</div>",
                     'plain' => self::TYPES_DE . "{$greetDe}\n\n"
                         . "vielen Dank für Ihre Meldung zur Bestellung {{ order.orderNumber }}. Wir haben Ihre Reklamation unter der Nummer {{ complaint.number }} aufgenommen ({{ ldTypes[complaint.problemType] ?? complaint.problemType }}) und prüfen sie.\n\n"
-                        . self::PLAIN_POSITIONS . "\n"
+                        . self::PLAIN_POSITIONS . "\n\n"
                         . "{% if complaint.late %}Hinweis: {$lateDe}\n\n{% endif %}"
+                        . "{% if not complaint.late and complaint.deadlineAt %}{$inTimeDe}\n\n{% endif %}"
                         . "Sobald wir entschieden haben oder noch etwas von Ihnen brauchen, melden wir uns.\n\n"
                         . "{$byeDe}\n{$shop}",
                 ],
@@ -175,12 +188,14 @@ TWIG;
                         . "<p>thank you for your report on order {{ order.orderNumber }}. We have registered your complaint under number <strong>{{ complaint.number }}</strong> ({{ ldTypes[complaint.problemType] ?? complaint.problemType }}) and are reviewing it.</p>\n"
                         . self::POSITIONS_EN . "\n"
                         . "{% if complaint.late %}<p><strong>Please note:</strong> {$lateEn}</p>{% endif %}\n"
+                        . "{% if not complaint.late and complaint.deadlineAt %}<p>{$inTimeEn}</p>{% endif %}\n"
                         . "<p>We will get back to you as soon as we have decided or need anything else from you.</p>\n"
                         . "<p>{$byeEn}<br>{$shop}</p>\n</div>",
                     'plain' => self::TYPES_EN . "{$greetEn}\n\n"
                         . "thank you for your report on order {{ order.orderNumber }}. We have registered your complaint under number {{ complaint.number }} ({{ ldTypes[complaint.problemType] ?? complaint.problemType }}) and are reviewing it.\n\n"
-                        . self::PLAIN_POSITIONS . "\n"
+                        . self::PLAIN_POSITIONS . "\n\n"
                         . "{% if complaint.late %}Please note: {$lateEn}\n\n{% endif %}"
+                        . "{% if not complaint.late and complaint.deadlineAt %}{$inTimeEn}\n\n{% endif %}"
                         . "We will get back to you as soon as we have decided or need anything else from you.\n\n"
                         . "{$byeEn}\n{$shop}",
                 ],
@@ -254,16 +269,16 @@ TWIG;
                     'subject' => 'Neue Reklamation {{ complaint.number }} zu Bestellung {{ order.orderNumber }}',
                     'html' => self::STYLE . "\n" . self::TYPES_DE . "\n"
                         . "<p>Zu Bestellung {{ order.orderNumber }} ({{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }}) ist die Reklamation <strong>{{ complaint.number }}</strong> eingegangen.</p>\n"
-                        . "<p>Art: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Herkunft: {{ complaint.channel }}{% if complaint.receivedAt %} · Ware erhalten: {{ complaint.receivedAt|date('d.m.Y') }}{% endif %}</p>\n"
+                        . "<p>Art: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Herkunft: " . self::CHANNELS_DE . "{{ ldChannels[complaint.channel] ?? complaint.channel }}{% if complaint.receivedAt %} · Ware erhalten: {{ complaint.receivedAt|date('d.m.Y') }}{% endif %}</p>\n"
                         . "{% if complaint.late %}<p><strong>Nach der Meldefrist</strong>{% if complaint.deadlineAt %} (bis {{ complaint.deadlineAt|date('d.m.Y') }}){% endif %}.</p>{% endif %}\n"
                         . self::POSITIONS_DE . "\n"
                         . "{% if not complaint.visibleToCustomer %}<p>Für den Kunden nicht sichtbar angelegt.</p>{% endif %}\n"
                         . "<p>Bitte im Ordo-Arbeitsplatz „Kundenservice“ prüfen (Aufgabe „Reklamation prüfen“).</p>\n</div>",
                     'plain' => self::TYPES_DE
                         . "Zu Bestellung {{ order.orderNumber }} ({{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }}) ist die Reklamation {{ complaint.number }} eingegangen.\n\n"
-                        . "Art: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Herkunft: {{ complaint.channel }}{% if complaint.receivedAt %} · Ware erhalten: {{ complaint.receivedAt|date('d.m.Y') }}{% endif %}\n"
-                        . "{% if complaint.late %}Nach der Meldefrist{% if complaint.deadlineAt %} (bis {{ complaint.deadlineAt|date('d.m.Y') }}){% endif %}.\n{% endif %}\n"
-                        . self::PLAIN_POSITIONS . "\n"
+                        . "Art: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Herkunft: " . self::CHANNELS_DE . "{{ ldChannels[complaint.channel] ?? complaint.channel }}{% if complaint.receivedAt %} · Ware erhalten: {{ complaint.receivedAt|date('d.m.Y') }}{% endif %}\n\n"
+                        . "{% if complaint.late %}Nach der Meldefrist{% if complaint.deadlineAt %} (bis {{ complaint.deadlineAt|date('d.m.Y') }}){% endif %}.\n{% endif %}\n\n"
+                        . self::PLAIN_POSITIONS . "\n\n"
                         . "{% if not complaint.visibleToCustomer %}Für den Kunden nicht sichtbar angelegt.\n\n{% endif %}"
                         . 'Bitte im Ordo-Arbeitsplatz „Kundenservice“ prüfen (Aufgabe „Reklamation prüfen“).',
                 ],
@@ -271,16 +286,16 @@ TWIG;
                     'subject' => 'New complaint {{ complaint.number }} on order {{ order.orderNumber }}',
                     'html' => self::STYLE . "\n" . self::TYPES_EN . "\n"
                         . "<p>Complaint <strong>{{ complaint.number }}</strong> has been received for order {{ order.orderNumber }} ({{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }}).</p>\n"
-                        . "<p>Type: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Channel: {{ complaint.channel }}{% if complaint.receivedAt %} · Goods received: {{ complaint.receivedAt|date('d/m/Y') }}{% endif %}</p>\n"
+                        . "<p>Type: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Channel: " . self::CHANNELS_EN . "{{ ldChannels[complaint.channel] ?? complaint.channel }}{% if complaint.receivedAt %} · Goods received: {{ complaint.receivedAt|date('d/m/Y') }}{% endif %}</p>\n"
                         . "{% if complaint.late %}<p><strong>After the notification period</strong>{% if complaint.deadlineAt %} (until {{ complaint.deadlineAt|date('d/m/Y') }}){% endif %}.</p>{% endif %}\n"
                         . self::POSITIONS_EN . "\n"
                         . "{% if not complaint.visibleToCustomer %}<p>Created as not visible to the customer.</p>{% endif %}\n"
                         . "<p>Please review it in the Ordo workspace “Customer service” (task “Review complaint”).</p>\n</div>",
                     'plain' => self::TYPES_EN
                         . "Complaint {{ complaint.number }} has been received for order {{ order.orderNumber }} ({{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }}).\n\n"
-                        . "Type: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Channel: {{ complaint.channel }}{% if complaint.receivedAt %} · Goods received: {{ complaint.receivedAt|date('d/m/Y') }}{% endif %}\n"
-                        . "{% if complaint.late %}After the notification period{% if complaint.deadlineAt %} (until {{ complaint.deadlineAt|date('d/m/Y') }}){% endif %}.\n{% endif %}\n"
-                        . self::PLAIN_POSITIONS . "\n"
+                        . "Type: {{ ldTypes[complaint.problemType] ?? complaint.problemType }} · Channel: " . self::CHANNELS_EN . "{{ ldChannels[complaint.channel] ?? complaint.channel }}{% if complaint.receivedAt %} · Goods received: {{ complaint.receivedAt|date('d/m/Y') }}{% endif %}\n\n"
+                        . "{% if complaint.late %}After the notification period{% if complaint.deadlineAt %} (until {{ complaint.deadlineAt|date('d/m/Y') }}){% endif %}.\n{% endif %}\n\n"
+                        . self::PLAIN_POSITIONS . "\n\n"
                         . "{% if not complaint.visibleToCustomer %}Created as not visible to the customer.\n\n{% endif %}"
                         . 'Please review it in the Ordo workspace “Customer service” (task “Review complaint”).',
                 ],
@@ -327,7 +342,8 @@ TWIG;
             'flow_id' => $flowId,
             'action_name' => 'action.mail.send',
             'config' => json_encode([
-                'recipient' => ['type' => self::FLOWS[$type][2], 'data' => []],
+                // G-31: interne Mail an das Postfach des Shops (ohne Adresse wie bisher „Shop-Admin“)
+                'recipient' => self::FLOWS[$type][2] === 'admin' ? Migration1795004610ComplaintStaffRecipient::recipient($connection) : ['type' => self::FLOWS[$type][2], 'data' => []],
                 'mailTemplateId' => Uuid::fromBytesToHex($templateId),
                 'mailTemplateTypeId' => Uuid::fromBytesToHex($typeId),
                 'documentTypeIds' => [],
