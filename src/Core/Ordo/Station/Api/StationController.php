@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
@@ -85,7 +86,13 @@ class StationController extends AbstractController
         $required = array_values(array_map('strval', $request->request->all('required')));
         $roleIds = $request->request->has('roleIds') ? array_values(array_map('strval', $request->request->all('roleIds'))) : null;
 
-        return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context)], $context);
+        // F3-Nachtrag (1.46.1, 5.29.3): angebotene `*.setup_view`-Schlüssel aller installierten Plugins, aus der Administration
+        // (eigene Liste `setupViewKeys` oder, wie die Administration sie schickt, die `*.setup_view`-Schlüssel in `expansion`)
+        $setupView = $request->request->has('setupViewKeys') ? array_values(array_map('strval', $request->request->all('setupViewKeys')))
+            : array_values(array_filter(array_map('strval', array_keys($expansion)), static fn (string $k): bool => preg_match(RightsRules::SETUP_VIEW_PATTERN, $k) === 1));
+        $setupView = $setupView === [] ? null : $setupView;
+
+        return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context, $setupView)], $context);
     }
 
     /** Einrichten: `ld_ordo.setup` (5.14.3, ab 1.27 ohne Übergang `ld_ordo.admin`); Shop-Admin immer. */

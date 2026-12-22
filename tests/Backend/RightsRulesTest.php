@@ -35,6 +35,18 @@ class RightsRulesTest extends TestCase
         self::assertTrue(RightsRules::isNeverAuto('ld_ordo.setup'), 'Ändern nie automatisch');
     }
 
+    public function testOfferedSetupViewKeys(): void
+    {
+        // F3-Nachtrag (1.46.1, 5.29.3): angebotene Schlüssel zählen dazu, nur `plugin.setup_view`
+        $keys = RightsRules::keys([self::PROBA], 'view', [], ['ld_neu.setup_view', 'ld_neu.setup', 'kaputt', 'ld_neu.setup_view']);
+        self::assertTrue(\in_array('ld_neu.setup_view', $keys, true));
+        self::assertSame(false, \in_array('ld_neu.setup', $keys, true));
+        self::assertSame([], RightsRules::keys([], 'view', [], ['ld_neu.setup_view']), 'ohne Station nichts');
+        self::assertSame(\count(RightsRules::SETUP_VIEW_KEYS) + 1, \count(RightsRules::setupViewKeys(['ld_neu.setup_view', 'ld_proba.setup_view'])));
+        // ohne Auflösung kein 422 für setup_view (nur der Schlüssel), für andere fremde Schlüssel weiter
+        self::assertSame(['ld_x.viewer'], RightsRules::unresolvedKeys(['ld_vectura.setup_view', 'ld_x.viewer'], [], []));
+    }
+
     private const PROBA = ['view' => ['ld_proba.viewer'], 'edit' => ['ld_proba.editor'],
         'levels' => [['key' => 'handover', 'privileges' => ['ld_proba.release']]]];
     private const OPUS = ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker'], 'levels' => []];
