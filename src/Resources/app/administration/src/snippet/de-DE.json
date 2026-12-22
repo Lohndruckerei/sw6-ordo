@@ -1677,7 +1677,8 @@
                 "offPath": "Weg verlassen",
                 "complaints": "Reklamationen",
                 "costing": "Nachkalkulation",
-                "stale": "Hängt"
+                "stale": "Hängt",
+                "contradictions": "Widersprüche"
             },
             "from": "Von",
             "fromHelp": "Erster Tag des Zeitraums, z. B. der 1. des Monats",
@@ -1767,7 +1768,22 @@
                 "complaint": "Reklamation",
                 "return": "Retoure"
             },
-            "staleNote": "Bewegung ist jeder Eintrag im Protokoll der Akte (Status, Stand, Aufgabe, Mail, Notiz). Gezählt werden Arbeitstage aus dem Arbeitstage-Kalender (Einrichtung). Beispiel: letzte Bewegung Freitag, heute Mittwoch = 3 Arbeitstage."
+            "staleNote": "Bewegung ist jeder Eintrag im Protokoll der Akte (Status, Stand, Aufgabe, Mail, Notiz). Gezählt werden Arbeitstage aus dem Arbeitstage-Kalender (Einrichtung). Beispiel: letzte Bewegung Freitag, heute Mittwoch = 3 Arbeitstage.",
+            "contradictionsCount": "Offene Widersprüche",
+            "contradictionsCheckedAt": "Zuletzt geprüft",
+            "contradictionsNever": "noch nicht",
+            "contradictionsRun": "Jetzt prüfen",
+            "contradictionsRunDone": "Prüfung abgeschlossen: {count} Widerspruch | Prüfung abgeschlossen: {count} Widersprüche",
+            "contradictionsHintTitle": "Was ist ein Widerspruch?",
+            "contradictionsHint": "Ordo vergleicht jede Nacht seine Aufträge mit Produktion, Versand, Zahlungen und Druckdaten. Sagt ein anderes Programm über dieselbe Position etwas anderes als Ordo, steht sie hier. Geändert wird nichts von selbst: Öffne die Akte und prüfe, welche Angabe stimmt. Beispiel: Position „Versendet“, aber der Versand kennt keine Sendung.",
+            "contradictionsChecks": "Geprüft wurde: {checks}",
+            "contradictionsWhat": "Was",
+            "contradictionsKind": "Widerspruch",
+            "contradictionsPartner": "Gegenstelle",
+            "contradictionsDetail": "Hinweis",
+            "noContradictionsTitle": "Keine Widersprüche",
+            "noContradictionsText": "Hier erscheinen Positionen, bei denen ein anderes Programm etwas anderes sagt als Ordo.",
+            "contradictionsNotYet": "Die erste Prüfung läuft heute Nacht. Mit „Jetzt prüfen“ kannst du sofort prüfen."
         },
         "costing": {
             "hintTitle": "Was zeigt die Nachkalkulation?",

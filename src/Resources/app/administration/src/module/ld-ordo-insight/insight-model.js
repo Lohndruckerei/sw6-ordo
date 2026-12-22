@@ -57,3 +57,35 @@ export function isoDay(value) {
 
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
+
+/**
+ * E-4a „Sicherheitsnetz“ (Vertrag 1.50, admin-api.md 5.33): Zeilen des Reiters „Widersprüche“ aus `GET /statistics/contradictions`.
+ * Art und Partner aus `kinds` in der Sprache des Benutzers (Rückfall: technischer Name), Ziel = Akte mit markierter Position.
+ */
+export function contradictionRows(data, german = true) {
+    const kinds = data?.kinds || {};
+    const language = german ? 'de-DE' : 'en-GB';
+
+    return (data?.items || []).map((item, index) => {
+        const kind = kinds[item.kind] || {};
+
+        return {
+            ...item,
+            key: `${item.kind}:${item.positionId || item.orderId || ''}:${index}`,
+            kindLabel: kind[language] || kind['de-DE'] || item.kind,
+            partner: item.partner || kind.partner || '',
+            number: item.positionNumber || item.orderNumber || '–',
+            to: item.ordoOrderId
+                ? { name: 'ld.ordo.detail', params: { id: item.ordoOrderId }, query: item.positionId ? { position: item.positionId } : {} }
+                : null,
+        };
+    });
+}
+
+/** Namen der gelaufenen Prüfungen (`checks`) für die Zeile „Geprüft wurde“. */
+export function contradictionChecks(data, german = true) {
+    const kinds = data?.kinds || {};
+    const language = german ? 'de-DE' : 'en-GB';
+
+    return (data?.checks || []).map((key) => kinds[key]?.[language] || key);
+}

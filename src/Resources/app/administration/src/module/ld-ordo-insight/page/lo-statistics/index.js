@@ -1,5 +1,7 @@
 import api from '../../insight-api';
-import { canSeePurchase, duration, maxOf, percent, isoDay } from '../../insight-model';
+import {
+    canSeePurchase, contradictionChecks, contradictionRows, duration, maxOf, percent, isoDay,
+} from '../../insight-model';
 import './lo-statistics.scss';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
@@ -8,7 +10,7 @@ const { Mixin } = Shopware;
 
 /**
  * Chef-Statistik (Vertrag 1.25, admin-api.md 5.16.5/5.16.6), Station `ordo.statistics`, Route `ld.ordo.statistics` (`/ordo/statistik`)
- * im Ordo-Rahmen. Reiter: Umsatz, Durchlauf und Liegezeiten je Stand, „Weg verlassen“, Reklamationen und – nur mit EK-Recht
+ * im Ordo-Rahmen. Reiter: Umsatz, Durchlauf und Liegezeiten je Stand, „Weg verlassen“, „Hängt“, „Widersprüche“ (1.50, 5.33), Reklamationen und – nur mit EK-Recht
  * (`ld_ordo.purchase` + `ld_mensura.purchase`) – Nachkalkulation (Plan aus Mensura gegen Ist).
  */
 export default {
@@ -27,7 +29,7 @@ export default {
     <div class="lo-statistics__body">
         <ldd-tabs :items="tabs" :active="tab" :aria-label="$tc('ld-ordo-insight.statistics.title')" @select="select" />
 
-        <div v-if="tab !== 'stale'" class="lo-statistics__filters">
+        <div v-if="tab !== 'stale' && tab !== 'contradictions'" class="lo-statistics__filters">
             <ldd-date-field
                 v-model="from"
                 date-type="date"
@@ -241,6 +243,54 @@ export default {
             <p class="ldd-muted lo-statistics__note">{{ $tc('ld-ordo-insight.statistics.staleNote') }}</p>
         </template>
 
+        <!-- E-4a (Vertrag 1.50, 5.33): Widersprüche zwischen Ordo und den Partnern aus der nächtlichen Prüfung, ohne Zeitraum -->
+        <template v-else-if="data && tab === 'contradictions'">
+            <ldd-help-hint :title="$tc('ld-ordo-insight.statistics.contradictionsHintTitle')">{{ $tc('ld-ordo-insight.statistics.contradictionsHint') }}</ldd-help-hint>
+            <div class="lo-statistics__kpis">
+                <div class="lo-statistics__kpi">
+                    <span class="ldd-muted">{{ $tc('ld-ordo-insight.statistics.contradictionsCount') }}</span>
+                    <b :class="{ 'is--warn': data.count > 0 }">{{ data.count || 0 }}</b>
+                </div>
+                <div class="lo-statistics__kpi">
+                    <span class="ldd-muted">{{ $tc('ld-ordo-insight.statistics.contradictionsCheckedAt') }}</span>
+                    <b>{{ data.checkedAt ? dateTime(data.checkedAt) : $tc('ld-ordo-insight.statistics.contradictionsNever') }}</b>
+                </div>
+                <mt-button variant="secondary" size="small" :disabled="running" :is-loading="running" @click="runContradictions">
+                    {{ $tc('ld-ordo-insight.statistics.contradictionsRun') }}
+                </mt-button>
+            </div>
+            <ldd-empty-state
+                v-if="!contradictions.length"
+                :title="$tc('ld-ordo-insight.statistics.noContradictionsTitle')"
+                :text="data.checkedAt ? $tc('ld-ordo-insight.statistics.noContradictionsText') : $tc('ld-ordo-insight.statistics.contradictionsNotYet')"
+                :loading="running"
+            />
+            <table v-else class="lo-statistics__table">
+                <thead><tr>
+                    <th>{{ $tc('ld-ordo-insight.statistics.contradictionsWhat') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.contradictionsKind') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.contradictionsPartner') }}</th>
+                    <th>{{ $tc('ld-ordo-insight.statistics.contradictionsDetail') }}</th>
+                    <th />
+                </tr></thead>
+                <tbody>
+                    <tr v-for="item in contradictions" :key="item.key">
+                        <td>
+                            <b>{{ item.number }}</b>
+                            <div v-if="item.label" class="ldd-muted">{{ item.label }}</div>
+                        </td>
+                        <td>{{ item.kindLabel }}</td>
+                        <td>{{ item.partner || '–' }}</td>
+                        <td>{{ item.detail || '–' }}</td>
+                        <td><router-link v-if="item.to" :to="item.to">{{ $tc('ld-ordo-insight.statistics.open') }}</router-link></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p v-if="contradictionChecks.length" class="ldd-muted lo-statistics__note">
+                {{ $tc('ld-ordo-insight.statistics.contradictionsChecks', 0, { checks: contradictionChecks.join(', ') }) }}
+            </p>
+        </template>
+
         <!-- Reklamationen -->
         <template v-else-if="data && tab === 'complaints'">
             <div class="lo-statistics__kpis">
@@ -380,7 +430,7 @@ export default {
         return {
             tab: this.$route?.query?.tab || 'revenue',
             from: isoDay(start), to: isoDay(today), group: 'day', by: 'total', openOnly: false, onlyDeviation: false,
-            data: null, loading: false, error: null, requestId: 0,
+            data: null, loading: false, error: null, requestId: 0, running: false,
         };
     },
 
@@ -394,6 +444,7 @@ export default {
                 { name: 'flow', label: this.$tc('ld-ordo-insight.statistics.tabs.flow'), icon: 'regular-clock' },
                 { name: 'offPath', label: this.$tc('ld-ordo-insight.statistics.tabs.offPath'), icon: 'regular-exclamation-triangle' },
                 { name: 'stale', label: this.$tc('ld-ordo-insight.statistics.tabs.stale'), icon: 'regular-hourglass' },
+                { name: 'contradictions', label: this.$tc('ld-ordo-insight.statistics.tabs.contradictions'), icon: 'regular-times-circle' },
                 { name: 'complaints', label: this.$tc('ld-ordo-insight.statistics.tabs.complaints'), icon: 'regular-comment' },
             ];
 
@@ -427,6 +478,18 @@ export default {
             rows.push({ key: 'total', value: Object.values(groups).reduce((sum, value) => sum + (Number(value) || 0), 0) });
 
             return rows;
+        },
+
+        german() {
+            return fmt.locale().startsWith('de');
+        },
+
+        contradictions() {
+            return this.tab === 'contradictions' ? contradictionRows(this.data, this.german) : [];
+        },
+
+        contradictionChecks() {
+            return this.tab === 'contradictions' ? contradictionChecks(this.data, this.german) : [];
         },
 
         partsMax() {
@@ -505,6 +568,8 @@ export default {
                     data = await api.statistics('revenue', { ...params, group: this.group, by: this.by });
                 } else if (this.tab === 'stale') {
                     data = await api.statistics('stale', {});
+                } else if (this.tab === 'contradictions') {
+                    data = await api.statistics('contradictions', {});
                 } else if (this.tab === 'offPath') {
                     data = await api.statistics('off-path', { ...params, open: this.openOnly ? '1' : '0' });
                 } else {
@@ -521,6 +586,28 @@ export default {
                 if (id === this.requestId) {
                     this.loading = false;
                 }
+            }
+        },
+
+        /** „Jetzt prüfen“ (5.33, POST …/contradictions/run): prüft sofort und zeigt das neue Ergebnis. */
+        async runContradictions() {
+            if (this.running) {
+                return;
+            }
+            this.running = true;
+            const id = ++this.requestId;
+            try {
+                const data = await api.runContradictions();
+                if (id === this.requestId && this.tab === 'contradictions') {
+                    this.data = data;
+                    this.createNotificationSuccess({
+                        message: this.$tc('ld-ordo-insight.statistics.contradictionsRunDone', data?.count || 0, { count: data?.count || 0 }),
+                    });
+                }
+            } catch (error) {
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-insight.statistics.loadError')) });
+            } finally {
+                this.running = false;
             }
         },
 

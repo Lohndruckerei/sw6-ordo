@@ -14,6 +14,8 @@ export default {
     deleteTextTemplate: (id) => api.delete(`/text-template/${id}`),
     previewTextTemplate: (data) => api.post('/text-template/preview', data),
     statistics: (kind, params) => api.get(`/statistics/${kind}`, { params }),
+    // E-4a (Vertrag 1.50, 5.33): Widersprüche jetzt prüfen (Chef); lesen über statistics('contradictions')
+    runContradictions: () => api.post('/statistics/contradictions/run', {}),
     costing: (params) => api.get('/costing', { params }),
     orderCosting: (ordoOrderId) => api.get(`/order/${ordoOrderId}/costing`),
     // Startseite aus Widgets (Vertrag 1.32, 5.20)

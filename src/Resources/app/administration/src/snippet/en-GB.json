@@ -1677,7 +1677,8 @@
                 "offPath": "Off path",
                 "complaints": "Complaints",
                 "costing": "Post-calculation",
-                "stale": "Stuck"
+                "stale": "Stuck",
+                "contradictions": "Contradictions"
             },
             "from": "From",
             "fromHelp": "First day of the period, e.g. the 1st of the month",
@@ -1767,7 +1768,22 @@
                 "complaint": "Complaint",
                 "return": "Return"
             },
-            "staleNote": "A movement is any entry in the order file log (state, stage, task, mail, note). Working days come from the working-day calendar (setup). Example: last movement Friday, today Wednesday = 3 working days."
+            "staleNote": "A movement is any entry in the order file log (state, stage, task, mail, note). Working days come from the working-day calendar (setup). Example: last movement Friday, today Wednesday = 3 working days.",
+            "contradictionsCount": "Open contradictions",
+            "contradictionsCheckedAt": "Last checked",
+            "contradictionsNever": "not yet",
+            "contradictionsRun": "Check now",
+            "contradictionsRunDone": "Check finished: {count} contradiction | Check finished: {count} contradictions",
+            "contradictionsHintTitle": "What is a contradiction?",
+            "contradictionsHint": "Every night Ordo compares its orders with production, shipping, payments and artwork. If another module says something different about the same item, it is listed here. Nothing is changed automatically: open the order file and check which information is right. Example: item “Shipped”, but shipping knows no shipment.",
+            "contradictionsChecks": "Checked: {checks}",
+            "contradictionsWhat": "What",
+            "contradictionsKind": "Contradiction",
+            "contradictionsPartner": "Counterpart",
+            "contradictionsDetail": "Note",
+            "noContradictionsTitle": "No contradictions",
+            "noContradictionsText": "Items appear here when another module says something different from Ordo.",
+            "contradictionsNotYet": "The first check runs tonight. Use “Check now” to check immediately."
         },
         "costing": {
             "hintTitle": "What does the post-calculation show?",
