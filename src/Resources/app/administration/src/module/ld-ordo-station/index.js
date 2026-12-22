@@ -1,5 +1,4 @@
 import * as design from '../../ld-admin-design/workspace';
-import { OPUS_ROUTE, OPUS_TYPE } from './station-model';
 import './station.scss';
 // Karte „Ordo“ in Shopwares Rolle (Vertrag 1.23, 5.14.7)
 import './extension/sw-users-permissions-role-detail';
@@ -10,7 +9,7 @@ import { authHeaders } from '../../ld-admin-design/api';
  * Eigenes Modul, später aus Ordo herauslösbar. Ohne eingerichtete Ordo-Arbeitsplätze bleibt alles wie bisher (registerWorkspace 3.0).
  *
  * - Einrichtung: Route `ld.ordo.station.setup` (Vollbild im Ordo-Rahmen, Eintrag „Stationen und Arbeitsplätze“ unter „Einrichtung“).
- * - Admin-Design 4.0 (ab dem Stichtag): `registerStationNav` (Quelle der Leiste) und der Übergangstyp `opus.station` im Browser.
+ * - Admin-Design 4.0 (ab dem Stichtag): `registerStationNav` (Quelle der Leiste); `opus.station` meldet Opus selbst (U-2).
  *   Mit Vorlage 3.x fehlen diese Funktionen; dann passiert hier nichts weiter.
  */
 const { Module, Component } = Shopware;
@@ -64,45 +63,7 @@ if (typeof design.registerStationNav === 'function') {
     design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', homeRoute: HOME_ROUTE, homeEndpoint: '/_action/ld-ordo/home' });
 }
 
-/**
- * Übergangstyp `opus.station` (bis Opus ihn selbst anmeldet): Ziel = erste Maschine im Opus-Arbeitsplatz, Zähler = Summe der Maschinen
- * aus den `counts` des Opus-Arbeitsplatzes (eine Abfrage für alle Stationen). Ohne Opus gibt es den Arbeitsplatz nicht; die Station
- * fällt dann aus der Leiste.
- */
-if (typeof design.registerStationType === 'function') {
-    const opus = () => design.workspaces()?.workspaces?.find((workspace) => workspace.route === OPUS_ROUTE) || null;
-    const ids = (station) => (station?.config?.opusStationIds || []).map(String);
-    const register = () => {
-        const registry = design.workspaces();
-        if (registry?.types instanceof Map && registry.types.has(OPUS_TYPE) && registry.types.get(OPUS_TYPE).plugin !== 'LdOrdo') {
-            return; // Opus meldet den Typ selbst
-        }
-        design.registerStationType({
-            key: OPUS_TYPE,
-            plugin: 'LdOrdo',
-            label: 'ld-ordo-station.types.opusStation',
-            icon: 'regular-cog',
-            kind: 'flow',
-            privilege: 'ld_opus.viewer',
-            editPrivilege: 'ld_opus.worker',
-            list: (station) => (opus() && ids(station).length ? { name: OPUS_ROUTE, params: { stationId: ids(station)[0] } } : null),
-            counts: async (stations) => {
-                const workspace = opus();
-                const counts = workspace && typeof workspace.counts === 'function' ? (await workspace.counts()) || {} : {};
-
-                return Object.fromEntries(stations.map((station) => {
-                    const values = ids(station).map((id) => counts[id]).filter((value) => value && value.count !== undefined && value.count !== null);
-
-                    return [station.id, values.length
-                        ? { count: values.reduce((sum, value) => sum + Number(value.count || 0), 0), warn: values.some((value) => value.warn) }
-                        : { count: null }];
-                }));
-            },
-        });
-    };
-    // Erst nach dem Laden aller Plugins prüfen, ob Opus den Typ selbst meldet
-    window.setTimeout(register, 0);
-}
+// U-2 (Vertrag 1.49, 5.32.2): den Stationstyp `opus.station` meldet Opus im Browser selbst (ab 0.18); Ordos Übergangstyp entfällt.
 
 /**
  * Ordo-Stationstypen (Vertrag 1.22, 5.13.6): Ziel ist die Stationsliste `ld.ordo.station.queue`, Zähler aus einer Abfrage für alle

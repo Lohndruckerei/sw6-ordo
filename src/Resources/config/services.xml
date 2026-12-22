@@ -779,7 +779,6 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
-            <argument>%kernel.bundles%</argument>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>

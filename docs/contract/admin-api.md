@@ -2941,3 +2941,12 @@ und Partnerportal bleiben lose.
   gilt nicht mehr.
 - **Reihenfolge:** Opus merged die Streichung nach diesem Stand (Opus `arbeitsplatz/festes-paket` 8cc7335).
 
+#### 5.32.2 Zweitwege in Ordo, die entfallen
+| Bisher | Jetzt |
+|---|---|
+| Ohne Proba: „Anfrage an die Datenprüfung“ stellte die Position direkt auf `artwork_check` (Protokoll mit `direct: true`) | Die Anfrage geht immer an Proba (`ordo.artwork.request`, Aufgabe, Halt) |
+| Browser-Übergangstyp `opus.station` aus Ordos Admin (`registerStationType`, Zähler aus Opus' `counts`) | Opus meldet den Typ im Browser selbst (ab 0.18); den Server-Typ `opus.station` meldet Ordo weiter |
+| Ohne Pecunia: Ordo-Rechte für Buchhaltungsstationen, Übergabekorb und Bereich Buchhaltung (`PECUNIA_FALLBACK`, `bookPaymentPrivileges(false)`) | entfällt mit E-3 (5.28) auf `contract/zahlung` |
+Lose Einbindung (`on-invalid="null"`) und Fehlerbehandlung (Aufgabe „von Hand“, wenn ein Dienst ausfällt) bleiben; es gibt nur keinen
+zweiten fachlichen Weg mehr. Mensura, Vectura, LieferLotse und Partnerportal bleiben lose.
+
