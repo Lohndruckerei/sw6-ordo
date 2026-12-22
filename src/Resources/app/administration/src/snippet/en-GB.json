@@ -1826,8 +1826,6 @@
             "resetTemplateDone": "Template reset: new users start with the standard widgets (★) again.",
             "templateHelp": "As a template, this start page applies to everyone in the workplace „{name}“ who has not rebuilt it yet, and to „Reset“.",
             "templateHelpOverall": "As a template, this start page applies to everyone who has not rebuilt their overall start page yet, and to „Reset“.",
-            "viewOnly": "You are only viewing the home page of {name}: the figures belong to this workplace. Only people working there can edit.",
-            "viewOnlyTasks": "“My tasks” is only shown on the home page of your own workplace.",
             "editHelp": "Drag widgets to move them, choose size S/M/L, ✕ removes. „To do now“ always stays on top. Saved immediately, only for you.",
             "failedTitle": "Start page not loaded",
             "failedText": "The start page could not be loaded right now. Please reload the page.",
@@ -1841,7 +1839,8 @@
             "searchPlaceholder": "Order, position, RT or AF number, customer",
             "noStationLeft": "All your stations are already on the start page.",
             "weatherSetup": "No site entered (settings „Start page (widgets)“).",
-            "weatherUnavailable": "Weather not available right now."
+            "weatherUnavailable": "Weather not available right now.",
+            "groupGeneral": "General"
         },
         "myTasks": {
             "empty": "Nothing is waiting at your stations right now.",

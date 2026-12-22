@@ -2,7 +2,8 @@ import './lo-widget-home.scss';
 import insightApi from '../../insight-api';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import {
-    addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
+    addWidget, applySettings, homeGroups, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId,
+    withGroups, withNav,
 } from '../../widget-model';
 
 const { Mixin } = Shopware;
@@ -19,21 +20,23 @@ function hasWidgets() {
 }
 
 /**
- * Startseite aus Widgets (Vertrag 1.32, admin-api.md 5.20; KONZEPT-STATIONEN §11.11, Entscheidung W1 b): je Arbeitsplatz bzw. Gesamt-Startseite,
- * Route `ld.ordo.home` (`/ordo/start/:workspaceId?`). Daten, Layout und Vorlage vom Server; Raster, Rahmen, Bibliothek und Einstellungen aus
+ * Startseite aus Widgets (Vertrag 1.32, admin-api.md 5.20; KONZEPT-STATIONEN §11.11, Entscheidung W1 b), Route `ld.ordo.home` (`/ordo/start/:workspaceId?`).
+ * E-5 „eine Startseite je Person“ (Admin-Design 4.16/4.17, DESIGN.md 7.20/7.34): ohne `workspaceId` „Mein Tag“ aus Widgets, nach den eigenen
+ * Arbeitsplätzen gruppiert (`groups`, Gruppe nur in der Anzeige, gespeichert wird weiter das Layout der Gesamt-Startseite); mit `workspaceId`
+ * nur die Stationen-Übersicht des Arbeitsplatzes aus der Vorlage (`ldd-workspace-home`), nicht umstellbar. Daten, Layout und Vorlage vom Server; Raster, Rahmen, Bibliothek und Einstellungen aus
  * Admin-Design 4.6 (`ldd-widget-grid`, `ldd-widget`, `ldd-widget-catalog`, `ldd-widget-settings`). „Jetzt zu tun“ steht immer oben.
  * Zähler der Stationen anderer Plugins kommen aus der Leiste des Rahmens (`@nav`).
  */
 export default {
     template: `
-<ldd-workspace-home v-if="!widgetsAvailable" :workspace-id="workspaceId" />
+<ldd-workspace-home v-if="!widgetsAvailable || workspaceId" :workspace-id="workspaceId" />
 <ldd-workspace-frame
     v-else
     :route="homeRoute"
     :title="pageTitle"
     icon="regular-home"
     :home="true"
-    :home-workspace="workspaceId"
+    :home-workspace="null"
     admin-route="sw.dashboard.index"
     @nav="onNav"
 >
@@ -62,11 +65,6 @@ export default {
             </span>
         </div>
 
-        <!-- Volltest 2 A-7: fremde Startseite = Zahlen dieses Arbeitsplatzes, ohne „Meine Aufgaben“ -->
-        <mt-banner v-if="viewOnly && !editing" variant="info" class="lo-widget-home__view">
-            {{ $t('ld-ordo-insight.widgets.viewOnly', { name: pageTitle }) }}
-        </mt-banner>
-
         <p v-if="editing" class="lo-widget-home__hint">
             {{ $tc('ld-ordo-insight.widgets.editHelp') }}
             <template v-if="page && page.mayTemplate"> {{ templateHelp }}</template>
@@ -79,7 +77,7 @@ export default {
             icon="regular-home"
         />
 
-        <ldd-widget-grid v-else :items="items" :editing="editing" @update:items="onReorder">
+        <ldd-widget-grid v-else :items="shownItems" :groups="groups" :editing="editing" @update:items="onReorder">
             <template #item="{ item }">
                 <ldd-widget
                     :widget="item"
@@ -137,8 +135,7 @@ export default {
                         </div>
 
                         <!-- A5 „Mein Tag“ (1.39): Meine Aufgaben als Kartenliste, dringendste zuerst -->
-                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing && !viewOnly" :key="'my-' + loadedAt" :others="otherRows" :workspace-id="workspaceId" />
-                        <p v-else-if="item.kind === 'mytasks' && viewOnly" class="ldd-muted">{{ $tc('ld-ordo-insight.widgets.viewOnlyTasks') }}</p>
+                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing" :key="'my-' + loadedAt" :others="otherRows" :workspace-id="null" />
                         <p v-else-if="item.kind === 'mytasks'" class="ldd-muted">{{ item.description }}</p>
 
                         <form v-else-if="item.kind === 'search'" class="lo-widget-home__search" @submit.prevent="search(item)" @click.stop>
@@ -179,7 +176,7 @@ export default {
     mixins: [Mixin.getByName('ldd-design'), Mixin.getByName('notification')],
 
     props: {
-        /** Ordo-Arbeitsplatz; null = Gesamt-Startseite der Person */
+        /** Ordo-Arbeitsplatz: nur dessen Stationen-Übersicht (ldd-workspace-home); null = „Mein Tag“ der Person */
         workspaceId: { type: String, required: false, default: null },
     },
 
@@ -215,27 +212,23 @@ export default {
             return this.$route?.name || 'ld.ordo.home';
         },
 
-        workspace() {
-            return this.workspaceId ? (this.nav?.workspaces || []).find((item) => item.id === this.workspaceId) || null : null;
-        },
-
         pageTitle() {
-            // G-F3/F5 (Benutzer 22.12., DESIGN.md 7.40/7.46): die eigene Startseite heißt für alle „Mein Tag“; nur beim bloßen Ansehen
-            // eines fremden Arbeitsplatzes steht dessen Name da (Volltest 2 A-7, auch bevor die Leiste geladen ist)
-            const name = this.workspace?.name || this.page?.workspaceName;
-
-            return this.viewOnly && name ? name : this.$tc('ld-ordo-insight.widgets.title');
+            // G-F3/F5, E-5 (Benutzer 22.12., DESIGN.md 7.20): eine Startseite je Person, sie heißt für alle „Mein Tag“
+            return this.$tc('ld-ordo-insight.widgets.title');
         },
 
-        /** Volltest 2 A-7: Startseite eines Arbeitsplatzes, den ich nur ansehe. */
-        viewOnly() {
-            return !!this.workspaceId && (this.page?.mode === 'view' || this.workspace?.mode === 'view');
+        /** E-5 (Admin-Design 4.17): je eigenem Arbeitsplatz zum Bearbeiten eine Gruppe, dahinter „Allgemein“. */
+        groups() {
+            return homeGroups(this.nav, this.$tc('ld-ordo-insight.widgets.groupGeneral'));
+        },
+
+        /** Widgets mit ihrer Gruppe (nur Anzeige; gespeichert wird `items` ohne Gruppe, bestehende Layouts bleiben gültig). */
+        shownItems() {
+            return withGroups(this.items, this.groups, this.nav);
         },
 
         templateHelp() {
-            return this.workspace
-                ? this.$t('ld-ordo-insight.widgets.templateHelp', { name: this.workspace.name })
-                : this.$tc('ld-ordo-insight.widgets.templateHelpOverall');
+            return this.$tc('ld-ordo-insight.widgets.templateHelpOverall');
         },
 
         activeKeys() {
@@ -258,12 +251,14 @@ export default {
     },
 
     watch: {
-        workspaceId() {
+        workspaceId(value) {
             this.page = null;
             this.items = [];
             this.catalog = null;
             this.editing = false;
-            this.load();
+            if (!value) {
+                this.load();
+            }
         },
     },
 
@@ -271,10 +266,12 @@ export default {
         if (!this.widgetsAvailable) {
             return;
         }
-        this.load();
+        if (!this.workspaceId) {
+            this.load();
+        }
         this.timer = window.setInterval(() => {
             this.now = new Date();
-            if (!this.editing && !this.saving && Date.now() - this.loadedAt > RELOAD_MS && document.visibilityState !== 'hidden') {
+            if (!this.workspaceId && !this.editing && !this.saving && Date.now() - this.loadedAt > RELOAD_MS && document.visibilityState !== 'hidden') {
                 this.load();
             }
         }, TICK_MS);
@@ -314,9 +311,9 @@ export default {
             }
         },
 
-        /** Volltest 2 A-7 (Admin-Design 7.46): im Ansehen-Modus alle Zahlen grau, es ist nicht meine Arbeit. */
+        /** „Mein Tag“ zeigt nur eigene Arbeit; fremde Arbeitsplätze zeigt die Stationen-Übersicht (ldd-workspace-home, 7.46). */
         forView(items) {
-            return this.viewOnly ? items.map((item) => (item.data ? { ...item, data: { ...item.data, state: 'muted' } } : item)) : items;
+            return items;
         },
 
         custom(item) {
