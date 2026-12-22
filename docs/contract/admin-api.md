@@ -3014,10 +3014,10 @@ Typen „Liste“ `list:<route>/<eintrag>` seines Arbeitsplatzes), Antworten fü
 |---|---|
 | **Proba** | Hört auf `ordo.station_counts.collect` für `proba.*` und `list:ld.proba.workspace/*`; „Eingang“ ohne Zeile (A-28) zählt nicht mehr. |
 | **Opus** (zugestimmt 22.12.) | `opus.station` (Summe der Maschinen aus `opusStationIds`): `todo` = an der Maschine dran (wartet und ist an der Reihe, in Arbeit, angehalten); `info` = kommt noch (ein früherer Schritt ist offen); `warn` = überfällig (dran oder in Arbeit) plus angehalten, ohne Doppelzählung. **Ausnahme zu 5.27.1:** Was noch kommt, zeigt Opus als eine Sammelzeile „n kommen noch“ statt als Einzelzeilen; heute Erledigtes steht getrennt und zählt in keiner Zahl. `opus.metrics` (Produktionskennzahlen) antwortet wie `ordo.statistics` ohne Zahl (`todo: null`, `source: server`). Opus meldet `opus.station` im Browser selbst (ab 0.18); Ordos Übergangstyp entfällt. |
-| **Vectura** | Versandstationen: `todo` = versandbereit/zu packen, Abholung offen; „Heute versendet“ und Verlauf `info` (A-2). |
+| **Vectura** (zugestimmt 22.12., gebaut auf Vectura-main 1a12a87) | Versandstationen (`…/ship`, `…/pickup`, `…/returns` `todo`, „Heute versendet“ `…/done` `info`): `todo` = versandbereit/zu packen, Abholung offen; „Heute versendet“ und Verlauf `info` (A-2). |
 | **Pecunia** (zugestimmt 22.12.) | Überfällig `todo` mit Warnung, Erstattungen `todo`; Offene Zahlungen, Rechnungen, Kundenkonten, Export, OP-Liste `info`. Nachweise zählt Ordo (`ordo.payment_proof`). |
-| **LieferLotse** | Lieferantenstationen, falls eigene: `todo` = Bestellung bzw. Nummer einzutragen, sonst `info`. |
-| **Admin-Design** | 4.17: `countsEndpoint`, Anzeige `todo`/`info`/`null` nach 7.45 und 7.47, Umrechnung beim Ansehen (7.46). |
+| **LieferLotse** (zugestimmt 22.12.: keine eigenen Stationen, hört nicht auf das Ereignis) | Lieferantenstationen, falls eigene: `todo` = Bestellung bzw. Nummer einzutragen, sonst `info`. |
+| **Admin-Design** (zugestimmt 22.12.; als **4.18.0**, `arbeitsplatz/zaehlung` d9607b9, Freigabe durch Umgebung offen; `countsEndpoint` erst nach Einspielen von 4.18 setzen; todo 0 + info > 0 zeigt die Info-Zahl grau, fehlende Zahl ohne sonstige Arbeit = keine Summe) | `countsEndpoint`, Anzeige `todo`/`info`/`null` nach 7.45 und 7.47, Umrechnung beim Ansehen (7.46). |
 - **Übergang:** Bis ein Plugin auf das Ereignis hört, liefert Ordo für dessen Stationen `source: none`; der Rahmen nimmt dann das
   Browser-`counts` (`{count, warn, info: true|false}` wie bisher: `info: true` → alles Info). Nach dem Abschlusstest entfällt der Übergang
   (U-2 für Proba, Opus, Pecunia; Vectura und LieferLotse behalten ihn, weil sie allein lauffähig bleiben).
@@ -3054,12 +3054,12 @@ Rollen, Kalender, Textbausteine), Preise und Schnittstellen der anderen Plugins 
 5. Den Schlüssel `<key>.setup_view` vergibt Ordo automatisch (oben); die Plugins müssen ihn nur kennen.
 | Plugin | Schlüssel | Stand |
 |---|---|---|
-| Proba | `ld_proba.setup_view` | angefragt 22.12. |
+| Proba | `ld_proba.setup_view` | zugestimmt, main 58c30b4 (Menüeintrag verlangt das Recht) |
 | Opus | `ld_opus.setup_view` | zugestimmt 22.12., gebaut auf `arbeitsplatz/festes-paket` 8cc7335 (Opus-Vertrag 0.30); öffnet nur die Einrichtung, Arbeitsaufträge weiter mit `ld_opus.viewer`, der die Einrichtung auch weiter lesen darf |
 | Pecunia | `ld_pecunia.setup_view` | zugestimmt 22.12., in Arbeit |
-| Vectura | `ld_vectura.setup_view` | angefragt 22.12. |
+| Vectura | `ld_vectura.setup_view` | zugestimmt 22.12. (nur lesen, Einrichtung/Überblick schreibgeschützt, ohne `viewer`), in Arbeit |
 | Mensura | `ld_mensura.setup_view` | zugestimmt 22.12. (INTEGRATION.md 13, `contract/einrichtung-ansehen` c401720): nur Leserechte ohne EK, `ld_mensura.viewer` hängt davon ab, Migration ergänzt den Schlüssel in Rollen mit viewer |
-| LieferLotse | `ld_supplier.setup_view` | angefragt 22.12. |
+| LieferLotse | `ld_supplier.setup_view` | zugestimmt, main 1f99512 (= Lieferanten ansehen; Schnittstellen getrennt `ld_supplier.interfaces`) |
 
 #### 5.29.3 Alle `*.setup_view` in jede Rolle mit Arbeitsplatz (ab 1.46.1, F3-Nachtrag, Wunsch Umgebung)
 - **Welche Schlüssel:** die feste Liste (`ld_ordo`, `ld_proba`, `ld_opus`, `ld_pecunia`, `ld_vectura`, `ld_mensura`, `ld_supplier` je `.setup_view`)
