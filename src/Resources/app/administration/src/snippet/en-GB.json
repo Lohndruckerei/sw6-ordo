@@ -541,9 +541,10 @@
         },
         "payment": {
             "title": "Payment",
+            "moreOnCard": "Payments, reminders and dunning are shown on the “Payment” card.",
             "info": {
-                "title": "Payment gate and payment reminders",
-                "text": "With prepayment, the artwork check only starts once the payment is cleared: payment received, payment method \"pays later\" (e.g. invoice) or released by hand. Until then, positions are \"Awaiting payment\". Ordo reminds the customer automatically (default after 3 and 7 days) and creates the task \"Clarify payment\" after the last reminder. Example: a regular customer sends the transfer receipt – customer service releases \"on proof\"; once the money has arrived, accounting sets the payment to \"Paid\" with \"Mark as paid\"."
+                "title": "Payment gate",
+                "text": "With prepayment, the print data check only starts once the payment is cleared: payment received, a “pays later” payment method (e.g. invoice) or a manual release. Until then the positions are “Waiting for payment”. Payments, reminders and dunning are shown on the “Payment” card. Example: a regular customer sends the transfer receipt – customer service releases “on proof”; once the money is in the account, accounting books the payment."
             },
             "loadError": "The payment status could not be loaded. Reload the page; if that does not help, ask the administrator to check the logs.",
             "error": "The action failed. Please reload the page and try again.",
@@ -565,24 +566,10 @@
             "markedPaid": "Marked as paid",
             "withdrawal": "Release withdrawn",
             "byLine": "{at} by {user}",
-            "reminderLevel": "Payment reminders",
-            "levelNone": "No reminder sent yet",
-            "level1": "1st reminder sent on {at}",
-            "level2": "Final reminder (level 2) sent on {at}",
-            "automaticOn": "Automatic on",
-            "automaticOnSetup": "Automatic on (Settings → Ordo → Payment reminders)",
-            "automaticOff": "Automatic off – reminders by hand only",
-            "reminderNext": "Next automatic reminder",
-            "nextFirst": "1st reminder from {at}",
-            "nextFinal": "Final reminder (level 2) from {at}",
-            "nextNone": "none (order predates the start of reminders or is cancelled)",
-            "nextNoneCleared": "none (payment cleared)",
-            "nextNoneFinal": "none (final reminder sent, task \"Clarify payment\" with customer service)",
             "blocking": "\"Withdraw release\" is no longer possible because positions are already past the gate (released for production or further):",
             "withdrawBlocked": "No longer possible: {positions} is already past the gate.",
-            "noRight": "Payments are handled by customer service (release, also on proof), accounting and the boss (mark as paid). Your role lacks the permission.",
+            "noRight": "Customer service and the manager release the payment (also on proof). Your role lacks the permission.",
             "reasonRequired": "Reason (required)",
-            "reasonOptional": "Reason (optional)",
             "states": {
                 "open": "Open",
                 "paid": "Paid",
@@ -601,7 +588,7 @@
                 "release": {
                     "button": "Release payment",
                     "help": "Releases the order without payment; the artwork check starts at once. The payment stays open in Shopware. Example: key account with a framework contract, payment comes with the collective transfer.",
-                    "confirm": "The artwork check starts at once although the payment is still open. Reminders to the customer stop. Release now?",
+                    "confirm": "The artwork check starts at once although the payment is still open. Release now?",
                     "reasonHelp": "Written to the order log. Example: \"Framework contract, pays monthly by collective transfer\".",
                     "reasonPlaceholder": "e.g. framework contract, pays by collective transfer",
                     "submit": "Release now",
@@ -610,106 +597,12 @@
                 "withdraw": {
                     "button": "Withdraw release",
                     "help": "Withdraws the manual payment release; positions wait for the payment again. Only possible while no position is released for production or further. Example: the payment of the wrong order was released by mistake.",
-                    "confirm": "Positions will wait for the payment again, reminders continue. Withdraw now?",
+                    "confirm": "Positions will wait for the payment again. Withdraw now?",
                     "reasonHelp": "Written to the order log. Example: \"Wrong order released\".",
                     "reasonPlaceholder": "e.g. wrong order released",
                     "submit": "Withdraw release",
                     "done": "Release withdrawn. The order waits for the payment again."
-                },
-                "markPaid": {
-                    "button": "Mark as paid",
-                    "help": "Sets the payment to \"Paid\" in Shopware (with history, order status and flows like any payment) and releases the order. Accounting and boss only. Example: the transfer has arrived on the account. If only a receipt from the customer exists, customer service releases \"on proof\".",
-                    "confirm": "The payment will be set to \"Paid\" in Shopware. This triggers the payment flows and can only be changed back in Shopware. Mark as paid?",
-                    "reasonHelp": "Written to the order log. Example: \"Payment received at bank on 5 Dec\".",
-                    "reasonPlaceholder": "e.g. payment received at bank on 5 Dec",
-                    "submit": "Mark as paid",
-                    "done": "Payment marked as paid."
-                },
-                "remind": {
-                    "button": "Send prepayment reminder",
-                    "help": "Sends the customer the next prepayment reminder now (1st, otherwise the final one asking about cancellation) – even before the days have passed. Counts as that level; after the final one it is sent again. Only before the invoice: once the invoice exists, Pecunia reminds with \"Send invoice reminder\" and continues from this level. Example: customer asks for the bank details on the phone.",
-                    "confirm": "The customer receives the next payment reminder by mail now. The automatic will not send the same level again afterwards. Send reminder?",
-                    "reasonHelp": "Optional, written to the order log. Example: \"Customer on the phone, pays today\".",
-                    "reasonPlaceholder": "e.g. customer on the phone, pays today",
-                    "submit": "Send prepayment reminder",
-                    "done": "Prepayment reminder sent."
-                },
-                "remindPayment": {
-                    "button": "Send payment reminder",
-                    "help": "Sends the customer the next payment reminder now (1st, otherwise the last one asking about cancellation) – even before the days have passed. Counts as this level; after the last one it is sent again. Only before the invoice. Example: the test or PayPal payment failed and the customer should try again.",
-                    "confirm": "The customer will now receive the next payment reminder by email. The automation will not send the same level again. Send reminder?",
-                    "reasonHelp": "Optional, appears in the order file log. Example: “Customer on the phone, pays today”.",
-                    "reasonPlaceholder": "e.g. Customer on the phone, pays today",
-                    "submit": "Send payment reminder",
-                    "done": "Payment reminder sent."
-                },
-                "resendInfo": {
-                    "button": "Resend payment information",
-                    "help": "Sends the customer the payment information (e.g. bank details and reference) again without counting as a reminder. Example: the customer no longer has the order confirmation.",
-                    "confirm": "The customer receives the payment information again by mail. The reminder level does not change. Send?",
-                    "reasonHelp": "Optional, written to the order log. Example: \"Customer cannot find bank details\".",
-                    "reasonPlaceholder": "e.g. customer cannot find bank details",
-                    "submit": "Send now",
-                    "done": "Payment information sent again."
-                },
-                "request": {
-                    "button": "Create payment request",
-                    "help": "Creates a new document with the current amount at once, even if one exists; it is attached to the order and to the next payment mails. Sends no mail itself – use \"Resend payment information\" afterwards. Example: the customer deleted the mail and asks for a new payment request.",
-                    "confirm": "Ordo now creates a new payment request with the current order amount. Create?",
-                    "reasonHelp": "Optional, written to the order log. Example: \"Customer deleted the mail\".",
-                    "reasonPlaceholder": "e.g. customer deleted the mail",
-                    "submit": "Create now",
-                    "done": "Payment request created."
                 }
-            },
-            "nextNoneOff": "none (automatic off)",
-            "request": {
-                "title": "Payment request",
-                "help": "Document with bank details, \"payable by\" and GiroCode (Pecunia). Ordo creates it automatically after the order and when the amount changes; payment mails always attach the latest one. Example: the customer deleted the mail and asks for a new payment request.",
-                "number": "Document number",
-                "amount": "Amount",
-                "createdAt": "Created on",
-                "count": "Count",
-                "countValue": "{count} document | {count} documents",
-                "source": {
-                    "automatic": "Automatic",
-                    "manual": "by hand"
-                },
-                "open": "Open document",
-                "download": "Download",
-                "none": "No payment request created yet.",
-                "unavailable": "Payment requests as documents require the Pecunia plugin (document type missing).",
-                "replace": "Payment request {number} already exists. A new document will be created; payment reminder and payment information attach the latest one from then on.",
-                "documentError": "The document could not be loaded. Check the order's \"Documents\" or create the payment request again."
-            },
-            "gateOpenUnpaid": "Production released: {reason} ({at}) – invoice still open",
-            "nextNoneInvoice": "no prepayment reminder (invoice is in dunning)",
-            "invoice": {
-                "statusLevel": "Invoice {number}: {level}",
-                "statusCollection": "Invoice {number}: handed to debt collection",
-                "statusOverdue": "Invoice {number}: overdue",
-                "statusOpen": "Invoice {number}: open",
-                "statusPaid": "Invoice {number}: paid",
-                "statusPaidAfter": "Invoice {number}: paid after {level}",
-                "terms": {
-                    "level": "Dunning level",
-                    "open": "Open",
-                    "fees": "Dunning fees",
-                    "blocked": "Dunning block",
-                    "next": "Next level",
-                    "source": "Source"
-                },
-                "levelAt": "{level} on {at}",
-                "levelValue": "{level}",
-                "levelNone": "No reminder or dunning letter yet",
-                "openDue": "{amount}, due on {due}",
-                "openValue": "{amount}",
-                "feesValue": "{amount}",
-                "blockedReason": "Yes: {reason}",
-                "blockedValue": "Yes",
-                "nextValue": "from {at}",
-                "sourceLexware": "Lexware open items list",
-                "sourceLexwareAt": "Lexware open items list of {at}"
             }
         },
         "shippingReset": {

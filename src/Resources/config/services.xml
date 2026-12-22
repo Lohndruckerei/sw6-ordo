@@ -178,7 +178,6 @@
         <service id="Lohndruckerei\Ordo\Subscriber\OrderPlacedSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="logger"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OfferService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
@@ -198,6 +197,8 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="logger"/>
+            <!-- E-3 (Vertrag 1.45, 5.28): Pecunia sagt „geklärt“ -->
+            <argument type="service" id="pecunia.payment_status" on-invalid="null"/>
         </service>
         <service id="ordo.payment_clearance" alias="Lohndruckerei\Ordo\Service\PaymentClearance" public="true"/>
 
@@ -209,7 +210,8 @@
             <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
+            <!-- E-3 (Vertrag 1.45, 5.28): Nachweis bestätigen bucht bei Pecunia -->
+            <argument type="service" id="pecunia.payment_booking" on-invalid="null"/>
             <!-- Stufe 4 (Vertrag 1.24, 5.15.2): Belege der Freigabe auf Nachweis, Aufgaben -->
             <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
@@ -218,7 +220,6 @@
         <service id="Lohndruckerei\Ordo\Subscriber\PaymentTransitionSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
             <argument type="service" id="logger"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
         <!-- Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped) -->
@@ -246,51 +247,6 @@
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
-        </service>
-
-        <!-- Zahlungserinnerungen bei Vorkasse (KONZEPT E32, Vertrag admin-api.md 1.2, 5.4) -->
-        <service id="Lohndruckerei\Ordo\Service\PaymentReminderService">
-            <argument type="service" id="Doctrine\DBAL\Connection"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
-            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
-            <argument type="service" id="event_dispatcher"/>
-            <argument type="service" id="logger"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
-            <!-- G-14: Fälligkeit auf den nächsten Arbeitstag (Betriebsferien) -->
-            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar"/>
-        </service>
-
-        <!-- Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Beleg aus Pecunia, nur als String -->
-        <service id="Lohndruckerei\Ordo\Service\PaymentRequestService">
-            <argument type="service" id="Doctrine\DBAL\Connection"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
-            <argument type="service" id="logger"/>
-            <argument type="service" id="Shopware\Core\Checkout\Document\Service\DocumentGenerator" on-invalid="null"/>
-            <argument type="service" id="Shopware\Core\Content\Flow\Indexing\FlowPayloadUpdater" on-invalid="null"/>
-            <!-- F30 a: Automatik über die Nachrichtenwarteschlange; ohne Bus sofort -->
-            <argument type="service" id="messenger.default_bus" on-invalid="null"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
-        </service>
-
-        <service id="Lohndruckerei\Ordo\Service\PaymentRequestHandler">
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
-        </service>
-
-        <service id="Lohndruckerei\Ordo\Subscriber\PaymentRequestSubscriber">
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
-        </service>
-
-        <service id="Lohndruckerei\Ordo\Service\PaymentReminderTask">
-            <tag name="shopware.scheduled.task"/>
-        </service>
-
-        <service id="Lohndruckerei\Ordo\Service\PaymentReminderTaskHandler">
-            <argument type="service" id="scheduled_task.repository"/>
-            <argument type="service" id="logger"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
         </service>
 
         <!-- Bestellnummer mit Jahr JJnnnn (umg-nummernkreis a, admin-api.md 1.9, 5.6): stündlich, nur mit Einstellung -->
@@ -541,10 +497,6 @@
 
         <service id="Lohndruckerei\Ordo\Controller\Api\PaymentController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentGateService"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentReminderService"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentRequestService"/>
-            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\DunningHintService"/>
-            <argument>%kernel.bundles%</argument>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

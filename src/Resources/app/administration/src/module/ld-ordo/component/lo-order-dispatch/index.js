@@ -31,10 +31,6 @@ export default {
         <p v-else-if="paymentError" class="ldd-muted">{{ paymentError }}</p>
         <template v-else>
             <ldd-status :state="paymentState" :label="$tc('ld-ordo.dispatch.payment.status.' + payment.paymentStatus)" />
-            <!-- ab 1.25 (5.16.7): Hinweis bei hoher Mahnstufe aus Pecunia; nur Hinweis, keine Sperre -->
-            <mt-banner v-if="dunningHint" class="lo-order-dispatch__dunning" variant="attention" :title="$tc('ld-ordo-insight.dunning.title')">
-                {{ dunningText }}
-            </mt-banner>
             <dl v-if="proof" class="lo-order-panel__facts">
                 <dt>{{ $tc('ld-ordo.dispatch.payment.proof') }}</dt>
                 <dd>
@@ -256,32 +252,6 @@ export default {
     computed: {
         proof() {
             return this.payment?.proof || null;
-        },
-        dunningHint() {
-            const dunning = this.payment?.dunning;
-
-            return !!dunning && (dunning.high === true || dunning.invoiceBlocked === true);
-        },
-        dunningText() {
-            const d = this.payment?.dunning || {};
-            const parts = [];
-            if (d.levelName) {
-                parts.push(d.levelName);
-            }
-            if (d.openCount) {
-                parts.push(this.$tc('ld-ordo-insight.dunning.open', d.openCount, { count: d.openCount, overdue: d.overdueCount || 0 }));
-            }
-            if (d.openAmount !== null && d.openAmount !== undefined) {
-                parts.push(fmt.formatMoney(d.openAmount));
-            }
-            if (d.collection) {
-                parts.push(this.$tc('ld-ordo-insight.dunning.collection'));
-            }
-            if (d.invoiceBlocked) {
-                parts.push(this.$tc('ld-ordo-insight.dunning.invoiceBlocked'));
-            }
-
-            return `${parts.join(' · ')} – ${this.$tc('ld-ordo-insight.dunning.onlyHint')}`;
         },
         paymentState() {
             return PAYMENT_STATES[this.payment?.paymentStatus] || 'off';

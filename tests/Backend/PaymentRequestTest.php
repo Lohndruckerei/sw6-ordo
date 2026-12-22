@@ -6,11 +6,11 @@ namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Service\PaymentRequestFlows;
 use Lohndruckerei\Ordo\Service\PaymentRequestRules;
-use Lohndruckerei\Ordo\Subscriber\PaymentRequestSubscriber;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Regeln, Texte, Flow-Eintrag, Verdrahtung.
+ * Zahlungsaufforderung bei Vorkasse (F26, KONZEPT E31, Vertrag 1.8, 5.5): Regeln, Texte und Flow-Eintrag der Migration;
+ * ab E-3 (Vertrag 1.45, 5.28) erzeugt und versendet Pecunia die Aufforderung.
  * Datenbank, Erzeugen mit Belegtyp und ohne prüft der MySQL-Test (Wegwerf-Container).
  */
 class PaymentRequestTest extends TestCase
@@ -97,18 +97,6 @@ class PaymentRequestTest extends TestCase
         static::assertSame(1795001900, (new \Lohndruckerei\Ordo\Migration\Migration1795001900PaymentRequest())->getCreationTimestamp());
     }
 
-    public function testSubscriberRelevant(): void
-    {
-        if (!interface_exists(\Symfony\Component\EventDispatcher\EventSubscriberInterface::class)) {
-            static::markTestSkipped('braucht Symfony (EventSubscriberInterface)');
-        }
-        $live = '0fa91ce3e96a4bc2be4bd9ce752c3425';
-        static::assertTrue(PaymentRequestSubscriber::relevant(['id' => 'x', 'versionId' => $live, 'price' => []]));
-        static::assertTrue(PaymentRequestSubscriber::relevant(['amountTotal' => 1.0]));
-        static::assertSame(false, PaymentRequestSubscriber::relevant(['id' => 'x', 'versionId' => $live, 'customFields' => []]), 'andere Felder');
-        static::assertSame(false, PaymentRequestSubscriber::relevant(['id' => 'x', 'versionId' => '0196000000007000800000000000beef', 'price' => []]), 'Entwurfsversion');
-    }
-
     public function testQueueKey(): void
     {
         $order = '0196000000007000800000000000AAAA';
@@ -131,46 +119,23 @@ class PaymentRequestTest extends TestCase
         static::assertSame(null, PaymentRequestRules::stored(null, 'd', null, 5, 'EUR', true, $now)['documentNumber'], 'leere Nummer bleibt');
     }
 
-    public function testQueueMessageAndHandler(): void
-    {
-        if (!interface_exists(\Shopware\Core\Framework\MessageQueue\AsyncMessageInterface::class)) {
-            static::markTestSkipped('braucht Shopware (AsyncMessageInterface)');
-        }
-        $message = new \Lohndruckerei\Ordo\Service\PaymentRequestMessage('0196000000007000800000000000aaaa', PaymentRequestRules::OCCASION_AMOUNT_CHANGED, 700, 'EUR');
-        static::assertTrue($message instanceof \Shopware\Core\Framework\MessageQueue\AsyncMessageInterface, 'Transport async');
-        static::assertSame('payment_request:0196000000007000800000000000aaaa:amount_changed:700:EUR', $message->key());
-        // Nachricht muss serialisierbar sein (Doctrine-Transport)
-        static::assertSame($message->key(), unserialize(serialize($message))->key());
-        $attributes = (new \ReflectionClass(\Lohndruckerei\Ordo\Service\PaymentRequestHandler::class))->getAttributes(\Symfony\Component\Messenger\Attribute\AsMessageHandler::class);
-        static::assertSame(1, \count($attributes), 'AsMessageHandler');
-        static::assertSame(\Lohndruckerei\Ordo\Service\PaymentRequestMessage::class, $attributes[0]->getArguments()['handles'] ?? null);
-    }
-
-    public function testWiring(): void
+    /** E-3 (Vertrag 1.45, 5.28): Zahlungsaufforderung, Erinnerungen und „Als bezahlt markieren“ macht Pecunia; Ordo baut sie nicht mehr. */
+    public function testMovedToPecunia(): void
     {
         $root = \dirname(__DIR__, 2);
-        $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
-        static::assertTrue(str_contains($services, '<argument type="service" id="Shopware\\Core\\Checkout\\Document\\Service\\DocumentGenerator" on-invalid="null"/>'), 'DocumentGenerator lose');
-        static::assertTrue(str_contains($services, '<service id="Lohndruckerei\\Ordo\\Subscriber\\PaymentRequestSubscriber">'), 'Subscriber');
-        foreach (['src/Service/PaymentRequestService.php', 'src/Service/PaymentRequestRules.php', 'src/Service/PaymentRequestFlows.php', 'src/Migration/Migration1795001900PaymentRequest.php'] as $file) {
-            static::assertSame(0, preg_match('/Lohndruckerei\\\\Pecunia/', (string) file_get_contents($root . '/' . $file)), $file . ': keine Pecunia-Klasse');
+        foreach (['src/Service/PaymentRequestService.php', 'src/Service/PaymentReminderService.php', 'src/Subscriber/PaymentRequestSubscriber.php'] as $file) {
+            static::assertSame(false, is_file($root . '/' . $file), $file);
         }
         $controller = (string) file_get_contents($root . '/src/Controller/Api/PaymentController.php');
-        static::assertTrue(str_contains($controller, "path: '/api/_action/ld-ordo/order/{ordoOrderId}/payment/request'"), 'Route');
-        static::assertTrue(str_contains((string) file_get_contents($root . '/docs/contract/admin-api.md'), '`POST /order/{ordoOrderId}/payment/request` | `ld_ordo.payment_release`'), 'Vertrag');
-        foreach (['de-DE', 'en-GB'] as $locale) {
-            $snippets = json_decode((string) file_get_contents($root . "/src/Resources/app/administration/src/snippet/$locale.json"), true);
-            static::assertTrue(\is_string($snippets['ld-ordo']['events'][PaymentRequestRules::EVENT_TYPE] ?? null), $locale);
+        foreach (['payment/request', 'payment/mark-paid', 'payment/remind', 'payment/resend-info'] as $path) {
+            static::assertSame(false, str_contains($controller, $path), $path);
         }
-        // Erst Akte, dann Aufforderung
-        $placed = (string) file_get_contents($root . '/src/Subscriber/OrderPlacedSubscriber.php');
-        static::assertTrue(strpos($placed, '->afterOrderPlaced(') > strpos($placed, '->ensure('), 'nach dem Anlegen der Akte');
-        // F30 a: Automatik über die Warteschlange, Handler nur über das Attribut (kein zweiter Tag)
-        static::assertTrue(str_contains($services, '<argument type="service" id="messenger.default_bus" on-invalid="null"/>'), 'Message-Bus');
-        static::assertTrue(str_contains($services, '<service id="Lohndruckerei\\Ordo\\Service\\PaymentRequestHandler">'), 'Handler');
-        static::assertSame(false, str_contains($services, 'messenger.message_handler'), 'kein doppelter Handler-Tag');
-        $service = (string) file_get_contents($root . '/src/Service/PaymentRequestService.php');
-        static::assertTrue(str_contains($service, 'GET_LOCK'), 'Sperre je Bestellung');
-        static::assertTrue(strpos($service, '->sendInfoAutomatic(') > strpos($service, '$documentId = $this->generate($file, false, null, Context::createDefaultContext(), $key)'), 'Mail erst nach dem Beleg');
+        $services = (string) file_get_contents($root . '/src/Resources/config/services.xml');
+        static::assertTrue(str_contains($services, '<argument type="service" id="pecunia.payment_status" on-invalid="null"/>'), 'Tor fragt Pecunia');
+        static::assertTrue(str_contains($services, '<argument type="service" id="pecunia.payment_booking" on-invalid="null"/>'), 'Nachweis bucht bei Pecunia');
+        static::assertSame(false, str_contains($services, 'PaymentReminderTask'), 'keine geplante Aufgabe');
+        $config = (string) file_get_contents($root . '/src/Resources/config/config.xml');
+        static::assertSame(false, str_contains($config, 'paymentReminder'), 'keine Einstellungen');
+        static::assertSame(false, str_contains($config, 'gateDeferredPaymentMethods'), 'Torregel liegt bei Pecunia');
     }
 }
