@@ -7,8 +7,12 @@ namespace Lohndruckerei\Ordo;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Migration\Migration1795001400PaymentReminder;
 use Lohndruckerei\Ordo\Migration\Migration1795002110ComplaintMail;
+use Lohndruckerei\Ordo\Core\Ordo\Rights\SetupViewPrivileges;
 use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\Context\ActivateContext;
+use Shopware\Core\Framework\Plugin\Context\InstallContext;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
+use Shopware\Core\Framework\Plugin\Context\UpdateContext;
 
 /**
  * Ordo – Auftragsmanagement und Leitstand der Lohndruckerei.
@@ -23,6 +27,38 @@ class LdOrdo extends Plugin
     public const TABLES = ['ld_ordo_role', 'ld_ordo_workspace_role', 'ld_ordo_workspace_station', 'ld_ordo_workspace', 'ld_ordo_station', 'ld_ordo_complaint_upload', 'ld_ordo_complaint_history', 'ld_ordo_complaint_media', 'ld_ordo_complaint_comment', 'ld_ordo_complaint_position', 'ld_ordo_complaint', 'ld_ordo_supplier_reply', 'ld_ordo_task', 'ld_ordo_archive_file', 'ld_ordo_event', 'ld_ordo_position', 'ld_ordo_stage_trigger', 'ld_ordo_stage_translation', 'ld_ordo_stage', 'ld_ordo_supplier_order', 'ld_ordo_order'];
 
     public const STATE_MACHINE = 'ld_ordo_position.state';
+
+    public function postInstall(InstallContext $installContext): void
+    {
+        parent::postInstall($installContext);
+        $this->completeSetupViewPrivileges();
+    }
+
+    public function postUpdate(UpdateContext $updateContext): void
+    {
+        parent::postUpdate($updateContext);
+        $this->completeSetupViewPrivileges();
+    }
+
+    public function activate(ActivateContext $activateContext): void
+    {
+        parent::activate($activateContext);
+        $this->completeSetupViewPrivileges();
+    }
+
+    /**
+     * Vertrag 1.50.3 (admin-api.md 5.29.2 Punkt 7): Leserechte hinter `ld_ordo.setup_view`/`ld_ordo.setup` im eigenen Lebenszyklus für alle
+     * Rollen ergänzen. Direkt hier statt nur im Subscriber, weil bei postInstall die Subscriber des noch inaktiven Plugins nicht registriert sind.
+     * Bricht den Plugin-Vorgang nie ab.
+     */
+    private function completeSetupViewPrivileges(): void
+    {
+        try {
+            SetupViewPrivileges::complete($this->container->get(Connection::class));
+        } catch (\Throwable) {
+            // nie abbrechen; SetupViewRefreshSubscriber und der acl_role.written-Subscriber ziehen später nach
+        }
+    }
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen und die Status-Maschine der Positionen entfernt, dazu die mitgelieferten

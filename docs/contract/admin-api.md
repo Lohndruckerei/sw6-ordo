@@ -3129,7 +3129,11 @@ Rollen, Kalender, Textbausteine), Preise und Schnittstellen der anderen Plugins 
    `PluginPostInstallEvent`/`PluginPostUpdateEvent`/`PluginPostActivateEvent`, nur für das eigene Plugin), statt sich allein auf die Kette der
    `acl_role.written`-Subscriber zu verlassen; wirft ein fremder Subscriber in dieser Kette (z. B. mit veraltetem Container), laufen die
    folgenden nicht. Fehler werden **je Rolle** abgefangen und geloggt; eine Rolle hält die anderen nie auf, und der Plugin-Vorgang bricht nie ab.
-   Ordo: `SetupViewRefreshSubscriber` (main fea61d1), `RoleRightsService::grantSetupView` je Rolle.
+   **Install:** Bei `postInstall` sind die Subscriber des noch inaktiven Plugins nicht registriert; deshalb ruft die Plugin-Klasse selbst
+   (`postInstall`/`postUpdate`/`activate`) `complete()` auf (Hinweis Mensura).
+   Ordo: `LdOrdo::postInstall/postUpdate/activate`, `SetupViewRefreshSubscriber` (main fea61d1), `RoleRightsService::grantSetupView` und
+   `SetupViewPrivileges::complete()` je Rolle. **Zustimmungen 1.50.3:** Vectura (main fcdba14), Opus (nichts zu ergänzen, keine
+   Entity-Leserechte), LieferLotse (main ef716f7), Proba (main 9facb5b), Pecunia (main 162ffbb), Mensura (main 028c04c).
 | Plugin | Schlüssel | Stand |
 |---|---|---|
 | Proba | `ld_proba.setup_view` | zugestimmt, main 58c30b4 (Menüeintrag verlangt das Recht) |
