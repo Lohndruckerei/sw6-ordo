@@ -18,7 +18,17 @@ final class RightsRules
      * Shopwares `order.viewer`: Die Akte ist die Shopware-Bestellansicht, ohne das Recht lässt sie sich nicht öffnen (Befund
      * Umgebung 15.12., Buchhaltung).
      */
-    public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer'];
+    public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer', ...self::SETUP_VIEW_KEYS];
+
+    /**
+     * F3 (Vertrag 1.46, 5.29, Admin-Design 7.46, Benutzer 22.12.): Jede Rolle mit Arbeitsplatz darf alle Einrichtungen **ansehen**. Schlüssel
+     * eines Plugins, das ihn (noch) nicht kennt, sind wirkungslos. Ändern (`*.setup`, `*.admin`) kommt nie automatisch.
+     */
+    public const SETUP_VIEW_KEYS = ['ld_ordo.setup_view', 'ld_proba.setup_view', 'ld_opus.setup_view', 'ld_pecunia.setup_view',
+        'ld_vectura.setup_view', 'ld_mensura.setup_view', 'ld_supplier.setup_view'];
+
+    /** F3-Nachtrag (1.46.1, 5.29.3): jeder `*.setup_view`, den ein Plugin anbietet (aus der Administration gemeldet), zählt dazu. */
+    public const SETUP_VIEW_PATTERN = '/^[a-z0-9_]+\.setup_view$/';
 
     /** Ab 1.33: Diese Schlüssel bringt Ansehen nie; stattdessen `ld_ordo.viewer` (sonst wird, wer den Chef-Arbeitsplatz ansieht, zum Chef). */
     public const NEVER_VIEW_KEYS = ['ld_ordo.chef'];
@@ -116,7 +126,7 @@ final class RightsRules
      *
      * @return list<string>
      */
-    public static function keys(array $stationPrivileges, string $mode, array $levels = []): array
+    public static function keys(array $stationPrivileges, string $mode, array $levels = [], array $setupView = []): array
     {
         $keys = [];
         foreach ($stationPrivileges as $privileges) {
@@ -134,7 +144,26 @@ final class RightsRules
             }
         }
         if ($keys !== []) {
-            array_push($keys, ...self::BASE_KEYS);
+            array_push($keys, ...self::BASE_KEYS, ...self::setupViewKeys($setupView));
+        }
+
+        return self::allowed($keys);
+    }
+
+    /**
+     * F3-Nachtrag (1.46.1, 5.29.3): feste Liste SETUP_VIEW_KEYS plus jeder `*.setup_view`, den die Administration als angeboten meldet.
+     *
+     * @param iterable<mixed> $offered
+     *
+     * @return list<string>
+     */
+    public static function setupViewKeys(iterable $offered = []): array
+    {
+        $keys = self::SETUP_VIEW_KEYS;
+        foreach ($offered as $key) {
+            if (\is_string($key) && preg_match(self::SETUP_VIEW_PATTERN, $key) === 1) {
+                $keys[] = $key;
+            }
         }
 
         return self::allowed($keys);
@@ -229,7 +258,9 @@ final class RightsRules
     {
         $missing = [];
         foreach ($keys as $key) {
-            if (str_contains($key, ':') || (isset($expansion[$key]) && \is_array($expansion[$key])) || \array_key_exists($key, $known)) {
+            // F3-Nachtrag (1.46.1): `*.setup_view` ohne Auflösung ist nur der Schlüssel selbst (Menüpunkt), es entfernt nichts
+            if (str_contains($key, ':') || (isset($expansion[$key]) && \is_array($expansion[$key])) || \array_key_exists($key, $known)
+                || preg_match(self::SETUP_VIEW_PATTERN, $key) === 1) {
                 continue;
             }
             $missing[$key] = true;
