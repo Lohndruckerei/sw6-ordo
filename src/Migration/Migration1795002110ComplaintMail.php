@@ -138,8 +138,9 @@ TWIG;
 
     public static function texts(): array
     {
-        $greetDe = "Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},";
-        $greetEn = "Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},";
+        // F17 (1.43.5): Anrede mit Rückfall ohne Namen, Migration 1795004700
+        $greetDe = Migration1795004700MailGreeting::GREETING_DE;
+        $greetEn = Migration1795004700MailGreeting::GREETING_EN;
         $byeDe = 'Mit freundlichen Grüßen';
         $byeEn = 'Kind regards';
         $shop = '{{ salesChannel.translated.name }}';

@@ -53,6 +53,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.offers_open' => ['Angebote nachfassen', 'Quotations to follow up', 'regular-file-text', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
         'ordo.returns' => ['Retouren', 'Returns', 'regular-undo', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
         'ordo.inquiries' => ['Kundenanfragen', 'Customer inquiries', 'regular-comments', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
+        // F16 (Benutzer 22.12., Vertrag 1.43.5): offene Reklamationen als Station im Kundenservice; die Chefin sieht sie an
+        'ordo.complaints' => ['Reklamationen', 'Complaints', 'regular-exclamation-triangle', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
     ];
 
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef). */
@@ -153,7 +155,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen',
             'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen',
             'ordo.statistics' => 'Statistik', 'ordo.offers_open' => 'Angebote nachfassen', 'ordo.returns' => 'Retouren',
-            'ordo.inquiries' => 'Kundenanfragen'] as $key => $name) {
+            'ordo.inquiries' => 'Kundenanfragen', 'ordo.complaints' => 'Reklamationen'] as $key => $name) {
             $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
         }
         $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);
@@ -163,7 +165,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                 'key' => 'opus.station',
                 'plugin' => 'opus',
                 'kind' => StationDefinition::KIND_FLOW,
-                'label' => ['de-DE' => 'Opus-Station(en)', 'en-GB' => 'Opus station(s)'],
+                'label' => ['de-DE' => 'Maschine(n) der Produktion', 'en-GB' => 'Production machine(s)'],
                 'icon' => 'regular-cog',
                 'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
                 'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],

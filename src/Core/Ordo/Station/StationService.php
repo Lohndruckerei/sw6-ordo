@@ -85,7 +85,8 @@ class StationService
      * Arbeitsplätze des angemeldeten Benutzers (5.12.4). `configured` = es gibt mindestens einen aktiven Arbeitsplatz mit einer
      * sichtbaren Station; sonst zeigt der Rahmen alles wie heute (registerWorkspace 3.0). Admin und Leitstand (`ld_ordo.chef`)
      * sehen alle Arbeitsplätze zum Bearbeiten; alle anderen die ihrer Rollen (Bearbeiten schlägt Ansehen, abgelaufene Vertretung
-     * zählt nicht). Stationen: aktiv, nicht ausgeblendet, Typ verfügbar (Plugin aktiv).
+     * zählt nicht). Stationen: aktiv, nicht ausgeblendet, Typ verfügbar (Plugin aktiv). Ab 1.43.5 (F12): Außer beim Admin wird
+     * „Bearbeiten“ zu „Ansehen“, wenn die Person keine Station des Arbeitsplatzes bearbeiten darf.
      *
      * @return array<string, mixed>
      */
@@ -138,6 +139,15 @@ class StationService
                     'config' => self::withoutCostRate($station, $purchase)['config'],
                 ];
             }
+            // F12 (Benutzer 22.12., „Leiste ehrlich“): „Bearbeiten“ nur, wenn die Person mindestens eine Station des Arbeitsplatzes
+            // wirklich bearbeiten darf (Bearbeiten-Recht des Stationstyps). Sonst steht der Arbeitsplatz unter „ansehen“, z. B. die
+            // Produktion für die Chefin mit nur `ld_opus.viewer` (Chef sieht alle Arbeitsplätze, aber nicht alle zum Bearbeiten).
+            if ($mode === WorkspaceRoleDefinition::MODE_EDIT && !($source instanceof AdminApiSource && $source->isAdmin())) {
+                $lists = array_map(fn (array $item): array => $this->types->type($item['typeKey'])['privileges']['edit'] ?? [], $list);
+                if (!self::anyEditable($lists, static fn (string $privilege): bool => $context->isAllowed($privilege))) {
+                    $mode = WorkspaceRoleDefinition::MODE_VIEW;
+                }
+            }
             $result[] = [
                 'id' => $workspace['id'],
                 'name' => $workspace['name'],
@@ -152,6 +162,30 @@ class StationService
         // ab 1.25 (5.16.2): volle Shopware-Ansicht nur für Shop-Admin und Chef (KONZEPT-STATIONEN §11.4); sonst blendet der Rahmen die
         // Shopware-Oberfläche aus. Den Start der Chefin im Leitstand (Welle 1 O3) macht die Administration (chef-start.js), nicht dieses Feld.
         return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes), 'fullBackend' => $everything];
+    }
+
+    /**
+     * F12: Darf die Person mindestens eine der Stationen bearbeiten? Je Station die Bearbeiten-Rechte ihres Typs; eines davon genügt
+     * (wie die Leiste der Vorlage, `canEdit`). Eine Station ohne Bearbeiten-Rechte (z. B. Archiv) zählt nicht. Ohne Stationen: ja
+     * (nichts herabstufen, was die Rolle vorgibt).
+     *
+     * @param list<list<string>> $editPrivileges je Station die Bearbeiten-Rechte
+     * @param callable(string): bool $allowed
+     */
+    public static function anyEditable(array $editPrivileges, callable $allowed): bool
+    {
+        if ($editPrivileges === []) {
+            return true;
+        }
+        foreach ($editPrivileges as $privileges) {
+            foreach ($privileges as $privilege) {
+                if ($allowed($privilege)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

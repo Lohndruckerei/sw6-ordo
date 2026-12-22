@@ -220,10 +220,11 @@ export default {
         },
 
         pageTitle() {
-            // Volltest 2 A-7: Überschrift immer der Name des Arbeitsplatzes, auch bevor die Leiste geladen ist
+            // G-F3/F5 (Benutzer 22.12., DESIGN.md 7.40/7.46): die eigene Startseite heißt für alle „Mein Tag“; nur beim bloßen Ansehen
+            // eines fremden Arbeitsplatzes steht dessen Name da (Volltest 2 A-7, auch bevor die Leiste geladen ist)
             const name = this.workspace?.name || this.page?.workspaceName;
 
-            return this.workspaceId && name ? name : this.$tc('ld-ordo-insight.widgets.title');
+            return this.viewOnly && name ? name : this.$tc('ld-ordo-insight.widgets.title');
         },
 
         /** Volltest 2 A-7: Startseite eines Arbeitsplatzes, den ich nur ansehe. */

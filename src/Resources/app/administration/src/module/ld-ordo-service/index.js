@@ -6,5 +6,7 @@ Shopware.Component.register('lo-offers-open', () => import('./page/lo-offers-ope
 Shopware.Component.register('lo-text-templates', () => import('./page/lo-text-templates'));
 Shopware.Component.register('lo-inquiries', () => import('./page/lo-inquiries'));
 Shopware.Component.register('lo-returns', () => import('./page/lo-returns'));
+// F16 (1.43.5): Station „Reklamationen“
+Shopware.Component.register('lo-complaints-open', () => import('./page/lo-complaints-open'));
 Shopware.Component.register('lo-return-detail', () => import('./component/lo-return-detail'));
 Shopware.Component.register('lo-return-create', () => import('./component/lo-return-create'));

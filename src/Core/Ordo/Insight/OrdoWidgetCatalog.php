@@ -54,7 +54,7 @@ final class OrdoWidgetCatalog
         'inquiries_open' => ['service', 'Kundenanfragen offen', 'Open customer inquiries', 'Offene Kundenanfragen (AF-Nummern).', 'Open customer inquiries (AF numbers).',
             'S', ['S'], true, [], null, 'tile', 'ordo.inquiries', ['name' => 'ld.ordo.inquiries'], 11],
         'complaints_open' => ['service', 'Reklamationen offen', 'Open complaints', 'Reklamationen, die noch nicht erledigt sind.', 'Complaints not resolved yet.',
-            'S', ['S'], ['service', 'chef'], [], 'ld_ordo_complaint:read', 'tile', null, ['name' => 'ld.ordo.complaints'], 12],
+            'S', ['S'], ['service', 'chef'], [], 'ld_ordo_complaint:read', 'tile', null, ['name' => 'ld.ordo.complaints-open'], 12],
         'offers_follow_up' => ['service', 'Angebote nachfassen', 'Quotations to follow up', 'Angebote, bei denen das Nachfassen fällig ist.', 'Quotations due for a follow-up.',
             'S', ['S'], false, [], null, 'tile', 'ordo.offers_open', ['name' => 'ld.ordo.offers-open'], 13],
         'returns_open' => ['service', 'Retouren angemeldet', 'Returns registered', 'Offene Retouren (RT-Nummern).', 'Open returns (RT numbers).',

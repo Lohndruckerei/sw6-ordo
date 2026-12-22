@@ -38,7 +38,9 @@ Module.register('ld-ordo-station', {
             path: '/ordo-einrichtung/:tab?',
             coreRoute: true,
             props: { default: (route) => ({ tab: route.params.tab || null }) },
-            meta: { privilege: 'ld_ordo.setup' },
+            // F3 (DESIGN.md 7.46): ohne meta.privilege, sonst zeigt Shopware „Zugriff verweigert“; die Seite prüft `ld_ordo.setup`
+            // selbst und zeigt ohne Recht nur eine Hinweiszeile. Menüeintrag und Server behalten das Recht.
+            meta: {},
         },
         // Liste einer Ordo-Station (Vertrag 1.22, 5.13.10): Lieferant/INTERN, Bestellen, Wareneingang, Lagerprüfung, Aufgaben, Weg verlassen
         queue: {
@@ -126,6 +128,8 @@ export const ORDO_TYPES = {
     'ordo.offers_open': { icon: 'regular-file-text', kind: 'flow', editPrivilege: 'ld_ordo.service', privilege: 'ld_ordo.viewer', route: 'ld.ordo.offers-open', countable: true },
     'ordo.inquiries': { icon: 'regular-comments', kind: 'flow', editPrivilege: 'ld_ordo.service', privilege: 'ld_ordo.viewer', route: 'ld.ordo.inquiries', countable: true },
     'ordo.returns': { icon: 'regular-undo', kind: 'flow', editPrivilege: 'ld_ordo.complaint', privilege: 'ld_ordo.complaint', route: 'ld.ordo.returns', countable: true },
+    // F16 (Vertrag 1.43.5): offene Reklamationen, Kundenservice bearbeitet, Chefin sieht an
+    'ordo.complaints': { icon: 'regular-exclamation-triangle', kind: 'flow', editPrivilege: 'ld_ordo.complaint', privilege: 'ld_ordo.viewer', route: 'ld.ordo.complaints-open', countable: true },
 };
 
 if (typeof design.registerStationType === 'function') {

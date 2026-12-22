@@ -204,7 +204,8 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
             $complaints = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM `ld_ordo_complaint` WHERE `state` <> :resolved', ['resolved' => ComplaintRules::RESOLVED]);
             $event->addTile(['key' => 'complaints_open', 'plugin' => 'ordo', 'label' => $t('Offene Reklamationen', 'Open complaints'), 'value' => $complaints,
                 'state' => $complaints > 0 ? 'warn' : 'ok', 'order' => 3, 'privilege' => $widgetMode ? 'ld_ordo_complaint:read' : OrdoAcl::CHEF,
-                'to' => ['name' => 'ld.ordo.complaints']], null, HomeTilesCollectEvent::SECTION_ATTENTION);
+                // F16 (1.43.5): Ziel ist die Station „Reklamationen“ im Rahmen (auch für reine Arbeitsplatz-Benutzer)
+                'to' => ['name' => 'ld.ordo.complaints-open']], null, HomeTilesCollectEvent::SECTION_ATTENTION);
         }
 
         if (!$widgetMode) {

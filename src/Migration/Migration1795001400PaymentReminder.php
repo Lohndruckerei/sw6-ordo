@@ -154,13 +154,13 @@ TWIG;
         return [
             'de' => [
                 'subject' => '{% if reminder.final %}Letzte Erinnerung{% else %}Erinnerung{% endif %}: Zahlung für Ihre Bestellung {{ order.orderNumber }}',
-                'html' => $style . "\n<p>Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
+                'html' => $style . "\n<p>" . Migration1795004700MailGreeting::GREETING_DE . "</p>\n"
                     . "<p>vielen Dank für Ihre Bestellung. Ihre Zahlung ist bei uns noch nicht eingegangen. Erst danach prüfen wir Ihre Druckdaten und beginnen mit der Produktion; je später die Zahlung kommt, desto später der Liefertermin.</p>\n"
                     . self::PAYMENT_DE . "\n"
                     . "{% if reminder.final %}<p><strong>Dies ist unsere letzte Erinnerung.</strong> Möchten Sie Ihre Bestellung stornieren? Dann antworten Sie einfach auf diese E-Mail – wir kümmern uns darum.</p>{% endif %}\n"
                     . "<p>Haben Sie in den letzten Tagen bezahlt? Dann ist diese E-Mail gegenstandslos.</p>\n"
                     . "<p>Mit freundlichen Grüßen<br>{{ salesChannel.translated.name }}</p>\n</div>",
-                'plain' => "Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
+                'plain' => Migration1795004700MailGreeting::GREETING_DE . "\n\n"
                     . "vielen Dank für Ihre Bestellung. Ihre Zahlung ist bei uns noch nicht eingegangen. Erst danach prüfen wir Ihre Druckdaten und beginnen mit der Produktion; je später die Zahlung kommt, desto später der Liefertermin.\n\n"
                     . self::PLAIN_PAYMENT_DE . "\n"
                     . "{% if reminder.final %}Dies ist unsere letzte Erinnerung. Möchten Sie Ihre Bestellung stornieren? Dann antworten Sie einfach auf diese E-Mail – wir kümmern uns darum.\n\n{% endif %}"
@@ -169,13 +169,13 @@ TWIG;
             ],
             'en' => [
                 'subject' => '{% if reminder.final %}Final reminder{% else %}Reminder{% endif %}: payment for your order {{ order.orderNumber }}',
-                'html' => $style . "\n<p>Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
+                'html' => $style . "\n<p>" . Migration1795004700MailGreeting::GREETING_EN . "</p>\n"
                     . "<p>thank you for your order. We have not yet received your payment. We check your artwork and start production only after payment; the later the payment, the later the delivery date.</p>\n"
                     . self::PAYMENT_EN . "\n"
                     . "{% if reminder.final %}<p><strong>This is our final reminder.</strong> Would you like to cancel your order? Just reply to this e-mail and we will take care of it.</p>{% endif %}\n"
                     . "<p>If you have paid in the last few days, please disregard this e-mail.</p>\n"
                     . "<p>Kind regards<br>{{ salesChannel.translated.name }}</p>\n</div>",
-                'plain' => "Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
+                'plain' => Migration1795004700MailGreeting::GREETING_EN . "\n\n"
                     . "thank you for your order. We have not yet received your payment. We check your artwork and start production only after payment; the later the payment, the later the delivery date.\n\n"
                     . self::PLAIN_PAYMENT_EN . "\n"
                     . "{% if reminder.final %}This is our final reminder. Would you like to cancel your order? Just reply to this e-mail and we will take care of it.\n\n{% endif %}"
@@ -193,12 +193,12 @@ TWIG;
         return [
             'de' => [
                 'subject' => 'Zahlungsinformation zu Ihrer Bestellung {{ order.orderNumber }}',
-                'html' => $style . "\n<p>Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
+                'html' => $style . "\n<p>" . Migration1795004700MailGreeting::GREETING_DE . "</p>\n"
                     . "<p>hier sind die Angaben zur Zahlung Ihrer Bestellung:</p>\n"
                     . self::PAYMENT_DE . "\n"
                     . "<p>Haben Sie Fragen? Antworten Sie einfach auf diese E-Mail.</p>\n"
                     . "<p>Mit freundlichen Grüßen<br>{{ salesChannel.translated.name }}</p>\n</div>",
-                'plain' => "Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
+                'plain' => Migration1795004700MailGreeting::GREETING_DE . "\n\n"
                     . "hier sind die Angaben zur Zahlung Ihrer Bestellung:\n\n"
                     . self::PLAIN_PAYMENT_DE . "\n"
                     . "Haben Sie Fragen? Antworten Sie einfach auf diese E-Mail.\n\n"
@@ -206,12 +206,12 @@ TWIG;
             ],
             'en' => [
                 'subject' => 'Payment information for your order {{ order.orderNumber }}',
-                'html' => $style . "\n<p>Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},</p>\n"
+                'html' => $style . "\n<p>" . Migration1795004700MailGreeting::GREETING_EN . "</p>\n"
                     . "<p>here are the payment details for your order:</p>\n"
                     . self::PAYMENT_EN . "\n"
                     . "<p>Any questions? Just reply to this e-mail.</p>\n"
                     . "<p>Kind regards<br>{{ salesChannel.translated.name }}</p>\n</div>",
-                'plain' => "Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},\n\n"
+                'plain' => Migration1795004700MailGreeting::GREETING_EN . "\n\n"
                     . "here are the payment details for your order:\n\n"
                     . self::PLAIN_PAYMENT_EN . "\n"
                     . "Any questions? Just reply to this e-mail.\n\n"

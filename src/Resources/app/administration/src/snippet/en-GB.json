@@ -1,7 +1,7 @@
 {
     "ld-ordo": {
         "general": {
-            "mainMenuItem": "Ordo",
+            "mainMenuItem": "Stations and roles",
             "description": "Order workflow and control centre",
             "showExplanation": "Show explanation"
         },
@@ -149,7 +149,7 @@
             "complaint_settle_manual": "Complaint: settle manually",
             "complaint_refund_released": "Complaint: refund released",
             "complaint_refund_completed": "Complaint: refund paid out",
-            "complaint_damage_reported": "Complaint: damage reported to carrier",
+            "complaint_damage_reported": "Complaint: damage reported to parcel service",
             "dunning_sent": "Dunning letter sent",
             "dunning_collection": "Handed over to collection",
             "invoice_blocked": "Invoice payment blocked",
@@ -510,7 +510,7 @@
         "vecturaWarnings": {
             "quantity_exceeded": "Excess quantity: {reported} instead of {ordered}",
             "tracking_code_invalid": "Tracking number {trackingCode} invalid, skipped",
-            "carrier_unknown": "Carrier for {trackingCode} not recognised",
+            "carrier_unknown": "Parcel service for {trackingCode} not recognised",
             "duplicate_tracking": "Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email.",
             "duplicate_tracking_added": "Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email. {count} line item added. | Repeated shipping notice: shipment already exists (tracking number {trackingCodes}), no new shipment and no email. {count} line items added."
         },
@@ -2076,7 +2076,8 @@
                 "returnNumber": "Return no.",
                 "userName": "your name",
                 "shopName": "Shop"
-            }
+            },
+            "noRightAction": "view and change the text templates"
         },
         "inquiries": {
             "title": "Customer inquiries",
@@ -2225,7 +2226,7 @@
                 "none": "No label (customer sends themselves)"
             },
             "file": "Return label (PDF or PNG, up to 5 MB)",
-            "carrier": "Carrier",
+            "carrier": "Parcel service",
             "carrierHelp": "Optional, shown in the mail. Example: DHL.",
             "tracking": "Tracking number",
             "trackingHelp": "Optional, shown in the mail. Example: 00340434161234567890.",
@@ -2284,6 +2285,15 @@
             },
             "orderEmpty": "No return yet",
             "fromComplaintShort": "from complaint"
+        },
+        "complaints": {
+            "title": "Complaints",
+            "info": "Open complaints of all orders: review, ask suppliers, decide and resolve. New and late ones are on top. A click opens the complaint with all steps.",
+            "search": "Search complaint, order number or line item …",
+            "who": "customer service",
+            "emptyText": "Complaints appear here as soon as a customer reports something or you record one.",
+            "open": "Open",
+            "loadError": "Complaints could not be loaded."
         }
     }
 }

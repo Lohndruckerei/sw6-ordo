@@ -1,7 +1,7 @@
 {
     "ld-ordo": {
         "general": {
-            "mainMenuItem": "Ordo",
+            "mainMenuItem": "Stationen und Rollen",
             "description": "Bestellungen, Stationen und Leitstand",
             "showExplanation": "Erklärung anzeigen"
         },
@@ -149,7 +149,7 @@
             "complaint_settle_manual": "Reklamation: von Hand regulieren",
             "complaint_refund_released": "Reklamation: Erstattung freigegeben",
             "complaint_refund_completed": "Reklamation: Erstattung ausgezahlt",
-            "complaint_damage_reported": "Reklamation: Schaden beim Versanddienstleister gemeldet",
+            "complaint_damage_reported": "Reklamation: Schaden beim Paketdienst gemeldet",
             "dunning_sent": "Mahnung versendet",
             "dunning_collection": "An Inkasso übergeben",
             "invoice_blocked": "Rechnungskauf gesperrt",
@@ -510,7 +510,7 @@
         "vecturaWarnings": {
             "quantity_exceeded": "Mehrmenge: {reported} statt {ordered}",
             "tracking_code_invalid": "Sendungsnummer {trackingCode} ungültig, übersprungen",
-            "carrier_unknown": "Versanddienst zu {trackingCode} nicht erkannt",
+            "carrier_unknown": "Paketdienst zu {trackingCode} nicht erkannt",
             "duplicate_tracking": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail.",
             "duplicate_tracking_added": "Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Position ergänzt. | Wiederholte Versandmeldung: Sendung schon vorhanden (Sendungsnummer {trackingCodes}), keine neue Sendung und keine Mail. {count} Positionen ergänzt."
         },
@@ -2076,7 +2076,8 @@
                 "returnNumber": "Retourennr.",
                 "userName": "dein Name",
                 "shopName": "Shop"
-            }
+            },
+            "noRightAction": "die Textbausteine ansehen und ändern"
         },
         "inquiries": {
             "title": "Kundenanfragen",
@@ -2225,7 +2226,7 @@
                 "none": "Ohne Schein (Kunde schickt selbst)"
             },
             "file": "Rücksendeschein (PDF oder PNG, bis 5 MB)",
-            "carrier": "Versanddienst",
+            "carrier": "Paketdienst",
             "carrierHelp": "Optional, steht in der Mail. Beispiel: DHL.",
             "tracking": "Sendungsnummer",
             "trackingHelp": "Optional, steht in der Mail. Beispiel: 00340434161234567890.",
@@ -2284,6 +2285,15 @@
             },
             "orderEmpty": "Noch keine Retoure",
             "fromComplaintShort": "aus Reklamation"
+        },
+        "complaints": {
+            "title": "Reklamationen",
+            "info": "Offene Reklamationen aller Bestellungen: prüfen, Lieferanten fragen, entscheiden und erledigen. Neue und verspätete stehen oben. Ein Klick öffnet die Reklamation mit allen Schritten.",
+            "search": "Reklamation, Bestellnummer oder Position suchen …",
+            "who": "der Kundenservice",
+            "emptyText": "Hier erscheinen Reklamationen, sobald ein Kunde etwas meldet oder du eine erfasst.",
+            "open": "Öffnen",
+            "loadError": "Reklamationen konnten nicht geladen werden."
         }
     }
 }
