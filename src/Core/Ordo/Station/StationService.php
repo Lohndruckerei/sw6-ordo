@@ -91,6 +91,38 @@ class StationService
      */
     public function mine(Context $context): array
     {
+        return $this->build($context, null);
+    }
+
+    /**
+     * E-1 „Als Rolle ansehen“ (Vertrag 1.47, 5.30.3): Arbeitsplätze und Stationen, wie ein Benutzer mit nur dieser Shopware-Rolle sie
+     * sieht. Rechnet mit den gespeicherten Rechten der Rolle (ohne Shop-Admin) und ihren gültigen Zuweisungen. Unbekannte Rolle → 404.
+     *
+     * @return array<string, mixed>
+     */
+    public function mineAsRole(string $aclRoleId): array
+    {
+        $aclRoleId = strtolower(trim($aclRoleId));
+        if (!Uuid::isValid($aclRoleId)) {
+            throw new \OutOfBoundsException();
+        }
+        $role = $this->connection->fetchAssociative(
+            'SELECT `name`, `privileges` FROM `acl_role` WHERE `id` = :id AND `deleted_at` IS NULL',
+            ['id' => Uuid::fromHexToBytes($aclRoleId)],
+        );
+        if ($role === false) {
+            throw new \OutOfBoundsException();
+        }
+        $source = new AdminApiSource(null);
+        $source->setIsAdmin(false);
+        $source->setPermissions(array_values(array_unique(array_map('strval', (array) json_decode((string) ($role['privileges'] ?? '[]'), true)))));
+
+        return $this->build(new Context($source), $aclRoleId) + ['asRole' => ['id' => $aclRoleId, 'name' => (string) $role['name']]];
+    }
+
+    /** @return array<string, mixed> */
+    private function build(Context $context, ?string $aclRoleId): array
+    {
         $types = $this->types->types();
         $stations = [];
         foreach ($this->loadStations() as $station) {
@@ -107,7 +139,7 @@ class StationService
         $source = $context->getSource();
         $everything = $source instanceof AdminApiSource && ($source->isAdmin() || $context->isAllowed('ld_ordo.chef'));
         $purchase = OrdoAcl::canSeePurchase($context);
-        $modes = $everything ? [] : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null);
+        $modes = $everything ? [] : ($aclRoleId !== null ? $this->modesOfRole($aclRoleId) : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null));
 
         $result = [];
         $usedTypes = [];
@@ -456,6 +488,23 @@ class StationService
         );
         $modes = [];
         foreach ($rows as $row) {
+            if (($modes[$row['w']] ?? null) !== WorkspaceRoleDefinition::MODE_EDIT) {
+                $modes[$row['w']] = $row['mode'] === WorkspaceRoleDefinition::MODE_EDIT ? WorkspaceRoleDefinition::MODE_EDIT : WorkspaceRoleDefinition::MODE_VIEW;
+            }
+        }
+
+        return $modes;
+    }
+
+    /** @return array<string, string> Arbeitsplatz-ID => Modus einer Rolle (edit vor view, abgelaufene ohne) */
+    private function modesOfRole(string $aclRoleId): array
+    {
+        $modes = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, `mode` FROM `ld_ordo_workspace_role`
+             WHERE `acl_role_id` = :role AND (`valid_until` IS NULL OR `valid_until` > UTC_TIMESTAMP(3))',
+            ['role' => Uuid::fromHexToBytes($aclRoleId)],
+        ) as $row) {
             if (($modes[$row['w']] ?? null) !== WorkspaceRoleDefinition::MODE_EDIT) {
                 $modes[$row['w']] = $row['mode'] === WorkspaceRoleDefinition::MODE_EDIT ? WorkspaceRoleDefinition::MODE_EDIT : WorkspaceRoleDefinition::MODE_VIEW;
             }

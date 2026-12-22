@@ -761,9 +761,16 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
         </service>
+        <!-- E-1 Raster „Rolle × Station“ (Vertrag 1.47, admin-api.md 5.30) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
