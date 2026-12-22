@@ -57,7 +57,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.complaints' => ['Reklamationen', 'Complaints', 'regular-exclamation-triangle', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
     ];
 
-    /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef). */
+    /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef);
+     *  sichtbar ab 1.50.2 nur mit ld_ordo.chef (RightsRules::VISIBLE_ONLY_WITH). */
     public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.viewer'],
         'ordo.returns' => ['ld_ordo.complaint']];
 

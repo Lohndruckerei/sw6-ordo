@@ -64,6 +64,10 @@ class RightsMatrixService
             $roleCounts = [RightsMatrixRules::WARN => 0, RightsMatrixRules::INFO => 0];
             foreach ($stations as $station) {
                 $assignment = $assigned[$role['id']][$station['id']] ?? null;
+                // 1.50.2 (Rollentest 22.12.): wie stations/mine – ohne Sichtbarkeitsrecht keine Zelle (Statistik nur mit Chef-Recht)
+                if (!RightsMatrixRules::shown($station['typeKey'], $assignment['mode'] ?? null, $have)) {
+                    continue;
+                }
                 $cell = RightsMatrixRules::cell(
                     $station['privileges'],
                     $assignment['mode'] ?? null,

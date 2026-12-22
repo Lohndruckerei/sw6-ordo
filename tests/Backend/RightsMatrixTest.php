@@ -84,4 +84,14 @@ class RightsMatrixTest extends TestCase
             self::assertSame(false, str_ends_with($key, '.setup_view'), $key);
         }
     }
+
+    public function testStatisticsCellOnlyWithChef(): void
+    {
+        // 1.50.2 (Rollentest 22.12.): Raster wie stations/mine – Statistik ohne ld_ordo.chef keine Zelle
+        self::assertSame(false, R::shown('ordo.statistics', 'view', self::BASE), 'nur ansehen, ohne Chef: weg');
+        self::assertSame(false, R::shown('ordo.statistics', null, self::BASE));
+        self::assertSame(true, R::shown('ordo.statistics', 'view', [...self::BASE, 'ld_ordo.chef']));
+        self::assertSame(true, R::shown('ordo.statistics', 'edit', self::BASE), 'Bearbeiten zugewiesen, Chef fehlt: Widerspruch bleibt sichtbar');
+        self::assertSame(true, R::shown('ordo.payment_proof', 'view', self::BASE), 'andere Stationen unverändert');
+    }
 }

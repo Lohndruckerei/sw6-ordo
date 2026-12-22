@@ -33,6 +33,13 @@ final class RightsRules
     /** Ab 1.33: Diese Schlüssel bringt Ansehen nie; stattdessen `ld_ordo.viewer` (sonst wird, wer den Chef-Arbeitsplatz ansieht, zum Chef). */
     public const NEVER_VIEW_KEYS = ['ld_ordo.chef'];
 
+    /**
+     * 1.50.2 (Fehlerbehebung, Rollentest 22.12.): Sichtbarkeitsrecht je Stationstyp. Die Station steht nur in `stations/mine`,
+     * „Als Rolle ansehen“ und im Rechte-Raster, wenn die Person dieses Recht schon hat. Es steht in keiner Ansehen-Liste und wird
+     * deshalb über eine Zuweisung „ansehen“ nie vergeben (1.33 bleibt: Ansehen macht nicht zum Chef).
+     */
+    public const VISIBLE_ONLY_WITH = ['ordo.statistics' => 'ld_ordo.chef'];
+
     /** Ab 1.33: Eine Rolle mit `ld_ordo.chef` bekommt diese Schlüssel nicht automatisch, sondern den Ersatz (Opus-Stationen nur ansehen). */
     public const CHEF_VIEW_ONLY = ['ld_opus.worker' => 'ld_opus.viewer'];
 
@@ -148,6 +155,18 @@ final class RightsRules
         }
 
         return self::allowed($keys);
+    }
+
+    /**
+     * 1.50.2: Darf die Person eine Station dieses Typs überhaupt sehen? Nur Typen aus VISIBLE_ONLY_WITH sind eingeschränkt.
+     *
+     * @param callable(string): bool $allowed
+     */
+    public static function visible(string $typeKey, callable $allowed): bool
+    {
+        $privilege = self::VISIBLE_ONLY_WITH[$typeKey] ?? null;
+
+        return $privilege === null || $allowed($privilege);
     }
 
     /**

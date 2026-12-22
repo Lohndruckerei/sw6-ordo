@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
+use Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypesCollectEvent;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
 
 /**
  * Stationen Stufe 3 „Rechte“ (Vertrag 1.23, admin-api.md 5.14): Schlüssel aus Arbeitsplätzen, „nie automatisch“, nur der
@@ -182,5 +185,40 @@ class RightsRulesTest extends TestCase
             RightsRules::extensionReads(['mollie_subscription', 'order', 'mollie_refund', 'mollie_subscription', ''])
         );
         self::assertSame([], RightsRules::extensionReads([]));
+    }
+
+    public function testStatisticsVisibleOnlyForChef(): void
+    {
+        // 1.50.2 (Rollentest 22.12.): Statistik ohne ld_ordo.chef gar nicht sichtbar, statt „Diese Seite: nur mit Recht …“
+        $context = static function (array $permissions): Context {
+            $source = new AdminApiSource(null);
+            $source->setIsAdmin(false);
+            $source->setPermissions($permissions);
+
+            return new Context($source);
+        };
+        $allowed = static fn (Context $c): \Closure => static fn (string $p): bool => $c->isAllowed($p);
+        $service = $context(['ld_ordo.viewer', 'ld_ordo.service', 'order.viewer']);
+        $chef = $context(['ld_ordo.viewer', 'ld_ordo.chef', 'order.viewer']);
+        self::assertSame(false, RightsRules::visible('ordo.statistics', $allowed($service)), 'Kundenservice (test-hs) sieht die Statistik nicht');
+        self::assertSame(true, RightsRules::visible('ordo.statistics', $allowed($chef)), 'Chef (test-ch) sieht sie');
+        self::assertSame(true, RightsRules::visible('ordo.statistics', static fn (): bool => true), 'Shop-Admin sieht sie');
+        self::assertSame(true, RightsRules::visible('ordo.inquiries', $allowed($service)), 'andere Typen unverändert');
+        self::assertSame(true, RightsRules::visible('opus.step', $allowed($service)), 'fremde Typen unverändert');
+    }
+
+    public function testStatisticsViewStillNeverMakesChef(): void
+    {
+        // 1.33 bleibt: das Sichtbarkeitsrecht steht in keiner Ansehen-Liste, Ansehen des Chef-Arbeitsplatzes bringt nie ld_ordo.chef
+        self::assertSame(['ld_ordo.viewer'], OrdoStationTypesSubscriber::VIEW['ordo.statistics']);
+        $statistics = ['view' => OrdoStationTypesSubscriber::VIEW['ordo.statistics'], 'edit' => OrdoStationTypesSubscriber::TYPES['ordo.statistics'][4]];
+        $chefWorkspace = [$statistics, ['view' => ['ld_ordo.viewer'], 'edit' => ['ld_ordo.chef']]];
+        self::assertSame(false, \in_array('ld_ordo.chef', RightsRules::keys($chefWorkspace, 'view'), true));
+        self::assertSame(true, \in_array('ld_ordo.chef', RightsRules::keys($chefWorkspace, 'edit'), true), 'Bearbeiten des Chef-Arbeitsplatzes macht weiter zum Chef');
+        foreach (RightsRules::VISIBLE_ONLY_WITH as $privilege) {
+            foreach (OrdoStationTypesSubscriber::VIEW as $type => $view) {
+                self::assertSame(false, \in_array($privilege, $view, true), $type . ': Sichtbarkeitsrecht darf nicht über Ansehen kommen');
+            }
+        }
     }
 }
