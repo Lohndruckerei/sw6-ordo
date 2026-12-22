@@ -558,6 +558,13 @@ export default {
                 return false;
             }
 
+            // 4.14.2 (Volltest 2 A-16): Kommt die Station aus einem angemeldeten Typ (registerStationType), entscheidet dessen `editPrivilege`
+            // (`station.canEdit` aus resolveStation), nicht das Recht des Arbeitsplatzes, in dem die Liste hängt. Listen-Stationen bleiben wie bisher.
+            const station = this.activeStation?.station;
+            if (station?.resolved?.source === 'type') {
+                return !!station.canEdit;
+            }
+
             return this.own ? this.registry.canEdit(this.own) : true;
         },
 
