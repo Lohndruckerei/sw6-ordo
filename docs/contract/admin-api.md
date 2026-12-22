@@ -2941,6 +2941,7 @@ für andere Plugins, sondern **sammelt nur ein** und gibt die Antwort unverände
   Query-Baustein im Plugin); Filter-Chips der Liste zählen ebenfalls daraus.
 - **Je Arbeitsplatz einmal:** Ein Eintrag ist in einem Arbeitsplatz höchstens an **einer** Station `todo`. Übersichten über andere
   Stationen (Leitstand-Liste, „Weg verlassen“ für den Chef ausgenommen) liefern `info`. Das sichert die Station, nicht der Sammler.
+- **Ohne Zahl:** Eine Station, die bewusst keine Zahl hat (Statistik, Kennzahlen), antwortet mit `setCount(id, null)` → `todo: null`, `source: server`; die Oberfläche zeigt dort keine Zahl und kein „wird geladen“.
 - **Unbekannt:** `todo: null` heißt „noch nicht gezählt oder Fehler“. Die Oberfläche zeigt dann „wird geladen“ bzw. einen Strich, **nie**
   „0“ oder „Nichts zu tun“ (Admin-Design 7.47).
 - **Ansehen:** Darf der Benutzer die Station nicht bearbeiten (Arbeitsplatz im Modus `view` oder ohne `editPrivilege`), zeigt die
@@ -2997,9 +2998,9 @@ Typen „Liste“ `list:<route>/<eintrag>` seines Arbeitsplatzes), Antworten fü
 | Plugin | Lieferung |
 |---|---|
 | **Proba** | Hört auf `ordo.station_counts.collect` für `proba.*` und `list:ld.proba.workspace/*`; „Eingang“ ohne Zeile (A-28) zählt nicht mehr. |
-| **Opus** | `opus.station` je Maschine/Arbeitsgang: `todo` = Arbeitsaufträge, die jetzt an der Maschine dran sind; Wartende vor dem Arbeitsgang `info`. |
+| **Opus** (zugestimmt 22.12.) | `opus.station` (Summe der Maschinen aus `opusStationIds`): `todo` = an der Maschine dran (wartet und ist an der Reihe, in Arbeit, angehalten); `info` = kommt noch (ein früherer Schritt ist offen); `warn` = überfällig (dran oder in Arbeit) plus angehalten, ohne Doppelzählung. **Ausnahme zu 5.27.1:** Was noch kommt, zeigt Opus als eine Sammelzeile „n kommen noch“ statt als Einzelzeilen; heute Erledigtes steht getrennt und zählt in keiner Zahl. `opus.metrics` (Produktionskennzahlen) antwortet wie `ordo.statistics` ohne Zahl (`todo: null`, `source: server`). Opus meldet `opus.station` im Browser selbst (ab 0.18); Ordos Übergangstyp entfällt. |
 | **Vectura** | Versandstationen: `todo` = versandbereit/zu packen, Abholung offen; „Heute versendet“ und Verlauf `info` (A-2). |
-| **Pecunia** | Überfällig, Erstattungen, Nachweise: `todo` = Handlung der Buchhaltung fällig; reine Listen (OP-Liste, Export) `info`. |
+| **Pecunia** (zugestimmt 22.12.) | Überfällig `todo` mit Warnung, Erstattungen `todo`; Offene Zahlungen, Rechnungen, Kundenkonten, Export, OP-Liste `info`. Nachweise zählt Ordo (`ordo.payment_proof`). |
 | **LieferLotse** | Lieferantenstationen, falls eigene: `todo` = Bestellung bzw. Nummer einzutragen, sonst `info`. |
 | **Admin-Design** | 4.17: `countsEndpoint`, Anzeige `todo`/`info`/`null` nach 7.45 und 7.47, Umrechnung beim Ansehen (7.46). |
 - **Übergang:** Bis ein Plugin auf das Ereignis hört, liefert Ordo für dessen Stationen `source: none`; der Rahmen nimmt dann das
