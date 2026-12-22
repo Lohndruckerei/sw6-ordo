@@ -79,7 +79,6 @@ export default {
             :key="'payment-' + reloadKey"
             :ordo-order-id="ordoOrderId"
             :order-date="order?.orderDateTime || null"
-            :payment-request="file.paymentRequest || null"
             :position-numbers="lineItemNumbers"
             :state-names="states"
             @changed="load"

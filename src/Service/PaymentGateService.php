@@ -50,7 +50,8 @@ class PaymentGateService
         private readonly StateMachineRegistry $stateMachineRegistry,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
-        private readonly ?PaymentReminderService $reminders = null,
+        /** E-3 (Vertrag 1.45, 5.28): Pecunias Dienst `pecunia.payment_booking` (Nachweis bestätigen = Zahlungseingang buchen) */
+        private readonly ?object $paymentBooking = null,
         private readonly ?MediaService $mediaService = null,
         private readonly ?TaskService $tasks = null,
     ) {
@@ -81,8 +82,6 @@ class PaymentGateService
             'paymentStatus' => ShippingRules::paymentStatus($state, $state['proof'] ?? null),
             'withdrawable' => $state['release'] !== null && $blocking === [],
             'blockingPositions' => $blocking,
-            // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4)
-            'reminder' => $this->reminders?->view($ordoOrderId, $state),
         ];
     }
 
@@ -138,72 +137,101 @@ class PaymentGateService
     }
 
     /**
-     * „Als bezahlt markieren“: letzte Shopware-Zahlung über die Zustandsmaschine auf `paid`. Das Ereignis kommt über den
-     * Zustandswechsel (onTransactionTransition), genau einmal, mit `reason` `marked_paid`.
+     * E-3 (Vertrag 1.45, 5.28): Pecunia meldet `pecunia.payment.settled` bzw. `pecunia.payment.unsettled`. Vorher mit dem umgekehrten Stand
+     * rechnen, nachher mit Pecunias Antwort; nur ein echter Wechsel des Tors löst Protokoll, Abgleich und Ereignis aus (idempotent).
      */
-    public function markPaid(string $ordoOrderId, ?string $reason, Context $context): array
+    public function onPecuniaPayment(string $orderId, bool $settled, Context $context): void
     {
-        $reason = self::requireReason($reason);
-        $orderId = $this->orderIdOf($ordoOrderId);
-        $before = $this->clearance->evaluate($orderId);
-        $payment = $before['payment'];
-        if ($payment === null) {
-            throw new \InvalidArgumentException('Die Bestellung hat keine Zahlung, die markiert werden kann.');
-        }
-        if ($payment['state'] === 'paid') {
-            throw new \InvalidArgumentException('Die Zahlung ist schon bezahlt.');
-        }
-
-        $actor = $this->orderFileService->actor($context);
-        $previous = $before['markedPaid'];
-        $this->write($ordoOrderId, ['payment_marked_paid' => [
-            'at' => self::now(), 'userId' => $actor['id'], 'userName' => $actor['name'], 'reason' => $reason,
-            'transactionId' => $payment['transactionId'],
-        ]]);
-        try {
-            $this->stateMachineRegistry->transition(
-                new Transition('order_transaction', $payment['transactionId'], 'paid', 'stateId'),
-                $context
-            );
-        } catch (\Throwable $e) {
-            // wie F16: steht die Zahlung trotzdem auf bezahlt, warf nur ein Listener danach
-            if ($this->transactionState($payment['transactionId']) !== 'paid') {
-                $this->write($ordoOrderId, ['payment_marked_paid' => $previous]);
-
-                throw new \InvalidArgumentException(\sprintf('Shopware erlaubt den Wechsel auf „bezahlt“ aus „%s“ nicht.', $payment['state']), 0, $e);
-            }
-            $this->logger->error('Ordo: Fehler nach „als bezahlt markieren“ (Zahlung ist gespeichert)', [
-                'orderId' => $orderId, 'event' => 'state_machine.order_transaction', 'exception' => $e->getMessage(),
-            ]);
-        }
-        $this->orderFileService->log($ordoOrderId, self::TYPE_MARKED_PAID, $reason, [
-            'reason' => $reason, 'transactionId' => $payment['transactionId'], 'stateBefore' => $payment['state'],
-        ], $context);
-
-        return $this->view($ordoOrderId, $context);
-    }
-
-    /**
-     * Shopware-Zustandswechsel einer Zahlung (StateMachineTransitionEvent `order_transaction`): vorher mit dem alten
-     * Status rechnen, nachher mit dem gespeicherten.
-     */
-    public function onTransactionTransition(string $transactionId, string $fromState, string $toState, Context $context): void
-    {
-        if (!Uuid::isValid($transactionId) || $fromState === $toState) {
+        if (!Uuid::isValid($orderId)) {
             return;
         }
-        $orderId = $this->connection->fetchOne(
-            'SELECT LOWER(HEX(`order_id`)) FROM `order_transaction` WHERE `id` = :id AND `version_id` = :version',
-            ['id' => Uuid::fromHexToBytes(strtolower($transactionId)), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
-        );
-        if ($orderId === false) {
-            return; // Entwurfsversion o. Ä.
+        $orderId = strtolower($orderId);
+        $before = $this->clearance->evaluate($orderId, ['settled' => !$settled]);
+        $after = $this->clearance->evaluate($orderId);
+        $this->changed($orderId, $before, $after, $context, 'pecunia.payment.' . ($settled ? 'settled' : 'unsettled'));
+        if ($settled) {
+            $this->confirmProofByPayment($orderId, $after, $context);
         }
-        $before = $this->clearance->evaluate((string) $orderId, ['transactionId' => $transactionId, 'state' => $fromState]);
-        $after = $this->clearance->evaluate((string) $orderId);
-        $this->changed((string) $orderId, $before, $after, $context, 'order_transaction.' . $toState);
-        if (\in_array($toState, ArtworkGate::PAYMENT_DONE, true)) {
-            $this->confirmProofByPayment((string) $orderId, $after, $context);
+    }
+
+    public const TYPE_REMINDER_SENT = 'payment_reminder_sent';
+    public const TYPE_INFO_SENT = 'payment_info_sent';
+
+    /**
+     * Pecunia hat eine Vorkasse-Erinnerung gesendet (`pecunia.payment.reminder_due`, 5.28.4): Vermerk in der Akte (Pecunia führt kein
+     * eigenes Aktenprotokoll) und bei der letzten Stufe, zum ersten Mal erreicht (`final && !repeat`), die Aufgabe „Zahlung klären“.
+     * Wirft nie.
+     *
+     * @param array<string, mixed> $reminder `getReminder()`: level, final, manual, repeat, reason, …
+     */
+    public function onPecuniaReminder(string $orderId, array $reminder, Context $context): void
+    {
+        try {
+            $level = (int) ($reminder['level'] ?? 0);
+            $final = (bool) ($reminder['final'] ?? false);
+            $repeat = (bool) ($reminder['repeat'] ?? false);
+            $reason = \is_string($reminder['reason'] ?? null) && $reminder['reason'] !== '' ? $reminder['reason'] : null;
+            foreach ($this->tasks?->ordoOrderIds($orderId) ?? self::ordoOrderIdsOf($this->connection, $orderId) as $ordoOrderId) {
+                $this->orderFileService->log($ordoOrderId, self::TYPE_REMINDER_SENT, self::reminderText($level, $final, (bool) ($reminder['manual'] ?? false), $repeat, $reason), [
+                    'level' => $level, 'final' => $final, 'manual' => (bool) ($reminder['manual'] ?? false), 'repeat' => $repeat, 'reason' => $reason, 'source' => 'pecunia',
+                ], $context);
+                if ($final && !$repeat) {
+                    $this->tasks?->raise(TaskRules::PAYMENT_OPEN, $ordoOrderId, null, 'pecunia', null, [
+                        'level' => $level, 'orderNumber' => $reminder['orderNumber'] ?? null,
+                    ], null, 'Zahlung klären: letzte Zahlungserinnerung gesendet, Zahlung nicht geklärt');
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Pecunias Zahlungserinnerung nicht in die Akte übernommen', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    /** Pecunia hat die Zahlungsinformation erneut gesendet (`pecunia.payment.info_requested`): nur Vermerk in der Akte. Wirft nie. */
+    public function onPecuniaInfoRequested(string $orderId, ?string $reason, Context $context): void
+    {
+        try {
+            foreach ($this->tasks?->ordoOrderIds($orderId) ?? self::ordoOrderIdsOf($this->connection, $orderId) as $ordoOrderId) {
+                $this->orderFileService->log($ordoOrderId, self::TYPE_INFO_SENT, 'Zahlungsinformation erneut gesendet' . ($reason !== null && $reason !== '' ? ': ' . $reason : ''), [
+                    'reason' => $reason, 'source' => 'pecunia',
+                ], $context);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Pecunias Zahlungsinformation nicht in die Akte übernommen', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    public static function reminderText(int $level, bool $final, bool $manual, bool $repeat, ?string $reason): string
+    {
+        $text = $final
+            ? \sprintf('Letzte Zahlungserinnerung (Stufe %d) %sgesendet – mit Frage nach Stornierung', $level, $repeat ? 'erneut ' : '')
+            : \sprintf('Zahlungserinnerung %d gesendet', $level);
+        $text .= $manual ? ' (von Hand)' : ' (Automatik)';
+
+        return $reason !== null ? $text . ': ' . $reason : $text;
+    }
+
+    /** @return list<string> */
+    private static function ordoOrderIdsOf(Connection $connection, string $orderId): array
+    {
+        if (!Uuid::isValid($orderId)) {
+            return [];
+        }
+
+        return array_map('strval', $connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `ld_ordo_order` WHERE `order_id` = :id',
+            ['id' => Uuid::fromHexToBytes($orderId)],
+        ));
+    }
+
+    /** Bestellung storniert → Aufgabe „Zahlung klären“ erledigt (Automatik, bisher bei den Ordo-Erinnerungen). Wirft nie. */
+    public function onOrderCancelled(string $orderId): void
+    {
+        try {
+            foreach ($this->tasks?->ordoOrderIds($orderId) ?? [] as $ordoOrderId) {
+                $this->tasks?->resolve(TaskRules::PAYMENT_OPEN, $ordoOrderId, null, 'Bestellung storniert');
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Aufgabe „Zahlung klären“ nach Stornierung nicht erledigt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
         }
     }
 
@@ -238,7 +266,7 @@ class PaymentGateService
 
         if ($cleared && $ordoOrderId !== null) {
             // E32: Aufgabe „Zahlung klären“ erledigt sich (wirft nie)
-            $this->reminders?->onCleared($ordoOrderId);
+            $this->tasks?->resolve(TaskRules::PAYMENT_OPEN, $ordoOrderId, null, 'Zahlung geklärt');
         }
 
         $actor = $this->orderFileService->actor($context);
@@ -400,7 +428,10 @@ class PaymentGateService
         return $this->view($ordoOrderId, $context);
     }
 
-    /** Buchhaltung bestätigt den Nachweis: Zahlung über die Zustandsmaschine auf `paid` (wie „als bezahlt markieren“). */
+    /**
+     * Buchhaltung bestätigt den Nachweis. E-3 (Vertrag 1.45, 5.28): Ordo bucht nicht selbst, sondern ruft Pecunias
+     * `pecunia.payment_booking->book(orderId, amount, note, Context)`; Pecunia meldet danach `pecunia.payment.settled`.
+     */
     public function confirmProof(string $ordoOrderId, ?string $note, Context $context): array
     {
         $orderId = $this->orderIdOf($ordoOrderId);
@@ -409,6 +440,9 @@ class PaymentGateService
         if (($proof['status'] ?? null) !== ShippingRules::PROOF_UNCONFIRMED) {
             throw new \InvalidArgumentException('Es gibt keinen unbestätigten Nachweis.');
         }
+        if ($this->paymentBooking === null || !method_exists($this->paymentBooking, 'book')) {
+            throw new \InvalidArgumentException('Ohne Pecunia kann der Nachweis nicht gebucht werden.');
+        }
         $actor = $this->orderFileService->actor($context);
         $note = trim((string) $note);
         $proof = ['status' => ShippingRules::PROOF_CONFIRMED, 'confirmedAt' => self::now(), 'confirmedBy' => $actor['name'], 'confirmedHow' => 'manual',
@@ -416,7 +450,7 @@ class PaymentGateService
         $this->write($ordoOrderId, ['payment_proof' => $proof]);
         $payment = $state['payment'];
         // ab 1.27 (Welle 1 O7): eine Teilzahlung (`paid_partially`, z. B. aus der OP-Liste) nicht stillschweigend auf `paid` setzen;
-        // den Rest bucht die Buchhaltung mit „Als bezahlt markieren“
+        // den Rest bucht die Buchhaltung in Pecunia („Zahlungseingang buchen“)
         $partial = $payment !== null && ArtworkGate::paymentGroup($payment['state']) === 'partial';
         if ($partial) {
             $proof['confirmNote'] = trim(($proof['confirmNote'] ?? '') . ' (Zahlung nur teilweise eingegangen, Zahlstatus bleibt „teilweise bezahlt“)');
@@ -424,11 +458,13 @@ class PaymentGateService
         }
         if ($payment !== null && !$partial && !\in_array($payment['state'], ArtworkGate::PAYMENT_DONE, true)) {
             try {
-                $this->stateMachineRegistry->transition(new Transition('order_transaction', $payment['transactionId'], 'paid', 'stateId'), $context);
-            } catch (\Throwable $e) {
-                if ($this->transactionState($payment['transactionId']) !== 'paid') {
-                    $this->logger->error('Ordo: Nachweis bestätigt, Zahlung aber nicht auf „bezahlt“ gesetzt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+                $booked = $this->paymentBooking->book($orderId, isset($proof['amount']) && is_numeric($proof['amount']) ? (float) $proof['amount'] : null,
+                    $proof['confirmNote'] ?? null, $context);
+                if (\is_array($booked) && ($booked['status'] ?? null) === 'error') {
+                    $this->logger->error('Ordo: Nachweis bestätigt, Pecunia hat nicht gebucht', ['orderId' => $orderId, 'message' => $booked['message'] ?? null]);
                 }
+            } catch (\Throwable $e) {
+                $this->logger->error('Ordo: Nachweis bestätigt, Buchung bei Pecunia fehlgeschlagen', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
             }
         }
         $this->orderFileService->log($ordoOrderId, self::TYPE_PROOF_CONFIRMED,

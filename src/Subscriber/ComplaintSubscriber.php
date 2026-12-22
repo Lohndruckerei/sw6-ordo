@@ -88,7 +88,7 @@ class ComplaintSubscriber implements EventSubscriberInterface
         if (!\is_array($values)) {
             return [];
         }
-        if (\array_key_exists('complaintId', $values) || isset($values['shipmentGroup'])) {
+        if (\array_key_exists('complaintId', $values)) {
             return $values;
         }
         foreach ($values as $value) {

@@ -37,6 +37,8 @@ class StationQueueService
         private readonly StationService $stationService,
         private readonly StationTypeRegistry $types,
         private readonly PositionNumber $positionNumber,
+        // E-4c (Vertrag 1.48, 5.31.4): Lieferantennamen über LieferLotses Lesedienst
+        private readonly ?object $supplierReader = null,
     ) {
     }
 
@@ -45,7 +47,7 @@ class StationQueueService
      *
      * @param list<string> $stationIds
      *
-     * @return array<string, array{count: int, warn: int}>
+     * @return array<string, array{count: int|null, warn: int, todo: int|null, info: int}>
      */
     /**
      * Stufe 6 (Vertrag 1.26, 5.17): Stationen mit eigener Seite (keine Positionen); [Anzahl, Warnung] als SQL.
@@ -63,19 +65,43 @@ class StationQueueService
             "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status IN ('open', 'in_progress')",
             "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status = 'open' AND callback_requested = 1",
         ],
+        // F16 (Vertrag 1.43.5): Station „Reklamationen“, alle offenen zu tun, Warnung = neu eingegangen
+        'ordo.complaints' => [
+            "SELECT COUNT(*) FROM ld_ordo_complaint WHERE state <> 'resolved'",
+            "SELECT COUNT(*) FROM ld_ordo_complaint WHERE state = 'submitted'",
+        ],
     ];
 
-    /** @return array{count: int|null, warn: int} */
+    /**
+     * Zählvertrag 1.44 (5.27.4): Angebote „zu tun“ = fällige Nachfass-Aufgabe (Rest Info), Retouren „zu tun“ = angemeldet/eingegangen
+     * (Rest Info), Anfragen alle „zu tun“ (Warnung: Rückruf gewünscht), Reklamationen alle offenen „zu tun“ (Warnung: neu, F16).
+     *
+     * @return array{count: int|null, warn: int, todo: int|null, info: int}
+     */
     private function service6Count(string $typeKey): array
     {
         try {
-            return [
-                'count' => (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][0]),
-                'warn' => (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][1]),
-            ];
+            $all = (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][0]);
+            $second = (int) $this->connection->fetchOne(self::SERVICE6_COUNTS[$typeKey][1]);
         } catch (\Throwable) {
-            return ['count' => null, 'warn' => 0];
+            return self::numbers(null, 0, 0);
         }
+
+        return match ($typeKey) {
+            'ordo.offers_open' => self::numbers(min($all, $second), max(0, $all - $second), min($all, $second)),
+            'ordo.returns' => self::numbers(min($all, $second), max(0, $all - $second), 0),
+            default => self::numbers($all, 0, $second),
+        };
+    }
+
+    /**
+     * Zählvertrag 1.44: `todo`, `info`, `warn` (nur unter `todo`) und `count` (= `todo`, für ältere Aufrufer).
+     *
+     * @return array{count: int|null, warn: int, todo: int|null, info: int}
+     */
+    public static function numbers(?int $todo, int $info, int $warn): array
+    {
+        return ['count' => $todo, 'warn' => $todo === null ? 0 : min($todo, max(0, $warn)), 'todo' => $todo, 'info' => max(0, $info)];
     }
 
     public function counts(array $stationIds): array
@@ -106,7 +132,7 @@ class StationQueueService
      *
      * @param array<string, array{0: string, 1: array<string, mixed>, 2: array<string, mixed>}> $batch Station-ID => where()
      *
-     * @return array<string, array{count: int, warn: int}>
+     * @return array<string, array{count: int|null, warn: int, todo: int|null, info: int}>
      */
     private function countBatch(array $batch): array
     {
@@ -118,7 +144,11 @@ class StationQueueService
         $types = [];
         $index = 0;
         $aliases = [];
-        foreach ($batch as $stationId => [$sql, $stationParams, $stationTypes]) {
+        foreach ($batch as $stationId => $where) {
+            [$sql, $stationParams, $stationTypes] = $where;
+            // Zählvertrag 1.44 (5.27.4): Index 3 = Bedingung für „zu tun“ (null = alles zu tun, false = alles Info)
+            $todoSql = \array_key_exists(3, $where) ? $where[3] : null;
+            $todoSql = $todoSql === null ? '1 = 1' : ($todoSql === false ? '1 = 0' : $todoSql);
             $prefix = 's' . $index . '_';
             $sql = (string) preg_replace_callback('/(?<![:\w]):([a-zA-Z_][a-zA-Z0-9_]*)/', static fn (array $m): string => ':' . $prefix . $m[1], $sql);
             foreach ($stationParams as $name => $value) {
@@ -127,18 +157,21 @@ class StationQueueService
                     $types[$prefix . $name] = $stationTypes[$name];
                 }
             }
-            $select[] = \sprintf('COALESCE(SUM(CASE WHEN %1$s THEN 1 ELSE 0 END), 0) AS `c%2$d`, COALESCE(SUM(CASE WHEN (%1$s) AND (p.`off_path` = 1 OR s.`technical_name` = :hold) THEN 1 ELSE 0 END), 0) AS `w%2$d`', $sql, $index);
+            $todoSql = (string) preg_replace_callback('/(?<![:\w]):([a-zA-Z_][a-zA-Z0-9_]*)/', static fn (array $m): string => ':' . $prefix . $m[1], $todoSql);
+            $select[] = \sprintf('COALESCE(SUM(CASE WHEN %1$s THEN 1 ELSE 0 END), 0) AS `c%2$d`, COALESCE(SUM(CASE WHEN (%1$s) AND (%3$s) THEN 1 ELSE 0 END), 0) AS `t%2$d`, COALESCE(SUM(CASE WHEN (%1$s) AND (%3$s) AND (p.`off_path` = 1 OR s.`technical_name` = :hold) THEN 1 ELSE 0 END), 0) AS `w%2$d`', $sql, $index, $todoSql);
             $aliases[$index] = $stationId;
             ++$index;
         }
         try {
             $row = $this->connection->fetchAssociative('SELECT ' . implode(', ', $select) . ' ' . $this->from(), $params, $types) ?: [];
         } catch (\Throwable) {
-            return array_map(static fn (): array => ['count' => null, 'warn' => 0], $batch);
+            return array_map(static fn (): array => self::numbers(null, 0, 0), $batch);
         }
         $result = [];
         foreach ($aliases as $i => $stationId) {
-            $result[$stationId] = ['count' => (int) ($row['c' . $i] ?? 0), 'warn' => (int) ($row['w' . $i] ?? 0)];
+            $all = (int) ($row['c' . $i] ?? 0);
+            $todo = (int) ($row['t' . $i] ?? 0);
+            $result[$stationId] = self::numbers($todo, $all - $todo, (int) ($row['w' . $i] ?? 0));
         }
 
         return $result;
@@ -160,12 +193,17 @@ class StationQueueService
             return ['total' => 0, 'positions' => []];
         }
         [$sql, $params, $types] = $where;
+        // Zählvertrag 1.44 (5.27.1): Liste und Zahlen aus derselben Abfrage; jede Zeile ist „zu tun“ oder Info
+        $todoSql = \array_key_exists(3, $where) ? $where[3] : null;
+        $todoSql = $todoSql === null ? '1 = 1' : ($todoSql === false ? '1 = 0' : $todoSql);
         if ($term !== null && trim($term) !== '') {
             $sql .= ' AND (o.`order_number` LIKE :term OR li.`label` LIKE :term OR oc.`last_name` LIKE :term OR oc.`company` LIKE :term)';
             $params['term'] = '%' . addcslashes(trim($term), '%_') . '%';
         }
         $params += ['live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'hold' => PositionState::ON_HOLD];
-        $total = (int) $this->connection->fetchOne('SELECT COUNT(*) ' . $this->from() . ' WHERE ' . $sql, $params, $types);
+        $sums = $this->connection->fetchAssociative('SELECT COUNT(*) AS `total`, COALESCE(SUM(CASE WHEN ' . $todoSql . ' THEN 1 ELSE 0 END), 0) AS `todo` '
+            . $this->from() . ' WHERE ' . $sql, $params, $types) ?: ['total' => 0, 'todo' => 0];
+        $total = (int) $sums['total'];
         $limit = max(1, min(self::MAX_LIMIT, $limit));
         $offset = max(0, $page - 1) * $limit;
         $rows = $this->connection->fetchAllAssociative(
@@ -174,7 +212,8 @@ class StationQueueService
                     TRIM(CONCAT_WS(\' \', NULLIF(oc.`company`, \'\'), CONCAT_WS(\' \', oc.`first_name`, oc.`last_name`))) AS `customer`,
                     o.`order_date_time` AS `orderDate`,
                     JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')) AS `lineDate`,
-                    JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\')) AS `orderDueDate` '
+                    JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\')) AS `orderDueDate`,
+                    CASE WHEN ' . $todoSql . ' THEN 1 ELSE 0 END AS `todo` '
             . $this->from() . ' WHERE ' . $sql . ' ORDER BY ' . ($sort === 'dueDate'
                 ? 'COALESCE(JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')), JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\'))) IS NULL, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(li.`payload`, \'$.ldDeliveryDate\')), JSON_UNQUOTE(JSON_EXTRACT(o.`custom_fields`, \'$.ld_delivery_date\'))), '
                 : '') . 'o.`order_date_time`, li.`position` LIMIT ' . $limit . ' OFFSET ' . $offset,
@@ -184,7 +223,8 @@ class StationQueueService
         $numbers = $this->positionNumber->forPositions(array_column($rows, 'positionId'));
         $suppliers = $this->supplierNames(array_values(array_filter(array_column($rows, 'supplierId'))));
 
-        return ['total' => $total, 'positions' => array_map(static fn (array $row): array => [
+        return ['total' => $total, 'todo' => (int) $sums['todo'], 'info' => $total - (int) $sums['todo'], 'positions' => array_map(static fn (array $row): array => [
+            'todo' => (bool) $row['todo'],
             'positionId' => $row['positionId'],
             'ordoOrderId' => $row['ordoOrderId'],
             'orderId' => $row['orderId'],
@@ -346,7 +386,7 @@ class StationQueueService
      *
      * @param array<string, mixed> $station
      *
-     * @return array{0: string, 1: array<string, mixed>, 2: array<string, mixed>}|null
+     * @return array{0: string, 1: array<string, mixed>, 2: array<string, mixed>, 3?: string|false|null}|null
      */
     private function where(array $station): ?array
     {
@@ -360,13 +400,17 @@ class StationQueueService
             case 'ordo.supplier':
                 if (!empty($config['internal'])) {
                     // Welle 1 O14: was noch in die Lagerprüfung gehört, steht dort und nicht zusätzlich in INTERN
-                    return [$open . ' AND p.`target` = \'internal\' AND NOT (' . self::STOCK_PENDING . ')', $params, $types];
+                    // Zählvertrag 1.44 (F15/A-3): INTERN ist nur Info, die Arbeit liegt bei der Produktion
+                    return [$open . ' AND p.`target` = \'internal\' AND NOT (' . self::STOCK_PENDING . ')', $params, $types, false];
                 }
                 if (!\is_string($config['supplierId'] ?? null) || !Uuid::isValid($config['supplierId'])) {
                     return null;
                 }
 
-                return [$open . ' AND p.`target` = \'supplier\' AND p.`supplier_id` = :supplier', $params + ['supplier' => Uuid::fromHexToBytes($config['supplierId'])], $types];
+                // Zählvertrag 1.44 (F15/A-3): „zu tun“ nur, was noch zu bestellen ist; was beim Lieferanten läuft, ist Info
+                return [$open . ' AND p.`target` = \'supplier\' AND p.`supplier_id` = :supplier',
+                    $params + ['supplier' => Uuid::fromHexToBytes($config['supplierId']), 'releasedTodo' => PositionState::RELEASED], $types,
+                    's.`technical_name` = :releasedTodo'];
             case 'ordo.order_supplier':
                 $sql = 'p.`target` = \'supplier\' AND s.`technical_name` = :released';
                 $params = ['released' => PositionState::RELEASED];
@@ -398,7 +442,8 @@ class StationQueueService
             $area = substr($station['typeKey'], \strlen($listPrefix));
             $states = $area === 'chef' ? array_values(array_diff(array_keys(PositionState::STATES), PositionState::FINISHED)) : (PositionState::AREAS[$area] ?? []);
 
-            return $states === [] ? null : ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING]];
+            // Zählvertrag 1.44: der Leitstand ist eine Übersicht (Info), die Bereichslisten sind Arbeit
+            return $states === [] ? null : ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], $area === 'chef' ? false : null];
         }
 
         return null;
@@ -412,7 +457,7 @@ class StationQueueService
         return ['p.`id` IN (SELECT t.`position_id` FROM `ld_ordo_task` t WHERE ' . $sql . ')', $params, []];
     }
 
-    /** @return array{count: int, warn: int} offene Aufgaben (Warnung: überfällig) */
+    /** @return array{count: int|null, warn: int, todo: int|null, info: int} offene Aufgaben (Warnung: überfällig) */
     private function taskCount(array $station): array
     {
         [$sql, $params] = $this->taskFilter($station);
@@ -420,7 +465,7 @@ class StationQueueService
             'SELECT COUNT(*) AS `count`, COALESCE(SUM(t.`due_at` < UTC_TIMESTAMP(3)), 0) AS `warn` FROM `ld_ordo_task` t WHERE ' . $sql, $params,
         ) ?: ['count' => 0, 'warn' => 0];
 
-        return ['count' => (int) $row['count'], 'warn' => (int) $row['warn']];
+        return self::numbers((int) $row['count'], 0, (int) $row['warn']);
     }
 
     /** @return array{0: string, 1: array<string, mixed>} */
@@ -466,12 +511,21 @@ class StationQueueService
     /** @return array<string, string> */
     private function supplierNames(array $ids): array
     {
-        if ($ids === [] || $this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
+        if ($ids === [] || $this->supplierReader === null || !method_exists($this->supplierReader, 'byIds')) {
             return [];
         }
-        $rows = $this->connection->fetchAllAssociative('SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `id` IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList(array_values(array_unique($ids)))], ['ids' => ArrayParameterType::BINARY]);
+        try {
+            $rows = (array) $this->supplierReader->byIds(array_values(array_unique($ids)));
+        } catch (\Throwable) {
+            return [];
+        }
+        $names = [];
+        foreach ($rows as $id => $row) {
+            if (\is_array($row) && isset($row['name'])) {
+                $names[strtolower((string) $id)] = (string) $row['name'];
+            }
+        }
 
-        return array_column($rows, 'name', 'id');
+        return $names;
     }
 }

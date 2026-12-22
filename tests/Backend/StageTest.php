@@ -298,7 +298,7 @@ class StageTest extends TestCase
         $sim->event('ld_vectura.shipment.shipped', null);
         $sim->event('opus.job.finished', null);
         $sim->event('opus.step.finished', 'shipping_ready');
-        $sim->event('opus.shipment.pickup_ready', null);
+        $sim->event('ld_vectura.pickup.ready', null);
         static::assertSame(['shipping_shipped', 'shipping_shipped'], $sim->now(), 'bleibt Versendet');
         $sim->state = PositionState::SHIPPED;
         $sim->event('ordo.position.state_changed', PositionState::READY_TO_SHIP);
@@ -334,7 +334,6 @@ class StageTest extends TestCase
         $sim->event('opus.step.started', 'packing_started');
         $sim->event('ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL);
         static::assertSame(['shipping_partially_shipped', 'shipping_partially_shipped'], $sim->now(), 'kundensichtbar');
-        $sim->event('opus.step.collect_waiting', null);
         $sim->event('opus.job.finished', null);
         $sim->event('ld_vectura.shipment.shipped', StageCatalog::KEY_PARTIAL);
         static::assertSame('shipping_partially_shipped', $sim->now()[0], 'bleibt Teilweise versendet');
@@ -791,30 +790,28 @@ class StageTest extends TestCase
         foreach (StageCatalog::OPUS_SHIPPING as $stage => [$event, $key]) {
             static::assertContains([$event, $key, $stage], StageCatalog::TRIGGERS, $stage);
             static::assertTrue(StageEvents::isKnown($event), $event);
-            static::assertContains($event, StageEvents::OPUS);
+            static::assertContains($event, StageEvents::VECTURA);
         }
+        // U-2 (5.32): Opus bündelt nicht mehr – keine Auslöser auf opus.step.collect_waiting / opus.shipment.pickup_ready
+        foreach (StageCatalog::TRIGGERS as [$event]) {
+            static::assertSame(false, \in_array($event, ['opus.step.collect_waiting', 'opus.shipment.pickup_ready'], true), $event);
+        }
+        static::assertSame(false, \in_array('opus.shipment.pickup_ready', StageEvents::NAMES, true));
 
-        // collect_waiting: nur die ankommende Position
-        $waiting = new class {
-            public function getValues(): array
-            {
-                return ['opus' => ['lineItemId' => '0196000000007000800000000000b001', 'statusKey' => 'collect_waiting',
-                    'shipmentGroup' => ['lineItemIds' => ['0196000000007000800000000000b001', '0196000000007000800000000000b002']]]];
-            }
-        };
-        $read = StageEvents::read('opus.step.collect_waiting', $waiting);
-        static::assertSame(['0196000000007000800000000000b001'], $read['lineItemIds'] ?? null);
-        static::assertSame('collect_waiting', $read['matchKey'] ?? null);
-
-        // pickup_ready: einmal je Gruppe, der Stand gilt für alle Positionen der Gruppe
+        // Vectura „Abholbereit“: der Stand gilt für die genannten Positionen
         $pickup = new class {
+            public function getOrderId(): string
+            {
+                return '0196000000007000800000000000a001';
+            }
+
             public function getValues(): array
             {
-                return ['opus' => ['lineItemId' => '0196000000007000800000000000b001', 'statusKey' => 'pickup_ready',
-                    'shipmentGroup' => ['lineItemIds' => ['0196000000007000800000000000b001', '0196000000007000800000000000B003']]]];
+                return ['positions' => [['orderLineItemId' => '0196000000007000800000000000b001', 'quantity' => 1], ['orderLineItemId' => '0196000000007000800000000000B003', 'quantity' => 2]],
+                    'source' => 'vectura', 'complaintId' => null];
             }
         };
-        $read = StageEvents::read('opus.shipment.pickup_ready', $pickup);
+        $read = StageEvents::read(StageEvents::VECTURA_PICKUP_READY, $pickup);
         static::assertSame(['0196000000007000800000000000b001', '0196000000007000800000000000b003'], $read['lineItemIds'] ?? null);
     }
 

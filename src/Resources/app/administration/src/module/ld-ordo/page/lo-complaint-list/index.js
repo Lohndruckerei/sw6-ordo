@@ -3,8 +3,8 @@ import { PROBLEM_TYPES, complaintStateKind, formatDate, keyLabel } from '../../c
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
-/** Filterchips (DESIGN.md 7.7): Status-Gruppen und „nach Frist“ (5.7.15). */
-const FILTERS = {
+/** Filterchips (DESIGN.md 7.7): Status-Gruppen und „nach Frist“ (5.7.15); auch für die Station „Reklamationen“ (F16). */
+export const COMPLAINT_FILTERS = {
     open: { states: ['submitted', 'supplier_notified', 'supplier_decided', 'in_review', 'waiting_for_customer', 'decided', 'executing'] },
     review: { states: ['submitted', 'supplier_decided', 'in_review'] },
     supplier: { states: ['supplier_notified'] },
@@ -135,7 +135,7 @@ export default {
             return this.repositoryFactory.create('ld_ordo_complaint');
         },
         filterItems() {
-            return Object.keys(FILTERS).map((name) => ({
+            return Object.keys(COMPLAINT_FILTERS).map((name) => ({
                 name,
                 label: this.$tc(`ld-ordo.complaint.list.filter.${name}`),
                 help: this.$tc(`ld-ordo.complaint.list.filter.${name}Help`),
@@ -186,7 +186,7 @@ export default {
 
         baseCriteria(name) {
             const criteria = new Criteria(this.page, this.limit);
-            const filter = FILTERS[name] || {};
+            const filter = COMPLAINT_FILTERS[name] || {};
             if (filter.states) {
                 criteria.addFilter(Criteria.equalsAny('state', filter.states));
             }

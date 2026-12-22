@@ -490,11 +490,15 @@ class OrderFileService
         string $reason,
         Context $context,
     ): void {
+        // E-4c (Vertrag 1.48, 5.31.3): Namen der Lieferanten mitgeben, damit Partner (Opus) nicht in `ld_supplier` lesen
+        $names = $this->assignmentService->suppliers(array_values(array_filter([$supplierId, $previousSupplierId])));
         $event = new PositionTargetChangedEvent([
             'lineItemId' => $lineItemId,
             'orderId' => $orderId,
             'previousSupplierId' => $previousSupplierId,
             'supplierId' => $supplierId,
+            'supplierName' => $supplierId !== null ? ($names[strtolower($supplierId)]['name'] ?? null) : null,
+            'previousSupplierName' => $previousSupplierId !== null ? ($names[strtolower($previousSupplierId)]['name'] ?? null) : null,
             'internal' => $internal,
             'reason' => $reason,
             'actor' => $this->user($context)['name'] ?? 'system',

@@ -65,10 +65,10 @@ class OrdoOrderDefinition extends EntityDefinition
             new JsonField('payment_release', 'paymentRelease'),
             new JsonField('payment_withdrawal', 'paymentWithdrawal'),
             new JsonField('payment_marked_paid', 'paymentMarkedPaid'),
-            // Zahlungserinnerungen E32 (admin-api.md 1.2, 5.4): schreibt nur PaymentReminderService
+            // Zahlungserinnerungen E32 (5.4): ab E-3 (Vertrag 1.45, 5.28) bei Pecunia; Spalten bleiben für Pecunias einmalige Übernahme, Ordo schreibt sie nicht mehr
             new IntField('payment_reminder_level', 'paymentReminderLevel'),
             new DateTimeField('payment_reminder_at', 'paymentReminderAt'),
-            // Zahlungsaufforderung F26 (admin-api.md 1.8, 5.5): schreibt nur PaymentRequestService
+            // Zahlungsaufforderung F26 (5.5): ab E-3 bei Pecunia; Ordo schreibt das Feld nicht mehr
             new JsonField('payment_request', 'paymentRequest'),
             // Rechnungskauf gesperrt (admin-api.md 1.17, 5.10.2): beim Lesen aus dem Protokoll, setzt DunningSubscriber
             (new JsonField('invoice_blocked', 'invoiceBlocked'))->addFlags(new Runtime()),

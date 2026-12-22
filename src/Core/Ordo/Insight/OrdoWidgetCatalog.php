@@ -54,7 +54,7 @@ final class OrdoWidgetCatalog
         'inquiries_open' => ['service', 'Kundenanfragen offen', 'Open customer inquiries', 'Offene Kundenanfragen (AF-Nummern).', 'Open customer inquiries (AF numbers).',
             'S', ['S'], true, [], null, 'tile', 'ordo.inquiries', ['name' => 'ld.ordo.inquiries'], 11],
         'complaints_open' => ['service', 'Reklamationen offen', 'Open complaints', 'Reklamationen, die noch nicht erledigt sind.', 'Complaints not resolved yet.',
-            'S', ['S'], ['service', 'chef'], [], 'ld_ordo_complaint:read', 'tile', null, ['name' => 'ld.ordo.complaints'], 12],
+            'S', ['S'], ['service', 'chef'], [], 'ld_ordo_complaint:read', 'tile', 'ordo.complaints', ['name' => 'ld.ordo.complaints-open'], 12],
         'offers_follow_up' => ['service', 'Angebote nachfassen', 'Quotations to follow up', 'Angebote, bei denen das Nachfassen fällig ist.', 'Quotations due for a follow-up.',
             'S', ['S'], false, [], null, 'tile', 'ordo.offers_open', ['name' => 'ld.ordo.offers-open'], 13],
         'returns_open' => ['service', 'Retouren angemeldet', 'Returns registered', 'Offene Retouren (RT-Nummern).', 'Open returns (RT numbers).',
@@ -97,6 +97,10 @@ final class OrdoWidgetCatalog
         'stale' => ['chef', 'Hängt seit mehr als 2 Tagen', 'Stuck for more than 2 days', 'Offene Positionen, Reklamationen und Retouren ohne Bewegung seit mehr als 2 Arbeitstagen, die ältesten zuerst; Klick öffnet die Akte. Beispiel: „Banner 2610014 - 2 · 5 Arbeitstage · Beim Lieferanten bestellt“.',
             'Open positions, complaints and returns without any movement for more than 2 working days, oldest first; click opens the order file.',
             'M', ['S', 'M'], true, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'stale']], 2],
+        // E-4a (1.50, 5.33): Sicherheitsnetz, Ergebnis der nächtlichen Prüfung
+        'contradictions' => ['chef', 'Widersprüche', 'Contradictions', 'Was Ordo und ein anderes Plugin verschieden sehen, aus der nächtlichen Prüfung; Klick öffnet die Akte. Beispiel: „2610014 - 2 · Versendet ohne Sendung · Vectura“.',
+            'What Ordo and another plugin see differently, from the nightly check; click opens the order file.',
+            'M', ['S', 'M'], true, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'contradictions']], 2],
     ];
 
     /**

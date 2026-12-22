@@ -1,5 +1,15 @@
 // Einrichtung Stationen und Arbeitsplätze (Vertrag 1.21 Entwurf); Tokens aus ld-admin-design (--ldd-*), Meteor für Neutrales
 .lo-station-setup {
+    // F3 (DESIGN.md 7.46): Rahmen zum Ausgrauen beim bloßen Ansehen, ohne eigenes Aussehen
+    &__fieldset {
+        display: grid;
+        gap: 16px;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
     &__body {
         display: grid;
         gap: 16px;

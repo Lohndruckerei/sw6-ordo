@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService;
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
@@ -26,19 +28,34 @@ class StationController extends AbstractController
     public function __construct(
         private readonly StationService $stations,
         private readonly RoleRightsService $rights,
+        private readonly ?RightsMatrixService $matrix = null,
     ) {
     }
 
+    /** `?asRole=<acl_role_id>` (E-1, Vertrag 1.47, 5.30.3): Leiste einer Rolle ansehen, nur mit „Einrichtung ansehen“. */
     #[Route(path: '/api/_action/ld-ordo/stations/mine', name: 'api.action.ld-ordo.stations.mine', methods: ['GET'])]
-    public function mine(Context $context): JsonResponse
+    public function mine(Request $request, Context $context): Response
     {
+        $asRole = $request->query->get('asRole');
+        if (\is_string($asRole) && $asRole !== '') {
+            return $this->run(fn () => $this->stations->mineAsRole($asRole), $context, true);
+        }
+
         return new JsonResponse($this->stations->mine($context));
+    }
+
+    /** E-1 Raster „Rolle × Station“ mit Widersprüchen (Vertrag 1.47, 5.30.2), lesen mit „Einrichtung ansehen“. */
+    #[Route(path: '/api/_action/ld-ordo/rights/matrix', name: 'api.action.ld-ordo.rights.matrix', methods: ['GET'])]
+    public function matrix(Context $context): Response
+    {
+        return $this->run(fn () => $this->matrix?->matrix() ?? throw new \OutOfBoundsException(), $context, true);
     }
 
     #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', methods: ['GET'])]
     public function setup(Context $context): Response
     {
-        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup($context), $context);
+        // F3 (Vertrag 1.46, 5.29): lesen auch mit „Einrichtung ansehen“
+        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup($context) + ['canEdit' => self::maySetup($context)], $context, true);
     }
 
     #[Route(path: '/api/_action/ld-ordo/station', name: 'api.action.ld-ordo.station.save', methods: ['POST'])]
@@ -84,7 +101,13 @@ class StationController extends AbstractController
         $required = array_values(array_map('strval', $request->request->all('required')));
         $roleIds = $request->request->has('roleIds') ? array_values(array_map('strval', $request->request->all('roleIds'))) : null;
 
-        return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context)], $context);
+        // F3-Nachtrag (1.46.1, 5.29.3): angebotene `*.setup_view`-Schlüssel aller installierten Plugins, aus der Administration
+        // (eigene Liste `setupViewKeys` oder, wie die Administration sie schickt, die `*.setup_view`-Schlüssel in `expansion`)
+        $setupView = $request->request->has('setupViewKeys') ? array_values(array_map('strval', $request->request->all('setupViewKeys')))
+            : array_values(array_filter(array_map('strval', array_keys($expansion)), static fn (string $k): bool => preg_match(RightsRules::SETUP_VIEW_PATTERN, $k) === 1));
+        $setupView = $setupView === [] ? null : $setupView;
+
+        return $this->run(fn () => ['roles' => $this->rights->apply($expansion, $required, $roleIds, $context, $setupView)], $context);
     }
 
     /** Einrichten: `ld_ordo.setup` (5.14.3, ab 1.27 ohne Übergang `ld_ordo.admin`); Shop-Admin immer. */
@@ -95,11 +118,19 @@ class StationController extends AbstractController
         return $source instanceof AdminApiSource && ($source->isAdmin() || $source->isAllowed(OrdoAcl::SETUP));
     }
 
-    private function run(callable $action, Context $context): Response
+    /** F3 (Vertrag 1.46, 5.29): Einrichtung ansehen mit `ld_ordo.setup_view` oder `ld_ordo.setup`; Shop-Admin immer. */
+    public static function mayViewSetup(Context $context): bool
     {
-        if (!self::maySetup($context)) {
+        $source = $context->getSource();
+
+        return self::maySetup($context) || ($source instanceof AdminApiSource && $source->isAllowed(OrdoAcl::SETUP_VIEW));
+    }
+
+    private function run(callable $action, Context $context, bool $readOnly = false): Response
+    {
+        if ($readOnly ? !self::mayViewSetup($context) : !self::maySetup($context)) {
             return new JsonResponse(['errors' => [['status' => '403', 'code' => 'FRAMEWORK__MISSING_PRIVILEGE_ERROR', 'title' => 'Forbidden',
-                'detail' => json_encode(['message' => 'Missing privilege', 'missingPrivileges' => [OrdoAcl::SETUP]])]]], Response::HTTP_FORBIDDEN);
+                'detail' => json_encode(['message' => 'Missing privilege', 'missingPrivileges' => [$readOnly ? OrdoAcl::SETUP_VIEW : OrdoAcl::SETUP]])]]], Response::HTTP_FORBIDDEN);
         }
         try {
             $result = $action();

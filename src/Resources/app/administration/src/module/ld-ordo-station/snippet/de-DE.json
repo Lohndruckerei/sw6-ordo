@@ -1,8 +1,8 @@
 {
     "ld-ordo-station": {
         "setup": {
-            "title": "Stationen und Arbeitsplätze",
-            "description": "Stationen einrichten und zu Arbeitsplätzen zusammenstellen",
+            "title": "Stationen und Rollen",
+            "description": "Stationen einrichten, zu Arbeitsplätzen zusammenstellen und Rollen zuweisen",
             "infoTitle": "So funktioniert es",
             "infoText": "Eine Station ist eine Liste, an der gearbeitet wird, z. B. „Prüfen“, „RIP“ oder „Mimaki A“. Du legst jede Station einmal an und stellst daraus Arbeitsplätze zusammen, z. B. „Datenprüfung“ mit Prüfen und RIP. Eine Station darf in mehreren Arbeitsplätzen stehen. Jeder Arbeitsplatz bekommt Rollen zum Bearbeiten oder Ansehen.",
             "loadErrorTitle": "Einrichtung konnte nicht geladen werden",
@@ -13,7 +13,9 @@
             "hintTitle": "So richtest du ein",
             "hint1": "Stationen anlegen (Reiter „Stationen“ oder „Vorschläge“).",
             "hint2": "Arbeitsplätze zusammenstellen und Rollen zum Bearbeiten oder Ansehen zuweisen.",
-            "hint3": "Im Reiter „Rollen“ prüfen, was jede Rolle dadurch bekommt; Ordo übernimmt die Rechte nach jedem Speichern."
+            "hint3": "Im Reiter „Rollen“ prüfen, was jede Rolle dadurch bekommt; Ordo übernimmt die Rechte nach jedem Speichern.",
+            "noRightWho": "die Administration",
+            "noRightAction": "die Stationen und Rollen ansehen und ändern"
         },
         "tabs": {
             "stations": "Stationen",
@@ -52,7 +54,7 @@
             "supplier": "Lieferanten"
         },
         "types": {
-            "opusStation": "Opus-Station(en)",
+            "opusStation": "Maschine(n) der Produktion",
             "supplier": "Lieferant",
             "orderSupplier": "Bestellen",
             "goodsIn": "Wareneingang",
@@ -65,7 +67,8 @@
             "statistics": "Statistik",
             "offersOpen": "Angebote nachfassen",
             "inquiries": "Kundenanfragen",
-            "returns": "Retouren"
+            "returns": "Retouren",
+            "complaints": "Reklamationen"
         },
         "stations": {
             "add": "Station anlegen",
@@ -114,7 +117,7 @@
             "addTitle": "Station anlegen",
             "editTitle": "Station bearbeiten",
             "type": "Typ",
-            "typeHelp": "Was die Station zeigt: eine Liste eines Plugins oder ein Stationstyp, z. B. „Datenprüfung › Prüfung“ oder „Produktion › Opus-Station(en)“. Lässt sich später nicht ändern.",
+            "typeHelp": "Was die Station zeigt: eine Liste eines Plugins oder ein Stationstyp, z. B. „Datenprüfung › Prüfung“ oder „Produktion › Maschine(n) der Produktion“. Lässt sich später nicht ändern.",
             "opusStations": "Opus-Maschinen",
             "opusStationsHelp": "Eine oder mehrere Maschinen aus Opus, die diese Station zusammenfasst, z. B. „Mimaki A“ und „Mimaki B“ als Station „Druck“. Der Zähler ist die Summe.",
             "name": "Name",
@@ -285,10 +288,10 @@
             "applyError": "Die Rechte konnten nicht übernommen werden. Bitte die Seite neu laden und erneut versuchen."
         },
         "roleCard": {
-            "title": "Ordo",
+            "title": "Stationen und Rollen",
             "managedText": "Diese Rolle wird von Ordo verwaltet: Ordo setzt ihre Alltagsrechte aus den zugewiesenen Arbeitsplätzen. Was du hier von Hand ergänzt, bleibt.",
-            "manualText": "Diese Rolle wird von Hand gepflegt; Ordo ändert nichts. In der Ordo-Einrichtung kannst du sie an Ordo abgeben.",
-            "open": "In der Ordo-Einrichtung öffnen"
+            "manualText": "Diese Rolle wird von Hand gepflegt; Ordo ändert nichts. Unter „Stationen und Rollen“ kannst du sie an Ordo abgeben.",
+            "open": "In „Stationen und Rollen“ öffnen"
         },
         "calendar": {
             "infoTitle": "Ein Kalender für alle Plugins",
@@ -349,7 +352,7 @@
                 "work": "Büro, Kundenservice, Buchhaltung: Zahlungsfristen, Mahnungen, Reklamationsfristen, Erinnerungen.",
                 "production": "Tage, an denen produziert wird: Lieferzeit, Produktionsplanung.",
                 "shipping": "Tage, an denen wir Sendungen übergeben oder abholen lassen.",
-                "delivery": "Tage, an denen der Versanddienstleister zustellt.",
+                "delivery": "Tage, an denen der Paketdienst zustellt.",
                 "orders": "Tage, an denen Bestellungen angenommen werden und der Datenschluss zählt."
             },
             "free": "frei",
@@ -377,12 +380,12 @@
                 "closed": "Wie ein Feiertag: keine Produktion, kein Versand, keine Annahme, Fristen zählen nicht. Beispiel: Betriebsurlaub, Brückentag.",
                 "no_production": "Es wird nicht produziert; Büro und Versand laufen. Beispiel: Wartung der Maschinen.",
                 "no_shipping": "Wir übergeben keine Sendungen. Beispiel: Silvester nachmittags geschlossen.",
-                "no_delivery": "Der Versanddienstleister stellt nicht zu. Beispiel: Heiligabend bei der Spedition.",
+                "no_delivery": "Der Paketdienst stellt nicht zu. Beispiel: Heiligabend bei der Spedition.",
                 "no_orders": "An diesem Tag nehmen wir keine Bestellungen an, auch wenn er kein Feiertag ist; der Datenschluss springt auf den nächsten Annahmetag."
             },
-            "carrier": "Versanddienstleister",
+            "carrier": "Paketdienst",
             "carrierHelp": "Nur für versand- oder lieferfreie Tage: gilt dann nur für diesen Dienstleister. Leer = für alle. Beispiel: DHL stellt am 24.12. nicht zu.",
-            "allCarriers": "Alle Versanddienstleister",
+            "allCarriers": "Alle Paketdienste",
             "carriers": {
                 "gls": "GLS",
                 "dpd": "DPD",

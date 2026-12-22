@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\GenericEvent;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -33,6 +34,9 @@ class RoleRightsService
     public const EVENT_APPLIED = 'ordo.role.privileges_applied';
     public const SOURCE_SETUP = 'setup';
     public const SOURCE_EXPIRY = 'expiry';
+    public const SOURCE_SETUP_VIEW = 'setup_view';
+    /** F3-Nachtrag (1.46.1, 5.29.3): zuletzt aus der Administration gemeldete `*.setup_view`-Schlüssel der installierten Plugins */
+    public const CONFIG_SETUP_VIEW = 'LdOrdo.setupViewKeys';
 
     public function __construct(
         private readonly Connection $connection,
@@ -43,6 +47,7 @@ class RoleRightsService
         private readonly LoggerInterface $logger,
         /** Entity-Definitionen (Erweiterungen anderer Plugins an der Bestellansicht, ab 1.30); ohne (Tests) keine */
         private readonly ?DefinitionInstanceRegistry $definitions = null,
+        private readonly ?SystemConfigService $config = null,
     ) {
     }
 
@@ -214,8 +219,11 @@ class RoleRightsService
      *
      * @return list<array{id: string, name: string, added: list<string>, removed: list<string>, keys: list<string>}>
      */
-    public function apply(array $expansion, array $required, ?array $roleIds, Context $context): array
+    public function apply(array $expansion, array $required, ?array $roleIds, Context $context, ?array $offeredSetupView = null): array
     {
+        if ($offeredSetupView !== null) {
+            $this->storeSetupView($offeredSetupView);
+        }
         $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $assignments = $this->assignments();
         // ab 1.30: Leserechte, die die Shopware-Bestellansicht für Erweiterungen anderer Plugins braucht (z. B. mollie_subscription)
@@ -292,6 +300,57 @@ class RoleRightsService
     }
 
     /**
+     * F3-Nachtrag (1.46.1, 5.29.3): Nachlauf nach Installation, Update oder Aktivierung eines Plugins. Jede verwaltete Rolle mit gültiger
+     * Zuweisung bekommt die fehlenden `*.setup_view`-Schlüssel (nur hinzufügen, nie entfernen; ohne Auflösung nur der Schlüssel selbst,
+     * die Entity-Leserechte kommen beim nächsten „Rechte übernehmen“). Wirft nie.
+     *
+     * @return int Anzahl geänderter Rollen
+     */
+    public function grantSetupView(Context $context): int
+    {
+        try {
+            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $setupView = $this->setupView();
+            $keysByRole = $this->keysByRole($now);
+            $changed = 0;
+            foreach ($this->managedRoles(null) as $role) {
+                if (($keysByRole[$role['id']] ?? []) === []) {
+                    continue;
+                }
+                $missing = array_values(array_diff($setupView, $role['autoPrivileges']));
+                if ($missing === []) {
+                    continue;
+                }
+                $result = $this->write($role, RightsRules::allowed([...$role['autoPrivileges'], ...$missing]), $keysByRole[$role['id']], self::SOURCE_SETUP_VIEW, $context);
+                $changed += $result['added'] !== [] ? 1 : 0;
+            }
+
+            return $changed;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: setup_view-Schlüssel konnten nicht nachgezogen werden: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+
+    /** @return list<string> feste Liste plus zuletzt gemeldete Schlüssel */
+    public function setupView(): array
+    {
+        $stored = $this->config?->get(self::CONFIG_SETUP_VIEW);
+
+        return RightsRules::setupViewKeys(\is_array($stored) ? $stored : []);
+    }
+
+    /** @param list<mixed> $offered */
+    private function storeSetupView(array $offered): void
+    {
+        $keys = array_values(array_filter(RightsRules::setupViewKeys($offered), static fn (string $k): bool => \in_array($k, $offered, true)));
+        if ($keys !== [] && $this->config !== null) {
+            $this->config->set(self::CONFIG_SETUP_VIEW, $keys);
+        }
+    }
+
+    /**
      * @param array{id: string, name: string, privileges: list<string>, autoPrivileges: list<string>} $role
      * @param list<string> $auto
      * @param list<string> $keys
@@ -355,6 +414,7 @@ class RoleRightsService
      */
     private function assignments(): array
     {
+        $setupView = $this->setupView();
         $stations = [];
         foreach ($this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(ws.`workspace_id`)) AS `w`, s.`type_key`
@@ -381,7 +441,7 @@ class RoleRightsService
                 'mode' => $mode,
                 'levels' => $levels,
                 'validUntil' => $row['valid_until'] ? (string) $row['valid_until'] : null,
-                'keys' => RightsRules::keys($stations[$row['w']] ?? [], $mode, $levels),
+                'keys' => RightsRules::keys($stations[$row['w']] ?? [], $mode, $levels, $setupView),
                 'privileges' => $row['privileges'] ? array_values(array_map('strval', (array) json_decode((string) $row['privileges'], true))) : null,
             ];
         }

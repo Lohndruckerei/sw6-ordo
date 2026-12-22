@@ -27,6 +27,8 @@ final class OrdoAcl
     public const ADMIN = 'ld_ordo.admin';
     /** Einrichten: Stationen, Arbeitsplätze, Rollen und ihre Rechte (Vertrag 1.23, 5.14.3); nie automatisch. */
     public const SETUP = 'ld_ordo.setup';
+    /** Einrichtung ansehen (F3, Vertrag 1.46, 5.29, Admin-Design 7.46): nur lesen; jede Rolle mit Arbeitsplatz bekommt es. */
+    public const SETUP_VIEW = 'ld_ordo.setup_view';
     /** Ordo Archiv (8a): lesen und herunterladen, unabhängig vom Auftragsstand. */
     public const ARCHIVE = 'ld_ordo.archive';
     /** Stand je Position von Hand setzen (KONZEPT E25, admin-api.md 5.2). */
@@ -80,7 +82,13 @@ final class OrdoAcl
             'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
             'acl_role:read',
         ],
-        // Einrichten (5.14.3): wie admin, dazu die Rollen lesen; die Einrichte-Rechte der anderen Plugins hängen in der Administration daran
+        // Einrichtung ansehen (F3, 5.29): dieselben Leserechte wie Einrichten, ohne zu ändern
+        self::SETUP_VIEW => [
+            'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
+            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+        ],
+        // Einrichten (5.14.3): Leserechte wie `setup_view`; schreiben nur über die Routen. Ab 1.46 (G-F4) hängen die Einrichte-Rechte
+        // der anderen Plugins nicht mehr daran: Preise und Schnittstellen ändert nur, wer deren Recht ausdrücklich hat.
         self::SETUP => [
             'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
             'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
@@ -139,13 +147,13 @@ final class OrdoAcl
     /** EK/Marge: eigenes Recht und das Mensura-Recht (INTEGRATION.md). Nie in die Store-API. */
     /**
      * Wer eine Zahlung endgültig auf „bezahlt“ setzt bzw. einen Nachweis bestätigt (ab 1.27, Welle 1 O4): Chef oder Buchhaltung
-     * (`ld_pecunia.payment`); ohne Pecunia Chef oder `ld_ordo.payment_release`.
+     * (`ld_pecunia.payment`). Ab U-2 (5.32.2) ohne Rückfall „ohne Pecunia“ (festes Paket).
      *
      * @return list<string>
      */
-    public static function bookPaymentPrivileges(bool $pecunia): array
+    public static function bookPaymentPrivileges(): array
     {
-        return $pecunia ? [self::CHEF, 'ld_pecunia.payment'] : [self::CHEF, self::PAYMENT_RELEASE];
+        return [self::CHEF, 'ld_pecunia.payment'];
     }
 
     /**

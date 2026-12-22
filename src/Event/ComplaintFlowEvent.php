@@ -23,7 +23,7 @@ use Symfony\Contracts\EventDispatcher\Event;
  * Schlüssel von `getValues()` (`complaint` bzw. `replacement`, VALUE_KEY der Unterklasse) und tragen eine `eventId`.
  * Im Flow Builder mit `order` und diesem Schlüssel; Empfänger „Standard“ = Kunde der Bestellung, bei nicht sichtbaren
  * Reklamationen leer (Shopwares „E-Mail senden“ schickt dann nichts). Der Context ist der der Bestellung
- * (PaymentReminderService::orderContext()): Mail und Daten in der Sprache des Kunden.
+ * (OrderContext::of()): Mail und Daten in der Sprache des Kunden.
  */
 abstract class ComplaintFlowEvent extends Event implements FlowEventAware, OrderAware, MailAware, SalesChannelAware, LanguageAware, ScalarValuesAware
 {

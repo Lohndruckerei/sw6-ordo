@@ -1,8 +1,8 @@
 {
     "ld-ordo-station": {
         "setup": {
-            "title": "Stations and workplaces",
-            "description": "Set up stations and combine them into workplaces",
+            "title": "Stations and roles",
+            "description": "Set up stations, combine them into workspaces and assign roles",
             "infoTitle": "How it works",
             "infoText": "A station is a list people work on, e.g. “Check”, “RIP” or “Mimaki A”. You create each station once and combine stations into workplaces, e.g. “Artwork check” with Check and RIP. A station may be part of several workplaces. Each workplace is assigned to roles for editing or viewing.",
             "loadErrorTitle": "Setup could not be loaded",
@@ -13,7 +13,9 @@
             "hintTitle": "How to set up",
             "hint1": "Create stations (tab “Stations” or “Suggestions”).",
             "hint2": "Build workspaces and assign roles to edit or view.",
-            "hint3": "Check in tab “Roles” what each role gets; Ordo applies the permissions after every save."
+            "hint3": "Check in tab “Roles” what each role gets; Ordo applies the permissions after every save.",
+            "noRightWho": "the administration",
+            "noRightAction": "view and change stations and roles"
         },
         "tabs": {
             "stations": "Stations",
@@ -52,7 +54,7 @@
             "supplier": "Suppliers"
         },
         "types": {
-            "opusStation": "Opus station(s)",
+            "opusStation": "Production machine(s)",
             "supplier": "Supplier",
             "orderSupplier": "Order from supplier",
             "goodsIn": "Goods receipt",
@@ -65,7 +67,8 @@
             "statistics": "Statistics",
             "offersOpen": "Quotations to follow up",
             "inquiries": "Customer inquiries",
-            "returns": "Returns"
+            "returns": "Returns",
+            "complaints": "Complaints"
         },
         "stations": {
             "add": "Add station",
@@ -114,7 +117,7 @@
             "addTitle": "Add station",
             "editTitle": "Edit station",
             "type": "Type",
-            "typeHelp": "What the station shows: a plugin list or a station type, e.g. “Artwork check › Check” or “Production › Opus station(s)”. Cannot be changed later.",
+            "typeHelp": "What the station shows: a plugin list or a station type, e.g. “File check › Check” or “Production › Production machine(s)”. Cannot be changed later.",
             "opusStations": "Opus machines",
             "opusStationsHelp": "One or more Opus machines combined in this station, e.g. “Mimaki A” and “Mimaki B” as station “Print”. The counter is the sum.",
             "name": "Name",
@@ -285,10 +288,10 @@
             "applyError": "The permissions could not be applied. Please reload the page and try again."
         },
         "roleCard": {
-            "title": "Ordo",
+            "title": "Stations and roles",
             "managedText": "This role is managed by Ordo: Ordo sets its everyday permissions from the assigned workspaces. What you add here by hand is kept.",
-            "manualText": "This role is maintained by hand; Ordo changes nothing. You can hand it over to Ordo in the Ordo setup.",
-            "open": "Open in Ordo setup"
+            "manualText": "This role is maintained by hand; Ordo changes nothing. You can hand it over to Ordo under “Stations and roles”.",
+            "open": "Open in “Stations and roles”"
         },
         "calendar": {
             "infoTitle": "One calendar for all plugins",
@@ -349,7 +352,7 @@
                 "work": "Office, customer service, accounting: payment terms, dunning, complaint deadlines, reminders.",
                 "production": "Days on which we produce: delivery time, production planning.",
                 "shipping": "Days on which we hand over or have parcels collected.",
-                "delivery": "Days on which the carrier delivers.",
+                "delivery": "Days on which the parcel service delivers.",
                 "orders": "Days on which orders are accepted and the data cut-off counts."
             },
             "free": "off",
@@ -377,12 +380,12 @@
                 "closed": "Like a public holiday: no production, no shipping, no order intake, deadlines do not count. Example: company holiday, bridge day.",
                 "no_production": "No production; office and shipping run. Example: machine maintenance.",
                 "no_shipping": "We hand over no parcels. Example: closed on New Year's Eve afternoon.",
-                "no_delivery": "The carrier does not deliver. Example: Christmas Eve at the freight forwarder.",
+                "no_delivery": "The parcel service does not deliver. Example: Christmas Eve at the freight forwarder.",
                 "no_orders": "We do not accept orders on this day even if it is no public holiday; the cut-off moves to the next intake day."
             },
-            "carrier": "Carrier",
+            "carrier": "Parcel service",
             "carrierHelp": "Only for days without shipping or delivery: then it applies to this carrier only. Empty = all. Example: DHL does not deliver on 24/12.",
-            "allCarriers": "All carriers",
+            "allCarriers": "All parcel services",
             "carriers": {
                 "gls": "GLS",
                 "dpd": "DPD",

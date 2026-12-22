@@ -34,165 +34,173 @@ export default {
     :heading="$tc('ld-ordo-station.setup.title')"
 >
     <div class="lo-station-setup__body">
-        <ldd-info-card name="station-setup" :title="$tc('ld-ordo-station.setup.infoTitle')">
-            <p>{{ $tc('ld-ordo-station.setup.infoText') }}</p>
-            <p>{{ $tc('ld-ordo-station.setup.infoRights') }}</p>
-        </ldd-info-card>
-        <ldd-help-hint :title="$tc('ld-ordo-station.setup.hintTitle')">
-            <ol><li>{{ $tc('ld-ordo-station.setup.hint1') }}</li><li>{{ $tc('ld-ordo-station.setup.hint2') }}</li><li>{{ $tc('ld-ordo-station.setup.hint3') }}</li></ol>
-        </ldd-help-hint>
+        <!-- F3 (Benutzer 22.12., DESIGN.md 7.46): ohne Recht Hinweiszeile statt der Fehlerseite „Zugriff verweigert“, keine Daten -->
+        <ldd-view-note v-if="!canView" :who="$tc('ld-ordo-station.setup.noRightWho')" :action="$tc('ld-ordo-station.setup.noRightAction')" />
+        <template v-else>
+            <ldd-view-note v-if="!canEdit" :station="$tc('ld-ordo-station.setup.title')" :who="$tc('ld-ordo-station.setup.noRightWho')" />
+            <ldd-info-card name="station-setup" :title="$tc('ld-ordo-station.setup.infoTitle')">
+                <p>{{ $tc('ld-ordo-station.setup.infoText') }}</p>
+                <p>{{ $tc('ld-ordo-station.setup.infoRights') }}</p>
+            </ldd-info-card>
+            <ldd-help-hint :title="$tc('ld-ordo-station.setup.hintTitle')">
+                <ol><li>{{ $tc('ld-ordo-station.setup.hint1') }}</li><li>{{ $tc('ld-ordo-station.setup.hint2') }}</li><li>{{ $tc('ld-ordo-station.setup.hint3') }}</li></ol>
+            </ldd-help-hint>
 
-        <ldd-tabs :items="tabItems" :active="activeTab" @select="selectTab" />
+            <ldd-tabs :items="tabItems" :active="activeTab" @select="selectTab" />
 
-        <sw-skeleton v-if="loading && !data" />
+            <!-- Mit Ansehen-Recht ohne Bearbeiten-Recht: echte Daten, alle Knöpfe und Felder ausgegraut (DESIGN.md 7.46) -->
+            <fieldset class="lo-station-setup__fieldset" :disabled="!canEdit">
+                <sw-skeleton v-if="loading && !data" />
 
-        <mt-banner v-else-if="loadError" variant="critical" :title="$tc('ld-ordo-station.setup.loadErrorTitle')">
-            {{ loadError }}
-            <mt-button size="small" variant="secondary" @click="load">{{ $tc('ld-ordo-station.setup.reload') }}</mt-button>
-        </mt-banner>
+                <mt-banner v-else-if="loadError" variant="critical" :title="$tc('ld-ordo-station.setup.loadErrorTitle')">
+                    {{ loadError }}
+                    <mt-button size="small" variant="secondary" @click="load">{{ $tc('ld-ordo-station.setup.reload') }}</mt-button>
+                </mt-banner>
 
-        <template v-else-if="data">
-            <!-- Stationen -->
-            <mt-card v-if="activeTab === 'stations'" :title="$tc('ld-ordo-station.tabs.stations')">
-                <template #headerRight>
-                    <mt-button size="small" variant="primary" @click="openStation(null)">{{ $tc('ld-ordo-station.stations.add') }}</mt-button>
-                </template>
-                <mt-empty-state
-                    v-if="!data.stations.length"
-                    icon="regular-map-marker"
-                    :headline="$tc('ld-ordo-station.stations.emptyTitle')"
-                    :description="$tc('ld-ordo-station.stations.emptyText')"
-                />
-                <div v-if="!data.stations.length" class="lo-station-setup__empty-action">
-                    <mt-button variant="primary" @click="offers.length ? selectTab('offers') : openStation(null)">{{ offers.length ? $tc('ld-ordo-station.offers.title') : $tc('ld-ordo-station.stations.add') }}</mt-button>
-                </div>
-                <table v-else class="lo-station-setup__table">
-                    <thead>
-                        <tr>
-                            <th>{{ $tc('ld-ordo-station.stations.colName') }}</th>
-                            <th>{{ $tc('ld-ordo-station.stations.colType') }}</th>
-                            <th>{{ $tc('ld-ordo-station.stations.colState') }}</th>
-                            <th class="is--num">{{ $tc('ld-ordo-station.stations.colCount') }}</th>
-                            <th>{{ $tc('ld-ordo-station.stations.colWorkspaces') }}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="station in data.stations" :key="station.id" :class="{ 'is--inactive': !station.active || station.hidden }">
-                            <td>
-                                <span class="lo-station-setup__name">
-                                    <span class="lo-station-setup__icon" :style="station.color ? { '--lo-station-color': colorValue(station.color) } : null">
-                                        <mt-icon :name="station.icon || typeIcon(station)" size="16px" />
-                                    </span>
-                                    <span>
-                                        <b>{{ station.name }}</b>
-                                        <small v-if="station.shortName"> · {{ station.shortName }}</small>
-                                    </span>
+                <template v-else-if="data">
+                    <!-- Stationen -->
+                    <mt-card v-if="activeTab === 'stations'" :title="$tc('ld-ordo-station.tabs.stations')">
+                        <template #headerRight>
+                            <mt-button size="small" variant="primary" @click="openStation(null)">{{ $tc('ld-ordo-station.stations.add') }}</mt-button>
+                        </template>
+                        <mt-empty-state
+                            v-if="!data.stations.length"
+                            icon="regular-map-marker"
+                            :headline="$tc('ld-ordo-station.stations.emptyTitle')"
+                            :description="$tc('ld-ordo-station.stations.emptyText')"
+                        />
+                        <div v-if="!data.stations.length" class="lo-station-setup__empty-action">
+                            <mt-button variant="primary" @click="offers.length ? selectTab('offers') : openStation(null)">{{ offers.length ? $tc('ld-ordo-station.offers.title') : $tc('ld-ordo-station.stations.add') }}</mt-button>
+                        </div>
+                        <table v-else class="lo-station-setup__table">
+                            <thead>
+                                <tr>
+                                    <th>{{ $tc('ld-ordo-station.stations.colName') }}</th>
+                                    <th>{{ $tc('ld-ordo-station.stations.colType') }}</th>
+                                    <th>{{ $tc('ld-ordo-station.stations.colState') }}</th>
+                                    <th class="is--num">{{ $tc('ld-ordo-station.stations.colCount') }}</th>
+                                    <th>{{ $tc('ld-ordo-station.stations.colWorkspaces') }}</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="station in data.stations" :key="station.id" :class="{ 'is--inactive': !station.active || station.hidden }">
+                                    <td>
+                                        <span class="lo-station-setup__name">
+                                            <span class="lo-station-setup__icon" :style="station.color ? { '--lo-station-color': colorValue(station.color) } : null">
+                                                <mt-icon :name="station.icon || typeIcon(station)" size="16px" />
+                                            </span>
+                                            <span>
+                                                <b>{{ station.name }}</b>
+                                                <small v-if="station.shortName"> · {{ station.shortName }}</small>
+                                            </span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <ldd-chip :label="pluginLabel(station.plugin)" color="neutral" icon="regular-plug" :title="station.typeKey" />
+                                        <span class="lo-station-setup__type">{{ typeLabel(station) }}</span>
+                                        <ldd-chip v-if="station.kind === 'overview'" :label="$tc('ld-ordo-station.kind.overview')" color="neutral" icon="regular-chart-line" />
+                                        <ldd-chip v-if="station.hideWhenEmpty" :label="$tc('ld-ordo-station.stations.hideWhenEmptyChip')" color="neutral" icon="regular-eye-slash" />
+                                    </td>
+                                    <td><ldd-status :state="stateOf(station).state" :label="$tc(stateOf(station).label)" /></td>
+                                    <td class="is--num">
+                                        <b v-if="countOf(station)" :class="{ 'is--warn': countOf(station).warn }">{{ countOf(station).count }}</b>
+                                        <span v-else class="lo-station-setup__muted">–</span>
+                                    </td>
+                                    <td>
+                                        <span v-if="!station.workspaceIds.length" class="lo-station-setup__muted">{{ $tc('ld-ordo-station.stations.noWorkspace') }}</span>
+                                        <span v-else>{{ workspaceNames(station) }}</span>
+                                    </td>
+                                    <td class="is--actions">
+                                        <sw-context-button>
+                                            <sw-context-menu-item @click="openStation(station)">{{ $tc('ld-ordo-station.stations.edit') }}</sw-context-menu-item>
+                                            <sw-context-menu-item v-if="station.active && !station.hidden" @click="setState(station, 'hide')">{{ $tc('ld-ordo-station.stations.hide') }}</sw-context-menu-item>
+                                            <sw-context-menu-item v-if="station.active && station.hidden" @click="setState(station, 'show')">{{ $tc('ld-ordo-station.stations.show') }}</sw-context-menu-item>
+                                            <sw-context-menu-item v-if="station.active" @click="deactivate(station)">{{ $tc('ld-ordo-station.stations.deactivate') }}</sw-context-menu-item>
+                                            <sw-context-menu-item v-else @click="setState(station, 'activate')">{{ $tc('ld-ordo-station.stations.activate') }}</sw-context-menu-item>
+                                            <sw-context-menu-item v-if="!station.active" variant="danger" @click="removeStation = station">{{ $tc('ld-ordo-station.stations.delete') }}</sw-context-menu-item>
+                                        </sw-context-button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </mt-card>
+
+                    <!-- Vorschläge (A2) -->
+                    <mt-card v-if="activeTab === 'offers'" :title="$tc('ld-ordo-station.offers.title')">
+                        <template #headerRight>
+                            <mt-button v-if="offers.length > 1" size="small" variant="secondary" :is-loading="saving" @click="acceptAll">{{ $tc('ld-ordo-station.offers.acceptAll', offers.length, { n: offers.length }) }}</mt-button>
+                        </template>
+                        <p class="lo-station-setup__lead">{{ $tc('ld-ordo-station.offers.lead') }}</p>
+                        <mt-empty-state
+                            v-if="!offers.length"
+                            icon="regular-checkmark-s"
+                            :headline="$tc('ld-ordo-station.offers.emptyTitle')"
+                            :description="$tc('ld-ordo-station.offers.emptyText')"
+                        />
+                        <ul v-else class="lo-station-setup__offers">
+                            <li v-for="offer in offers" :key="offer.key">
+                                <span class="lo-station-setup__icon"><mt-icon :name="offer.icon || 'regular-map-marker'" size="16px" /></span>
+                                <span class="lo-station-setup__offer-text">
+                                    <b>{{ label(offer.name) }}</b>
+                                    <small>{{ pluginLabel(offer.plugin) }} · {{ offerTypeLabel(offer) }}<template v-if="offer.reason"> · {{ offer.reason }}</template></small>
                                 </span>
-                            </td>
-                            <td>
-                                <ldd-chip :label="pluginLabel(station.plugin)" color="neutral" icon="regular-plug" :title="station.typeKey" />
-                                <span class="lo-station-setup__type">{{ typeLabel(station) }}</span>
-                                <ldd-chip v-if="station.kind === 'overview'" :label="$tc('ld-ordo-station.kind.overview')" color="neutral" icon="regular-chart-line" />
-                                <ldd-chip v-if="station.hideWhenEmpty" :label="$tc('ld-ordo-station.stations.hideWhenEmptyChip')" color="neutral" icon="regular-eye-slash" />
-                            </td>
-                            <td><ldd-status :state="stateOf(station).state" :label="$tc(stateOf(station).label)" /></td>
-                            <td class="is--num">
-                                <b v-if="countOf(station)" :class="{ 'is--warn': countOf(station).warn }">{{ countOf(station).count }}</b>
-                                <span v-else class="lo-station-setup__muted">–</span>
-                            </td>
-                            <td>
-                                <span v-if="!station.workspaceIds.length" class="lo-station-setup__muted">{{ $tc('ld-ordo-station.stations.noWorkspace') }}</span>
-                                <span v-else>{{ workspaceNames(station) }}</span>
-                            </td>
-                            <td class="is--actions">
-                                <sw-context-button>
-                                    <sw-context-menu-item @click="openStation(station)">{{ $tc('ld-ordo-station.stations.edit') }}</sw-context-menu-item>
-                                    <sw-context-menu-item v-if="station.active && !station.hidden" @click="setState(station, 'hide')">{{ $tc('ld-ordo-station.stations.hide') }}</sw-context-menu-item>
-                                    <sw-context-menu-item v-if="station.active && station.hidden" @click="setState(station, 'show')">{{ $tc('ld-ordo-station.stations.show') }}</sw-context-menu-item>
-                                    <sw-context-menu-item v-if="station.active" @click="deactivate(station)">{{ $tc('ld-ordo-station.stations.deactivate') }}</sw-context-menu-item>
-                                    <sw-context-menu-item v-else @click="setState(station, 'activate')">{{ $tc('ld-ordo-station.stations.activate') }}</sw-context-menu-item>
-                                    <sw-context-menu-item v-if="!station.active" variant="danger" @click="removeStation = station">{{ $tc('ld-ordo-station.stations.delete') }}</sw-context-menu-item>
-                                </sw-context-button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </mt-card>
+                                <mt-button size="small" variant="secondary" :disabled="saving" @click="accept(offer)">{{ $tc('ld-ordo-station.offers.accept') }}</mt-button>
+                            </li>
+                        </ul>
+                    </mt-card>
 
-            <!-- Vorschläge (A2) -->
-            <mt-card v-if="activeTab === 'offers'" :title="$tc('ld-ordo-station.offers.title')">
-                <template #headerRight>
-                    <mt-button v-if="offers.length > 1" size="small" variant="secondary" :is-loading="saving" @click="acceptAll">{{ $tc('ld-ordo-station.offers.acceptAll', offers.length, { n: offers.length }) }}</mt-button>
-                </template>
-                <p class="lo-station-setup__lead">{{ $tc('ld-ordo-station.offers.lead') }}</p>
-                <mt-empty-state
-                    v-if="!offers.length"
-                    icon="regular-checkmark-s"
-                    :headline="$tc('ld-ordo-station.offers.emptyTitle')"
-                    :description="$tc('ld-ordo-station.offers.emptyText')"
-                />
-                <ul v-else class="lo-station-setup__offers">
-                    <li v-for="offer in offers" :key="offer.key">
-                        <span class="lo-station-setup__icon"><mt-icon :name="offer.icon || 'regular-map-marker'" size="16px" /></span>
-                        <span class="lo-station-setup__offer-text">
-                            <b>{{ label(offer.name) }}</b>
-                            <small>{{ pluginLabel(offer.plugin) }} · {{ offerTypeLabel(offer) }}<template v-if="offer.reason"> · {{ offer.reason }}</template></small>
-                        </span>
-                        <mt-button size="small" variant="secondary" :disabled="saving" @click="accept(offer)">{{ $tc('ld-ordo-station.offers.accept') }}</mt-button>
-                    </li>
-                </ul>
-            </mt-card>
+                    <!-- Arbeitsplätze -->
+                    <template v-if="activeTab === 'workspaces'">
+                        <div class="lo-station-setup__toolbar">
+                            <mt-button variant="primary" @click="addWorkspace">{{ $tc('ld-ordo-station.workspaces.add') }}</mt-button>
+                        </div>
+                        <mt-card v-if="!data.workspaces.length && !draft">
+                            <mt-empty-state
+                                icon="regular-layout"
+                                :headline="$tc('ld-ordo-station.workspaces.emptyTitle')"
+                                :description="$tc('ld-ordo-station.workspaces.emptyText')"
+                            />
+                        </mt-card>
+                        <lo-station-workspace
+                            v-if="draft"
+                            :workspace="draft"
+                            :stations="data.stations"
+                            :roles="data.roles"
+                            :counts="counts"
+                            :station-label="label"
+                            @saved="onSaved"
+                            @cancel="draft = null"
+                        />
+                        <lo-station-workspace
+                            v-for="workspace in data.workspaces"
+                            :key="workspace.id"
+                            :workspace="workspace"
+                            :stations="data.stations"
+                            :roles="data.roles"
+                            :counts="counts"
+                            :station-label="label"
+                            @saved="onSaved"
+                            @deleted="onSaved"
+                        />
+                    </template>
 
-            <!-- Arbeitsplätze -->
-            <template v-if="activeTab === 'workspaces'">
-                <div class="lo-station-setup__toolbar">
-                    <mt-button variant="primary" @click="addWorkspace">{{ $tc('ld-ordo-station.workspaces.add') }}</mt-button>
-                </div>
-                <mt-card v-if="!data.workspaces.length && !draft">
-                    <mt-empty-state
-                        icon="regular-layout"
-                        :headline="$tc('ld-ordo-station.workspaces.emptyTitle')"
-                        :description="$tc('ld-ordo-station.workspaces.emptyText')"
+                    <!-- Rollen (Stufe 3) -->
+                    <!-- Arbeitstage-Kalender (Vertrag 1.29, 5.19) -->
+                    <lo-calendar-setup v-if="activeTab === 'kalender'" />
+
+                    <lo-station-roles
+                        v-if="activeTab === 'rollen'"
+                        :roles="data.roles"
+                        :workspaces="data.workspaces"
+                        :stations="data.stations"
+                        :applying="applying"
+                        :station-label="label"
+                        @changed="onSaved"
+                        @apply="applyRights(true)"
                     />
-                </mt-card>
-                <lo-station-workspace
-                    v-if="draft"
-                    :workspace="draft"
-                    :stations="data.stations"
-                    :roles="data.roles"
-                    :counts="counts"
-                    :station-label="label"
-                    @saved="onSaved"
-                    @cancel="draft = null"
-                />
-                <lo-station-workspace
-                    v-for="workspace in data.workspaces"
-                    :key="workspace.id"
-                    :workspace="workspace"
-                    :stations="data.stations"
-                    :roles="data.roles"
-                    :counts="counts"
-                    :station-label="label"
-                    @saved="onSaved"
-                    @deleted="onSaved"
-                />
-            </template>
-
-            <!-- Rollen (Stufe 3) -->
-            <!-- Arbeitstage-Kalender (Vertrag 1.29, 5.19) -->
-            <lo-calendar-setup v-if="activeTab === 'kalender'" />
-
-            <lo-station-roles
-                v-if="activeTab === 'rollen'"
-                :roles="data.roles"
-                :workspaces="data.workspaces"
-                :stations="data.stations"
-                :applying="applying"
-                :station-label="label"
-                @changed="onSaved"
-                @apply="applyRights(true)"
-            />
+                </template>
+            </fieldset>
         </template>
     </div>
 
@@ -249,6 +257,23 @@ export default {
     },
 
     computed: {
+        /**
+         * F3 (Benutzer 22.12., DESIGN.md 7.46): Ansehen mit `ld_ordo.setup_view` (neues Recht von Ordo Kern, Vertrag
+         * `contract/einrichtung-ansehen`) oder `ld_ordo.setup`; ohne beides nur die Hinweiszeile, keine Daten.
+         */
+        canView() {
+            const acl = Shopware.Service('acl');
+
+            return !!(acl?.can('ld_ordo.setup_view') || acl?.can('ld_ordo.setup'));
+        },
+        /** Bearbeiten: `canEdit` aus `stations/setup`, solange der Server es nicht meldet das Recht `ld_ordo.setup`. */
+        canEdit() {
+            if (typeof this.data?.canEdit === 'boolean') {
+                return this.data.canEdit;
+            }
+
+            return !!Shopware.Service('acl')?.can('ld_ordo.setup');
+        },
         activeTab() {
             return TABS.includes(this.tab) ? this.tab : 'stations';
         },
@@ -282,7 +307,9 @@ export default {
     },
 
     created() {
-        this.load();
+        if (this.canView) {
+            this.load();
+        }
     },
 
     methods: {

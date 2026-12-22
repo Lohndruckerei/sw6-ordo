@@ -85,11 +85,44 @@ class StationService
      * Arbeitsplätze des angemeldeten Benutzers (5.12.4). `configured` = es gibt mindestens einen aktiven Arbeitsplatz mit einer
      * sichtbaren Station; sonst zeigt der Rahmen alles wie heute (registerWorkspace 3.0). Admin und Leitstand (`ld_ordo.chef`)
      * sehen alle Arbeitsplätze zum Bearbeiten; alle anderen die ihrer Rollen (Bearbeiten schlägt Ansehen, abgelaufene Vertretung
-     * zählt nicht). Stationen: aktiv, nicht ausgeblendet, Typ verfügbar (Plugin aktiv).
+     * zählt nicht). Stationen: aktiv, nicht ausgeblendet, Typ verfügbar (Plugin aktiv). Ab 1.43.5 (F12): Außer beim Admin wird
+     * „Bearbeiten“ zu „Ansehen“, wenn die Person keine Station des Arbeitsplatzes bearbeiten darf.
      *
      * @return array<string, mixed>
      */
     public function mine(Context $context): array
+    {
+        return $this->build($context, null);
+    }
+
+    /**
+     * E-1 „Als Rolle ansehen“ (Vertrag 1.47, 5.30.3): Arbeitsplätze und Stationen, wie ein Benutzer mit nur dieser Shopware-Rolle sie
+     * sieht. Rechnet mit den gespeicherten Rechten der Rolle (ohne Shop-Admin) und ihren gültigen Zuweisungen. Unbekannte Rolle → 404.
+     *
+     * @return array<string, mixed>
+     */
+    public function mineAsRole(string $aclRoleId): array
+    {
+        $aclRoleId = strtolower(trim($aclRoleId));
+        if (!Uuid::isValid($aclRoleId)) {
+            throw new \OutOfBoundsException();
+        }
+        $role = $this->connection->fetchAssociative(
+            'SELECT `name`, `privileges` FROM `acl_role` WHERE `id` = :id AND `deleted_at` IS NULL',
+            ['id' => Uuid::fromHexToBytes($aclRoleId)],
+        );
+        if ($role === false) {
+            throw new \OutOfBoundsException();
+        }
+        $source = new AdminApiSource(null);
+        $source->setIsAdmin(false);
+        $source->setPermissions(array_values(array_unique(array_map('strval', (array) json_decode((string) ($role['privileges'] ?? '[]'), true)))));
+
+        return $this->build(new Context($source), $aclRoleId) + ['asRole' => ['id' => $aclRoleId, 'name' => (string) $role['name']]];
+    }
+
+    /** @return array<string, mixed> */
+    private function build(Context $context, ?string $aclRoleId): array
     {
         $types = $this->types->types();
         $stations = [];
@@ -107,7 +140,7 @@ class StationService
         $source = $context->getSource();
         $everything = $source instanceof AdminApiSource && ($source->isAdmin() || $context->isAllowed('ld_ordo.chef'));
         $purchase = OrdoAcl::canSeePurchase($context);
-        $modes = $everything ? [] : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null);
+        $modes = $everything ? [] : ($aclRoleId !== null ? $this->modesOfRole($aclRoleId) : $this->roleModes($source instanceof AdminApiSource ? $source->getUserId() : null));
 
         $result = [];
         $usedTypes = [];
@@ -138,6 +171,15 @@ class StationService
                     'config' => self::withoutCostRate($station, $purchase)['config'],
                 ];
             }
+            // F12 (Benutzer 22.12., „Leiste ehrlich“): „Bearbeiten“ nur, wenn die Person mindestens eine Station des Arbeitsplatzes
+            // wirklich bearbeiten darf (Bearbeiten-Recht des Stationstyps). Sonst steht der Arbeitsplatz unter „ansehen“, z. B. die
+            // Produktion für die Chefin mit nur `ld_opus.viewer` (Chef sieht alle Arbeitsplätze, aber nicht alle zum Bearbeiten).
+            if ($mode === WorkspaceRoleDefinition::MODE_EDIT && !($source instanceof AdminApiSource && $source->isAdmin())) {
+                $lists = array_map(fn (array $item): array => $this->types->type($item['typeKey'])['privileges']['edit'] ?? [], $list);
+                if (!self::anyEditable($lists, static fn (string $privilege): bool => $context->isAllowed($privilege))) {
+                    $mode = WorkspaceRoleDefinition::MODE_VIEW;
+                }
+            }
             $result[] = [
                 'id' => $workspace['id'],
                 'name' => $workspace['name'],
@@ -152,6 +194,30 @@ class StationService
         // ab 1.25 (5.16.2): volle Shopware-Ansicht nur für Shop-Admin und Chef (KONZEPT-STATIONEN §11.4); sonst blendet der Rahmen die
         // Shopware-Oberfläche aus. Den Start der Chefin im Leitstand (Welle 1 O3) macht die Administration (chef-start.js), nicht dieses Feld.
         return ['configured' => $configured, 'workspaces' => $result, 'types' => array_values($usedTypes), 'fullBackend' => $everything];
+    }
+
+    /**
+     * F12: Darf die Person mindestens eine der Stationen bearbeiten? Je Station die Bearbeiten-Rechte ihres Typs; eines davon genügt
+     * (wie die Leiste der Vorlage, `canEdit`). Eine Station ohne Bearbeiten-Rechte (z. B. Archiv) zählt nicht. Ohne Stationen: ja
+     * (nichts herabstufen, was die Rolle vorgibt).
+     *
+     * @param list<list<string>> $editPrivileges je Station die Bearbeiten-Rechte
+     * @param callable(string): bool $allowed
+     */
+    public static function anyEditable(array $editPrivileges, callable $allowed): bool
+    {
+        if ($editPrivileges === []) {
+            return true;
+        }
+        foreach ($editPrivileges as $privileges) {
+            foreach ($privileges as $privilege) {
+                if ($allowed($privilege)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -456,6 +522,23 @@ class StationService
         );
         $modes = [];
         foreach ($rows as $row) {
+            if (($modes[$row['w']] ?? null) !== WorkspaceRoleDefinition::MODE_EDIT) {
+                $modes[$row['w']] = $row['mode'] === WorkspaceRoleDefinition::MODE_EDIT ? WorkspaceRoleDefinition::MODE_EDIT : WorkspaceRoleDefinition::MODE_VIEW;
+            }
+        }
+
+        return $modes;
+    }
+
+    /** @return array<string, string> Arbeitsplatz-ID => Modus einer Rolle (edit vor view, abgelaufene ohne) */
+    private function modesOfRole(string $aclRoleId): array
+    {
+        $modes = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(`workspace_id`)) AS `w`, `mode` FROM `ld_ordo_workspace_role`
+             WHERE `acl_role_id` = :role AND (`valid_until` IS NULL OR `valid_until` > UTC_TIMESTAMP(3))',
+            ['role' => Uuid::fromHexToBytes($aclRoleId)],
+        ) as $row) {
             if (($modes[$row['w']] ?? null) !== WorkspaceRoleDefinition::MODE_EDIT) {
                 $modes[$row['w']] = $row['mode'] === WorkspaceRoleDefinition::MODE_EDIT ? WorkspaceRoleDefinition::MODE_EDIT : WorkspaceRoleDefinition::MODE_VIEW;
             }

@@ -34,22 +34,27 @@ class PaymentClearance
         private readonly Connection $connection,
         private readonly SystemConfigService $systemConfig,
         private readonly LoggerInterface $logger,
+        /** E-3 (Vertrag 1.45, 5.28): Pecunias Dienst `pecunia.payment_status`; Geld gehört Pecunia, Ordo fragt nur „geklärt?“ */
+        private readonly ?object $paymentStatus = null,
     ) {
     }
 
     /**
-     * @return array{cleared: bool, reason: ?string, at: ?string}
+     * @return array{cleared: bool, reason: ?string, at: ?string, proof: ?array{status: ?string, at: ?string, amount: mixed}}
      */
     public function forOrder(string $orderId): array
     {
         try {
             $result = $this->evaluate($orderId);
+            $proof = $result['proof'] ?? null;
 
-            return ['cleared' => $result['cleared'], 'reason' => $result['reason'], 'at' => $result['at']];
+            // E-3 (Vertrag 1.45, 5.28): `proof` für Pecunia (Stand „Nachweis da, unbestätigt“), ohne Belege und Personen
+            return ['cleared' => $result['cleared'], 'reason' => $result['reason'], 'at' => $result['at'],
+                'proof' => \is_array($proof) ? ['status' => $proof['status'] ?? null, 'at' => $proof['at'] ?? null, 'amount' => $proof['amount'] ?? null] : null];
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Zahlungstor nicht auswertbar, gilt als geklärt', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
 
-            return ['cleared' => true, 'reason' => null, 'at' => null];
+            return ['cleared' => true, 'reason' => null, 'at' => null, 'proof' => null];
         }
     }
 
@@ -121,7 +126,11 @@ class PaymentClearance
                 'technicalName' => $row['technicalName'] !== null ? (string) $row['technicalName'] : null,
                 'deferred' => false,
             ];
-            $payment['deferred'] = ArtworkGate::deferredMethod($this->deferredConfig(), $payment['methodId'], $payment['technicalName']);
+            // E-3 (5.28): ob die Zahlung geklärt ist und welche Art sie hat, sagt Pecunia (Torregel und Einstellung liegen dort)
+            $status = $this->pecuniaStatus($orderId);
+            $payment['deferred'] = ($status['method'] ?? null) === 'invoice';
+            $payment['method'] = \is_string($status['method'] ?? null) ? $status['method'] : null;
+            $payment['settled'] = \is_array($override) && \array_key_exists('settled', $override) ? (bool) $override['settled'] : (bool) ($status['settled'] ?? false);
             if (\in_array($state, ArtworkGate::PAYMENT_DONE, true)) {
                 $paidAt = $this->connection->fetchOne(
                     'SELECT h.created_at FROM state_machine_history h JOIN state_machine_state s ON s.id = h.to_state_id
@@ -155,6 +164,28 @@ class PaymentClearance
             return ['cleared' => true, 'reason' => null, 'at' => null];
         }
         $state = (string) ($payment['state'] ?? '');
+        if (\array_key_exists('settled', $payment)) {
+            // E-3 (Vertrag 1.45, 5.28): Pecunia sagt „geklärt“; Freigabe auf Nachweis und von Hand bleiben bei Ordo
+            if ($payment['settled'] === true) {
+                if ($markedPaid !== null && \in_array($state, ['paid', 'refunded_partially'], true)
+                    && strtolower((string) ($markedPaid['transactionId'] ?? '')) === strtolower((string) ($payment['transactionId'] ?? ''))) {
+                    return ['cleared' => true, 'reason' => self::REASON_MARKED_PAID, 'at' => self::stringOrNull($markedPaid['at'] ?? null)];
+                }
+                if (!\in_array($state, ArtworkGate::PAYMENT_DONE, true) && ($payment['deferred'] ?? false) === true) {
+                    return ['cleared' => true, 'reason' => self::REASON_DEFERRED, 'at' => $orderDate];
+                }
+
+                return ['cleared' => true, 'reason' => self::REASON_PAID, 'at' => $paidAt ?? $orderDate];
+            }
+            if ($proof !== null && \in_array($proof['status'] ?? null, ['unconfirmed', 'confirmed'], true)) {
+                return ['cleared' => true, 'reason' => self::REASON_PROOF, 'at' => self::stringOrNull($proof['at'] ?? null)];
+            }
+            if ($release !== null) {
+                return ['cleared' => true, 'reason' => self::REASON_MANUAL, 'at' => self::stringOrNull($release['at'] ?? null)];
+            }
+
+            return ['cleared' => false, 'reason' => null, 'at' => null];
+        }
         if (\in_array($state, ['paid', 'refunded_partially'], true) && $markedPaid !== null && strtolower((string) ($markedPaid['transactionId'] ?? '')) === strtolower((string) ($payment['transactionId'] ?? ''))) {
             return ['cleared' => true, 'reason' => self::REASON_MARKED_PAID, 'at' => self::stringOrNull($markedPaid['at'] ?? null)];
         }
@@ -261,12 +292,29 @@ class PaymentClearance
         return self::pickName($names, $chain);
     }
 
-    /** @return list<string>|null */
-    private function deferredConfig(): ?array
+    /**
+     * E-3 (5.28): Antwort von `pecunia.payment_status` `forOrders([orderId])` für diese Bestellung; ohne Pecunia oder bei Fehler null
+     * (dann gilt die Zahlung als nicht geklärt; Ordo, Proba, Opus und Pecunia sind ein Paket, U-2).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function pecuniaStatus(string $orderId): ?array
     {
-        $value = $this->systemConfig->get(ArtworkGate::CONFIG_DEFERRED);
+        if ($this->paymentStatus === null || !method_exists($this->paymentStatus, 'forOrders')) {
+            $this->logger->warning('Ordo: Pecunias Dienst pecunia.payment_status fehlt, Zahlung gilt als nicht geklärt', ['orderId' => $orderId]);
 
-        return \is_array($value) ? array_values(array_map('strval', $value)) : null;
+            return null;
+        }
+        try {
+            $rows = $this->paymentStatus->forOrders([strtolower($orderId)]);
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: pecunia.payment_status nicht lesbar', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
+        $row = \is_array($rows) ? ($rows[strtolower($orderId)] ?? null) : null;
+
+        return \is_array($row) ? $row : null;
     }
 
     /** @return array<string, mixed>|null */

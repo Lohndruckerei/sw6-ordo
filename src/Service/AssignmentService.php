@@ -67,6 +67,8 @@ class AssignmentService
         private readonly EntityRepository $orderRepository,
         private readonly ?SupplierResolver $supplierResolver = null,
         private readonly ?MaterialSupplierProvider $materialSupplierProvider = null,
+        // E-4c (Vertrag 1.48, 5.31.4): Stammdaten der Lieferanten nur über LieferLotses `SupplierReader`, nie aus `ld_supplier`
+        private readonly ?object $supplierReader = null,
     ) {
     }
 
@@ -226,17 +228,19 @@ class AssignmentService
      */
     public function internalSupplierId(): ?string
     {
-        if (!$this->tableExists('ld_supplier') || !$this->columnExists('ld_supplier', 'internal')) {
+        if ($this->supplierReader === null) {
             return null;
         }
         if ($this->isInternal(self::INTERNAL_SUPPLIER_ID)) {
             return self::INTERNAL_SUPPLIER_ID;
         }
-        $id = $this->connection->fetchOne(
-            'SELECT LOWER(HEX(id)) FROM ld_supplier WHERE internal = 1 AND active = 1 ORDER BY supplier_number LIMIT 1'
-        );
+        try {
+            $row = method_exists($this->supplierReader, 'findInternal') ? $this->supplierReader->findInternal() : null;
+        } catch (\Throwable) {
+            return null;
+        }
 
-        return \is_string($id) && $id !== '' ? $id : null;
+        return \is_array($row) && \is_string($row['id'] ?? null) && $row['id'] !== '' ? strtolower($row['id']) : null;
     }
 
     /**
@@ -384,22 +388,24 @@ class AssignmentService
      */
     public function suppliers(array $supplierIds): array
     {
-        if ($supplierIds === [] || !$this->tableExists('ld_supplier')) {
+        if ($supplierIds === [] || $this->supplierReader === null || !method_exists($this->supplierReader, 'byIds')) {
             return [];
         }
         $supplierIds = array_values(array_unique(array_filter(array_map('strtolower', $supplierIds), [Uuid::class, 'isValid'])));
         if ($supplierIds === []) {
             return [];
         }
-        $internal = $this->columnExists('ld_supplier', 'internal') ? 'internal' : '0';
-        $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, supplier_number, active, ' . $internal . ' AS internal FROM ld_supplier WHERE id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($supplierIds)],
-            ['ids' => ArrayParameterType::BINARY]
-        );
+        try {
+            $rows = (array) $this->supplierReader->byIds($supplierIds);
+        } catch (\Throwable) {
+            return [];
+        }
         $result = [];
-        foreach ($rows as $row) {
-            $result[$row['id']] = ['name' => (string) $row['name'], 'number' => (string) $row['supplier_number'], 'active' => (bool) $row['active'], 'internal' => (bool) $row['internal']];
+        foreach ($rows as $id => $row) {
+            if (\is_array($row)) {
+                $result[strtolower((string) $id)] = ['name' => (string) ($row['name'] ?? ''), 'number' => (string) ($row['supplierNumber'] ?? ''),
+                    'active' => (bool) ($row['active'] ?? false), 'internal' => (bool) ($row['internal'] ?? false)];
+            }
         }
 
         return $result;

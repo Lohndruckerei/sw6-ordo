@@ -130,6 +130,13 @@ Shopware.Module.register('ld-ordo', {
             coreRoute: true,
             meta: { privilege: 'ld_ordo.complaint' },
         },
+        // F16 (Vertrag 1.43.5): Station `ordo.complaints`, offene Reklamationen im Rahmen; Ansehen mit ld_ordo.viewer
+        'complaints-open': {
+            component: 'lo-complaints-open',
+            path: '/ordo/reklamationen',
+            coreRoute: true,
+            meta: { privilege: 'ld_ordo.viewer' },
+        },
         inquiries: {
             component: 'lo-inquiries',
             path: '/ordo/anfragen',
@@ -140,12 +147,14 @@ Shopware.Module.register('ld-ordo', {
             component: 'lo-text-templates',
             path: '/ordo/textbausteine',
             coreRoute: true,
-            meta: { privilege: 'ld_ordo.setup' },
+            // F3: ohne meta.privilege (sonst „Zugriff verweigert“); die Seite prüft ld_ordo.setup_view bzw. ld_ordo.setup selbst
+            meta: {},
         },
     },
 
     // 4.14 (DESIGN.md 7.44): ein Hauptpunkt „Lohndruckerei“; Ordo hängt nur seine Einrichtung ein, „Arbeitsplatz“ kommt aus der Vorlage
-    navigation: [mainMenuEntry({ path: 'ld.ordo.station.setup', privilege: 'ld_ordo.setup', icon: 'regular-clipboard', color: COLOR })],
+    // F3 (abgestimmt mit Ordo Kern): sichtbar mit `ld_ordo.setup_view` (Ansehen); ändern weiter nur mit `ld_ordo.setup`
+    navigation: [mainMenuEntry({ path: 'ld.ordo.station.setup', privilege: 'ld_ordo.setup_view', icon: 'regular-clipboard', color: COLOR })],
 });
 
 // Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
@@ -161,7 +170,7 @@ registerWorkspace({
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter;
     // ld.ordo.station.queue = Listen der Ordo-Stationen (Welle 1 O1: fehlte, der Wächter schickte Arbeitsplatz-Rollen auf /ordo/start)
-    routes: ['ld.ordo.list', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.text-templates'],
+    routes: ['ld.ordo.list', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.complaints-open', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
@@ -181,7 +190,8 @@ registerWorkspace({
 function setupEntries() {
     const acl = Shopware.Service('acl');
 
-    return acl?.can('ld_ordo.setup')
+    // F3: Einträge sichtbar mit Ansehen-Recht (`ld_ordo.setup_view`, Ordo Kern) oder `ld_ordo.setup`
+    return acl?.can('ld_ordo.setup_view') || acl?.can('ld_ordo.setup')
         ? [
             { name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } },
             // Stufe 6 (Vertrag 1.26, 5.17.3): Textbausteine für den Knopf „Mail“

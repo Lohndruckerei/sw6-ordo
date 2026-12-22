@@ -22,7 +22,7 @@ const empty = () => ({
 
 /**
  * Textbausteine pflegen (E17, Vertrag 1.26, admin-api.md 5.17.3; DESIGN.md 7.25 `ldd-token-editor`), Route `ld.ordo.text-templates`,
- * Recht `ld_ordo.setup`. Die Bausteine erscheinen am Knopf „Mail“ (Outlook); Shopware verschickt damit nichts.
+ * Recht `ld_ordo.setup` (Ansehen ab F3 auch mit `ld_ordo.setup_view`). Die Bausteine erscheinen am Knopf „Mail“ (Outlook); Shopware verschickt damit nichts.
  */
 export default {
     template: `
@@ -38,8 +38,12 @@ export default {
     <!-- 1.41 W1: eine Suche für alles in der Leiste -->
     <template #search><lo-search /></template>
     <div class="lo-service-page__body">
-        <ldd-help-hint :title="$tc('ld-ordo-service.templates.hintTitle')">{{ $tc('ld-ordo-service.templates.hint') }}</ldd-help-hint>
-        <sw-skeleton v-if="loading && !loaded" />
+        <!-- F3 (DESIGN.md 7.46): Route ohne meta.privilege; ohne Recht nur die Hinweiszeile, beim bloßen Ansehen dazu die Zeile oben -->
+        <ldd-view-note v-if="!canView" :who="$tc('ld-ordo-station.setup.noRightWho')" :action="$tc('ld-ordo-service.templates.noRightAction')" />
+        <ldd-view-note v-else-if="!canEdit" :station="$tc('ld-ordo-service.templates.title')" :who="$tc('ld-ordo-station.setup.noRightWho')" />
+        <ldd-help-hint v-if="canView" :title="$tc('ld-ordo-service.templates.hintTitle')">{{ $tc('ld-ordo-service.templates.hint') }}</ldd-help-hint>
+        <template v-if="!canView" />
+        <sw-skeleton v-else-if="loading && !loaded" />
         <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>
         <div v-else class="lo-service-page__grid">
             <div class="lo-service-page__list">
@@ -148,6 +152,15 @@ export default {
     },
 
     computed: {
+        /** F3: Ansehen mit `ld_ordo.setup_view` (Ordo Kern, `contract/einrichtung-ansehen`) oder `ld_ordo.setup`, ändern nur mit `ld_ordo.setup`. */
+        canView() {
+            const acl = Shopware.Service('acl');
+
+            return !!(acl?.can('ld_ordo.setup_view') || acl?.can('ld_ordo.setup'));
+        },
+        canEdit() {
+            return !!Shopware.Service('acl')?.can('ld_ordo.setup');
+        },
         hasTokenEditor() {
             return Shopware.Component.getComponentRegistry().has('ldd-token-editor');
         },
@@ -163,7 +176,9 @@ export default {
     },
 
     created() {
-        this.load();
+        if (this.canView) {
+            this.load();
+        }
     },
 
     methods: {

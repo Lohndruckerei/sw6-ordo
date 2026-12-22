@@ -245,10 +245,10 @@ final class TaskRules
      *
      * @param callable(string): bool $allowed
      */
-    public static function mayHandle(string $area, callable $allowed, bool $pecuniaActive = true): bool
+    public static function mayHandle(string $area, callable $allowed): bool
     {
         if ($area === 'accounting') {
-            if ($allowed(OrdoAcl::CHEF) || (!$pecuniaActive && $allowed(OrdoAcl::EDITOR))) {
+            if ($allowed(OrdoAcl::CHEF)) {
                 return true;
             }
             foreach (self::ACCOUNTING_PRIVILEGES as $privilege) {

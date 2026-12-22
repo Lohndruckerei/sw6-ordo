@@ -43,7 +43,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
-        // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); Ansehen-Rechte in VIEW, ohne Pecunia gelten die Ordo-Rechte (pecuniaFallback)
+        // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); Ansehen-Rechte in VIEW, ab U-2 (5.32.2) ohne Rückfall „ohne Pecunia“
         'ordo.payment_proof' => ['Nachweise bestätigen', 'Confirm payment proofs', 'regular-file-signature', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.handover' => ['Übergabekorb', 'Handover basket', 'regular-inbox', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.partial_delivery' => ['Teillieferungen', 'Partial deliveries', 'regular-truck', StationDefinition::KIND_OVERVIEW, ['ld_ordo.service']],
@@ -53,17 +53,13 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.offers_open' => ['Angebote nachfassen', 'Quotations to follow up', 'regular-file-text', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
         'ordo.returns' => ['Retouren', 'Returns', 'regular-undo', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
         'ordo.inquiries' => ['Kundenanfragen', 'Customer inquiries', 'regular-comments', StationDefinition::KIND_FLOW, ['ld_ordo.service']],
+        // F16 (Benutzer 22.12., Vertrag 1.43.5): offene Reklamationen als Station im Kundenservice; die Chefin sieht sie an
+        'ordo.complaints' => ['Reklamationen', 'Complaints', 'regular-exclamation-triangle', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
     ];
 
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef). */
     public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.viewer'],
         'ordo.returns' => ['ld_ordo.complaint']];
-
-    /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */
-    public const PECUNIA_FALLBACK = [
-        'ordo.payment_proof' => [['ld_ordo.viewer'], ['ld_ordo.payment_release']],
-        'ordo.handover' => [['ld_ordo.viewer'], ['ld_ordo.editor']],
-    ];
 
     private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
 
@@ -100,6 +96,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly array $bundles,
         private readonly ?Connection $connection = null,
+        // E-4c (Vertrag 1.48, 5.31.4): Lieferanten nur über LieferLotses Lesedienst, nie aus `ld_supplier`
+        private readonly ?object $supplierReader = null,
     ) {
     }
 
@@ -120,7 +118,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         foreach (self::LIST_PRIVILEGES as $route => $entries) {
             foreach ($entries as $entry => [$view, $edit, $levels]) {
                 // Welle 1 O6: Kundenservice übergibt Rechnungsfälle an die Buchhaltung (Übergabekorb, Pecunia `handover`)
-                if ($route === self::ORDO_ROUTE && $entry === 'service' && isset($this->bundles['LdPecunia'])) {
+                if ($route === self::ORDO_ROUTE && $entry === 'service') {
                     $edit[] = 'ld_pecunia.handover';
                 }
                 $event->addListPrivileges(['route' => $route, 'entry' => $entry === '*' ? null : $entry, 'view' => $view, 'edit' => $edit, 'levels' => $levels]);
@@ -140,9 +138,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                     'ordo.tasks' => [['name' => 'workspaceId', 'type' => 'id']],
                     default => [],
                 },
-                'privileges' => !isset($this->bundles['LdPecunia']) && isset(self::PECUNIA_FALLBACK[$key])
-                    ? ['view' => self::PECUNIA_FALLBACK[$key][0], 'edit' => self::PECUNIA_FALLBACK[$key][1]]
-                    : ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
+                'privileges' => ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
             ]);
         }
         $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);
@@ -153,7 +149,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         foreach (['ordo.order_supplier' => 'Bestellen', 'ordo.goods_in' => 'Wareneingang', 'ordo.stock_check' => 'Lagerprüfung', 'ordo.off_path' => 'Weg verlassen',
             'ordo.payment_proof' => 'Nachweise bestätigen', 'ordo.handover' => 'Übergabekorb', 'ordo.partial_delivery' => 'Teillieferungen',
             'ordo.statistics' => 'Statistik', 'ordo.offers_open' => 'Angebote nachfassen', 'ordo.returns' => 'Retouren',
-            'ordo.inquiries' => 'Kundenanfragen'] as $key => $name) {
+            'ordo.inquiries' => 'Kundenanfragen', 'ordo.complaints' => 'Reklamationen'] as $key => $name) {
             $event->addOffer(['key' => $key, 'typeKey' => $key, 'name' => $name, 'config' => []]);
         }
         $event->addOffer(['key' => 'ordo.tasks', 'typeKey' => 'ordo.tasks', 'name' => 'Aufgaben', 'config' => []]);
@@ -163,7 +159,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                 'key' => 'opus.station',
                 'plugin' => 'opus',
                 'kind' => StationDefinition::KIND_FLOW,
-                'label' => ['de-DE' => 'Opus-Station(en)', 'en-GB' => 'Opus station(s)'],
+                'label' => ['de-DE' => 'Maschine(n) der Produktion', 'en-GB' => 'Production machine(s)'],
                 'icon' => 'regular-cog',
                 'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
                 'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
@@ -174,18 +170,12 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     /** @return list<array{id: string, name: string}> aktive Lieferanten aus LieferLotse (ohne INTERN-Lieferanten); leer ohne LieferLotse */
     private function suppliers(): array
     {
-        if ($this->connection === null) {
+        if ($this->supplierReader === null || !method_exists($this->supplierReader, 'listActive')) {
             return [];
         }
         try {
-            if ($this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
-                return [];
-            }
-            $internal = $this->connection->fetchOne('SHOW COLUMNS FROM `ld_supplier` LIKE ?', ['internal']) !== false ? ' AND `internal` = 0' : '';
-
-            return array_map(static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) $row['name']], $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `active` = 1' . $internal . ' ORDER BY `name` LIMIT 100',
-            ));
+            return array_values(array_map(static fn (array $row): array => ['id' => strtolower((string) $row['id']), 'name' => (string) $row['name']],
+                array_filter((array) $this->supplierReader->listActive(false, 100), 'is_array')));
         } catch (\Throwable) {
             return [];
         }
