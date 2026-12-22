@@ -124,8 +124,8 @@ final class StageCatalog
      * @var array<string, array{0: string, 1: ?string, 2: list<string>}>
      */
     public const OPUS_SHIPPING = [
-        'shipping_collect_waiting' => ['opus.step.collect_waiting', null, ['shipping_packing']],
-        'shipping_pickup_ready' => ['opus.shipment.pickup_ready', null, ['shipping_handover', 'shipping_packing']],
+        // U-2 (Vertrag 1.49, 5.32): Opus bündelt nicht mehr; „Abholbereit“ meldet Vectura, „Wartet auf andere Positionen“ entfällt
+        'shipping_pickup_ready' => [StageEvents::VECTURA_PICKUP_READY, null, ['shipping_handover', 'shipping_packing']],
     ];
 
     /**
@@ -196,11 +196,10 @@ final class StageCatalog
         ['ordo.position.state_changed', PositionState::SUPPLIER_ORDERED, 'production'],
 
         ['opus.step.started', 'packing_started', 'shipping_packing'],
-        ['opus.step.collect_waiting', null, 'shipping_collect_waiting'],
         ['opus.job.finished', null, 'shipping_handover'],
         ['opus.step.finished', 'shipping_ready', 'shipping_handover'],
         ['ordo.position.state_changed', PositionState::READY_TO_SHIP, 'shipping_handover'],
-        ['opus.shipment.pickup_ready', null, 'shipping_pickup_ready'],
+        [StageEvents::VECTURA_PICKUP_READY, null, 'shipping_pickup_ready'],
         ['ld_vectura.shipment.shipped', self::KEY_PARTIAL, 'shipping_partially_shipped'],
         ['ld_vectura.shipment.shipped', null, 'shipping_shipped'],
         ['ordo.position.state_changed', PositionState::SHIPPED, 'shipping_shipped'],

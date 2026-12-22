@@ -30,10 +30,11 @@ final class StageEvents
      */
     public const OPUS_REROUTED = 'opus.step.rerouted';
 
-    /** Opus 0.12: Job wartet an „Versand“ auf die übrigen Positionen seiner Sendungsgruppe (statusKey `collect_waiting`). */
-    public const OPUS_COLLECT_WAITING = 'opus.step.collect_waiting';
-    /** Opus 0.12: Gruppe abholbereit, einmal je Gruppe; gilt für alle Positionen in `shipmentGroup.lineItemIds`. */
-    public const OPUS_PICKUP_READY = 'opus.shipment.pickup_ready';
+    /**
+     * U-2 (Vertrag 1.49, 5.32): Vecturas Flow-Ereignis „Abholbereit“ (`getOrderId()`, `getValues()['positions']` mit
+     * `orderLineItemId`, `complaintId` bei Ersatz). Ersetzt Opus' `opus.shipment.pickup_ready`; `opus.step.collect_waiting` entfällt.
+     */
+    public const VECTURA_PICKUP_READY = 'ld_vectura.pickup.ready';
     public const REROUTED_TYPE = 'opus_rerouted';
 
     /** Shopware-Ereignisse mit Bestellung (`OrderAware`), wirken auf alle Positionen der Bestellung. */
@@ -57,13 +58,12 @@ final class StageEvents
         'opus.job.created', 'opus.job.started', 'opus.job.finished', 'opus.job.cancelled',
         'opus.step.ready', 'opus.step.started', 'opus.step.finished', 'opus.step.skipped',
         'opus.step.blocked', 'opus.step.unblocked', 'opus.step.problem_reported', self::OPUS_REROUTED,
-        // Opus 0.12 Sammelversand: Job an „Versand“, Gruppe noch unvollständig; Abholung statt Meldung an Vectura
-        self::OPUS_COLLECT_WAITING, self::OPUS_PICKUP_READY,
     ];
 
     public const VECTURA = [
         'ld_vectura.shipment.packed', 'ld_vectura.shipment.shipped', 'ld_vectura.shipment.in_transit',
         'ld_vectura.shipment.delivered', 'ld_vectura.shipment.exception', 'ld_vectura.shipment.cancelled',
+        self::VECTURA_PICKUP_READY,
     ];
 
     /** Partnerportal: Nutzlast über `getPayload()` {eventId, name, orderId, lineItemIds (leer = ganze Bestellung), actorType, actor, occurredAt, data}. */
@@ -120,7 +120,8 @@ final class StageEvents
             return $positionId === null ? null : self::result($eventName, StageRules::key($event->to ?? null), [], [$positionId], [], []);
         }
 
-        $data = self::data($event);
+        // Vecturas Flow-Ereignis trägt die Positionen nur in getValues() (getPayload() ist die Mail-Nutzlast)
+        $data = $eventName === self::VECTURA_PICKUP_READY ? (\is_array($values = self::call($event, 'getValues')) ? $values : []) : self::data($event);
         if (ComplaintExecutionRules::complaintIdOf($data) !== null) {
             // Ersatz-Job (Opus REKLA_) bzw. Ersatzsendung (Vectura) gehört zur Reklamation, nie zum Stand der Position
             // (Vertrag 1.10, 5.7.8: keine Mehrmenge, kein Stand); ComplaintSubscriber ordnet sie zu
@@ -132,9 +133,9 @@ final class StageEvents
             return null;
         }
         $lineItemIds = self::lineItemIds($data);
-        if ($eventName === self::OPUS_PICKUP_READY && \is_array($data['shipmentGroup'] ?? null)) {
-            // einmal je Gruppe (jobId = erster Job): der Stand gilt für alle Positionen der Gruppe
-            $lineItemIds = array_values(array_unique([...$lineItemIds, ...self::lineItemIds(['lineItemIds' => $data['shipmentGroup']['lineItemIds'] ?? null])]));
+        if ($eventName === self::VECTURA_PICKUP_READY) {
+            // Vectura nennt die abholbereiten Positionen in `positions` [{orderLineItemId, …}]; ohne Angabe die ganze Bestellung
+            $lineItemIds = array_values(array_unique([...$lineItemIds, ...self::lineItemIds(['lineItems' => \is_array($data['positions'] ?? null) ? $data['positions'] : []])]));
         }
         $orderIds = [];
         if (\in_array($eventName, self::SHOPWARE, true) || $lineItemIds === []) {

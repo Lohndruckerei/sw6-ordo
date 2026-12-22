@@ -40,7 +40,6 @@ class PathService
 {
     public const MAX_REASON = 500;
 
-    /** @param array<string, string> $bundles `%kernel.bundles%` */
     public function __construct(
         private readonly Connection $connection,
         private readonly OrderFileService $orderFileService,
@@ -50,7 +49,6 @@ class PathService
         private readonly StationTypeRegistry $types,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
-        private readonly array $bundles = [],
     ) {
     }
 
@@ -221,14 +219,7 @@ class PathService
         $requestId = Uuid::randomHex();
         $current = PathRules::currentStep($entry['path']);
 
-        if (!isset($this->bundles['LdProba'])) {
-            // ohne Proba: Ordos eigene Datenprüfung
-            $this->orderFileService->transition($positionId, PositionState::MOVE_PREFIX . PositionState::ARTWORK_CHECK, 'Zur Datenprüfung: ' . $reason, $context);
-            $this->log($ordoOrderId, 'artwork_request', $reason, $current, ['requestId' => $requestId, 'direct' => true], $context, $positionId);
-
-            return $requestId;
-        }
-
+        // U-2 (Vertrag 1.49, 5.32.2): Proba gehört zum Paket; die Anfrage geht immer an Proba (kein eigener Weg ohne Proba mehr)
         $priorHold = $position['state'] === PositionState::ON_HOLD;
         $text = 'Anfrage an die Datenprüfung: ' . $reason;
         if (!$priorHold) {

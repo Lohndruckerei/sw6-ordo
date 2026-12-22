@@ -30,14 +30,15 @@ class ProductionStateTest extends TestCase
 
     public function testReadyToShip(): void
     {
-        foreach (['opus.job.finished', 'opus.step.collect_waiting', 'opus.shipment.pickup_ready'] as $event) {
+        foreach (['opus.job.finished'] as $event) {
             static::assertSame('ready', ProductionStateRules::action($event, null, PositionState::IN_PRODUCTION, 'internal', false), $event);
             static::assertSame('move_ready_to_ship', ProductionStateRules::action($event, null, PositionState::RELEASED, 'internal', false), $event);
         }
         static::assertSame('ready', ProductionStateRules::action('opus.step.finished', 'shipping_ready', PositionState::IN_PRODUCTION, 'internal', false));
-        static::assertSame(null, ProductionStateRules::action('opus.shipment.pickup_ready', null, PositionState::SHIPPED, 'internal', false), 'schon versendet');
-        static::assertSame(null, ProductionStateRules::action('opus.shipment.pickup_ready', null, PositionState::READY_TO_SHIP, 'internal', false));
-        static::assertSame(true, str_contains(ProductionStateRules::reason('opus.shipment.pickup_ready', null), 'Versand'));
+        static::assertSame(null, ProductionStateRules::action('opus.job.finished', null, PositionState::SHIPPED, 'internal', false), 'schon versendet');
+        static::assertSame(null, ProductionStateRules::action('opus.job.finished', null, PositionState::READY_TO_SHIP, 'internal', false));
+        static::assertSame(null, ProductionStateRules::action('opus.step.collect_waiting', null, PositionState::IN_PRODUCTION, 'internal', false), 'U-2: Bündelung entfällt');
+        static::assertSame(true, str_contains(ProductionStateRules::reason('opus.job.finished', null), 'Versand'));
         static::assertSame(true, str_contains(ProductionStateRules::reason('opus.step.started', 'rip_started'), 'rip_started'));
     }
 
