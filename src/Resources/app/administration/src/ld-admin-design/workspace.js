@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.0 (b60098d) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -30,7 +30,7 @@ const OPEN_ROUTES = /^(sw\.login\.|sw\.inactivity\.login)/;
 /** Nach Anmeldung und Seitenwechsel erneut prüfen: Rechte und Plugin-Bundles kommen nach der Anmeldung verzögert. */
 const RECHECK_MS = [0, 300, 1000, 2500];
 /** Stand der Register-Schnittstelle (2 = loadNav/loadNotices/refresh, ab Vorlage 3.0; 3 = Stationen, ab 4.0). */
-const REGISTRY_VERSION = 4;
+const REGISTRY_VERSION = 5;
 /** Liste der Ordo-Arbeitsplätze so lange im Browser behalten (Zähler laufen trotzdem im 60-s-Takt). */
 const STATION_CACHE_MS = 300000;
 /** Schlüssel der Stationstypen „Liste“ aus `entries`: list:<route>/<eintrag> */
@@ -41,6 +41,10 @@ const WINDOW_FEATURES = 'popup=yes,width=1440,height=900';
 const FILE_WINDOW = `${WINDOW_PREFIX}akte`;
 /** Merker im Tab: gerahmte Shopware-Seite aus einem Arbeitsplatz geöffnet ({ on, station, ws, workspace }). */
 const FRAME_KEY = 'ld-admin-frame';
+/** Reihenfolge der Gruppe „Einrichtung“ in der Leiste (DESIGN.md 7.48), Schlüssel = technischer Plugin-Name. */
+const SETUP_ORDER = ['LdMensura', 'LdLieferLotse', 'LdProba', 'LdOpus', 'LdVectura', 'LdPecunia', 'LdOrdo'];
+/** Shopwares Seite „Keine Berechtigung“. */
+const PRIVILEGE_ERROR = /^sw\.privilege\.error/;
 
 /** Akten-Fenster über die Adresse: `?ldd=window` (Vorlage) oder `?ldWindow=1` (Ordo-Vorschlag, gleichwertig). */
 export function isWindowQuery(query = {}) {
@@ -83,6 +87,9 @@ function createRegistry() {
     let navSource = null;
     let stationCache = { at: 0, user: null, data: null, promise: null };
     const frames = [];
+    const setups = new Map();
+    // „Keine Berechtigung“, erreicht von einer Arbeitsplatz- oder Einrichtungsseite: Hinweiszeile im Rahmen statt Umleitung (7.46)
+    let privilegeNotice = false;
     const homeTiles = new Map();
     const frameListeners = new Set();
     let frameState = readFrameState();
@@ -99,11 +106,29 @@ function createRegistry() {
 
     const belongs = (key) => workspaces.some((workspace) => key.startsWith(workspace.privilegePrefix));
     // Erlaubte fremde Rechte: genauer Schlüssel ('ld_mensura.viewer') oder Präfix ('ld_mensura.*')
-    const foreignAllowed = (key) => [...workspaces, ...frames].some((workspace) => (workspace.allowedForeign || []).some((entry) => (
-        entry.endsWith('*') ? key.startsWith(entry.slice(0, -1)) : key === entry
-    )));
+    // Auch „Einrichtung ansehen“ (`<key>.setup_view`, 7.46) macht niemanden zum Shop-Benutzer
+    const foreignAllowed = (key) => [...setups.values()].some((setup) => setup.privilege === key && key.endsWith('.setup_view'))
+        || [...workspaces, ...frames].some((workspace) => (workspace.allowedForeign || []).some((entry) => (
+            entry.endsWith('*') ? key.startsWith(entry.slice(0, -1)) : key === entry
+        )));
     // Gerahmte Shopware-Seite (4.2): die Route selbst und alle Kind-Routen (sw.order.detail → sw.order.detail.general …)
-    const frameOf = (name) => frames.find((page) => name === page.route || String(name || '').startsWith(`${page.route}.`)) || null;
+    const registeredFrame = (name) => frames.find((page) => name === page.route || String(name || '').startsWith(`${page.route}.`)) || null;
+    // Einrichtung (7.48): die Route aus dem Hauptmenü und alle Routen desselben Moduls; eigene Vollbild-Seiten nie (kein zweiter Rahmen)
+    const setupOf = (name) => (isWorkspaceRoute(name)
+        ? null
+        : [...setups.values()].find((setup) => name === setup.route || String(name || '').startsWith(setup.prefix)) || null);
+    function frameOf(name) {
+        const registered = registeredFrame(name);
+        if (registered) {
+            return registered;
+        }
+        const setup = setupOf(name);
+        if (setup) {
+            return setup.frame;
+        }
+
+        return privilegeNotice && PRIVILEGE_ERROR.test(String(name || '')) ? { route: String(name), notice: true, newWindow: false, hide: [] } : null;
+    }
     const isWorkspaceRoute = (name) => workspaces.some((workspace) => (
         [workspace.route, workspace.fileRoute, ...workspace.routes].includes(name)
     )) || (!!navSource && [navSource.homeRoute, navSource.setupRoute].includes(name));
@@ -376,6 +401,38 @@ function createRegistry() {
             return registry.loadStations(true).then(() => registry.refresh());
         },
 
+        // ---- Einrichtung im Rahmen (4.19, 7.48) ------------------------------------------------------------------------
+
+        setups,
+
+        /** Einrichtung eines Plugins anmelden (mainMenuEntry ruft das auf; nichts für Plugins zu tun). */
+        registerSetup({ plugin, route, label, icon, privilege }) {
+            setups.set(plugin, {
+                plugin,
+                route,
+                label,
+                icon,
+                privilege: privilege || null,
+                prefix: `${route.split('.').slice(0, -1).join('.')}.`,
+                frame: { route, setup: true, label, icon, newWindow: false, hide: [] },
+            });
+            frameListeners.forEach((listener) => listener());
+        },
+
+        /** Einträge der Gruppe „Einrichtung“: je Plugin einer, in der Reihenfolge aus 7.48, nur mit dem Recht des Eintrags. */
+        setupPages() {
+            const order = (setup) => (SETUP_ORDER.indexOf(setup.plugin) + 1) || SETUP_ORDER.length + 1;
+
+            return [...setups.values()].filter((setup) => can(setup.privilege)).sort((a, b) => order(a) - order(b));
+        },
+
+        /** Gehört die Route zur Einrichtung dieses Plugins (auch eigene Vollbild-Einrichtung)? */
+        inSetup(plugin, name) {
+            const setup = setups.get(plugin);
+
+            return !!setup && (name === setup.route || setupOf(name) === setup);
+        },
+
         /** true, wenn die Leiste aus den Ordo-Arbeitsplätzen gebaut wird (Stand der letzten Abfrage). */
         stationMode() {
             return !!(navSource && stationCache.user === userId() && stationCache.data?.workspaces?.length);
@@ -473,23 +530,50 @@ function createRegistry() {
                 }).filter(Boolean),
             }));
 
-            // Eine Zählabfrage je angemeldetem Typ, für alle seine Stationen zugleich
+            // Zahlen vom Server (7.45): eine Anfrage für alle Stationen. Nur wo kein Plugin antwortet (`source: none`),
+            // gelten die Zähler aus dem Browser.
+            const ids = [...new Set(built.flatMap((workspace) => workspace.stations.map((station) => station.id)))];
+            const server = await registry.loadServerCounts(ids);
+            const answered = (id) => !!server[id] && server[id].source !== 'none';
+
+            // Eine Zählabfrage je angemeldetem Typ, für alle noch offenen Stationen zugleich
             const counts = {};
-            await Promise.all([...byType.entries()].map(([key, stations]) => Promise.resolve()
-                .then(() => (typeof types.get(key).counts === 'function' ? types.get(key).counts(stations) : null))
-                .then((result) => Object.assign(counts, result || {}))
-                .catch(() => null)));
+            await Promise.all([...byType.entries()].map(([key, stations]) => {
+                const open = stations.filter((station) => !answered(station.id));
+                if (!open.length || typeof types.get(key).counts !== 'function') {
+                    return null;
+                }
+
+                return Promise.resolve()
+                    .then(() => types.get(key).counts(open))
+                    .then((result) => Object.assign(counts, result || {}))
+                    .catch(() => null);
+            }));
             built.forEach((workspace) => {
                 workspace.stations.forEach((station) => {
+                    // Ansehen (7.46): alles ist Info, nichts warnt
+                    const viewOnly = workspace.mode === 'view' || station.canEdit === false;
+                    if (answered(station.id)) {
+                        applyServerCount(station, server[station.id], viewOnly);
+
+                        return;
+                    }
                     if (station.resolved.source === 'type' && counts[station.id]) {
                         station.count = counts[station.id].count ?? null;
                         station.info = !!counts[station.id].info;
                         station.warn = !station.info && !!counts[station.id].warn;
                     }
+                    if (viewOnly) {
+                        station.info = true;
+                        station.warn = false;
+                    }
                 });
                 // 4.9 (AD-2): Stationen mit `info: true` (Erledigtes, Übergabe, Archiv) zählen nicht in die Summe des Arbeitsplatzes
                 const withCount = workspace.stations.filter((station) => station.count !== null && station.count !== undefined && !station.info);
-                workspace.count = withCount.length ? withCount.reduce((acc, station) => acc + Number(station.count || 0), 0) : null;
+                const sum = withCount.reduce((acc, station) => acc + Number(station.count || 0), 0);
+                // Unbekannt ist nie 0 (7.47): Fehlt eine Zahl und ist sonst nichts zu tun, gibt es keine Summe
+                const unknown = workspace.stations.some((station) => station.unknown);
+                workspace.count = withCount.length && !(unknown && sum === 0) ? sum : null;
                 workspace.warn = workspace.stations.some((station) => station.warn && !station.info);
             });
 
@@ -498,6 +582,22 @@ function createRegistry() {
                 .filter((group) => group.entries.length);
 
             return { workspaces: built, setup };
+        },
+
+        /**
+         * Zählvertrag (4.18, DESIGN.md 7.45, Ordo admin-api.md 5.27): eine Anfrage für alle Stationen an `countsEndpoint`.
+         * → { [stationId]: { todo, info, warn, count, source: 'server'|'none' } }; ohne Endpunkt oder bei Fehler {}.
+         */
+        loadServerCounts(stationIds) {
+            if (!navSource?.countsEndpoint || !stationIds.length) {
+                return Promise.resolve({});
+            }
+            const httpClient = Shopware.Application.getContainer('init').httpClient;
+            const token = Shopware.Service('loginService')?.getToken?.();
+
+            return httpClient.post(navSource.countsEndpoint, { stationIds }, { headers: { Authorization: `Bearer ${token}` } })
+                .then((response) => (response.data && typeof response.data === 'object' ? response.data : {}))
+                .catch(() => ({}));
         },
 
         /** Kacheln der angemeldeten Typen für die Startseite: { [stationId]: [{ key, label, value, state?, to? }] }. */
@@ -692,6 +792,7 @@ function createRegistry() {
         /** Ziel des Guards für eine Route: true (bleiben) oder die Route des ersten erlaubten Arbeitsplatzes. */
         target(to) {
             const name = String(to?.name || '');
+            // „Keine Berechtigung“ entscheidet frameOf (privilegeNotice): von einer eigenen Seite bleibt sie mit Hinweiszeile stehen
             if (!name || OPEN_ROUTES.test(name) || isOwnRoute(name) || !registry.isWorkspaceOnly()) {
                 return true;
             }
@@ -707,6 +808,11 @@ function createRegistry() {
      * `?station=&ws=` (bleiben beim Reiterwechsel). Merker aus: Wechsel in eine andere Shopware-Seite oder `?ldd=full`.
      */
     function frameStep(to, from) {
+        if (PRIVILEGE_ERROR.test(String(to?.name || ''))) {
+            privilegeNotice = !!from?.name && !OPEN_ROUTES.test(String(from.name)) && isOwnRoute(from.name);
+
+            return undefined;
+        }
         const page = frameOf(to?.name);
         const query = to?.query || {};
         if (page) {
@@ -797,6 +903,9 @@ function ensureRegistry() {
             existing.types.forEach((type) => registry.registerType(type));
         }
         (existing?.frames || []).forEach((page) => registry.registerFrame(page));
+        if (existing?.setups instanceof Map) {
+            existing.setups.forEach((setup) => registry.registerSetup(setup));
+        }
         if (existing?.homeTiles instanceof Map) {
             existing.homeTiles.forEach((tile) => registry.registerHomeTile(tile));
         }
@@ -846,6 +955,37 @@ export function registerStationType(type) {
 }
 
 /**
+ * Server-Antwort (5.27) auf die Anzeige abbilden: „zu tun“ hervorgehoben; ist nichts zu tun, steht die Info-Zahl grau;
+ * `todo: null` = unbekannt (Strich, nie 0).
+ */
+function applyServerCount(station, answer, viewOnly) {
+    const known = answer.todo !== null && answer.todo !== undefined;
+    const todo = Number(answer.todo || 0);
+    const info = Number(answer.info || 0);
+    station.unknown = !known && !(viewOnly && info > 0);
+    if (viewOnly) {
+        station.count = station.unknown ? null : todo + info;
+        station.info = true;
+        station.warn = false;
+
+        return;
+    }
+    station.info = todo === 0 && info > 0;
+    station.count = known ? (station.info ? info : todo) : null;
+    station.warn = known && todo > 0 && Number(answer.warn || 0) > 0;
+}
+
+/**
+ * Einrichtung eines Plugins anmelden (4.19, DESIGN.md 7.48). `mainMenuEntry` ruft das auf; Plugins brauchen es nicht selbst.
+ * @param {{ plugin: string, route: string, label: string, icon?: string, privilege?: string }} setup
+ */
+export function registerSetupPage(setup) {
+    if (setup?.plugin && setup.route) {
+        ensureRegistry().registerSetup(setup);
+    }
+}
+
+/**
  * Quelle der Ordo-Arbeitsplätze anmelden (4.0, nur Ordo). Liefert sie für den Benutzer Arbeitsplätze, baut der Rahmen die Leiste
  * daraus; sonst bleibt alles wie 3.0. Die Antwort wird 5 min gemerkt (`window.ldAdminWorkspaces.reloadStations()` nach dem Speichern).
  *
@@ -859,6 +999,8 @@ export function registerStationType(type) {
  * @param {string} [source.homeRoute] Route der Startseiten (workspaceHomeRoutes); Startziel des Guards im Stationen-Modus
  * @param {string} [source.setupRoute] Route der Einrichtung (Stationen, Arbeitsplätze); steht unter „Einrichtung“
  * @param {string} [source.setupPrivilege] 4.4: Recht dafür (z. B. 'ld_ordo.station_setup'); ohne Recht kein Eintrag in der Leiste
+ * @param {string} [source.countsEndpoint] 4.18: Admin-API-Pfad (POST `{ stationIds }`) des Zählvertrags (7.45, Ordo 5.27): eine Anfrage
+ *                                    für alle Stationen; `counts(stations)` eines Typs nur noch für Stationen mit `source: 'none'`
  * @param {string} [source.homeEndpoint] 4.2: Admin-API-Pfad (GET, `?workspaceId=`) der Startseiten-Kennzahlen (Ordo-Vertrag 1.25):
  *                                    { sections: [{ key, label, tiles: [Kachel] }], stationTiles: { [stationId]: [Kachel] } }
  */

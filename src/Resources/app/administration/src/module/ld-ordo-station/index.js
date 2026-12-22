@@ -8,7 +8,7 @@ import { authHeaders } from '../../ld-admin-design/api';
  * Stationen und Arbeitsplätze, Stufe 1 „Baukasten“ (KONZEPT-STATIONEN, Vertrag 1.21, admin-api.md 5.12), Stufe 3 „Rechte“ (1.23, 5.14).
  * Eigenes Modul, später aus Ordo herauslösbar. Ohne eingerichtete Ordo-Arbeitsplätze bleibt alles wie bisher (registerWorkspace 3.0).
  *
- * - Einrichtung: Route `ld.ordo.station.setup` (Vollbild im Ordo-Rahmen, Eintrag „Stationen und Arbeitsplätze“ unter „Einrichtung“).
+ * - Einrichtung: Route `ld.ordo.station.setup` (im Rahmen, Eintrag „Stationen und Rollen“ der Gruppe „Einrichtung“ über mainMenuEntry, 7.48).
  * - Admin-Design 4.0 (ab dem Stichtag): `registerStationNav` (Quelle der Leiste); `opus.station` meldet Opus selbst (U-2).
  *   Mit Vorlage 3.x fehlen diese Funktionen; dann passiert hier nichts weiter.
  */
@@ -60,9 +60,15 @@ export const HOME_ROUTE = 'ld.ordo.home';
 export const SETUP_ROUTE = 'ld.ordo.station.setup';
 
 if (typeof design.registerStationNav === 'function') {
-    // Ohne setupRoute: „Stationen und Arbeitsplätze“ steht schon als setup-Eintrag im Ordo-Arbeitsplatz (sonst doppelt)
+    // Ohne setupRoute/setupPrivilege: Die Einrichtung meldet ab Admin-Design 4.19 `mainMenuEntry` an (7.48, Gruppe „Einrichtung“).
     // ab 1.25 (5.16.4): Kacheln der Startseiten aus einer Anfrage `GET /home` (Admin-Design ab 4.2 liest `homeEndpoint`, ältere ignorieren es)
-    design.registerStationNav({ endpoint: '/_action/ld-ordo/stations/mine', homeRoute: HOME_ROUTE, homeEndpoint: '/_action/ld-ordo/home' });
+    // Zählvertrag 1.44 (5.27.3, Admin-Design 4.18): Zahlen aller Stationen, auch fremder, aus EINER Anfrage (`countsEndpoint`)
+    design.registerStationNav({
+        endpoint: '/_action/ld-ordo/stations/mine',
+        homeRoute: HOME_ROUTE,
+        homeEndpoint: '/_action/ld-ordo/home',
+        countsEndpoint: '/_action/ld-ordo/stations/counts',
+    });
 }
 
 // U-2 (Vertrag 1.49, 5.32.2): den Stationstyp `opus.station` meldet Opus im Browser selbst (ab 0.18); Ordos Übergangstyp entfällt.

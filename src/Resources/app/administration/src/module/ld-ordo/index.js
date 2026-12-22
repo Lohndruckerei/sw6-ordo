@@ -193,7 +193,7 @@ function setupEntries() {
     // F3: Einträge sichtbar mit Ansehen-Recht (`ld_ordo.setup_view`, Ordo Kern) oder `ld_ordo.setup`
     return acl?.can('ld_ordo.setup_view') || acl?.can('ld_ordo.setup')
         ? [
-            { name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } },
+            // 4.19 (7.48): „Stationen und Rollen“ selbst kommt aus mainMenuEntry; ein Unter-Eintrag auf dieselbe Seite entfällt
             // Stufe 6 (Vertrag 1.26, 5.17.3): Textbausteine für den Knopf „Mail“
             { name: 'text-templates', label: 'ld-ordo-service.templates.title', icon: 'regular-envelope', setup: true, to: { name: 'ld.ordo.text-templates' } },
         ]
