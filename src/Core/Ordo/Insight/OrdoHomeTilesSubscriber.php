@@ -32,6 +32,7 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
         private readonly StatisticsService $statistics,
         private readonly ?ShippingService $shipping = null,
         private readonly ?SystemConfigService $config = null,
+        private readonly ?ContradictionService $contradictions = null,
     ) {
     }
 
@@ -221,6 +222,16 @@ class OrdoHomeTilesSubscriber implements EventSubscriberInterface
                 'rows' => array_map(static fn (array $item): array => StaleRules::row($item, $t),
                     \array_slice($stale['items'], 0, 5)),
                 'to' => ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'stale']]], null, HomeTilesCollectEvent::SECTION_ATTENTION);
+        }
+
+        if ($event->wants('ordo', 'contradictions') && $this->contradictions !== null) {
+            // E-4a (1.50, 5.33): Ergebnis der nächtlichen Prüfung, ohne Prüfung beim Aufruf
+            $found = $this->contradictions->last();
+            $event->addTile(['key' => 'contradictions', 'plugin' => 'ordo', 'label' => $t('Widersprüche', 'Contradictions'), 'value' => $found['count'],
+                'state' => $found['count'] > 0 ? 'warn' : 'ok', 'order' => 2, 'privilege' => OrdoAcl::CHEF,
+                'hint' => $t('aus der nächtlichen Prüfung', 'from the nightly check'),
+                'rows' => array_map(static fn (array $item): array => ContradictionRules::row($item, $t), \array_slice($found['items'], 0, 5)),
+                'to' => ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'contradictions']]], null, HomeTilesCollectEvent::SECTION_ATTENTION);
         }
 
         if ($event->wants('ordo', 'off_path')) {
