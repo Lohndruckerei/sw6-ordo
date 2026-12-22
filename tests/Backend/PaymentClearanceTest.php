@@ -187,4 +187,13 @@ class PaymentClearanceTest extends TestCase
         static::assertSame('proof_release', PaymentClearance::decide($open, null, null, null, null, ['status' => 'unconfirmed', 'at' => self::AT])['reason']);
         static::assertSame('manual_release', PaymentClearance::decide($open, ['at' => self::AT], null, null, null)['reason']);
     }
+
+    /** V-25 (22.12.): Pecunias `settled`-Override ohne Zahlung darf nicht abbrechen und ändert den Status nicht. */
+    public function testOverrideStateWithoutTransaction(): void
+    {
+        static::assertSame('paid', PaymentClearance::overrideState(['settled' => false], self::TX, 'paid'));
+        static::assertSame('paid', PaymentClearance::overrideState(null, self::TX, 'paid'));
+        static::assertSame('open', PaymentClearance::overrideState(['transactionId' => strtoupper(self::TX), 'state' => 'open'], self::TX, 'paid'));
+        static::assertSame('paid', PaymentClearance::overrideState(['transactionId' => str_repeat('a', 32), 'state' => 'open'], self::TX, 'paid'));
+    }
 }
