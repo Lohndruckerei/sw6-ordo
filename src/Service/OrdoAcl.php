@@ -139,13 +139,13 @@ final class OrdoAcl
     /** EK/Marge: eigenes Recht und das Mensura-Recht (INTEGRATION.md). Nie in die Store-API. */
     /**
      * Wer eine Zahlung endgültig auf „bezahlt“ setzt bzw. einen Nachweis bestätigt (ab 1.27, Welle 1 O4): Chef oder Buchhaltung
-     * (`ld_pecunia.payment`); ohne Pecunia Chef oder `ld_ordo.payment_release`.
+     * (`ld_pecunia.payment`). Ab U-2 (5.32.2) ohne Rückfall „ohne Pecunia“ (festes Paket).
      *
      * @return list<string>
      */
-    public static function bookPaymentPrivileges(bool $pecunia): array
+    public static function bookPaymentPrivileges(): array
     {
-        return $pecunia ? [self::CHEF, 'ld_pecunia.payment'] : [self::CHEF, self::PAYMENT_RELEASE];
+        return [self::CHEF, 'ld_pecunia.payment'];
     }
 
     /**

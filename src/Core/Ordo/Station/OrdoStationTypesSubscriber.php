@@ -43,7 +43,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.stock_check' => ['Lagerprüfung', 'Stock check', 'regular-check-circle', StationDefinition::KIND_FLOW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.tasks' => ['Aufgaben', 'Tasks', 'regular-check-square', StationDefinition::KIND_OVERVIEW, ['ld_ordo_position:update', 'ld_ordo_event:create']],
         'ordo.off_path' => ['Weg verlassen', 'Off path', 'regular-exclamation-triangle', StationDefinition::KIND_OVERVIEW, ['ld_ordo.chef']],
-        // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); Ansehen-Rechte in VIEW, ohne Pecunia gelten die Ordo-Rechte (pecuniaFallback)
+        // Stationen Stufe 4 (Vertrag 1.24, 5.15.9); Ansehen-Rechte in VIEW, ab U-2 (5.32.2) ohne Rückfall „ohne Pecunia“
         'ordo.payment_proof' => ['Nachweise bestätigen', 'Confirm payment proofs', 'regular-file-signature', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.handover' => ['Übergabekorb', 'Handover basket', 'regular-inbox', StationDefinition::KIND_FLOW, ['ld_pecunia.payment']],
         'ordo.partial_delivery' => ['Teillieferungen', 'Partial deliveries', 'regular-truck', StationDefinition::KIND_OVERVIEW, ['ld_ordo.service']],
@@ -58,12 +58,6 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef). */
     public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.viewer'],
         'ordo.returns' => ['ld_ordo.complaint']];
-
-    /** Ohne Pecunia: Ordo-Rechte statt der Pecunia-Rechte (Vertrag 1.24, 5.15.9). */
-    public const PECUNIA_FALLBACK = [
-        'ordo.payment_proof' => [['ld_ordo.viewer'], ['ld_ordo.payment_release']],
-        'ordo.handover' => [['ld_ordo.viewer'], ['ld_ordo.editor']],
-    ];
 
     private const PROBA_HANDOVER = ['key' => 'handover', 'label' => ['de-DE' => 'Übergeben an die Produktion', 'en-GB' => 'Hand over to production'], 'privileges' => ['ld_proba.release']];
 
@@ -120,7 +114,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         foreach (self::LIST_PRIVILEGES as $route => $entries) {
             foreach ($entries as $entry => [$view, $edit, $levels]) {
                 // Welle 1 O6: Kundenservice übergibt Rechnungsfälle an die Buchhaltung (Übergabekorb, Pecunia `handover`)
-                if ($route === self::ORDO_ROUTE && $entry === 'service' && isset($this->bundles['LdPecunia'])) {
+                if ($route === self::ORDO_ROUTE && $entry === 'service') {
                     $edit[] = 'ld_pecunia.handover';
                 }
                 $event->addListPrivileges(['route' => $route, 'entry' => $entry === '*' ? null : $entry, 'view' => $view, 'edit' => $edit, 'levels' => $levels]);
@@ -140,9 +134,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                     'ordo.tasks' => [['name' => 'workspaceId', 'type' => 'id']],
                     default => [],
                 },
-                'privileges' => !isset($this->bundles['LdPecunia']) && isset(self::PECUNIA_FALLBACK[$key])
-                    ? ['view' => self::PECUNIA_FALLBACK[$key][0], 'edit' => self::PECUNIA_FALLBACK[$key][1]]
-                    : ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
+                'privileges' => ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
             ]);
         }
         $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);

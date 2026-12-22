@@ -28,12 +28,10 @@ class ShippingController extends AbstractController
 {
     private const PREFIX = '/api/_action/ld-ordo';
 
-    /** @param array<string, string> $bundles `%kernel.bundles%` */
     public function __construct(
         private readonly ShippingService $shipping,
         private readonly HandoverService $handover,
         private readonly PaymentGateService $paymentGate,
-        private readonly array $bundles = [],
     ) {
     }
 
@@ -89,7 +87,7 @@ class ShippingController extends AbstractController
     public function handover(string $ordoOrderId, Request $request, Context $context): Response
     {
         return $this->run(function () use ($ordoOrderId, $request, $context): array {
-            $this->allowAny($context, isset($this->bundles['LdPecunia']) ? [OrdoAcl::CHEF, 'ld_pecunia.handover'] : [OrdoAcl::CHEF, OrdoAcl::EDITOR]);
+            $this->allowAny($context, [OrdoAcl::CHEF, 'ld_pecunia.handover']);
 
             return ['taskId' => $this->handover->create($ordoOrderId, $request->request->all(), $context)];
         });
@@ -102,7 +100,7 @@ class ShippingController extends AbstractController
     public function invoiceRetry(string $ordoOrderId, Context $context): Response
     {
         return $this->run(function () use ($ordoOrderId, $context): array {
-            $this->allowAny($context, [OrdoAcl::SERVICE, OrdoAcl::EDITOR, ...OrdoAcl::bookPaymentPrivileges(isset($this->bundles['LdPecunia']))]);
+            $this->allowAny($context, [OrdoAcl::SERVICE, OrdoAcl::EDITOR, ...OrdoAcl::bookPaymentPrivileges()]);
 
             return $this->shipping->retryInvoice($ordoOrderId, $context);
         });
@@ -169,7 +167,7 @@ class ShippingController extends AbstractController
     /** @return list<string> */
     private function confirmPrivileges(): array
     {
-        return OrdoAcl::bookPaymentPrivileges(isset($this->bundles['LdPecunia']));
+        return OrdoAcl::bookPaymentPrivileges();
     }
 
     /** @param list<string> $privileges eines davon genügt; Shop-Admin und Automatik immer */

@@ -2970,5 +2970,8 @@ Pecunia führt kein eigenes Aktenprotokoll. Ordo hört (über den Namen) auf:
 - `pecunia.payment.info_requested`: Protokoll `payment_info_sent` („Zahlungsinformation erneut gesendet[: Grund]“).
 Fehler hier brechen Pecunias Versand nie ab (nur Log).
 
+- **Kein Weg „ohne Pecunia“ mehr (U-2, 5.32.2):** `PECUNIA_FALLBACK` (Ordo-Rechte für Nachweise und Übergabekorb), `bookPaymentPrivileges(false)`
+  (`ld_ordo.payment_release` statt `ld_pecunia.payment`) und „`ld_ordo.editor` darf Buchhaltungsaufgaben erledigen“ entfallen. Übergabekorb:
+  Chef oder `ld_pecunia.handover`; Kundenservice-Bearbeiten bringt immer `ld_pecunia.handover`.
 - **Reihenfolge:** Pecunia 2.0 zuerst auf main, dann dieser Merge. Partner: Pecunia (zugestimmt 22.12., Commit 3dd0358; Ereignisse
   zu 5.28.4 und Übergang bestätigt auf `kern/zahlung-e3` af1b7fd).
