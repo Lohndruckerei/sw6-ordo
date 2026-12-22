@@ -3123,7 +3123,8 @@ Rollen, Kalender, Textbausteine), Preise und Schnittstellen der anderen Plugins 
 | LieferLotse | `ld_supplier.setup_view` | zugestimmt, main 1f99512 (= Lieferanten ansehen; Schnittstellen getrennt `ld_supplier.interfaces`) |
 
 **Leserechte nach Punkt 6 (Stand 22.12.):** Mensura umgesetzt (`SetupViewPrivilegeSubscriber`, Migration 1794201700); Ordo umgesetzt
-(`kern/befunde-2212`). Proba, Opus, Pecunia, Vectura, LieferLotse: angefragt 22.12., noch ohne Subscriber (im Testsystem fehlen den
+(`kern/befunde-2212`); LieferLotse zugestimmt und umgesetzt (main 746ada8, Migration 1794260000, für `ld_supplier.setup_view` und
+`ld_supplier.viewer`). Proba, Opus, Pecunia, Vectura: angefragt 22.12., noch ohne Subscriber (im Testsystem fehlen den
 Arbeitsplatz-Rollen z. B. `ld_proba_check_profile:read`). Vectura und Opus bieten `setup_view` auf main noch nicht an.
 
 #### 5.29.3 Alle `*.setup_view` in jede Rolle mit Arbeitsplatz (ab 1.46.1, F3-Nachtrag, Wunsch Umgebung)
