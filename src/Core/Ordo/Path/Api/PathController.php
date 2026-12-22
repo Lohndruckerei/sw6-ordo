@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Path\Api;
 
 use Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathService;
+use Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\TaskService;
@@ -34,6 +35,7 @@ class PathController extends AbstractController
         private readonly StationQueueService $queues,
         private readonly TaskService $tasks,
         private readonly ?DeadlineService $deadlines = null,
+        private readonly ?StationCountService $stationCounts = null,
     ) {
     }
 
@@ -128,11 +130,21 @@ class PathController extends AbstractController
     }
 
     // Welle 1 O14 (Code-Prüfung 4.4): Zahlen nur mit Leserecht auf Positionen
-    #[Route(path: self::PREFIX . '/stations/counts', name: 'api.action.ld-ordo.stations.counts', defaults: ['_acl' => ['ld_ordo_position:read']], methods: ['POST'])]
-    public function counts(Request $request): Response
+    /**
+     * Zählvertrag 1.44 (5.27.3): Zahlen aller Stationen des Benutzers, auch fremder (`ordo.station_counts.collect`). Jeder angemeldete
+     * Admin-Benutzer; Ordo-Stationen werden weiter nur mit `ld_ordo_position:read` gezählt.
+     */
+    #[Route(path: self::PREFIX . '/stations/counts', name: 'api.action.ld-ordo.stations.counts', methods: ['POST'])]
+    public function counts(Request $request, Context $context): Response
     {
         $ids = $request->request->all()['stationIds'] ?? [];
-        $counts = $this->queues->counts(\is_array($ids) ? array_values(array_filter($ids, 'is_string')) : []);
+        $ids = \is_array($ids) ? array_values(array_filter($ids, 'is_string')) : [];
+        if ($this->stationCounts !== null) {
+            $counts = $this->stationCounts->collect($ids, $context);
+        } else {
+            OrdoAcl::requireAny($context, ['ld_ordo_position:read']);
+            $counts = $this->queues->counts($ids);
+        }
 
         return new JsonResponse($counts === [] ? new \stdClass() : $counts);
     }

@@ -787,6 +787,13 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
         </service>
+        <!-- Zählvertrag 1.44 (admin-api.md 5.27): sammelt „zu tun“/„Info“ aller Stationen -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\PathSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
@@ -828,6 +835,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -941,6 +949,7 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\WidgetController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\WidgetService"/>

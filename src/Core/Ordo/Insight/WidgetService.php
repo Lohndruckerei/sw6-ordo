@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Insight;
 
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Calendar\WorkCalendar;
+use Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\WorkspaceRoleDefinition;
@@ -44,6 +45,7 @@ class WidgetService
         private readonly SystemConfigService $config,
         private readonly Connection $connection,
         private readonly LoggerInterface $logger,
+        private readonly ?StationCountService $stationCounts = null,
     ) {
     }
 
@@ -472,6 +474,24 @@ class WidgetService
                 'to' => \in_array($station['typeKey'], self::ROUTED_TYPES, true) ? null
                     : ['name' => 'ld.ordo.station.queue', 'params' => ['stationId' => $id], 'query' => ['ws' => $station['workspaceId']]]];
         }
+        // Zählvertrag 1.44 (5.27.3): fremde Stationen, die über `ordo.station_counts.collect` antworten, zählen hier mit (dieselben Zahlen
+        // wie in der Leiste); nur die übrigen zählt die Administration weiter über den Browser-Typ (`foreignStations`).
+        $foreignWork = array_filter($work, static fn (array $s): bool => $s['plugin'] !== 'ordo');
+        $answered = [];
+        if ($foreignWork !== [] && $this->stationCounts !== null) {
+            foreach ($this->stationCounts->collect(array_keys($foreignWork), $context) as $id => $count) {
+                if ($count['source'] !== StationCountService::SOURCE_SERVER || !isset($foreignWork[$id])) {
+                    continue;
+                }
+                $answered[$id] = true;
+                if ((int) $count['todo'] <= 0) {
+                    continue;
+                }
+                $total += (int) $count['todo'];
+                $warn = $warn || $count['warn'] > 0;
+                $rows[] = ['label' => (string) $foreignWork[$id]['name'], 'value' => (int) $count['todo'], 'warn' => $count['warn'], 'stationId' => $id, 'to' => null];
+            }
+        }
         $userId = $scope['pageMode'] === WorkspaceRoleDefinition::MODE_EDIT ? self::userId($context) : null;
         if ($userId !== null) {
             $assigned = (int) $this->connection->fetchOne(
@@ -487,7 +507,7 @@ class WidgetService
         usort($rows, static fn (array $a, array $b): int => [$b['warn'] > 0, $b['value']] <=> [$a['warn'] > 0, $a['value']]);
         $foreign = array_values(array_map(static fn (array $s): array => ['id' => $s['id'], 'typeKey' => $s['typeKey'], 'plugin' => $s['plugin'],
             'name' => $s['name'], 'workspaceId' => $s['workspaceId']],
-            array_filter($work, static fn (array $s): bool => $s['plugin'] !== 'ordo')));
+            array_filter($foreignWork, static fn (array $s): bool => !isset($answered[$s['id']]))));
 
         $result['data'] = ['key' => 'now', 'plugin' => 'ordo', 'label' => $result['label'], 'value' => $total, 'format' => 'number',
             'state' => $warn ? 'warn' : ($total > 0 ? 'ok' : 'muted'),
