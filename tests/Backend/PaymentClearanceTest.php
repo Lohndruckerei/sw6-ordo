@@ -173,4 +173,18 @@ class PaymentClearanceTest extends TestCase
         static::assertSame(StageCatalog::AWAITING_PAYMENT_STAGE, array_keys(StageCatalog::STAGES)[1]);
         static::assertContains(['ordo.position.state_changed', PositionState::AWAITING_PAYMENT, StageCatalog::AWAITING_PAYMENT_STAGE], StageCatalog::TRIGGERS);
     }
+
+    /** E-3 (Vertrag 1.45, 5.28): mit Pecunias `settled` entscheidet Pecunia; Nachweis und Freigabe von Hand bleiben bei Ordo. */
+    public function testSettledFromPecunia(): void
+    {
+        $open = ['transactionId' => self::TX, 'state' => 'open', 'deferred' => false, 'settled' => false];
+        static::assertSame(['cleared' => false, 'reason' => null, 'at' => null], PaymentClearance::decide($open, null, null, null, self::ORDER_DATE));
+        static::assertSame('paid', PaymentClearance::decide(['settled' => true] + $open, null, null, null, self::ORDER_DATE)['reason']);
+        static::assertSame(self::ORDER_DATE, PaymentClearance::decide(['settled' => true] + $open, null, null, null, self::ORDER_DATE)['at'], 'ohne Zahlzeitpunkt das Bestelldatum');
+        static::assertSame('deferred_method', PaymentClearance::decide(['settled' => true, 'deferred' => true] + $open, null, null, null, self::ORDER_DATE)['reason']);
+        // Shopware sagt „bezahlt“, Pecunia aber nicht: Pecunia gilt
+        static::assertSame(false, PaymentClearance::decide(['state' => 'paid'] + $open, null, null, self::AT, self::ORDER_DATE)['cleared']);
+        static::assertSame('proof_release', PaymentClearance::decide($open, null, null, null, null, ['status' => 'unconfirmed', 'at' => self::AT])['reason']);
+        static::assertSame('manual_release', PaymentClearance::decide($open, ['at' => self::AT], null, null, null)['reason']);
+    }
 }

@@ -318,7 +318,7 @@ class ComplaintNotifier
 
                 return;
             }
-            $event = new $class($values, $order['orderId'], self::recipients($row, $order), $order['salesChannelId'], PaymentReminderService::orderContext($order, $context));
+            $event = new $class($values, $order['orderId'], self::recipients($row, $order), $order['salesChannelId'], OrderContext::of($order, $context));
             $this->dispatcher->dispatch($event, $event->getName());
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Ereignis der Reklamation fehlgeschlagen (Reklamation ist gespeichert)', [
@@ -327,7 +327,7 @@ class ComplaintNotifier
         }
     }
 
-    /** @return array<string, mixed>|null Bestellung wie PaymentReminderService::file() (für orderContext()) */
+    /** @return array<string, mixed>|null Bestellung mit Sprache, Währung und Regeln (für OrderContext::of()) */
     private function order(string $orderId): ?array
     {
         $row = $this->connection->fetchAssociative(

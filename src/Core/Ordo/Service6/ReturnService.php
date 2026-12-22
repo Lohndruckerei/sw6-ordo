@@ -16,7 +16,7 @@ use Lohndruckerei\Ordo\Migration\Migration1795003500Return;
 use Lohndruckerei\Ordo\Service\ComplaintExecutionRules;
 use Lohndruckerei\Ordo\Service\ComplaintRules;
 use Lohndruckerei\Ordo\Service\OrderFileService;
-use Lohndruckerei\Ordo\Service\PaymentReminderService;
+use Lohndruckerei\Ordo\Service\OrderContext;
 use Lohndruckerei\Ordo\Service\PositionNumber;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Lohndruckerei\Ordo\Service\TaskRules;
@@ -772,7 +772,7 @@ class ReturnService
                 'eventId' => Uuid::randomHex(),
             ];
             $recipients = $mail && \is_string($order['email']) && $order['email'] !== '' ? [$order['email'] => trim($order['firstName'] . ' ' . $order['lastName'])] : [];
-            $eventContext = PaymentReminderService::orderContext($order, $context);
+            $eventContext = OrderContext::of($order, $context);
             if ($documentId !== null || $mediaId !== null) {
                 $eventContext = clone $eventContext;
                 $eventContext->addExtension(SendMailAction::MAIL_CONFIG_EXTENSION, new MailSendSubscriberConfig(false, $documentId !== null ? [$documentId] : [], $mediaId !== null ? [$mediaId] : []));

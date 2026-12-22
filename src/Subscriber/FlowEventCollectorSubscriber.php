@@ -22,8 +22,6 @@ use Lohndruckerei\Ordo\Event\ComplaintStateChangedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintTransportDamageEvent;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
 use Lohndruckerei\Ordo\Event\PaymentClearedEvent;
-use Lohndruckerei\Ordo\Event\PaymentInfoRequestedEvent;
-use Lohndruckerei\Ordo\Event\PaymentReminderDueEvent;
 use Lohndruckerei\Ordo\Event\PaymentWithdrawnEvent;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
@@ -44,8 +42,6 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         PositionStateFlowEvent::class,
         PaymentClearedEvent::class,
         PaymentWithdrawnEvent::class,
-        PaymentReminderDueEvent::class,
-        PaymentInfoRequestedEvent::class,
         ComplaintCreatedEvent::class,
         ComplaintStateChangedEvent::class,
         ComplaintInfoRequestedEvent::class,

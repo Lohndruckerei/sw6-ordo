@@ -541,9 +541,10 @@
         },
         "payment": {
             "title": "Zahlung",
+            "moreOnCard": "Zahlungseingang, Erinnerungen und Mahnstand stehen in der Karte „Zahlung“.",
             "info": {
-                "title": "Zahlungstor und Zahlungserinnerungen",
-                "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Ordo erinnert den Kunden automatisch (Vorgabe nach 3 und 7 Tagen) und legt nach der letzten Erinnerung die Aufgabe „Zahlung klären“ an. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – der Kundenservice gibt „auf Nachweis“ frei; ist das Geld auf dem Konto, setzt die Buchhaltung mit „Als bezahlt markieren“ die Zahlung auf „Bezahlt“."
+                "title": "Zahlungstor",
+                "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Zahlungseingang, Erinnerungen und Mahnstand stehen in der Karte „Zahlung“. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – der Kundenservice gibt „auf Nachweis“ frei; ist das Geld auf dem Konto, bucht die Buchhaltung den Zahlungseingang."
             },
             "loadError": "Der Zahlungsstand konnte nicht geladen werden. Seite neu laden; hilft das nicht, den Administrator bitten, die Logs zu prüfen.",
             "error": "Die Aktion ist fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
@@ -565,24 +566,10 @@
             "markedPaid": "Als bezahlt markiert",
             "withdrawal": "Freigabe zurückgenommen",
             "byLine": "{at} von {user}",
-            "reminderLevel": "Zahlungserinnerungen",
-            "levelNone": "Noch keine Erinnerung gesendet",
-            "level1": "1. Erinnerung gesendet am {at}",
-            "level2": "Letzte Erinnerung (Stufe 2) gesendet am {at}",
-            "automaticOn": "Automatik an",
-            "automaticOnSetup": "Automatik an (Einstellungen → Ordo → Zahlungserinnerungen)",
-            "automaticOff": "Automatik aus – Erinnerungen nur von Hand",
-            "reminderNext": "Nächste automatische Erinnerung",
-            "nextFirst": "1. Erinnerung ab {at}",
-            "nextFinal": "Letzte Erinnerung (Stufe 2) ab {at}",
-            "nextNone": "keine (Bestellung vor dem Start der Erinnerungen oder storniert)",
-            "nextNoneCleared": "keine (Zahlung geklärt)",
-            "nextNoneFinal": "keine (letzte Erinnerung gesendet, Aufgabe „Zahlung klären“ beim Kundenservice)",
             "blocking": "„Freigabe zurücknehmen“ geht nicht mehr, weil schon Positionen hinter dem Tor sind (für Produktion frei oder weiter):",
             "withdrawBlocked": "Nicht mehr möglich: {positions} ist schon hinter dem Tor.",
-            "noRight": "Die Zahlung bearbeiten Kundenservice (freigeben, auch auf Nachweis), Buchhaltung und Chef (als bezahlt markieren). Deiner Rolle fehlt dafür das Recht.",
+            "noRight": "Die Zahlung geben Kundenservice und Chef frei (auch auf Nachweis). Deiner Rolle fehlt dafür das Recht.",
             "reasonRequired": "Grund (Pflicht)",
-            "reasonOptional": "Grund (optional)",
             "states": {
                 "open": "Offen",
                 "paid": "Bezahlt",
@@ -601,7 +588,7 @@
                 "release": {
                     "button": "Zahlung freigeben",
                     "help": "Gibt die Bestellung ohne Zahlungseingang frei; die Druckdaten-Prüfung beginnt sofort. Die Zahlung bleibt in Shopware offen. Beispiel: Großkunde mit Rahmenvertrag, Zahlung kommt mit der Sammelüberweisung.",
-                    "confirm": "Die Druckdaten-Prüfung beginnt sofort, obwohl die Zahlung noch offen ist. Erinnerungen an den Kunden hören auf. Wirklich freigeben?",
+                    "confirm": "Die Druckdaten-Prüfung beginnt sofort, obwohl die Zahlung noch offen ist. Wirklich freigeben?",
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Rahmenvertrag, zahlt monatlich per Sammelüberweisung“.",
                     "reasonPlaceholder": "z. B. Rahmenvertrag, zahlt per Sammelüberweisung",
                     "submit": "Jetzt freigeben",
@@ -610,106 +597,12 @@
                 "withdraw": {
                     "button": "Freigabe zurücknehmen",
                     "help": "Nimmt die Freigabe der Zahlung von Hand zurück; die Positionen warten wieder auf die Zahlung. Geht nur, solange noch keine Position für die Produktion frei oder weiter ist. Beispiel: versehentlich die Zahlung der falschen Bestellung freigegeben.",
-                    "confirm": "Die Positionen warten danach wieder auf die Zahlung, Erinnerungen laufen weiter. Wirklich zurücknehmen?",
+                    "confirm": "Die Positionen warten danach wieder auf die Zahlung. Wirklich zurücknehmen?",
                     "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Falsche Bestellung freigegeben“.",
                     "reasonPlaceholder": "z. B. Falsche Bestellung freigegeben",
                     "submit": "Freigabe zurücknehmen",
                     "done": "Freigabe zurückgenommen. Die Bestellung wartet wieder auf die Zahlung."
-                },
-                "markPaid": {
-                    "button": "Als bezahlt markieren",
-                    "help": "Setzt die Zahlung in Shopware auf „Bezahlt“ (mit Historie, Bestellstatus und Flows wie bei jedem Zahlungseingang) und gibt die Bestellung frei. Nur Buchhaltung und Chef. Beispiel: Die Überweisung ist auf dem Konto eingegangen. Liegt nur ein Beleg des Kunden vor, gibt der Kundenservice „auf Nachweis“ frei.",
-                    "confirm": "Die Zahlung wird in Shopware auf „Bezahlt“ gesetzt. Das löst die Flows für Zahlungseingang aus und lässt sich nur in Shopware wieder ändern. Wirklich als bezahlt markieren?",
-                    "reasonHelp": "Steht im Protokoll der Akte. Beispiel: „Zahlungseingang Sparkasse 05.12.“.",
-                    "reasonPlaceholder": "z. B. Zahlungseingang Sparkasse 05.12.",
-                    "submit": "Als bezahlt markieren",
-                    "done": "Zahlung als bezahlt markiert."
-                },
-                "remind": {
-                    "button": "Vorkasse-Erinnerung senden",
-                    "help": "Schickt dem Kunden jetzt die nächste Erinnerung an die Vorkasse (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Gilt nur vor der Rechnung: Ist die Rechnung erstellt, erinnert Pecunia mit „Rechnungserinnerung senden“ und setzt die Stufe von hier fort. Beispiel: Kunde fragt am Telefon nach der Bankverbindung.",
-                    "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
-                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
-                    "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
-                    "submit": "Vorkasse-Erinnerung senden",
-                    "done": "Vorkasse-Erinnerung gesendet."
-                },
-                "remindPayment": {
-                    "button": "Zahlungserinnerung senden",
-                    "help": "Schickt dem Kunden jetzt die nächste Zahlungserinnerung (1., sonst die letzte mit Frage nach Stornierung) – auch vor Ablauf der Tage. Zählt als diese Stufe; nach der letzten geht sie erneut raus. Gilt nur vor der Rechnung. Beispiel: Die Testzahlung oder PayPal-Zahlung ist fehlgeschlagen und der Kunde soll es noch einmal versuchen.",
-                    "confirm": "Der Kunde bekommt jetzt die nächste Zahlungserinnerung per Mail. Die Automatik schickt dieselbe Stufe danach nicht noch einmal. Erinnerung senden?",
-                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde am Telefon, zahlt heute“.",
-                    "reasonPlaceholder": "z. B. Kunde am Telefon, zahlt heute",
-                    "submit": "Zahlungserinnerung senden",
-                    "done": "Zahlungserinnerung gesendet."
-                },
-                "resendInfo": {
-                    "button": "Zahlungsinformation erneut senden",
-                    "help": "Schickt dem Kunden die Zahlungsinformation (z. B. Bankverbindung und Verwendungszweck) noch einmal, ohne als Erinnerung zu zählen. Beispiel: Kunde hat die Bestellbestätigung nicht mehr.",
-                    "confirm": "Der Kunde bekommt die Zahlungsinformation noch einmal per Mail. Die Erinnerungsstufe ändert sich nicht. Senden?",
-                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde findet Bankverbindung nicht“.",
-                    "reasonPlaceholder": "z. B. Kunde findet Bankverbindung nicht",
-                    "submit": "Jetzt senden",
-                    "done": "Zahlungsinformation erneut gesendet."
-                },
-                "request": {
-                    "button": "Zahlungsaufforderung erzeugen",
-                    "help": "Erzeugt sofort einen neuen Beleg mit dem aktuellen Betrag, auch wenn schon einer da ist; er hängt an der Bestellung und an den nächsten Zahlungsmails. Schickt selbst keine Mail – dafür danach „Zahlungsinformation erneut senden“. Beispiel: Der Kunde hat die Mail gelöscht und bittet um eine neue Zahlungsaufforderung.",
-                    "confirm": "Ordo erzeugt jetzt eine neue Zahlungsaufforderung mit dem aktuellen Betrag der Bestellung. Erzeugen?",
-                    "reasonHelp": "Optional, steht im Protokoll der Akte. Beispiel: „Kunde hat die Mail gelöscht“.",
-                    "reasonPlaceholder": "z. B. Kunde hat die Mail gelöscht",
-                    "submit": "Jetzt erzeugen",
-                    "done": "Zahlungsaufforderung erzeugt."
                 }
-            },
-            "nextNoneOff": "keine (Automatik aus)",
-            "request": {
-                "title": "Zahlungsaufforderung",
-                "help": "Beleg mit Bankverbindung, „Zahlbar bis“ und GiroCode (Pecunia). Ordo erzeugt ihn nach der Bestellung und bei geändertem Betrag automatisch; die Zahlungsmails hängen immer den jüngsten an. Beispiel: Der Kunde hat die Mail gelöscht und bittet um eine neue Zahlungsaufforderung.",
-                "number": "Belegnummer",
-                "amount": "Betrag",
-                "createdAt": "Erzeugt am",
-                "count": "Anzahl",
-                "countValue": "{count} Beleg | {count} Belege",
-                "source": {
-                    "automatic": "Automatik",
-                    "manual": "von Hand"
-                },
-                "open": "Beleg öffnen",
-                "download": "Herunterladen",
-                "none": "Noch keine Zahlungsaufforderung erzeugt.",
-                "unavailable": "Zahlungsaufforderung als Beleg gibt es erst mit dem Plugin Pecunia (Belegtyp fehlt).",
-                "replace": "Es gibt schon die Zahlungsaufforderung {number}. Es entsteht ein neuer Beleg; Zahlungserinnerung und Zahlungsinformation hängen ab dann den jüngsten an.",
-                "documentError": "Der Beleg konnte nicht geladen werden. In der Bestellung unter „Dokumente“ nachsehen oder die Zahlungsaufforderung neu erzeugen."
-            },
-            "gateOpenUnpaid": "Produktion freigegeben: {reason} ({at}) – Rechnung noch offen",
-            "nextNoneInvoice": "keine Vorkasse-Erinnerung (Rechnung läuft im Mahnwesen)",
-            "invoice": {
-                "statusLevel": "Rechnung {number}: {level}",
-                "statusCollection": "Rechnung {number}: an Inkasso übergeben",
-                "statusOverdue": "Rechnung {number}: überfällig",
-                "statusOpen": "Rechnung {number}: offen",
-                "statusPaid": "Rechnung {number}: bezahlt",
-                "statusPaidAfter": "Rechnung {number}: bezahlt nach {level}",
-                "terms": {
-                    "level": "Mahnstufe",
-                    "open": "Offen",
-                    "fees": "Mahngebühren",
-                    "blocked": "Mahnsperre",
-                    "next": "Nächste Stufe",
-                    "source": "Stand aus"
-                },
-                "levelAt": "{level} am {at}",
-                "levelValue": "{level}",
-                "levelNone": "Noch keine Erinnerung oder Mahnung",
-                "openDue": "{amount}, fällig am {due}",
-                "openValue": "{amount}",
-                "feesValue": "{amount}",
-                "blockedReason": "Ja: {reason}",
-                "blockedValue": "Ja",
-                "nextValue": "ab {at}",
-                "sourceLexware": "Lexware-OP-Liste",
-                "sourceLexwareAt": "Lexware-OP-Liste vom {at}"
             }
         },
         "shippingReset": {

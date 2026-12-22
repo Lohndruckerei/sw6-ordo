@@ -161,8 +161,8 @@ class ShippingRulesTest extends TestCase
         static::assertSame(true, TaskRules::mayHandle('accounting', $has(['ld_ordo.chef'])));
         // Kundenservice mit ld_ordo.editor darf eine Übergabe nicht selbst erledigen …
         static::assertSame(false, TaskRules::mayHandle('accounting', $has(['ld_ordo.editor', 'ld_pecunia.handover'])));
-        // … außer ohne Pecunia
-        static::assertSame(true, TaskRules::mayHandle('accounting', $has(['ld_ordo.editor']), false));
+        // U-2 (5.32.2): kein Rückfall „ohne Pecunia“ mehr
+        static::assertSame(false, TaskRules::mayHandle('accounting', $has(['ld_ordo.editor'])));
         static::assertSame(true, TaskRules::mayHandle('service', $has(['ld_ordo.editor'])));
     }
 }
