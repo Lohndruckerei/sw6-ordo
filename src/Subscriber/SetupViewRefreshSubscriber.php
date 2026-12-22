@@ -44,7 +44,7 @@ class SetupViewRefreshSubscriber implements EventSubscriberInterface
         // acl_role.written-Subscriber zu verlassen (bricht ein fremder Subscriber ab, läuft unserer evtl. nicht)
         if ($this->connection !== null) {
             try {
-                SetupViewPrivileges::complete($this->connection);
+                SetupViewPrivileges::complete($this->connection, null, $this->logger);
             } catch (\Throwable $e) {
                 $this->logger?->error('Ordo: Leserechte zu ld_ordo.setup_view konnten nicht ergänzt werden: ' . $e->getMessage());
             }
