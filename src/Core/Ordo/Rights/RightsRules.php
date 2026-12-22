@@ -18,7 +18,14 @@ final class RightsRules
      * Shopwares `order.viewer`: Die Akte ist die Shopware-Bestellansicht, ohne das Recht lässt sie sich nicht öffnen (Befund
      * Umgebung 15.12., Buchhaltung).
      */
-    public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer'];
+    public const BASE_KEYS = ['ld_ordo.viewer', 'order.viewer', ...self::SETUP_VIEW_KEYS];
+
+    /**
+     * F3 (Vertrag 1.46, 5.29, Admin-Design 7.46, Benutzer 22.12.): Jede Rolle mit Arbeitsplatz darf alle Einrichtungen **ansehen**. Schlüssel
+     * eines Plugins, das ihn (noch) nicht kennt, sind wirkungslos. Ändern (`*.setup`, `*.admin`) kommt nie automatisch.
+     */
+    public const SETUP_VIEW_KEYS = ['ld_ordo.setup_view', 'ld_proba.setup_view', 'ld_opus.setup_view', 'ld_pecunia.setup_view',
+        'ld_vectura.setup_view', 'ld_mensura.setup_view', 'ld_supplier.setup_view'];
 
     /** Ab 1.33: Diese Schlüssel bringt Ansehen nie; stattdessen `ld_ordo.viewer` (sonst wird, wer den Chef-Arbeitsplatz ansieht, zum Chef). */
     public const NEVER_VIEW_KEYS = ['ld_ordo.chef'];

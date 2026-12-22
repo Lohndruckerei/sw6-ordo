@@ -38,7 +38,8 @@ class StationController extends AbstractController
     #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', methods: ['GET'])]
     public function setup(Context $context): Response
     {
-        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup($context), $context);
+        // F3 (Vertrag 1.46, 5.29): lesen auch mit „Einrichtung ansehen“
+        return $this->run(fn () => ['roles' => $this->rights->roles()] + $this->stations->setup($context) + ['canEdit' => self::maySetup($context)], $context, true);
     }
 
     #[Route(path: '/api/_action/ld-ordo/station', name: 'api.action.ld-ordo.station.save', methods: ['POST'])]
@@ -95,11 +96,19 @@ class StationController extends AbstractController
         return $source instanceof AdminApiSource && ($source->isAdmin() || $source->isAllowed(OrdoAcl::SETUP));
     }
 
-    private function run(callable $action, Context $context): Response
+    /** F3 (Vertrag 1.46, 5.29): Einrichtung ansehen mit `ld_ordo.setup_view` oder `ld_ordo.setup`; Shop-Admin immer. */
+    public static function mayViewSetup(Context $context): bool
     {
-        if (!self::maySetup($context)) {
+        $source = $context->getSource();
+
+        return self::maySetup($context) || ($source instanceof AdminApiSource && $source->isAllowed(OrdoAcl::SETUP_VIEW));
+    }
+
+    private function run(callable $action, Context $context, bool $readOnly = false): Response
+    {
+        if ($readOnly ? !self::mayViewSetup($context) : !self::maySetup($context)) {
             return new JsonResponse(['errors' => [['status' => '403', 'code' => 'FRAMEWORK__MISSING_PRIVILEGE_ERROR', 'title' => 'Forbidden',
-                'detail' => json_encode(['message' => 'Missing privilege', 'missingPrivileges' => [OrdoAcl::SETUP]])]]], Response::HTTP_FORBIDDEN);
+                'detail' => json_encode(['message' => 'Missing privilege', 'missingPrivileges' => [$readOnly ? OrdoAcl::SETUP_VIEW : OrdoAcl::SETUP]])]]], Response::HTTP_FORBIDDEN);
         }
         try {
             $result = $action();

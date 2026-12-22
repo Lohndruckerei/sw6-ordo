@@ -64,8 +64,9 @@ class CalendarController extends AbstractController
     #[Route(path: self::PREFIX . '/setup', name: 'api.action.ld-ordo.calendar.setup', methods: ['GET'])]
     public function setup(Request $request, Context $context): Response
     {
-        if (!StationController::maySetup($context)) {
-            return self::forbidden(OrdoAcl::SETUP);
+        // F3 (Vertrag 1.46, 5.29): ansehen auch mit `ld_ordo.setup_view`, ändern weiter nur mit `ld_ordo.setup`
+        if (!StationController::mayViewSetup($context)) {
+            return self::forbidden(OrdoAcl::SETUP_VIEW);
         }
         $year = (int) $request->query->get('year', (new \DateTimeImmutable('now', new \DateTimeZone(CalendarRules::TIMEZONE)))->format('Y'));
 

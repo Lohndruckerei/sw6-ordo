@@ -87,12 +87,22 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         },
         // Einrichten (Vertrag 1.23, 5.14.3): Stationen, Arbeitsplätze, Rollen und ihre Rechte. Bündelt die Einrichte-Rechte der
         // Plugins (fehlt ein Plugin, entfällt sein Teil). Nie automatisch aus Arbeitsplätzen. Muss mit OrdoAcl::PRIVILEGES übereinstimmen.
+        // Einrichtung ansehen (F3, Vertrag 1.46, 5.29, Admin-Design 7.46): nur lesen; jede Rolle mit Arbeitsplatz bekommt es automatisch.
+        setup_view: {
+            privileges: [
+                'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
+                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+            ],
+            dependencies: ['ld_ordo.viewer'],
+        },
+        // G-F4 (Benutzer 22.12.): Einrichten bringt nur Ordos Alltag (Stationen, Arbeitsplätze, Rollen, Kalender, Textbausteine) und den
+        // Statuskatalog (`ld_ordo.admin`). Die Einrichte-Rechte der anderen Plugins (Preise, Schnittstellen) hängen NICHT mehr daran.
         setup: {
             privileges: [
                 'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
                 'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
             ],
-            dependencies: ['ld_ordo.viewer', 'ld_ordo.admin', 'ld_proba.admin', 'ld_opus.admin', 'ld_vectura.admin', 'ld_pecunia.admin'],
+            dependencies: ['ld_ordo.viewer', 'ld_ordo.setup_view', 'ld_ordo.admin'],
         },
         // Ordo Archiv (KONZEPT 8a): Druckdaten lesen und herunterladen, unabhängig vom Auftragsstand
         archive: { privileges: ['ld_ordo_archive_file:read'], dependencies: ['ld_ordo.viewer'] },
