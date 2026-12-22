@@ -77,14 +77,15 @@ export function reorder(items, ordered) {
     return [...list.filter((item) => item.required), ...list.filter((item) => !item.required)];
 }
 
-/** Stationen aus der Leiste des Rahmens (`@nav`): Map id → { count, warn, to, label, icon }. */
+/** Stationen aus der Leiste des Rahmens (`@nav`): Map id → { count, warn, info, to, label, icon }. */
 export function navStations(nav) {
     const map = new Map();
     (nav?.workspaces || []).forEach((workspace) => (workspace.stations || []).forEach((station) => {
         if (!map.has(station.id)) {
             map.set(station.id, {
                 count: station.count ?? null,
-                warn: !!station.warn,
+                warn: !station.info && !!station.warn,
+                info: !!station.info,
                 to: station.to || null,
                 label: station.label || station.name || '',
                 icon: station.icon || null,
@@ -111,8 +112,10 @@ export function withNav(items, nav) {
             if (!station) {
                 return item;
             }
+            // Volltest 2 A-2: Infolisten (`info`, z. B. „Heute versendet“) zeigen ihre Zahl grau, nie als Arbeit
             const data = item.data || (station.count === null ? null : {
-                value: station.count, format: 'number', state: station.warn ? 'warn' : (station.count > 0 ? 'ok' : 'muted'), rows: [], series: [],
+                value: station.count, format: 'number', state: !station.info && station.warn ? 'warn' : (station.count > 0 && !station.info ? 'ok' : 'muted'),
+                rows: [], series: [],
             });
 
             return { ...item, to: station.to || item.to, icon: item.icon || station.icon, data };
@@ -122,7 +125,8 @@ export function withNav(items, nav) {
         }
         const foreign = (item.data.foreignStations || [])
             .map((entry) => ({ entry, station: stations.get(entry.id) }))
-            .filter(({ station }) => station && Number(station.count) > 0)
+            // Volltest 2 A-1/A-2: wie die Leiste (Admin-Design 4.9 AD-2) zählen Infolisten (Erledigtes, Archiv, Übergabe-Verlauf) nicht mit
+            .filter(({ station }) => station && !station.info && Number(station.count) > 0)
             .map(({ entry, station }) => ({ label: entry.name || station.label, value: Number(station.count), warn: station.warn ? 1 : 0,
                 stationId: entry.id, to: station.to }));
         // Ordo-Zeilen mit dem Ziel der Leiste (gleicher Arbeitsplatz wie links gewählt)

@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.14.2 (3a7af4c) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.14.1 (Richtung B · Druckbogen) für LdOrdo.
+ * Lohndruckerei Admin-Design 4.14.2 (Richtung B · Druckbogen) für LdOrdo.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -22,7 +22,7 @@ import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 import { installNotifyOnce } from './api';
 
-const VERSION = '4.14.1';
+const VERSION = '4.14.2';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();

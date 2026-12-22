@@ -62,6 +62,11 @@ export default {
             </span>
         </div>
 
+        <!-- Volltest 2 A-7: fremde Startseite = Zahlen dieses Arbeitsplatzes, ohne „Meine Aufgaben“ -->
+        <mt-banner v-if="viewOnly && !editing" variant="info" class="lo-widget-home__view">
+            {{ $t('ld-ordo-insight.widgets.viewOnly', { name: pageTitle }) }}
+        </mt-banner>
+
         <p v-if="editing" class="lo-widget-home__hint">
             {{ $tc('ld-ordo-insight.widgets.editHelp') }}
             <template v-if="page && page.mayTemplate"> {{ templateHelp }}</template>
@@ -132,7 +137,8 @@ export default {
                         </div>
 
                         <!-- A5 „Mein Tag“ (1.39): Meine Aufgaben als Kartenliste, dringendste zuerst -->
-                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing" :key="'my-' + loadedAt" :others="otherRows" />
+                        <lo-my-tasks v-else-if="item.kind === 'mytasks' && !editing && !viewOnly" :key="'my-' + loadedAt" :others="otherRows" :workspace-id="workspaceId" />
+                        <p v-else-if="item.kind === 'mytasks' && viewOnly" class="ldd-muted">{{ $tc('ld-ordo-insight.widgets.viewOnlyTasks') }}</p>
                         <p v-else-if="item.kind === 'mytasks'" class="ldd-muted">{{ item.description }}</p>
 
                         <form v-else-if="item.kind === 'search'" class="lo-widget-home__search" @submit.prevent="search(item)" @click.stop>
@@ -214,7 +220,15 @@ export default {
         },
 
         pageTitle() {
-            return this.workspace ? this.workspace.name : this.$tc('ld-ordo-insight.widgets.title');
+            // Volltest 2 A-7: Überschrift immer der Name des Arbeitsplatzes, auch bevor die Leiste geladen ist
+            const name = this.workspace?.name || this.page?.workspaceName;
+
+            return this.workspaceId && name ? name : this.$tc('ld-ordo-insight.widgets.title');
+        },
+
+        /** Volltest 2 A-7: Startseite eines Arbeitsplatzes, den ich nur ansehe. */
+        viewOnly() {
+            return !!this.workspaceId && (this.page?.mode === 'view' || this.workspace?.mode === 'view');
         },
 
         templateHelp() {
@@ -280,7 +294,7 @@ export default {
                 }
                 this.failed = false;
                 this.page = page;
-                this.items = withNav(page.items || [], this.nav);
+                this.items = this.forView(withNav(page.items || [], this.nav));
             }).catch((error) => {
                 if (wanted !== this.workspaceId) {
                     return;
@@ -295,8 +309,13 @@ export default {
         onNav(nav) {
             this.nav = nav;
             if (this.page && !this.editing) {
-                this.items = withNav(this.page.items || [], nav);
+                this.items = this.forView(withNav(this.page.items || [], nav));
             }
+        },
+
+        /** Volltest 2 A-7 (Admin-Design 7.46): im Ansehen-Modus alle Zahlen grau, es ist nicht meine Arbeit. */
+        forView(items) {
+            return this.viewOnly ? items.map((item) => (item.data ? { ...item, data: { ...item.data, state: 'muted' } } : item)) : items;
         },
 
         custom(item) {

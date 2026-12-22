@@ -230,6 +230,10 @@ export default {
 
     watch: {
         stationId() {
+            // Volltest 2 A-4 (a): beim Wechsel der Station in der Leiste nie den leeren Zustand der vorigen zeigen
+            this.items = [];
+            this.total = 0;
+            this.loaded = false;
             this.page = 1;
             this.limit = LIMIT;
             this.picked = [];
@@ -265,26 +269,35 @@ export default {
         },
 
         async load() {
+            const stationId = this.stationId;
             this.loading = true;
             this.error = null;
             try {
-                const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${this.stationId}/positions`, {
+                const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${stationId}/positions`, {
                     headers: authHeaders(),
                     params: { page: this.page, limit: this.limit, term: this.term || undefined, sort: this.sortByDue ? 'dueDate' : undefined },
                 });
+                if (stationId !== this.stationId) {
+                    return; // Antwort einer Station, die schon verlassen ist (Volltest 2 A-4 a)
+                }
                 this.items = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
                 this.total = Number(data?.total || 0);
                 this.picked = this.picked.filter((id) => this.items.some((item) => item.positionId === id));
                 this.loadActions();
             } catch (error) {
+                if (stationId !== this.stationId) {
+                    return;
+                }
                 this.items = [];
                 this.total = 0;
                 this.error = error?.response?.status === 404
                     ? this.$tc('ld-ordo-station.queue.notFound')
                     : apiErrorText(error, this.$tc('ld-ordo-station.queue.error'));
             } finally {
-                this.loading = false;
-                this.loaded = true;
+                if (stationId === this.stationId) {
+                    this.loading = false;
+                    this.loaded = true;
+                }
             }
         },
 

@@ -62,6 +62,8 @@ export default {
     props: {
         /** Zeilen aus „Jetzt zu tun“ ohne Positionskarten hier: `[{label, value, warn, to}]` */
         others: { type: Array, required: false, default: () => [] },
+        /** Volltest 2 A-7: auf der Startseite eines Arbeitsplatzes nur dessen Stationen */
+        workspaceId: { type: String, required: false, default: null },
     },
 
     mixins: [Shopware.Mixin.getByName('notification')],
@@ -91,7 +93,7 @@ export default {
                 const mine = await api.mine();
                 const stations = [];
                 const seen = new Set();
-                (mine?.workspaces || []).filter((workspace) => workspace.mode === 'edit').forEach((workspace) => (workspace.stations || []).forEach((station) => {
+                (mine?.workspaces || []).filter((workspace) => workspace.mode === 'edit' && (!this.workspaceId || workspace.id === this.workspaceId)).forEach((workspace) => (workspace.stations || []).forEach((station) => {
                     // Nur Ordo-Stationen: Proba, Opus und Vectura haben eigene Warteschlangen (sonst 404).
                     if ((station.plugin || 'ordo') === 'ordo' && station.kind !== 'list' && !seen.has(station.id)) {
                         seen.add(station.id);

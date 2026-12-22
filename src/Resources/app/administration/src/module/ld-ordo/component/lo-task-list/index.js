@@ -48,7 +48,7 @@ export default {
                 <!-- A1 „ein Schritt, ein Knopf“ (Testtag 20.12.): Neuproduktion anstoßen führt in die Akte an die Reklamation;
                      die Aufgabe schließt der Server, sobald der Ersatz angefordert ist -->
                 <mt-button
-                    v-if="isReplacementStart(task) && task.ordoOrderId"
+                    v-if="isReplacementStart(task) && task.ordoOrderId && canHandle(task)"
                     size="small"
                     variant="primary"
                     @click="$emit('open', { ordoOrderId: task.ordoOrderId, positionId: task.positionId, complaintId: task.data?.complaintId || null })"
