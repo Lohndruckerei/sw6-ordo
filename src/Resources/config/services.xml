@@ -719,6 +719,8 @@
         </service>
         <service id="Lohndruckerei\Ordo\Subscriber\SetupViewRefreshSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="logger"/>
             <tag name="kernel.event_subscriber"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleExpiryTask">

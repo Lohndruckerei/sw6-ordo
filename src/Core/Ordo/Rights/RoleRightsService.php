@@ -321,8 +321,14 @@ class RoleRightsService
                 if ($missing === []) {
                     continue;
                 }
-                $result = $this->write($role, RightsRules::allowed([...$role['autoPrivileges'], ...$missing]), $keysByRole[$role['id']], self::SOURCE_SETUP_VIEW, $context);
-                $changed += $result['added'] !== [] ? 1 : 0;
+                // Befund 22.12. (Umgebung/Proba): ein Fehler bei einer Rolle (z. B. ein fremder acl_role.written-Subscriber mit veraltetem
+                // Container) darf die übrigen Rollen nicht aufhalten
+                try {
+                    $result = $this->write($role, RightsRules::allowed([...$role['autoPrivileges'], ...$missing]), $keysByRole[$role['id']], self::SOURCE_SETUP_VIEW, $context);
+                    $changed += $result['added'] !== [] ? 1 : 0;
+                } catch (\Throwable $e) {
+                    $this->logger->error('Ordo: setup_view-Schlüssel für eine Rolle nicht nachgezogen: ' . $e->getMessage(), ['roleId' => $role['id']]);
+                }
             }
 
             return $changed;
