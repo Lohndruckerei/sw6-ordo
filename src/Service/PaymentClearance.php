@@ -59,6 +59,21 @@ class PaymentClearance
     }
 
     /**
+     * Status der Zahlung unter `$override`: nur, wenn der Override eine Zahlung (`transactionId`, `state`) nennt und es diese ist.
+     * Pecunias `settled`-Override (E-3) nennt keine Zahlung und lässt den Status unverändert (V-25, 22.12.: vorher `strtolower(null)`).
+     *
+     * @param array<string, mixed>|null $override
+     */
+    public static function overrideState(?array $override, string $transactionId, string $state): string
+    {
+        if (!\is_array($override) || !\is_string($override['transactionId'] ?? null) || !\is_string($override['state'] ?? null)) {
+            return $state;
+        }
+
+        return strtolower($override['transactionId']) === strtolower($transactionId) ? $override['state'] : $state;
+    }
+
+    /**
      * Wie forOrder(), mit Einzelheiten für Ordo selbst (Protokollgrund, Admin-Route). Wirft bei Datenbankfehlern.
      *
      * `$override` rechnet mit einem anderen Status der Zahlung `transactionId` (für „vorher“ bei einem Zustandswechsel);
@@ -67,7 +82,7 @@ class PaymentClearance
      * `methodName` kommt in der Sprache der Bestellung (Kundensichtbares in der Bestellsprache, Runde 20, 23 a), sonst in
      * der ersten Sprache aus `$languageIdChain` (Admin-API: Sprachkette des Aufrufers), dann der Systemsprache.
      *
-     * @param array{transactionId: string, state: string}|null $override
+     * @param array{transactionId?: string, state?: string, settled?: bool}|null $override
      * @param list<string>|null                                 $languageIdChain
      *
      * @return array{cleared: bool, reason: ?string, at: ?string, known: bool, payment: ?array{transactionId: string, state: string, methodId: ?string, methodName: ?string, technicalName: ?string, deferred: bool}, release: ?array<string, mixed>, markedPaid: ?array<string, mixed>, withdrawal: ?array<string, mixed>, ordoOrderId: ?string}
@@ -113,10 +128,7 @@ class PaymentClearance
         $payment = null;
         $paidAt = null;
         if ($row !== false) {
-            $state = (string) $row['state'];
-            if ($override !== null && strtolower($override['transactionId']) === (string) $row['transactionId']) {
-                $state = $override['state'];
-            }
+            $state = self::overrideState($override, (string) $row['transactionId'], (string) $row['state']);
             $payment = [
                 'transactionId' => (string) $row['transactionId'],
                 'state' => $state,
