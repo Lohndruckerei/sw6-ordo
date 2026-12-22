@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
@@ -27,13 +28,27 @@ class StationController extends AbstractController
     public function __construct(
         private readonly StationService $stations,
         private readonly RoleRightsService $rights,
+        private readonly ?RightsMatrixService $matrix = null,
     ) {
     }
 
+    /** `?asRole=<acl_role_id>` (E-1, Vertrag 1.47, 5.30.3): Leiste einer Rolle ansehen, nur mit „Einrichtung ansehen“. */
     #[Route(path: '/api/_action/ld-ordo/stations/mine', name: 'api.action.ld-ordo.stations.mine', methods: ['GET'])]
-    public function mine(Context $context): JsonResponse
+    public function mine(Request $request, Context $context): Response
     {
+        $asRole = $request->query->get('asRole');
+        if (\is_string($asRole) && $asRole !== '') {
+            return $this->run(fn () => $this->stations->mineAsRole($asRole), $context, true);
+        }
+
         return new JsonResponse($this->stations->mine($context));
+    }
+
+    /** E-1 Raster „Rolle × Station“ mit Widersprüchen (Vertrag 1.47, 5.30.2), lesen mit „Einrichtung ansehen“. */
+    #[Route(path: '/api/_action/ld-ordo/rights/matrix', name: 'api.action.ld-ordo.rights.matrix', methods: ['GET'])]
+    public function matrix(Context $context): Response
+    {
+        return $this->run(fn () => $this->matrix?->matrix() ?? throw new \OutOfBoundsException(), $context, true);
     }
 
     #[Route(path: '/api/_action/ld-ordo/stations/setup', name: 'api.action.ld-ordo.stations.setup', methods: ['GET'])]
