@@ -1948,7 +1948,8 @@
         "myTasks": {
             "empty": "Gerade liegt an deinen Stationen nichts an.",
             "emptyOrdo": "An Ordo-Stationen liegt gerade nichts an – deine Arbeit wartet an diesen Stationen:",
-            "others": "Außerdem an deinen Stationen:"
+            "others": "Außerdem an deinen Stationen:",
+            "task": "Aufgabe"
         }
     },
     "ld-ordo-service": {

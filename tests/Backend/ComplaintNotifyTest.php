@@ -13,6 +13,7 @@ use Lohndruckerei\Ordo\Event\ComplaintReplacementRequestedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintStateChangedEvent;
 use Lohndruckerei\Ordo\Event\ComplaintTransportDamageEvent;
 use Lohndruckerei\Ordo\Migration\Migration1795002110ComplaintMail as M;
+use Lohndruckerei\Ordo\Migration\Migration1795004600ComplaintMailWording as W;
 use Lohndruckerei\Ordo\Service\ComplaintNotifier as N;
 use Lohndruckerei\Ordo\Service\ComplaintRules as R;
 use Lohndruckerei\Ordo\Service\TaskRules as T;
@@ -121,7 +122,7 @@ class ComplaintNotifyTest extends TestCase
             static::markTestSkipped('braucht Shopware (MigrationStep)');
         }
         static::assertSame(['ordo.complaint.created', 'ordo.complaint.info_requested', 'ordo.complaint.decided', 'ordo.complaint.created'], array_column(array_values(M::FLOWS), 1));
-        static::assertSame(['default', 'default', 'default', 'admin'], array_column(array_values(M::FLOWS), 2), 'Mitarbeiter-Mail an die Shop-Admins');
+        static::assertSame(['default', 'default', 'default', 'admin'], array_column(array_values(M::FLOWS), 2), 'Mitarbeiter-Mail: Postfach des Shops, ohne Adresse Shop-Admin (G-31)');
         $ids = array_map(static fn (string $t) => M::flowId($t), M::TYPES);
         static::assertSame(4, \count(array_unique($ids)));
         static::assertSame(M::flowId(M::TYPE_INFO), M::flowId(M::TYPE_INFO), 'feste ID');
@@ -166,7 +167,10 @@ class ComplaintNotifyTest extends TestCase
         $created = $render($texts[M::TYPE_CREATED]['de']['html'], $complaint);
         static::assertTrue(str_contains($created, 'nach der Meldefrist (bis 08.12.2026)'), 'Hinweis bei late');
         static::assertTrue(str_contains($created, 'Druckfehler') && str_contains($created, 'Flyer A5'));
-        static::assertTrue(!str_contains($render($texts[M::TYPE_CREATED]['de']['html'], ['late' => false] + $complaint), 'Meldefrist'), 'ohne late kein Hinweis');
+        $inTime = $render($texts[M::TYPE_CREATED]['de']['html'], ['late' => false] + $complaint);
+        static::assertTrue(!str_contains($inTime, 'nach der Meldefrist'), 'ohne late kein Hinweis');
+        static::assertTrue(str_contains($inTime, 'fristgerecht eingegangen (Meldefrist bis 08.12.2026)'), 'V-16: Meldefrist auch bei rechtzeitiger Meldung');
+        static::assertTrue(!str_contains($created, 'fristgerecht'), 'bei late nur der Hinweis');
         $info = $render($texts[M::TYPE_INFO]['de']['html'], $complaint);
         static::assertTrue(str_contains($info, 'Bitte &lt;Foto&gt;<br />'), 'Nachricht maskiert, Zeilenumbruch');
         static::assertTrue(str_contains($info, 'https://shop.test/account/order/dl'), 'Link ins Kundenkonto');
@@ -176,6 +180,24 @@ class ComplaintNotifyTest extends TestCase
         static::assertTrue(str_contains($render($texts[M::TYPE_DECIDED]['de']['plain'], ['resolution' => 'price_reduction', 'decisionPercent' => 10, 'decisionAmount' => null] + $complaint), 'Preisminderung von 10 %.'));
         $staff = $render($texts[M::TYPE_STAFF]['de']['plain'], ['visibleToCustomer' => false] + $complaint);
         static::assertTrue(str_contains($staff, 'nicht sichtbar') && str_contains($staff, 'Nach der Meldefrist'));
+        // V-15: Herkunft in Worten, Zeilenumbrüche im Textteil
+        static::assertTrue(str_contains($staff, 'Herkunft: Telefon · Ware erhalten: 04.12.2026' . "\n" . 'Nach der Meldefrist') && str_contains($staff, ".\n\n- REKLA_270001 - 1: Flyer A5 × 200\n\nFür den Kunden"), $staff);
+        static::assertTrue(str_contains($render($texts[M::TYPE_STAFF]['en']['html'], $complaint), 'Channel: Phone'));
+        $createdPlain = $render($texts[M::TYPE_CREATED]['de']['plain'], ['late' => false] + $complaint);
+        static::assertTrue(str_contains($createdPlain, "× 200\n\nIhre Meldung ist fristgerecht eingegangen (Meldefrist bis 08.12.2026).\n\nSobald"), $createdPlain);
+        // Migration 1795004600: neue Vorlagen bleiben unverändert (zweimal ausführbar), alter Wortlaut wird umgestellt
+        foreach ($texts as $langs) {
+            foreach ($langs as $parts) {
+                foreach ($parts as $tpl) {
+                    static::assertSame($tpl, W::wording($tpl));
+                }
+            }
+        }
+        static::assertSame(
+            'Herkunft: ' . M::CHANNELS_DE . "{{ ldChannels[complaint.channel] ?? complaint.channel }}{% endif %}\n\n{% if complaint.late %}Nach der Meldefrist",
+            W::wording("Herkunft: {{ complaint.channel }}{% endif %}\n{% if complaint.late %}Nach der Meldefrist")
+        );
+        static::assertSame('Herkunft: von Hand', W::wording('Herkunft: von Hand'), 'geänderte Vorlagen bleiben');
     }
 
     /** @return array<string, mixed> */
