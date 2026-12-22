@@ -10,6 +10,9 @@
     {% set ldOrdoLabel = ldOrdoStage %}
     {% if ldOrdoStage == 'artwork_missing' and position.reason == 'rejected' %}
         {% set ldOrdoLabel = 'artwork_rejected' %}
+    {% elseif ldOrdoStage in ['shipped', 'delivered'] and position.reason == 'pickup' %}
+        {# Store-API 0.3 (Volltest 3 W-6): abgeholte Ware heißt „Abgeholt“, nicht „Komplett versendet“ #}
+        {% set ldOrdoLabel = 'picked_up' %}
     {% endif %}
 
     {% set ldOrdoAction = position.action.type ?? 'none' %}

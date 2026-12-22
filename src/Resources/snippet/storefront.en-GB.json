@@ -16,7 +16,8 @@
                 "in_production": "In production",
                 "shipped": "Fully shipped",
                 "delivered": "Delivered",
-                "cancelled": "Cancelled"
+                "cancelled": "Cancelled",
+                "picked_up": "Picked up"
             },
             "hint": {
                 "processing": "We are processing your order.",
@@ -29,7 +30,8 @@
                 "in_production": "Your item is being produced.",
                 "shipped": "Your item is on its way.",
                 "delivered": "Your item has been delivered.",
-                "cancelled": "This item has been cancelled."
+                "cancelled": "This item has been cancelled.",
+                "picked_up": "You have picked up your goods."
             },
             "action": {
                 "upload": "Upload print files",

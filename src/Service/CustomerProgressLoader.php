@@ -89,6 +89,7 @@ class CustomerProgressLoader
                 'quantity' => (int) $row['quantity'],
                 'state' => (string) $row['state'],
                 'changedAt' => self::atom((string) ($row['changedAt'] ?? $row['createdAt'])),
+                'pickup' => (bool) $row['pickup'],
                 'customerStage' => $stage !== null && $row['customerStageSetAt'] !== null
                     ? [...$stage, 'since' => self::atom((string) $row['customerStageSetAt'])]
                     : null,
@@ -123,14 +124,16 @@ class CustomerProgressLoader
                     s.technical_name AS state, p.created_at AS createdAt,
                     LOWER(HEX(p.customer_stage_id)) AS customerStageId, p.customer_stage_set_at AS customerStageSetAt,
                     (SELECT MAX(h.created_at) FROM state_machine_history h
-                     WHERE h.entity_name = :entity AND h.referenced_id = p.id) AS changedAt
+                     WHERE h.entity_name = :entity AND h.referenced_id = p.id) AS changedAt,
+                    EXISTS(SELECT 1 FROM ld_ordo_event e WHERE e.position_id = p.id AND e.type = :stageChanged
+                        AND JSON_UNQUOTE(JSON_EXTRACT(e.payload, \'$.technicalName\')) = :pickupStage) AS pickup
              FROM ld_ordo_position p
              JOIN ld_ordo_order o ON o.id = p.ordo_order_id
              JOIN order_line_item li ON li.id = p.order_line_item_id AND li.version_id = p.order_line_item_version_id
              JOIN state_machine_state s ON s.id = p.state_id
              WHERE o.order_id IN (:ids)
              ORDER BY o.order_id, li.position, li.created_at',
-            ['ids' => $ids, 'entity' => PositionState::ENTITY],
+            ['ids' => $ids, 'entity' => PositionState::ENTITY, 'stageChanged' => 'stage_changed', 'pickupStage' => 'shipping_pickup_ready'],
             ['ids' => ArrayParameterType::BINARY]
         );
     }

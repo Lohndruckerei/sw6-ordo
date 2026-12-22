@@ -53,8 +53,8 @@
         "stage": { "$ref": "#/$defs/stage" },
         "reason": {
           "type": ["string", "null"],
-          "enum": ["missing", "rejected", null],
-          "description": "Nur bei artwork_missing: missing = noch keine Daten, rejected = neue Daten nötig (Fehlermeldung per Mail). Sonst null."
+          "enum": ["missing", "rejected", "pickup", null],
+          "description": "Bei artwork_missing: missing = noch keine Daten, rejected = neue Daten nötig (Fehlermeldung per Mail). Ab 0.3 bei shipped/delivered: pickup = abgeholt (Frontend zeigt „Abgeholt“). Sonst null; unbekannte Werte ignorieren."
         },
         "blocking": {
           "type": "boolean",
