@@ -126,6 +126,21 @@ class CustomerProgressTest extends TestCase
         static::assertSame([['code' => 'X1', 'carrier' => 'GLS', 'url' => 'https://gls.test/track?match=X1']], $delivered['positions'][0]['tracking']);
     }
 
+    /** Store-API 0.3 (Volltest 3 W-6): abgeholte Ware hat bei shipped/delivered `reason: pickup`, sonst nie. */
+    public function testPickupReason(): void
+    {
+        $position = ['lineItemId' => str_repeat('a', 32), 'label' => 'Flyer', 'quantity' => 1, 'changedAt' => '2026-11-30T08:00:00+00:00', 'pickup' => true];
+        foreach ([PositionState::SHIPPED, PositionState::DELIVERED] as $state) {
+            static::assertSame('pickup', CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => $state] + $position])['positions'][0]['reason']);
+        }
+        // vor dem Versand bleibt der Grund leer, abgelehnte Daten behalten ihren Grund
+        static::assertSame(null, CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::READY_TO_SHIP] + $position])['positions'][0]['reason']);
+        static::assertSame('rejected', CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::ARTWORK_REJECTED] + $position])['positions'][0]['reason']);
+        // ohne Abholung (oder ältere Aufrufer ohne `pickup`) kein Grund
+        unset($position['pickup']);
+        static::assertSame(null, CustomerProgress::build(str_repeat('b', 32), '1', true, [['state' => PositionState::SHIPPED] + $position])['positions'][0]['reason']);
+    }
+
     public function testParcel(): void
     {
         static::assertSame(['code' => 'A B', 'carrier' => null, 'url' => 'https://t.test/?c=A%20B'], CustomerProgress::parcel('A B', ' ', 'https://t.test/?c=%s'));

@@ -16,7 +16,8 @@
                 "in_production": "In Produktion",
                 "shipped": "Komplett versendet",
                 "delivered": "Zugestellt",
-                "cancelled": "Storniert"
+                "cancelled": "Storniert",
+                "picked_up": "Abgeholt"
             },
             "hint": {
                 "processing": "Wir bearbeiten Ihre Bestellung.",
@@ -29,7 +30,8 @@
                 "in_production": "Ihre Position wird hergestellt.",
                 "shipped": "Ihre Position ist unterwegs.",
                 "delivered": "Ihre Position wurde zugestellt.",
-                "cancelled": "Diese Position wurde storniert."
+                "cancelled": "Diese Position wurde storniert.",
+                "picked_up": "Sie haben Ihre Ware abgeholt."
             },
             "action": {
                 "upload": "Druckdaten hochladen",

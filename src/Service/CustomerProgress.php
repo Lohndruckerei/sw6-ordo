@@ -50,6 +50,9 @@ final class CustomerProgress
         self::PAYMENT_OPEN => 'pay',
     ];
 
+    /** Store-API 0.3 (Volltest 3 W-6): `reason` bei shipped/delivered, wenn die Ware abgeholt wurde (Stand „Abholbereit“ vorher). */
+    public const REASON_PICKUP = 'pickup';
+
     /** Stufen mit Sendungen. */
     public const WITH_TRACKING = [self::SHIPPED, self::DELIVERED];
 
@@ -68,8 +71,9 @@ final class CustomerProgress
     /**
      * Auftragsstand einer Bestellung (Schema order-progress.schema.json).
      *
-     * @param list<array{lineItemId: string, label: string, quantity: int, state: string, changedAt: string, customerStage?: ?array<string, mixed>}> $positions
-     *        in der Reihenfolge der Bestellung; `changedAt` als ATOM-Zeitpunkt; `customerStage` siehe customerStage()
+     * @param list<array{lineItemId: string, label: string, quantity: int, state: string, changedAt: string, customerStage?: ?array<string, mixed>, pickup?: bool}> $positions
+     *        in der Reihenfolge der Bestellung; `changedAt` als ATOM-Zeitpunkt; `customerStage` siehe customerStage();
+     *        `pickup` (0.3): die Position lag zur Abholung bereit → bei shipped/delivered `reason: pickup` („Abgeholt“)
      * @param array<string, list<array{code: string, carrier: ?string, url: ?string}>> $tracking Bestellpositions-ID => Sendungen
      * @param array<string, string> $actionUrls Bestellpositions-ID => Adresse der Aktion (Proba, Zahlungsanbieter), sonst null
      *
@@ -85,6 +89,9 @@ final class CustomerProgress
         $actionRequired = 0;
         foreach ($positions as $position) {
             [$stage, $reason] = self::stage($position['state']);
+            if (($position['pickup'] ?? false) === true && \in_array($stage, self::WITH_TRACKING, true)) {
+                $reason = self::REASON_PICKUP;
+            }
             $blocking = \array_key_exists($stage, self::ACTIONS);
             $actionRequired += $blocking ? 1 : 0;
             $action = self::ACTIONS[$stage] ?? 'none';

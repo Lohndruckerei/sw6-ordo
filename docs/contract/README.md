@@ -7,7 +7,9 @@ Hier beschreibt der Kern (früher Backend) die Store-API, die das Frontend (Stor
 als JSON-Schema (`schema/`) und Beispielfälle (`fixtures/`). Vertragsänderungen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann umsetzen. Nur erweitern, nie brechen.
 
-Stand: 2026-12-03 · Store-API **0.2 (Entwurf)**: zusätzlich `customerStage` je Position, der letzte kundensichtbare
+Stand: 2026-12-23 · Store-API **0.3**: `reason: pickup` bei `shipped`/`delivered`, wenn die Ware abgeholt wurde
+(die Position stand vorher auf „Abholbereit“); das Frontend zeigt dann „Abgeholt“ statt „Komplett versendet“ (Volltest 3 W-6).
+Nur ergänzend: wer `reason` dort nicht kennt, zeigt weiter „Komplett versendet“. **0.2 (Entwurf)**: zusätzlich `customerStage` je Position, der letzte kundensichtbare
 Stand aus dem Statuskatalog (KONZEPT E25, Abschnitt „Stand je Position“). **0.1**: Auftragsstand je Position im
 Kundenkonto (KONZEPT E9), nur lesend.
 Die Aktionen selbst (Upload, Freigabe, Bezahlen) gehören Proba bzw. dem Zahlungsanbieter; Ordo liefert nur die Adresse.
@@ -40,8 +42,8 @@ Der Kunde sieht wenige, klare Stufen; interne Status (KONZEPT 4.2) werden so zus
 | `approval_needed` | Freigabe nötig | `awaiting_approval` | `approve` | true |
 | `payment_open` | Zahlung offen | `awaiting_payment` | `pay` | true |
 | `in_production` | In Produktion | `released`, `supplier_ordered`, `in_production`, `ready_to_ship` | `none` | false |
-| `shipped` | Komplett versendet (bis Ordo 1.7 „Versendet“) | `shipped` | `none` | false |
-| `delivered` | Zugestellt | `delivered` | `none` | false |
+| `shipped` | Komplett versendet (bis Ordo 1.7 „Versendet“); mit `reason: pickup` (0.3) „Abgeholt“ | `shipped` | `none` | false |
+| `delivered` | Zugestellt; mit `reason: pickup` (0.3) „Abgeholt“ | `delivered` | `none` | false |
 | `cancelled` | Storniert | `cancelled` | `none` | false |
 
 - `on_hold` erscheint bewusst neutral als „In Bearbeitung“; der Sperrgrund ist intern.
