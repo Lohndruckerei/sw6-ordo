@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Subscriber;
 
+use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
+use Lohndruckerei\Ordo\Core\Ordo\Rights\SetupViewPrivileges;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Plugin\Event\PluginLifecycleEvent;
 use Shopware\Core\Framework\Plugin\Event\PluginPostActivateEvent;
@@ -18,8 +21,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  */
 class SetupViewRefreshSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly RoleRightsService $rights)
-    {
+    public function __construct(
+        private readonly RoleRightsService $rights,
+        private readonly ?Connection $connection = null,
+        private readonly ?LoggerInterface $logger = null,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -34,5 +40,14 @@ class SetupViewRefreshSubscriber implements EventSubscriberInterface
     public function onLifecycle(PluginLifecycleEvent $event): void
     {
         $this->rights->grantSetupView(Context::createDefaultContext());
+        // Befund 22.12.: Ordos Leserechte (5.29.2 Punkt 6) zusätzlich direkt für alle Rollen ergänzen, ohne sich auf die Kette der
+        // acl_role.written-Subscriber zu verlassen (bricht ein fremder Subscriber ab, läuft unserer evtl. nicht)
+        if ($this->connection !== null) {
+            try {
+                SetupViewPrivileges::complete($this->connection);
+            } catch (\Throwable $e) {
+                $this->logger?->error('Ordo: Leserechte zu ld_ordo.setup_view konnten nicht ergänzt werden: ' . $e->getMessage());
+            }
+        }
     }
 }
