@@ -1,1 +1,0 @@
-import{u as t}from"./ld-ordo-BPqMzZDr.js";function s(e){return/^\s*LD\s*[:Ö]\s*[^:Ö\s]/i.test(String(e??""))}function a(e){return Object.keys(t).find(r=>e(t[r].privilege))||"service"}function o(e,r=i=>Shopware.Service("acl").can(i)){return{name:"ld.ordo.workspace",params:{area:a(r)},query:{term:String(e??"").trim()}}}export{o as g,s as i};
