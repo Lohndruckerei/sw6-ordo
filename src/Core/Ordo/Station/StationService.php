@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Station;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\CostingRules;
+use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -155,6 +156,10 @@ class StationService
                     continue;
                 }
                 $station = $stations[$stationId];
+                // 1.50.2 (Rollentest 22.12.): z. B. die Statistik nur mit `ld_ordo.chef`, sonst gar nicht (statt „nur mit Recht …“)
+                if (!RightsRules::visible($station['typeKey'], static fn (string $privilege): bool => $context->isAllowed($privilege))) {
+                    continue;
+                }
                 if (isset($types[$station['typeKey']])) {
                     $usedTypes[$station['typeKey']] = $types[$station['typeKey']];
                 }
@@ -170,6 +175,10 @@ class StationService
                     'hideWhenEmpty' => $station['hideWhenEmpty'],
                     'config' => self::withoutCostRate($station, $purchase)['config'],
                 ];
+            }
+            if ($list === []) {
+                // 1.50.2: nur unsichtbare Stationen (z. B. nur Statistik ohne Chef-Recht) → kein leerer Arbeitsplatz in der Leiste
+                continue;
             }
             // F12 (Benutzer 22.12., „Leiste ehrlich“): „Bearbeiten“ nur, wenn die Person mindestens eine Station des Arbeitsplatzes
             // wirklich bearbeiten darf (Bearbeiten-Recht des Stationstyps). Sonst steht der Arbeitsplatz unter „ansehen“, z. B. die

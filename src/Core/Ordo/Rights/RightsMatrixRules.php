@@ -130,6 +130,18 @@ final class RightsMatrixRules
         return $keys;
     }
 
+    /**
+     * 1.50.2 (Rollentest 22.12.): Zeigt das Raster die Zelle? Ohne Sichtbarkeitsrecht des Stationstyps (RightsRules::VISIBLE_ONLY_WITH)
+     * nicht, wie `stations/mine`. Ausnahme: Zuweisung „bearbeiten“ – dann fehlt das Recht nur, und das ist ein Widerspruch
+     * (`missing_edit`), den die Einrichtung sehen muss.
+     *
+     * @param list<string> $rolePrivileges
+     */
+    public static function shown(string $typeKey, ?string $assigned, array $rolePrivileges): bool
+    {
+        return $assigned === 'edit' || RightsRules::visible($typeKey, static fn (string $privilege): bool => \in_array($privilege, $rolePrivileges, true));
+    }
+
     /** Schwerste Stufe der Hinweise einer Zelle: warn, info oder null. */
     public static function severity(array $notes): ?string
     {
