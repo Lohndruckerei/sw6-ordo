@@ -138,4 +138,16 @@ class PaymentRequestTest extends TestCase
         static::assertSame(false, str_contains($config, 'paymentReminder'), 'keine Einstellungen');
         static::assertSame(false, str_contains($config, 'gateDeferredPaymentMethods'), 'Torregel liegt bei Pecunia');
     }
+
+    public function testPecuniaReminderInFile(): void
+    {
+        $events = \Lohndruckerei\Ordo\Subscriber\PaymentTransitionSubscriber::getSubscribedEvents();
+        static::assertSame('onReminderDue', $events['pecunia.payment.reminder_due'] ?? null);
+        static::assertSame('onInfoRequested', $events['pecunia.payment.info_requested'] ?? null);
+        static::assertSame('Zahlungserinnerung 1 gesendet (Automatik)', \Lohndruckerei\Ordo\Service\PaymentGateService::reminderText(1, false, false, false, null));
+        static::assertSame('Letzte Zahlungserinnerung (Stufe 2) erneut gesendet – mit Frage nach Stornierung (von Hand): Kunde angerufen',
+            \Lohndruckerei\Ordo\Service\PaymentGateService::reminderText(2, true, true, true, 'Kunde angerufen'));
+        $source = (string) file_get_contents(\dirname(__DIR__, 2) . '/src/Service/PaymentGateService.php');
+        static::assertTrue(str_contains($source, 'if ($final && !$repeat)'), 'Aufgabe nur beim ersten Erreichen der letzten Stufe');
+    }
 }

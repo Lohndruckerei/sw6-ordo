@@ -2957,6 +2957,18 @@ nie); ohne Pecunia 400. Pecunia meldet danach `pecunia.payment.settled`.
 | 5.5 Zahlungsaufforderung (Beleg, Warteschlange, Mail) | Pecunia |
 | `GET …/payment`: Felder `reminder`, `dunning` (5.16.7), `invoiceDunning`, `invoiceDunningAvailable` (5.26.2) | Pecunias Karte „Zahlung“ über `ldOrdoFileSlots` (5.11.5) |
 | Ordos Zahlungskarte in der Akte | nur noch die Tor-Karte: geklärt ja/nein mit Grund, Freigabe von Hand, Zurücknehmen, Nachweis |
-| Aufgabe `payment_open` „Zahlung klären“ nach der letzten Erinnerung | entsteht nicht mehr; offene erledigen sich weiter bei Klärung oder Stornierung |
+| Aufgabe `payment_open` „Zahlung klären“ aus Ordos Erinnerung | entsteht aus Pecunias `pecunia.payment.reminder_due` (5.28.4); offene erledigen sich weiter bei Klärung oder Stornierung |
 - Felder `paymentReminderLevel`, `paymentReminderAt`, `paymentRequest` an `ld_ordo_order` bleiben lesbar, Ordo schreibt sie nicht mehr.
-- **Reihenfolge:** Pecunia 2.0 zuerst auf main, dann dieser Merge. Partner: Pecunia (zugestimmt 22.12., Commit 3dd0358).
+- Ordo löscht die Spalten `payment_reminder_level`/`_at` nicht: Pecunia übernimmt beim ersten eigenen Lauf einmal die Stufen daraus
+  (Pecunia 22.12.). Pecunias Automatik startet, sobald `PaymentReminderService` fehlt bzw. `paymentReminderActive` false ist.
+
+#### 5.28.4 Erinnerungen von Pecunia in der Akte
+Pecunia führt kein eigenes Aktenprotokoll. Ordo hört (über den Namen) auf:
+- `pecunia.payment.reminder_due` (Klasse `PrepaymentReminderDueEvent`, `getOrderId()`, `getReminder()` = `{orderId, orderNumber, level,
+  final, manual, repeat, reason, actor, …}`): Protokoll `payment_reminder_sent` (Text wie bisher, `payload.source: pecunia`); bei
+  `final && !repeat` (Stufe 2 zum ersten Mal) die Aufgabe `payment_open` „Zahlung klären“ (Bereich Kundenservice, Quelle `pecunia`).
+- `pecunia.payment.info_requested`: Protokoll `payment_info_sent` („Zahlungsinformation erneut gesendet[: Grund]“).
+Fehler hier brechen Pecunias Versand nie ab (nur Log).
+
+- **Reihenfolge:** Pecunia 2.0 zuerst auf main, dann dieser Merge. Partner: Pecunia (zugestimmt 22.12., Commit 3dd0358; Ereignisse
+  zu 5.28.4 und Übergang bestätigt auf `kern/zahlung-e3` af1b7fd).

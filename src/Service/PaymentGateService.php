@@ -154,6 +154,75 @@ class PaymentGateService
         }
     }
 
+    public const TYPE_REMINDER_SENT = 'payment_reminder_sent';
+    public const TYPE_INFO_SENT = 'payment_info_sent';
+
+    /**
+     * Pecunia hat eine Vorkasse-Erinnerung gesendet (`pecunia.payment.reminder_due`, 5.28.4): Vermerk in der Akte (Pecunia führt kein
+     * eigenes Aktenprotokoll) und bei der letzten Stufe, zum ersten Mal erreicht (`final && !repeat`), die Aufgabe „Zahlung klären“.
+     * Wirft nie.
+     *
+     * @param array<string, mixed> $reminder `getReminder()`: level, final, manual, repeat, reason, …
+     */
+    public function onPecuniaReminder(string $orderId, array $reminder, Context $context): void
+    {
+        try {
+            $level = (int) ($reminder['level'] ?? 0);
+            $final = (bool) ($reminder['final'] ?? false);
+            $repeat = (bool) ($reminder['repeat'] ?? false);
+            $reason = \is_string($reminder['reason'] ?? null) && $reminder['reason'] !== '' ? $reminder['reason'] : null;
+            foreach ($this->tasks?->ordoOrderIds($orderId) ?? self::ordoOrderIdsOf($this->connection, $orderId) as $ordoOrderId) {
+                $this->orderFileService->log($ordoOrderId, self::TYPE_REMINDER_SENT, self::reminderText($level, $final, (bool) ($reminder['manual'] ?? false), $repeat, $reason), [
+                    'level' => $level, 'final' => $final, 'manual' => (bool) ($reminder['manual'] ?? false), 'repeat' => $repeat, 'reason' => $reason, 'source' => 'pecunia',
+                ], $context);
+                if ($final && !$repeat) {
+                    $this->tasks?->raise(TaskRules::PAYMENT_OPEN, $ordoOrderId, null, 'pecunia', null, [
+                        'level' => $level, 'orderNumber' => $reminder['orderNumber'] ?? null,
+                    ], null, 'Zahlung klären: letzte Zahlungserinnerung gesendet, Zahlung nicht geklärt');
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Pecunias Zahlungserinnerung nicht in die Akte übernommen', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    /** Pecunia hat die Zahlungsinformation erneut gesendet (`pecunia.payment.info_requested`): nur Vermerk in der Akte. Wirft nie. */
+    public function onPecuniaInfoRequested(string $orderId, ?string $reason, Context $context): void
+    {
+        try {
+            foreach ($this->tasks?->ordoOrderIds($orderId) ?? self::ordoOrderIdsOf($this->connection, $orderId) as $ordoOrderId) {
+                $this->orderFileService->log($ordoOrderId, self::TYPE_INFO_SENT, 'Zahlungsinformation erneut gesendet' . ($reason !== null && $reason !== '' ? ': ' . $reason : ''), [
+                    'reason' => $reason, 'source' => 'pecunia',
+                ], $context);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Pecunias Zahlungsinformation nicht in die Akte übernommen', ['orderId' => $orderId, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    public static function reminderText(int $level, bool $final, bool $manual, bool $repeat, ?string $reason): string
+    {
+        $text = $final
+            ? \sprintf('Letzte Zahlungserinnerung (Stufe %d) %sgesendet – mit Frage nach Stornierung', $level, $repeat ? 'erneut ' : '')
+            : \sprintf('Zahlungserinnerung %d gesendet', $level);
+        $text .= $manual ? ' (von Hand)' : ' (Automatik)';
+
+        return $reason !== null ? $text . ': ' . $reason : $text;
+    }
+
+    /** @return list<string> */
+    private static function ordoOrderIdsOf(Connection $connection, string $orderId): array
+    {
+        if (!Uuid::isValid($orderId)) {
+            return [];
+        }
+
+        return array_map('strval', $connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `ld_ordo_order` WHERE `order_id` = :id',
+            ['id' => Uuid::fromHexToBytes($orderId)],
+        ));
+    }
+
     /** Bestellung storniert → Aufgabe „Zahlung klären“ erledigt (Automatik, bisher bei den Ordo-Erinnerungen). Wirft nie. */
     public function onOrderCancelled(string $orderId): void
     {

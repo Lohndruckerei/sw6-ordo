@@ -20,6 +20,8 @@ class PaymentTransitionSubscriber implements EventSubscriberInterface
 {
     public const PECUNIA_SETTLED = 'pecunia.payment.settled';
     public const PECUNIA_UNSETTLED = 'pecunia.payment.unsettled';
+    public const PECUNIA_REMINDER_DUE = 'pecunia.payment.reminder_due';
+    public const PECUNIA_INFO_REQUESTED = 'pecunia.payment.info_requested';
 
     public function __construct(
         private readonly PaymentGateService $paymentGate,
@@ -33,6 +35,8 @@ class PaymentTransitionSubscriber implements EventSubscriberInterface
             StateMachineTransitionEvent::class => ['onTransition', -100],
             self::PECUNIA_SETTLED => 'onSettled',
             self::PECUNIA_UNSETTLED => 'onUnsettled',
+            self::PECUNIA_REMINDER_DUE => 'onReminderDue',
+            self::PECUNIA_INFO_REQUESTED => 'onInfoRequested',
         ];
     }
 
@@ -51,6 +55,37 @@ class PaymentTransitionSubscriber implements EventSubscriberInterface
     public function onUnsettled(object $event): void
     {
         $this->handle($event, false);
+    }
+
+    /** Vermerk in der Akte, bei `final && !repeat` Aufgabe „Zahlung klären“ (5.28.4). */
+    public function onReminderDue(object $event): void
+    {
+        $orderId = self::orderId($event);
+        if ($orderId === null) {
+            return;
+        }
+        $reminder = method_exists($event, 'getReminder') ? $event->getReminder() : null;
+        if (!\is_array($reminder) && method_exists($event, 'getValues')) {
+            $values = $event->getValues();
+            $reminder = \is_array($values) ? ($values['reminder'] ?? $values) : null;
+        }
+        $this->paymentGate->onPecuniaReminder($orderId, \is_array($reminder) ? $reminder : [], self::context($event));
+    }
+
+    public function onInfoRequested(object $event): void
+    {
+        $orderId = self::orderId($event);
+        if ($orderId === null) {
+            return;
+        }
+        $values = method_exists($event, 'getValues') ? $event->getValues() : [];
+        $reason = \is_array($values) && \is_string($values['reason'] ?? null) ? $values['reason'] : null;
+        $this->paymentGate->onPecuniaInfoRequested($orderId, $reason, self::context($event));
+    }
+
+    private static function context(object $event): Context
+    {
+        return method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
     }
 
     private function handle(object $event, bool $settled): void
