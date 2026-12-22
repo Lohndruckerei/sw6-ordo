@@ -97,6 +97,10 @@ final class OrdoWidgetCatalog
         'stale' => ['chef', 'Hängt seit mehr als 2 Tagen', 'Stuck for more than 2 days', 'Offene Positionen, Reklamationen und Retouren ohne Bewegung seit mehr als 2 Arbeitstagen, die ältesten zuerst; Klick öffnet die Akte. Beispiel: „Banner 2610014 - 2 · 5 Arbeitstage · Beim Lieferanten bestellt“.',
             'Open positions, complaints and returns without any movement for more than 2 working days, oldest first; click opens the order file.',
             'M', ['S', 'M'], true, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'stale']], 2],
+        // E-4a (1.50, 5.33): Sicherheitsnetz, Ergebnis der nächtlichen Prüfung
+        'contradictions' => ['chef', 'Widersprüche', 'Contradictions', 'Was Ordo und ein anderes Plugin verschieden sehen, aus der nächtlichen Prüfung; Klick öffnet die Akte. Beispiel: „2610014 - 2 · Versendet ohne Sendung · Vectura“.',
+            'What Ordo and another plugin see differently, from the nightly check; click opens the order file.',
+            'M', ['S', 'M'], true, [], OrdoAcl::CHEF, 'tile', null, ['name' => 'ld.ordo.statistics', 'query' => ['tab' => 'contradictions']], 2],
     ];
 
     /**

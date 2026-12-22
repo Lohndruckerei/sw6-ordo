@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Insight\Api;
 
 use Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService;
+use Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionRules;
+use Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionService;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\HomeService;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsRules;
@@ -31,6 +33,7 @@ class InsightController extends AbstractController
         private readonly ContactService $contact,
         private readonly StatisticsService $statistics,
         private readonly CostingService $costing,
+        private readonly ?ContradictionService $contradictions = null,
     ) {
     }
 
@@ -68,11 +71,15 @@ class InsightController extends AbstractController
         });
     }
 
-    #[Route(path: self::PREFIX . '/statistics/{kind}', name: 'api.action.ld-ordo.statistics', requirements: ['kind' => 'revenue|flow|off-path|complaints|stale'], defaults: ['_acl' => [OrdoAcl::CHEF]], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/statistics/{kind}', name: 'api.action.ld-ordo.statistics', requirements: ['kind' => 'revenue|flow|off-path|complaints|stale|contradictions'], defaults: ['_acl' => [OrdoAcl::CHEF]], methods: ['GET'])]
     public function statistics(string $kind, Request $request, Context $context): Response
     {
         return $this->run(function () use ($kind, $request, $context) {
             $zone = $this->statistics->zone($context);
+            if ($kind === 'contradictions') {
+                // E-4a (1.50, 5.33): Ergebnis der letzten nächtlichen Prüfung
+                return $this->contradictionList(false);
+            }
             if ($kind === 'stale') {
                 // B1 (1.40, 5.16.7): ohne Zeitraum – alles Offene ohne Bewegung seit mehr als 2 Arbeitstagen
                 return $this->statistics->stale($zone);
@@ -86,6 +93,23 @@ class InsightController extends AbstractController
                 default => $this->statistics->complaints($from, $to),
             } + ['from' => $from->setTimezone($zone)->format('Y-m-d'), 'to' => $to->setTimezone($zone)->modify('-1 day')->format('Y-m-d')];
         });
+    }
+
+    /** E-4a (1.50, 5.33): „Jetzt prüfen“ (nur Chef). */
+    #[Route(path: self::PREFIX . '/statistics/contradictions/run', name: 'api.action.ld-ordo.statistics.contradictions-run', defaults: ['_acl' => [OrdoAcl::CHEF]], methods: ['POST'])]
+    public function contradictionsRun(): Response
+    {
+        return $this->run(fn () => $this->contradictionList(true));
+    }
+
+    /** @return array<string, mixed> */
+    private function contradictionList(bool $run): array
+    {
+        if ($this->contradictions === null) {
+            return ['checkedAt' => null, 'count' => 0, 'items' => [], 'checks' => [], 'kinds' => ContradictionRules::labels()];
+        }
+
+        return ($run ? $this->contradictions->run() : $this->contradictions->last()) + ['kinds' => ContradictionRules::labels()];
     }
 
     #[Route(path: self::PREFIX . '/costing', name: 'api.action.ld-ordo.costing', methods: ['GET'])]

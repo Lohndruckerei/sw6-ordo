@@ -118,7 +118,7 @@ class WidgetRulesTest extends TestCase
         $service = array_column(WidgetRules::defaultLayout($ordo, ['service']), 'key');
         self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.orders_today', 'ordo.inquiries_open', 'ordo.complaints_open'], $service);
         $chef = array_column(WidgetRules::defaultLayout($ordo, ['chef']), 'key');
-        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.overdue', 'ordo.weather', 'ordo.complaints_open', 'ordo.revenue_month', 'ordo.stale'], $chef);
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.overdue', 'ordo.weather', 'ordo.complaints_open', 'ordo.revenue_month', 'ordo.contradictions', 'ordo.stale'], $chef);
         $accounting = array_column(WidgetRules::defaultLayout($ordo, ['accounting']), 'key');
         self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today', 'ordo.handover_open', 'ordo.proofs_unconfirmed'], $accounting);
         self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.follow_ups_today'], array_column(WidgetRules::defaultLayout($ordo, []), 'key'));

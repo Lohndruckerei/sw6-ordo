@@ -942,6 +942,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionService"/>
             <tag name="kernel.event_subscriber"/>
         </service>
         <!-- Startseite aus Widgets (Vertrag 1.32, 5.20) -->
@@ -969,11 +970,30 @@
                 <argument type="service" id="service_container"/>
             </call>
         </service>
+        <!-- E-4a (Vertrag 1.50, 5.33): Sicherheitsnetz „Widersprüche“, Partner nur über ihre Lesedienste (lose) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentStatusProvider" on-invalid="null"/>
+            <argument type="service" id="pecunia.payment_status" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionCheckTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionCheckTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionService"/>
+        </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Insight\Api\InsightController" public="true">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\HomeService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContactService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\StatisticsService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\CostingService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Insight\ContradictionService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
