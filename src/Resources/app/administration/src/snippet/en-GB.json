@@ -72,6 +72,10 @@
                 "noReason": "No reason given",
                 "order": "Order {number}",
                 "help": "Pecunia blocks payment by invoice for this customer, e.g. after handing a debt over to collection. The block applies to all orders of this customer. It can only be lifted in Pecunia → Dunning."
+            },
+            "noRight": {
+                "subject": "Order file",
+                "who": "view orders"
             }
         },
         "actions": {

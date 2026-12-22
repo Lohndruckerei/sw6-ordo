@@ -85,7 +85,9 @@ Shopware.Module.register('ld-ordo', {
             component: 'lo-order-detail',
             path: 'detail/:id',
             props: { default: (route) => ({ ordoOrderId: route.params.id }) },
-            meta: { parentPath: 'ld.ordo.list', privilege: 'ld_ordo.viewer' },
+            // Befund Buchhaltung 22.12. (7.46, E-1): ohne meta.privilege (sonst „Zugriff verweigert“); die Seite prüft ld_ordo.viewer
+            // selbst und zeigt ohne Recht eine Hinweiszeile, Arbeitsplatz-Benutzer bekommen die Akte im Rahmen (workspaceOrder)
+            meta: { parentPath: 'ld.ordo.list' },
         },
         complaints: {
             component: 'lo-complaint-list',
@@ -170,7 +172,8 @@ registerWorkspace({
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter;
     // ld.ordo.station.queue = Listen der Ordo-Stationen (Welle 1 O1: fehlte, der Wächter schickte Arbeitsplatz-Rollen auf /ordo/start)
-    routes: ['ld.ordo.list', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.complaints-open', 'ld.ordo.text-templates'],
+    // ld.ordo.detail (Befund Buchhaltung 22.12.): Akte-Links aus jedem Arbeitsplatz; die Seite leitet in die Akte im Rahmen weiter
+    routes: ['ld.ordo.list', 'ld.ordo.detail', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.complaints-open', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',

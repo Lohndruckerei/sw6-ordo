@@ -72,6 +72,10 @@
                 "noReason": "Kein Grund angegeben",
                 "order": "Bestellung {number}",
                 "help": "Pecunia sperrt den Kauf auf Rechnung für diesen Kunden, z. B. nach einer Übergabe an das Inkasso. Die Sperre gilt für alle Bestellungen des Kunden. Aufheben kannst du sie nur in Pecunia → Mahnwesen."
+            },
+            "noRight": {
+                "subject": "Auftragsakte",
+                "who": "Aufträge ansehen"
             }
         },
         "actions": {
