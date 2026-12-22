@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Migration\MigrationStep;
  * Anreden bleiben. Zweimal ausführbar: die neue Anrede enthält die alte nicht. Zahlungsmails (`order_transaction.state.*`) gehören
  * Pecunia und bleiben unberührt.
  */
-class Migration1795004710ShopwareOrderMailGreeting extends MigrationStep
+class Migration1795004730ShopwareOrderMailGreeting extends MigrationStep
 {
     /** Anrede im Auslieferungsstand von Shopware 6.7 (de-DE). */
     public const SHOPWARE_DE = "{% if order.orderCustomer.salutation and order.orderCustomer.salutation.salutationKey != 'not_specified' and not order.orderCustomer.company %}"
@@ -32,7 +32,7 @@ class Migration1795004710ShopwareOrderMailGreeting extends MigrationStep
 
     public function getCreationTimestamp(): int
     {
-        return 1795004710;
+        return 1795004730;
     }
 
     public function update(Connection $connection): void
@@ -67,8 +67,8 @@ class Migration1795004710ShopwareOrderMailGreeting extends MigrationStep
     public static function greeting(string $text): string
     {
         return strtr($text, [
-            self::SHOPWARE_DE => Migration1795004700MailGreeting::GREETING_DE,
-            self::SHOPWARE_EN => Migration1795004700MailGreeting::GREETING_EN,
+            self::SHOPWARE_DE => Migration1795004720MailGreeting::GREETING_DE,
+            self::SHOPWARE_EN => Migration1795004720MailGreeting::GREETING_EN,
         ]);
     }
 }

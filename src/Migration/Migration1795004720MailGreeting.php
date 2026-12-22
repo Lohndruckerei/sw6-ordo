@@ -17,7 +17,7 @@ use Shopware\Core\Framework\Migration\MigrationStep;
  * Ersetzt nur die ursprüngliche Anrede aus den Migrationen 1795001400, 1795002110 und 1795003500; von Hand geänderte Anreden bleiben.
  * Zweimal ausführbar: die neue Anrede enthält die alte nicht.
  */
-class Migration1795004700MailGreeting extends MigrationStep
+class Migration1795004720MailGreeting extends MigrationStep
 {
     public const OLD_DE = 'Guten Tag {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},';
     public const OLD_EN = 'Dear {{ order.orderCustomer.firstName }} {{ order.orderCustomer.lastName }},';
@@ -42,7 +42,7 @@ class Migration1795004700MailGreeting extends MigrationStep
 
     public function getCreationTimestamp(): int
     {
-        return 1795004700;
+        return 1795004720;
     }
 
     public function update(Connection $connection): void

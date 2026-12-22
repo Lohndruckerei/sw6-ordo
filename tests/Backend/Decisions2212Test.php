@@ -10,8 +10,8 @@ use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypesCollectEvent;
 use Lohndruckerei\Ordo\Migration\Migration1795001400PaymentReminder;
 use Lohndruckerei\Ordo\Migration\Migration1795002110ComplaintMail;
 use Lohndruckerei\Ordo\Migration\Migration1795003500Return;
-use Lohndruckerei\Ordo\Migration\Migration1795004700MailGreeting as G;
-use Lohndruckerei\Ordo\Migration\Migration1795004710ShopwareOrderMailGreeting as S;
+use Lohndruckerei\Ordo\Migration\Migration1795004720MailGreeting as G;
+use Lohndruckerei\Ordo\Migration\Migration1795004730ShopwareOrderMailGreeting as S;
 use PHPUnit\Framework\TestCase;
 
 /** Entscheidungen des Benutzers 22.12. (Vertrag 1.43.5): F12 Leiste ehrlich, F16 Station Reklamationen, F17 Anrede. */

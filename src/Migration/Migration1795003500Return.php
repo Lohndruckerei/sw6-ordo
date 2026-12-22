@@ -97,9 +97,9 @@ SQL);
     public static function texts(): array
     {
         $style = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1a1a1a">';
-        // F17 (1.43.5): Anrede mit Rückfall ohne Namen, Migration 1795004700
-        $greetDe = Migration1795004700MailGreeting::GREETING_DE;
-        $greetEn = Migration1795004700MailGreeting::GREETING_EN;
+        // F17 (1.43.5): Anrede mit Rückfall ohne Namen, Migration 1795004720
+        $greetDe = Migration1795004720MailGreeting::GREETING_DE;
+        $greetEn = Migration1795004720MailGreeting::GREETING_EN;
         $posDe = "{% for p in return.positions %}- {{ p.positionNumber ?: p.label }}: {{ p.label }} × {{ p.quantity }}\n{% endfor %}";
         $posHtml = '<ul>{% for p in return.positions %}<li>{{ p.label|escape }} × {{ p.quantity }}</li>{% endfor %}</ul>';
         $byeDe = 'Mit freundlichen Grüßen<br>{{ salesChannel.translated.name }}';
