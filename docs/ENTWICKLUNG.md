@@ -140,6 +140,11 @@ im Hauptordner, den die Hauptsitzung vergibt (`git checkout --detach <commit>`, 
   Kernel-Skript ohne Anmeldung: `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/service.php`
   (Anfrage im Konto und als Gast, Antwort, Nachberechnung, Retoure bis „erledigt“, drei Retouren-Mails im MailCatcher; `KEEP=1`
   lässt die Daten stehen, `MAILS=0` überspringt das Warten auf die Mails).
+- Flow-Migrationen (22.12., Nachtest G-31): Eine Migration, die `flow_sequence` ändert, meldet zwar `flow.indexer` an, Shopware führt
+  ihn aber nur über die Nachrichtenwarteschlange aus; ohne Worker bleibt `flow.payload` alt. Deshalb berechnet
+  `FlowPayloadRefreshSubscriber` nach Installation, Update und Aktivierung von LdOrdo die Payloads aller Flows auf `ordo.*` sofort neu.
+  Wer nur `database:migrate LdOrdo` aufruft (ohne `plugin:update`), führt danach `bin/console dal:refresh:index --only flow.indexer`
+  aus. Prüfung: `docker exec -i -u www-data shopware bash -c 'umask 002; php' < tests/Backend/Shop/flowpayload.php`.
 - Bereichssitzungen ohne eigenen Container prüfen ihren Worktree in einer Wegwerf-Kopie im Container (nur lesend für den Shop):
   Worktree per `tar` nach `/tmp/<bereich>/custom/plugins/LdOrdo` im Container kopieren, `/tmp/<bereich>/vendor` als Link auf
   `/var/www/html/vendor`, dort `php tests/Backend/run.php` und `bash .github/scripts/check-all.sh`.
