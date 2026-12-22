@@ -85,7 +85,9 @@ Shopware.Module.register('ld-ordo', {
             component: 'lo-order-detail',
             path: 'detail/:id',
             props: { default: (route) => ({ ordoOrderId: route.params.id }) },
-            meta: { parentPath: 'ld.ordo.list', privilege: 'ld_ordo.viewer' },
+            // Befund Buchhaltung 22.12. (7.46, E-1): ohne meta.privilege (sonst „Zugriff verweigert“); die Seite prüft ld_ordo.viewer
+            // selbst und zeigt ohne Recht eine Hinweiszeile, Arbeitsplatz-Benutzer bekommen die Akte im Rahmen (workspaceOrder)
+            meta: { parentPath: 'ld.ordo.list' },
         },
         complaints: {
             component: 'lo-complaint-list',
@@ -170,7 +172,8 @@ registerWorkspace({
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
     // Einsprung aus anderen Arbeitsplätzen (Ü1): Die Liste behält die Abfrage und leitet selbst ins Vollbild weiter;
     // ld.ordo.station.queue = Listen der Ordo-Stationen (Welle 1 O1: fehlte, der Wächter schickte Arbeitsplatz-Rollen auf /ordo/start)
-    routes: ['ld.ordo.list', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.complaints-open', 'ld.ordo.text-templates'],
+    // ld.ordo.detail (Befund Buchhaltung 22.12.): Akte-Links aus jedem Arbeitsplatz; die Seite leitet in die Akte im Rahmen weiter
+    routes: ['ld.ordo.list', 'ld.ordo.detail', 'ld.ordo.station.queue', 'ld.ordo.station.setup', 'ld.ordo.home', 'ld.ordo.statistics', 'ld.ordo.offers-open', 'ld.ordo.inquiries', 'ld.ordo.returns', 'ld.ordo.complaints-open', 'ld.ordo.text-templates'],
     title: 'ld-ordo.workspace.title',
     icon: 'regular-clipboard',
     adminRoute: 'ld.ordo.list',
@@ -193,7 +196,7 @@ function setupEntries() {
     // F3: Einträge sichtbar mit Ansehen-Recht (`ld_ordo.setup_view`, Ordo Kern) oder `ld_ordo.setup`
     return acl?.can('ld_ordo.setup_view') || acl?.can('ld_ordo.setup')
         ? [
-            { name: 'station-setup', label: 'ld-ordo-station.setup.title', icon: 'regular-layout', setup: true, to: { name: 'ld.ordo.station.setup' } },
+            // 4.19 (7.48): „Stationen und Rollen“ selbst kommt aus mainMenuEntry; ein Unter-Eintrag auf dieselbe Seite entfällt
             // Stufe 6 (Vertrag 1.26, 5.17.3): Textbausteine für den Knopf „Mail“
             { name: 'text-templates', label: 'ld-ordo-service.templates.title', icon: 'regular-envelope', setup: true, to: { name: 'ld.ordo.text-templates' } },
         ]

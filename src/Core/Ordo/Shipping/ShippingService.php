@@ -228,7 +228,7 @@ class ShippingService
             $this->syncDeliveryState($ordoOrderId, $file['orderId'], array_values($states), $context);
         }
 
-        if (ShippingRules::fullyShipped(array_values($states)) && !$this->hasEvent($ordoOrderId, 'order_fully_shipped')) {
+        if (ShippingRules::fireFullyShipped(array_values($states), $this->hasEvent($ordoOrderId, 'order_fully_shipped'))) {
             $this->fullyShipped($ordoOrderId, $file, $context);
         }
     }
@@ -286,9 +286,21 @@ class ShippingService
             'shippedAt' => $shippedAt,
             'partialDeliveries' => \count(array_filter($file['partials'], static fn (array $p): bool => ($p['status'] ?? null) !== ShippingRules::PARTIAL_CANCELLED)),
             'invoiceDocumentId' => $invoiceId,
+            // Befund Umgebung 22.12. (1.50.1): Nummer für den Betreff der Ordo-Rechnungsmail („Ihre Rechnung 1036 zur Bestellung …“)
+            'invoiceNumber' => $this->documentNumber($invoiceId),
             'eventId' => Uuid::randomHex(),
             'actor' => $this->actorValue($context),
         ], $mailContext));
+    }
+
+    private function documentNumber(?string $documentId): ?string
+    {
+        if ($documentId === null || !Uuid::isValid($documentId)) {
+            return null;
+        }
+        $number = $this->connection->fetchOne('SELECT `document_number` FROM `document` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($documentId)]);
+
+        return \is_string($number) && $number !== '' ? $number : null;
     }
 
     /**

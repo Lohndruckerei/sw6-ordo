@@ -120,6 +120,17 @@ final class ShippingRules
     }
 
     /**
+     * `ordo.order.fully_shipped` (Rechnung und Rechnungsmail) genau einmal je Bestellung: nur wenn komplett versendet und noch kein
+     * `order_fully_shipped` protokolliert ist. Weitere Pakete oder Zustellmeldungen danach lösen nichts mehr aus (Befund 22.12., 2610078).
+     *
+     * @param list<string> $states
+     */
+    public static function fireFullyShipped(array $states, bool $alreadyLogged): bool
+    {
+        return !$alreadyLogged && self::fullyShipped($states);
+    }
+
+    /**
      * Komplett versendet: alle nicht stornierten Positionen versendet oder zugestellt, mindestens eine.
      *
      * @param list<string> $states

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
+    GENERAL_GROUP, homeGroups, withGroups,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-insight/widget-model.js';
 
 const now = { id: NOW, key: NOW, kind: 'tile', size: 'M', sizes: ['M', 'L'], required: true, settings: {},
@@ -103,4 +104,37 @@ test('G-5: Meine Aufgaben zeigt die Arbeit fremder Stationen und „Mir zugewies
     } }];
     assert.deepEqual(otherWork(items).map((row) => row.label), ['Datenprüfung', 'Mir zugewiesen']);
     assert.deepEqual(otherWork([]), []);
+});
+
+// E-5 „eine Startseite je Person“ (Admin-Design 4.16/4.17): „Mein Tag“ nach Arbeitsplatz gruppiert, Layout bleibt unverändert
+const groupNav = { workspaces: [
+    { id: 'w1', name: 'Kundenservice', mode: 'edit', stations: [{ id: 's1' }, { id: 's2' }] },
+    { id: 'w2', name: 'Buchhaltung', mode: 'edit', stations: [{ id: 's3' }] },
+    { id: 'w3', name: 'Logistik', mode: 'view', stations: [{ id: 's4' }] },
+] };
+
+test('Gruppen: eigene Arbeitsplätze zum Bearbeiten, dahinter Allgemein; ohne Arbeitsplätze keine', () => {
+    assert.deepEqual(homeGroups(groupNav, 'Allgemein').map((group) => group.id), ['w1', 'w2', GENERAL_GROUP]);
+    assert.equal(homeGroups(groupNav, 'Allgemein')[0].title, 'Kundenservice');
+    assert.deepEqual(homeGroups(null, 'Allgemein'), []);
+    assert.deepEqual(homeGroups({ workspaces: [groupNav.workspaces[2]] }, 'Allgemein'), []);
+});
+
+test('Widgets einem Arbeitsplatz zuordnen, Pflicht oben, Rest unter Allgemein', () => {
+    const groups = homeGroups(groupNav, 'Allgemein');
+    const items = withGroups([
+        now,
+        { id: 'ordo.station#s3', key: 'ordo.station', kind: 'station', stationId: 's3', workspaceId: 'w2', settings: { stationId: 's3' } },
+        { id: 'ordo.station#s2', key: 'ordo.station', kind: 'station', settings: { stationId: 's2' } },
+        { id: 'ordo.inquiries_open', key: 'ordo.inquiries_open', kind: 'tile', to: { name: 'x', query: { ws: 'w1' } }, settings: {} },
+        { id: 'ordo.station#s4', key: 'ordo.station', kind: 'station', stationId: 's4', workspaceId: 'w3', settings: { stationId: 's4' } },
+        clock,
+    ], groups, groupNav);
+    assert.deepEqual(items.map((item) => item.group), [null, 'w2', 'w1', 'w1', GENERAL_GROUP, GENERAL_GROUP]);
+});
+
+test('Gruppen ändern das gespeicherte Layout nicht', () => {
+    const items = withGroups([now, clock], homeGroups(groupNav, 'Allgemein'), groupNav);
+    assert.deepEqual(layoutOf(items), layoutOf([now, clock]));
+    assert.deepEqual(withGroups([now, clock], [], groupNav), [now, clock]);
 });

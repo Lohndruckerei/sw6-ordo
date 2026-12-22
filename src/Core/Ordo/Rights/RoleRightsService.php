@@ -301,8 +301,8 @@ class RoleRightsService
 
     /**
      * F3-Nachtrag (1.46.1, 5.29.3): Nachlauf nach Installation, Update oder Aktivierung eines Plugins. Jede verwaltete Rolle mit gültiger
-     * Zuweisung bekommt die fehlenden `*.setup_view`-Schlüssel (nur hinzufügen, nie entfernen; ohne Auflösung nur der Schlüssel selbst,
-     * die Entity-Leserechte kommen beim nächsten „Rechte übernehmen“). Wirft nie.
+     * Zuweisung bekommt die fehlenden `*.setup_view`-Schlüssel (nur hinzufügen, nie entfernen; die Leserechte zu `ld_ordo.setup_view` ergänzt
+     * SetupViewPrivilegeSubscriber, die der anderen Plugins jedes Plugin selbst, Vertrag 5.29.2). Wirft nie.
      *
      * @return int Anzahl geänderter Rollen
      */

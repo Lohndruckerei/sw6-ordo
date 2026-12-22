@@ -45,9 +45,19 @@ $checked = 0;
 foreach ($xml->xpath('//d:service') ?: [] as $service) {
     $class = (string) ($service['class'] ?: $service['id']);
     $args = [];
+    $calls = [];
     foreach ($service->children($ns) as $child) {
         if ($child->getName() === 'argument') {
             $args[] = $child;
+        }
+        if ($child->getName() === 'call') {
+            $calls[] = (string) $child->attributes()['method'];
+        }
+    }
+    // Befund Rollentest 22.12. (widgets 500, `setBundles` fehlte): jede <call method> muss als öffentliche Methode existieren
+    foreach ($calls as $method) {
+        if (class_exists($class) && (!method_exists($class, $method) || !(new ReflectionMethod($class, $method))->isPublic())) {
+            $errors[] = sprintf('%s: <call method="%s"> gibt es nicht (oder nicht öffentlich)', $class, $method);
         }
     }
     if ($args === [] || !class_exists($class)) {

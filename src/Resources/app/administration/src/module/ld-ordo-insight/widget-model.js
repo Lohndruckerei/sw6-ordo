@@ -160,6 +160,53 @@ export function otherWork(items) {
     return (now?.data?.rows || []).filter((row) => Number(row.value) > 0 && (!row.stationId || foreign.has(row.stationId)));
 }
 
+/** Gruppe der Widgets ohne Arbeitsplatz auf „Mein Tag“ (Uhr, Notiz, Suche, Chef-Zahlen …). */
+export const GENERAL_GROUP = 'general';
+
+/**
+ * E-5 „eine Startseite je Person“ (Admin-Design 4.16/4.17, DESIGN.md 7.20/7.34): Gruppen für `ldd-widget-grid` auf „Mein Tag“ –
+ * die eigenen Arbeitsplätze zum Bearbeiten in Reihenfolge der Leiste, dahinter „Allgemein“. Ohne Ordo-Arbeitsplätze keine Gruppen.
+ */
+export function homeGroups(nav, generalTitle) {
+    const mine = (nav?.workspaces || []).filter((workspace) => workspace.mode !== 'view' && workspace.id);
+    if (!mine.length) {
+        return [];
+    }
+
+    return [
+        ...mine.map((workspace) => ({ id: workspace.id, title: workspace.name || workspace.label || '', icon: workspace.icon || null })),
+        { id: GENERAL_GROUP, title: generalTitle, icon: null },
+    ];
+}
+
+/**
+ * Arbeitsplatz eines Widgets auf „Mein Tag“ (wird nicht gespeichert, das Layout bleibt eine Liste): Pflicht-Widgets („Jetzt zu tun“)
+ * ohne Gruppe ganz oben; sonst der Arbeitsplatz aus der Antwort (`workspaceId`), aus dem Ziel (`to.query.ws`) oder der erste eigene
+ * Arbeitsplatz mit der Station; alles andere unter „Allgemein“.
+ */
+export function withGroups(items, groups, nav = null) {
+    if (!groups?.length) {
+        return items;
+    }
+    const known = new Set(groups.map((group) => group.id));
+    const byStation = new Map();
+    (nav?.workspaces || []).forEach((workspace) => (workspace.stations || []).forEach((station) => {
+        if (known.has(workspace.id) && !byStation.has(station.id)) {
+            byStation.set(station.id, workspace.id);
+        }
+    }));
+
+    return (items || []).map((item) => {
+        if (item.required) {
+            return { ...item, group: null };
+        }
+        const candidates = [item.workspaceId, item.to?.query?.ws, byStation.get(item.stationId || item.settings?.stationId)];
+        const group = candidates.find((id) => id && known.has(id)) || GENERAL_GROUP;
+
+        return { ...item, group };
+    });
+}
+
 /** ISO-Kalenderwoche. */
 export function isoWeek(date) {
     const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
