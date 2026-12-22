@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buildExpansion, groupKeys, keyLabel, levelsOf, needsApply, stationKeys,
+    buildExpansion, offeredSetupView, groupKeys, keyLabel, levelsOf, needsApply, stationKeys,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-station/rights-model.js';
 
 const HANDOVER = { key: 'handover', label: { 'de-DE': 'Übergeben an die Produktion' }, privileges: ['ld_proba.release'] };
@@ -57,3 +57,20 @@ test('Übernahme nötig nur bei verwalteter Rolle ohne Gleichstand', () => {
     assert.equal(needsApply([{ managed: false, inSync: false }, { managed: true, inSync: true }]), false);
     assert.equal(needsApply([{ managed: true, inSync: false }]), true);
 });
+
+test('F3-Nachtrag: angebotene setup_view-Schlüssel kommen in die Auflösung (5.29.3)', () => {
+    const service = {
+        getPrivilegesForAdminPrivilegeKeys: (keys) => [`${keys[0].split('.')[0]}_settings:read`],
+        getPrivilegesMappings: () => [
+            { key: 'ld_proba', roles: { viewer: {}, setup_view: {} } },
+            { key: 'ld_neu', roles: { setup_view: {} } },
+            { key: 'product', roles: { viewer: {} } },
+        ],
+    };
+    assert.deepEqual(offeredSetupView(service), ['ld_neu.setup_view', 'ld_proba.setup_view']);
+    assert.deepEqual(offeredSetupView({}), []);
+    const { expansion } = buildExpansion(service, ['ld_ordo.viewer']);
+    assert.deepEqual(Object.keys(expansion), ['ld_ordo.viewer', 'ld_neu.setup_view', 'ld_proba.setup_view']);
+    assert.deepEqual(expansion['ld_neu.setup_view'], ['ld_neu_settings:read']);
+});
+

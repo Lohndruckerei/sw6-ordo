@@ -752,6 +752,12 @@
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+        <!-- F3-Nachtrag (1.46.1, 5.29.3): setup_view nach Installation/Update/Aktivierung eines Plugins in verwaltete Rollen nachziehen -->
+        <service id="Lohndruckerei\Ordo\Subscriber\SetupViewRefreshSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
+            <tag name="kernel.event_subscriber"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleExpiryTask">
             <tag name="shopware.scheduled.task"/>

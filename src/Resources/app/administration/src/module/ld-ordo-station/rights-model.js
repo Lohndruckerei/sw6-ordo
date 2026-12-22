@@ -26,11 +26,25 @@ export function stationKeys(stations) {
  */
 export function buildExpansion(service, keys) {
     const expansion = {};
-    keys.forEach((key) => {
+    // F3-Nachtrag (1.46.1, 5.29.3): jeder `*.setup_view`, den ein installiertes Plugin anbietet, kommt mit; der Server liest die
+    // angebotenen Schlüssel aus `expansion` und gibt sie jeder Rolle mit Arbeitsplatz
+    [...keys, ...offeredSetupView(service)].forEach((key) => {
         expansion[key] = (service.getPrivilegesForAdminPrivilegeKeys([key]) || []).filter((privilege) => privilege !== key);
     });
 
     return { expansion, required: [...(service.getRequiredPrivileges?.() || [])] };
+}
+
+/** @returns {string[]} sortierte `*.setup_view`-Schlüssel aus Shopwares Rechte-Zuordnungen (`getPrivilegesMappings`) */
+export function offeredSetupView(service) {
+    const keys = new Set();
+    (service.getPrivilegesMappings?.() || []).forEach((mapping) => {
+        if (mapping?.key && mapping.roles && Object.prototype.hasOwnProperty.call(mapping.roles, 'setup_view')) {
+            keys.add(`${mapping.key}.setup_view`);
+        }
+    });
+
+    return [...keys].filter((key) => /^[a-z0-9_]+\.setup_view$/.test(key)).sort();
 }
 
 /** @returns {{ key: string, label: *, stations: string[] }[]} Zusatzstufen der Stationen eines Arbeitsplatzes (erste Meldung je Schlüssel) */
