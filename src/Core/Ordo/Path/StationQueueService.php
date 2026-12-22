@@ -442,8 +442,28 @@ class StationQueueService
             $area = substr($station['typeKey'], \strlen($listPrefix));
             $states = $area === 'chef' ? array_values(array_diff(array_keys(PositionState::STATES), PositionState::FINISHED)) : (PositionState::AREAS[$area] ?? []);
 
-            // Zählvertrag 1.44: der Leitstand ist eine Übersicht (Info), die Bereichslisten sind Arbeit
-            return $states === [] ? null : ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], $area === 'chef' ? false : null];
+            if ($states === []) {
+                return null;
+            }
+            // Zählvertrag 1.44: der Leitstand ist eine Übersicht (Info), die Bereichslisten sind Arbeit – außer ihren Wartezuständen
+            // (Volltest 3 W-4, gleiche Regel wie PositionState::isAreaTodo())
+            if ($area === 'chef') {
+                return ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], false];
+            }
+            $waiting = PositionState::AREA_WAITING[$area] ?? [];
+            $releasedWaits = \in_array($area, PositionState::AREA_RELEASED_WAITS_UNLESS_SUPPLIER, true);
+            if ($waiting === [] && !$releasedWaits) {
+                return ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], null];
+            }
+            $params = ['states' => $states, 'waiting' => $waiting === [] ? ['-'] : $waiting, 'waitReleased' => PositionState::RELEASED,
+                'supplierTarget' => PositionState::TARGET_SUPPLIER];
+            $todo = 'NOT (s.`technical_name` IN (:waiting)' . ($releasedWaits
+                ? ' OR (s.`technical_name` = :waitReleased AND COALESCE(p.`target`, \'\') <> :supplierTarget)' : '') . ')';
+            if (!$releasedWaits) {
+                unset($params['waitReleased'], $params['supplierTarget']);
+            }
+
+            return ['s.`technical_name` IN (:states)', $params, ['states' => ArrayParameterType::STRING, 'waiting' => ArrayParameterType::STRING], $todo];
         }
 
         return null;

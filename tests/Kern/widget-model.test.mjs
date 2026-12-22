@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
+    addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, workWithoutCards, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
     GENERAL_GROUP, homeGroups, withGroups,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-insight/widget-model.js';
 
@@ -102,8 +102,18 @@ test('G-5: Meine Aufgaben zeigt die Arbeit fremder Stationen und „Mir zugewies
             { label: 'Mir zugewiesen', value: 1, stationId: null },
         ],
     } }];
-    assert.deepEqual(otherWork(items).map((row) => row.label), ['Datenprüfung', 'Mir zugewiesen']);
+    assert.deepEqual(otherWork(items).map((row) => row.label), ['Datenprüfung', 'Bestellen', 'Mir zugewiesen']);
     assert.deepEqual(otherWork([]), []);
+    // Ordo-Station mit Karten fällt weg, alles ohne Karte bleibt
+    assert.deepEqual(workWithoutCards(otherWork(items), new Set(['ordo-1'])).map((row) => row.label), ['Datenprüfung', 'Mir zugewiesen']);
+});
+
+test('W-3: fremde Stationen als normale Zeile (Zählvertrag 1.44) erscheinen in Meine Aufgaben', () => {
+    const items = [{ key: NOW, data: { foreignStations: [], rows: [{ label: 'RIP', value: 3, warn: 0, stationId: 'opus-rip' }] } }];
+    assert.deepEqual(workWithoutCards(otherWork(items), new Set()).map((row) => row.label), ['RIP']);
+    // Ordo-Station mit Zahl, aber ohne geladene Karte (z. B. über acht Stationen): auch als Zeile
+    assert.deepEqual(workWithoutCards([{ label: 'Anfragen', value: 2, stationId: 'o2' }], ['o1']).map((row) => row.label), ['Anfragen']);
+    assert.deepEqual(workWithoutCards(null, null), []);
 });
 
 // E-5 „eine Startseite je Person“ (Admin-Design 4.16/4.17): „Mein Tag“ nach Arbeitsplatz gruppiert, Layout bleibt unverändert

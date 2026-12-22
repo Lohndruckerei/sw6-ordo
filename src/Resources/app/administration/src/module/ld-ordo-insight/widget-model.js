@@ -150,14 +150,21 @@ export function withNav(items, nav) {
 }
 
 /**
- * G-5 (Gesamttest 21.12.): Zeilen aus „Jetzt zu tun“, die „Meine Aufgaben“ nicht als Positionskarten zeigt – Stationen anderer
- * Plugins (Proba, Opus, Vectura) und „Mir zugewiesen“ –, damit Zähler und Liste zusammenpassen. Nur Zeilen mit Arbeit.
+ * G-5 (Gesamttest 21.12.), Volltest 3 W-3: alle Zeilen aus „Jetzt zu tun“ mit Arbeit. „Meine Aufgaben“ zeigt davon die, zu denen es
+ * keine Positionskarten hat (`workWithoutCards`), damit Zähler und Liste aus derselben Quelle kommen. Seit Zählvertrag 1.44 stehen
+ * fremde Stationen (Opus, Proba, Vectura, Pecunia) als normale Zeilen darin, nicht mehr in `foreignStations`.
  */
 export function otherWork(items) {
     const now = (items || []).find((item) => item.key === NOW);
-    const foreign = new Set((now?.data?.foreignStations || []).map((station) => station.id));
 
-    return (now?.data?.rows || []).filter((row) => Number(row.value) > 0 && (!row.stationId || foreign.has(row.stationId)));
+    return (now?.data?.rows || []).filter((row) => Number(row.value) > 0);
+}
+
+/** W-3: Zeilen aus `otherWork`, deren Station keine Karte in „Meine Aufgaben“ hat (fremde Stationen, „Mir zugewiesen“, nicht geladene). */
+export function workWithoutCards(rows, cardStations) {
+    const covered = cardStations instanceof Set ? cardStations : new Set(cardStations || []);
+
+    return (rows || []).filter((row) => Number(row.value) > 0 && (!row.stationId || !covered.has(row.stationId)));
 }
 
 /** Gruppe der Widgets ohne Arbeitsplatz auf „Mein Tag“ (Uhr, Notiz, Suche, Chef-Zahlen …). */

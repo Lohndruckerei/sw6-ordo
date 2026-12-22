@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Tests\Backend;
 
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationCountsCollectEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
+use Lohndruckerei\Ordo\Service\PositionState;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 
@@ -35,5 +36,27 @@ class StationCountsTest extends TestCase
             'bb' => ['todo' => 0, 'info' => 12, 'warn' => 0],
         ], $event->getCounts());
         self::assertSame(StationCountsCollectEvent::NAME, 'ordo.station_counts.collect');
+    }
+
+    /** Volltest 3 W-4: Wartezustände in der Auftragsannahme sind Info, keine Arbeit. */
+    public function testServiceWaitingStatesAreNoWork(): void
+    {
+        foreach ([PositionState::AWAITING_PAYMENT, PositionState::AWAITING_INFO, PositionState::SUPPLIER_ORDERED] as $state) {
+            self::assertSame(false, PositionState::isAreaTodo('service', $state, 'internal'), $state);
+            self::assertSame(false, PositionState::isAreaTodo('service', $state, 'supplier'), $state);
+        }
+        // „Für Produktion frei“: intern wartet der Kundenservice auf die Produktion, beim Lieferanten bestellt er selbst
+        self::assertSame(false, PositionState::isAreaTodo('service', PositionState::RELEASED, 'internal'));
+        self::assertSame(false, PositionState::isAreaTodo('service', PositionState::RELEASED, null));
+        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::RELEASED, 'supplier'));
+        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::NEW, 'internal'));
+        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::ON_HOLD, 'internal'));
+        // andere Bereiche unverändert: freigegeben ist in der Produktion Arbeit
+        self::assertSame(true, PositionState::isAreaTodo('production', PositionState::RELEASED, 'internal'));
+        self::assertSame(true, PositionState::isAreaTodo('artwork', PositionState::ARTWORK_CHECK, 'internal'));
+        // jeder Wartezustand gehört auch zum Bereich (sonst wäre die Regel wirkungslos)
+        foreach (PositionState::AREA_WAITING as $area => $states) {
+            self::assertSame([], array_values(array_diff($states, PositionState::AREAS[$area])), $area);
+        }
     }
 }
