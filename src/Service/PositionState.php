@@ -74,6 +74,30 @@ final class PositionState
         'shipping' => [self::READY_TO_SHIP],
     ];
 
+    /**
+     * Volltest 3 W-4: Wartezustände je Bereich – sie stehen in der Liste, sind aber keine Arbeit (Zählvertrag 1.44: Info statt „zu tun“).
+     * Im Kundenservice wartet „freigegeben“ nur bei internen Positionen (die Produktion startet); mit Ziel Lieferant bestellt der
+     * Kundenservice selbst, das bleibt Arbeit.
+     */
+    public const AREA_WAITING = [
+        'service' => [self::AWAITING_INFO, self::AWAITING_PAYMENT, self::SUPPLIER_ORDERED],
+    ];
+
+    /** Bereiche, in denen „freigegeben“ ohne Ziel Lieferant nur Info ist. */
+    public const AREA_RELEASED_WAITS_UNLESS_SUPPLIER = ['service'];
+
+    public const TARGET_SUPPLIER = 'supplier';
+
+    /** W-4: ist eine Position im Bereich Arbeit („zu tun“) oder nur Info? Gleiche Regel wie die SQL-Bedingung der Warteschlange. */
+    public static function isAreaTodo(string $area, string $state, ?string $target): bool
+    {
+        if (\in_array($state, self::AREA_WAITING[$area] ?? [], true)) {
+            return false;
+        }
+
+        return !($state === self::RELEASED && \in_array($area, self::AREA_RELEASED_WAITS_UNLESS_SUPPLIER, true) && $target !== self::TARGET_SUPPLIER);
+    }
+
     /** „Abschließen“ an einer Station: Status => Aktion zum nächsten Schritt. */
     public const COMPLETE = [
         self::ARTWORK_CHECK => 'release',

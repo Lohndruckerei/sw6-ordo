@@ -4,6 +4,7 @@ import { labelOf } from '../../../ld-ordo/component/lo-order-path/path';
 import { taskTypeKey } from '../../../ld-ordo/constants';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import { byUrgency } from '../../../../ld-admin-design/urgency';
+import { workWithoutCards } from '../../widget-model';
 import './lo-my-tasks.scss';
 
 /** Höchstens so viele Stationen und Einträge laden (VM schonen); Knöpfe nur für die obersten Akten. */
@@ -46,14 +47,14 @@ export default {
             </ldd-work-card>
         </template>
         <template #empty>
-            <p class="ldd-muted">{{ $tc(others.length ? 'ld-ordo-insight.myTasks.emptyOrdo' : 'ld-ordo-insight.myTasks.empty') }}</p>
+            <p class="ldd-muted">{{ $tc(otherRows.length ? 'ld-ordo-insight.myTasks.emptyOrdo' : 'ld-ordo-insight.myTasks.empty') }}</p>
         </template>
     </ldd-work-list>
     <!-- G-5: Arbeit an Stationen anderer Plugins (und „Mir zugewiesen“) wie in „Jetzt zu tun“, mit Sprung dorthin -->
-    <div v-if="others.length" class="lo-my-tasks__others">
+    <div v-if="otherRows.length" class="lo-my-tasks__others">
         <p class="ldd-muted">{{ $tc('ld-ordo-insight.myTasks.others') }}</p>
         <ul>
-            <li v-for="row in others" :key="row.stationId || row.label">
+            <li v-for="row in otherRows" :key="row.stationId || row.label">
                 <router-link v-if="row.to" :to="row.to">{{ row.label }}</router-link>
                 <span v-else>{{ row.label }}</span>
                 <b class="lo-my-tasks__count" :class="{ 'is--warn': row.warn }">{{ row.value }}</b>
@@ -63,7 +64,7 @@ export default {
 </div>`,
 
     props: {
-        /** Zeilen aus „Jetzt zu tun“ ohne Positionskarten hier: `[{label, value, warn, to}]` */
+        /** Zeilen aus „Jetzt zu tun“ mit Arbeit (`otherWork`); gezeigt werden die ohne Positionskarten hier: `[{label, value, warn, to, stationId}]` */
         others: { type: Array, required: false, default: () => [] },
         /** Volltest 2 A-7: auf der Startseite eines Arbeitsplatzes nur dessen Stationen */
         workspaceId: { type: String, required: false, default: null },
@@ -74,7 +75,7 @@ export default {
     mixins: [Shopware.Mixin.getByName('notification')],
 
     data() {
-        return { items: [], actionsByOrder: {}, loading: false, loaded: false, error: null, busy: null, limit: 10 };
+        return { items: [], cardStations: [], actionsByOrder: {}, loading: false, loaded: false, error: null, busy: null, limit: 10 };
     },
 
     computed: {
@@ -83,6 +84,10 @@ export default {
         },
         shown() {
             return this.items.slice(0, this.limit);
+        },
+        /** W-3: Arbeit aus „Jetzt zu tun“, zu der hier keine Karte steht (fremde Stationen, „Mir zugewiesen“, nicht geladene Stationen). */
+        otherRows() {
+            return this.loaded ? workWithoutCards(this.others, this.cardStations) : [];
         },
     },
 
@@ -113,7 +118,8 @@ export default {
                     const { data } = await this.httpClient.get(`/_action/ld-ordo/station/${station.id}/positions`, {
                         headers: authHeaders(), params: { page: 1, limit: PER_STATION, sort: 'dueDate' },
                     });
-                    const rows = Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {});
+                    // W-3 (Zählvertrag 1.44): nur „zu tun“ als Karte, Wartende (Info) zählen auch im Zähler nicht
+                    const rows = (Array.isArray(data?.positions) ? data.positions : Object.values(data?.positions || {})).filter((row) => row.todo !== false);
                     return rows.map((row) => ({ ...row, stationId: station.id, stationName: station.shortName || station.name, stationIcon: station.icon, workspaceId: station.workspaceId }));
                 });
                 const byPosition = new Map();
@@ -123,12 +129,14 @@ export default {
                     }
                 });
                 const tasks = await this.loadTasks(taskStations);
+                this.cardStations = [...new Set([...lists.flat(), ...tasks].map((row) => row.stationId))];
                 this.items = [...byPosition.values(), ...tasks]
                     .map((row) => ({ ...row, due: row.dueDate || null }))
                     .sort(byUrgency);
                 await this.loadActions();
             } catch (error) {
                 this.items = [];
+                this.cardStations = [];
                 this.error = apiErrorText(error, this.$tc('ld-ordo-insight.widgets.failedText'));
             } finally {
                 this.loading = false;
