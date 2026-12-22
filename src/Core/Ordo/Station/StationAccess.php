@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class StationAccess
 {
-    public const VERSION = '1.0';
+    public const VERSION = '1.1';
 
     public function __construct(
         private readonly Connection $connection,
@@ -54,6 +54,39 @@ class StationAccess
             $this->logger->error('Ordo: station_access stationsOfUser', ['exception' => $e->getMessage()]);
 
             return [];
+        }
+    }
+
+    /**
+     * Eine Station mit Typ und Einstellungen (ab 1.1, Vertrag 1.48, 5.31.2, Anfrage Opus): statt `ld_ordo_station` direkt zu lesen.
+     * Auch inaktive und ausgeblendete (mit `active`/`hidden`); ohne Kostensatz. Unbekannt oder Fehler → null.
+     *
+     * @return array{id: string, plugin: ?string, typeKey: string, kind: string, name: string, shortName: ?string, config: array<string, mixed>, active: bool, hidden: bool}|null
+     */
+    public function station(string $stationId): ?array
+    {
+        try {
+            $station = Uuid::isValid(strtolower(trim($stationId))) ? $this->stations->stationById(strtolower(trim($stationId))) : null;
+            if ($station === null) {
+                return null;
+            }
+            $station = StationService::withoutCostRate($station, false);
+
+            return [
+                'id' => (string) $station['id'],
+                'plugin' => $station['plugin'] ?? null,
+                'typeKey' => (string) $station['typeKey'],
+                'kind' => (string) ($station['kind'] ?? ''),
+                'name' => (string) ($station['name'] ?? ''),
+                'shortName' => $station['shortName'] ?? null,
+                'config' => \is_array($station['config'] ?? null) ? $station['config'] : [],
+                'active' => (bool) ($station['active'] ?? false),
+                'hidden' => (bool) ($station['hidden'] ?? false),
+            ];
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: station_access station', ['exception' => $e->getMessage()]);
+
+            return null;
         }
     }
 

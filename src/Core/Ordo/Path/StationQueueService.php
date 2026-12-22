@@ -37,6 +37,8 @@ class StationQueueService
         private readonly StationService $stationService,
         private readonly StationTypeRegistry $types,
         private readonly PositionNumber $positionNumber,
+        // E-4c (Vertrag 1.48, 5.31.4): Lieferantennamen über LieferLotses Lesedienst
+        private readonly ?object $supplierReader = null,
     ) {
     }
 
@@ -509,12 +511,21 @@ class StationQueueService
     /** @return array<string, string> */
     private function supplierNames(array $ids): array
     {
-        if ($ids === [] || $this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
+        if ($ids === [] || $this->supplierReader === null || !method_exists($this->supplierReader, 'byIds')) {
             return [];
         }
-        $rows = $this->connection->fetchAllAssociative('SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `id` IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList(array_values(array_unique($ids)))], ['ids' => ArrayParameterType::BINARY]);
+        try {
+            $rows = (array) $this->supplierReader->byIds(array_values(array_unique($ids)));
+        } catch (\Throwable) {
+            return [];
+        }
+        $names = [];
+        foreach ($rows as $id => $row) {
+            if (\is_array($row) && isset($row['name'])) {
+                $names[strtolower((string) $id)] = (string) $row['name'];
+            }
+        }
 
-        return array_column($rows, 'name', 'id');
+        return $names;
     }
 }

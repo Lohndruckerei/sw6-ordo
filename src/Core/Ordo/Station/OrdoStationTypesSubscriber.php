@@ -96,6 +96,8 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly array $bundles,
         private readonly ?Connection $connection = null,
+        // E-4c (Vertrag 1.48, 5.31.4): Lieferanten nur über LieferLotses Lesedienst, nie aus `ld_supplier`
+        private readonly ?object $supplierReader = null,
     ) {
     }
 
@@ -168,18 +170,12 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
     /** @return list<array{id: string, name: string}> aktive Lieferanten aus LieferLotse (ohne INTERN-Lieferanten); leer ohne LieferLotse */
     private function suppliers(): array
     {
-        if ($this->connection === null) {
+        if ($this->supplierReader === null || !method_exists($this->supplierReader, 'listActive')) {
             return [];
         }
         try {
-            if ($this->connection->fetchOne('SHOW TABLES LIKE ?', ['ld_supplier']) === false) {
-                return [];
-            }
-            $internal = $this->connection->fetchOne('SHOW COLUMNS FROM `ld_supplier` LIKE ?', ['internal']) !== false ? ' AND `internal` = 0' : '';
-
-            return array_map(static fn (array $row): array => ['id' => (string) $row['id'], 'name' => (string) $row['name']], $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(`id`)) AS `id`, `name` FROM `ld_supplier` WHERE `active` = 1' . $internal . ' ORDER BY `name` LIMIT 100',
-            ));
+            return array_values(array_map(static fn (array $row): array => ['id' => strtolower((string) $row['id']), 'name' => (string) $row['name']],
+                array_filter((array) $this->supplierReader->listActive(false, 100), 'is_array')));
         } catch (\Throwable) {
             return [];
         }

@@ -158,6 +158,7 @@
             <argument type="service" id="order.repository"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\SupplierResolver" on-invalid="null"/>
             <argument type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Read\SupplierReader" on-invalid="null"/>
         </service>
 
         <!-- Ziel je Position für Proba und Opus (INTEGRATION.md „Proba Stufe 5“), lose per on-invalid="null" einbinden -->
@@ -672,6 +673,7 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\OrdoStationTypesSubscriber">
             <argument>%kernel.bundles%</argument>
             <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Read\SupplierReader" on-invalid="null"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -688,6 +690,13 @@
             <argument type="service" id="logger"/>
         </service>
         <service id="ordo.station_access" alias="Lohndruckerei\Ordo\Core\Ordo\Station\StationAccess" public="true"/>
+
+        <!-- Lesedienst Positionen und Retouren für andere Plugins (Vertrag 1.48, admin-api.md 5.31, E-4c) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Read\OrderReadService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="ordo.order_read" alias="Lohndruckerei\Ordo\Core\Ordo\Read\OrderReadService" public="true"/>
         <!-- Stationen Stufe 3: Rechte aus Arbeitsplätzen (Vertrag 1.23, admin-api.md 5.14) -->
         <service id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleDefinition">
             <tag name="shopware.entity.definition" entity="ld_ordo_role"/>
@@ -746,6 +755,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+            <argument type="service" id="Lohndruckerei\LieferLotse\Service\Read\SupplierReader" on-invalid="null"/>
         </service>
         <!-- Zählvertrag 1.44 (admin-api.md 5.27): sammelt „zu tun“/„Info“ aller Stationen -->
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService">
