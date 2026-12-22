@@ -132,6 +132,25 @@ export const ORDO_TYPES = {
     'ordo.complaints': { icon: 'regular-exclamation-triangle', kind: 'flow', editPrivilege: 'ld_ordo.complaint', privilege: 'ld_ordo.viewer', route: 'ld.ordo.complaints-open', countable: true },
 };
 
+/**
+ * Zählvertrag 1.44 (admin-api.md 5.27): Antwort von `stations/counts` (`{todo, info, warn}`) in die Form des Rahmens bis Admin-Design 4.16
+ * (`{count, warn, info: bool}`): Arbeit zählt, reine Info grau; `todo: null` bleibt unbekannt (nie 0).
+ */
+export function toFrame(row) {
+    if (!row || row.todo === null || row.todo === undefined) {
+        return row && row.count !== undefined && row.count !== null && row.todo === undefined
+            ? { count: Number(row.count || 0), warn: !!row.warn }
+            : { count: null };
+    }
+    const todo = Number(row.todo || 0);
+    const info = Number(row.info || 0);
+    if (todo === 0 && info > 0) {
+        return { count: info, info: true, todo, infoCount: info };
+    }
+
+    return { count: todo, warn: !!row.warn, todo, infoCount: info };
+}
+
 if (typeof design.registerStationType === 'function') {
     const http = () => Shopware.Application.getContainer('init').httpClient;
     let pending = null;
@@ -151,10 +170,8 @@ if (typeof design.registerStationType === 'function') {
         stations.forEach((station) => pending.ids.add(station.id));
         const { promise } = pending;
 
-        return promise.then((data) => Object.fromEntries(stations.map((station) => [
-            station.id,
-            data[station.id] ? { count: Number(data[station.id].count || 0), warn: !!data[station.id].warn } : { count: null },
-        ])));
+        // Zählvertrag 1.44 (5.27): `todo` ist Arbeit; nur Info (Lieferanten, INTERN, Leitstand) erscheint grau (`info: true`, Admin-Design 4.9)
+        return promise.then((data) => Object.fromEntries(stations.map((station) => [station.id, toFrame(data[station.id])])));
     };
 
     Object.entries(ORDO_TYPES).forEach(([key, type]) => {
