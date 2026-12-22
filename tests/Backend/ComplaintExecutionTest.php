@@ -158,7 +158,7 @@ class ComplaintExecutionTest extends TestCase
     public function testComplaintEventsAreNotPositionStages(): void
     {
         static::assertSame(self::C, X::complaintIdOf(['complaintId' => strtoupper(self::C)]));
-        static::assertSame(self::C, X::complaintIdOf(['shipmentGroup' => ['complaintId' => self::C]]));
+        static::assertSame(null, X::complaintIdOf(['shipmentGroup' => ['complaintId' => self::C]]), 'U-2: keine Sendungsgruppen mehr');
         static::assertSame(null, X::complaintIdOf(['complaintId' => null]));
         static::assertSame(null, X::complaintIdOf(['complaintId' => 'kaputt']));
 

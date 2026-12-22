@@ -360,7 +360,8 @@ final class ComplaintExecutionRules
     /** Ist ein Opus- bzw. Vectura-Ereignis einer Reklamation zugeordnet (Ersatzjob, Ersatzsendung)? */
     public static function complaintIdOf(array $data): ?string
     {
-        $id = $data['complaintId'] ?? ($data['shipmentGroup']['complaintId'] ?? null);
+        // U-2 (5.32): Opus bündelt nicht mehr, `complaintId` steht direkt im Ereignis (Opus `opus.job.*`, Vectura `ld_vectura.pickup.ready`)
+        $id = $data['complaintId'] ?? null;
         if (!\is_string($id)) {
             return null;
         }

@@ -15,7 +15,7 @@ namespace Lohndruckerei\Ordo\Service;
 final class ProductionStateRules
 {
     public const START_EVENTS = ['opus.job.started', 'opus.step.started', 'opus.step.finished'];
-    public const READY_EVENTS = ['opus.job.finished', StageEvents::OPUS_COLLECT_WAITING, StageEvents::OPUS_PICKUP_READY];
+    public const READY_EVENTS = ['opus.job.finished'];
     public const READY_STATUS_KEY = 'shipping_ready';
 
     private function __construct()
