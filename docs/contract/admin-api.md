@@ -2958,8 +2958,8 @@ Rollen, Kalender, Textbausteine), Preise und Schnittstellen der anderen Plugins 
 | Plugin | Schlüssel | Stand |
 |---|---|---|
 | Proba | `ld_proba.setup_view` | angefragt 22.12. |
-| Opus | `ld_opus.setup_view` | angefragt 22.12. |
-| Pecunia | `ld_pecunia.setup_view` | angefragt 22.12. |
+| Opus | `ld_opus.setup_view` | zugestimmt 22.12., gebaut auf `arbeitsplatz/festes-paket` 8cc7335 (Opus-Vertrag 0.30); öffnet nur die Einrichtung, Arbeitsaufträge weiter mit `ld_opus.viewer`, der die Einrichtung auch weiter lesen darf |
+| Pecunia | `ld_pecunia.setup_view` | zugestimmt 22.12., in Arbeit |
 | Vectura | `ld_vectura.setup_view` | angefragt 22.12. |
-| Mensura | `ld_mensura.setup_view` | angefragt 22.12. |
+| Mensura | `ld_mensura.setup_view` | zugestimmt 22.12. (INTEGRATION.md 13, `contract/einrichtung-ansehen` c401720): nur Leserechte ohne EK, `ld_mensura.viewer` hängt davon ab, Migration ergänzt den Schlüssel in Rollen mit viewer |
 | LieferLotse | `ld_supplier.setup_view` | angefragt 22.12. |
