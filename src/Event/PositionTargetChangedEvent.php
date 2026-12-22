@@ -19,7 +19,8 @@ use Symfony\Contracts\EventDispatcher\Event;
  * Position, nachdem sie gespeichert und protokolliert ist. Im Flow Builder verfügbar mit `order` und `target`.
  *
  * Andere Plugins hören lose auf den Namen und lesen `getValues()['target']`:
- * `{lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor, target, previousTarget, source}`.
+ * `{lineItemId, orderId, previousSupplierId, supplierId, supplierName, previousSupplierName, internal, reason, actor, target, previousTarget, source}`.
+ * `supplierName`/`previousSupplierName` ab 1.48 (5.31.3): Name aus LieferLotse, null ohne Lieferant oder ohne LieferLotse.
  * `reason`: `automatic` bei der Zuteilung, sonst der Grund des Mitarbeiters bzw. `manual`.
  * `actor`: Name des Benutzers, `system` bei Automatik.
  */
@@ -28,7 +29,7 @@ class PositionTargetChangedEvent extends Event implements FlowEventAware, OrderA
     public const EVENT_NAME = 'ordo.position.target_changed';
 
     /**
-     * @param array{lineItemId: string, orderId: string, previousSupplierId: ?string, supplierId: ?string, internal: bool, reason: ?string, actor: string, target: ?string, previousTarget: ?string, source: ?string} $target
+     * @param array{lineItemId: string, orderId: string, previousSupplierId: ?string, supplierId: ?string, supplierName?: ?string, previousSupplierName?: ?string, internal: bool, reason: ?string, actor: string, target: ?string, previousTarget: ?string, source: ?string} $target
      */
     public function __construct(
         private readonly array $target,
