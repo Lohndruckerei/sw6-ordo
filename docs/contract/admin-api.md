@@ -2990,6 +2990,7 @@ Typen „Liste“ `list:<route>/<eintrag>` seines Arbeitsplatzes), Antworten fü
 | `ordo.offers_open` | Angebote mit fälliger Nachfass-Aufgabe | übrige offene Angebote | = `todo` |
 | `ordo.returns` | Retouren `requested`, `received` (Handlung nötig) | übrige offene Retouren | – |
 | `ordo.inquiries` | offene und laufende Anfragen | – | Rückruf gewünscht |
+| `ordo.complaints` (F16, ab 1.43.5) | offene Reklamationen (`state` ≠ `resolved`) | – | neu eingegangen (`submitted`) |
 | Liste `chef` (Leitstand) | – | alle offenen Positionen (Übersicht) | – |
 | Listen der Bereiche (`service`, `artwork`, …) | alle Positionen im Bereich | – | wie bisher |
 | `ordo.statistics` | – (keine Zahl, `todo: null`, `source: server`) | – | – |

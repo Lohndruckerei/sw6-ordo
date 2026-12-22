@@ -63,11 +63,16 @@ class StationQueueService
             "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status IN ('open', 'in_progress')",
             "SELECT COUNT(*) FROM ld_ordo_inquiry WHERE status = 'open' AND callback_requested = 1",
         ],
+        // F16 (Vertrag 1.43.5): Station „Reklamationen“, alle offenen zu tun, Warnung = neu eingegangen
+        'ordo.complaints' => [
+            "SELECT COUNT(*) FROM ld_ordo_complaint WHERE state <> 'resolved'",
+            "SELECT COUNT(*) FROM ld_ordo_complaint WHERE state = 'submitted'",
+        ],
     ];
 
     /**
      * Zählvertrag 1.44 (5.27.4): Angebote „zu tun“ = fällige Nachfass-Aufgabe (Rest Info), Retouren „zu tun“ = angemeldet/eingegangen
-     * (Rest Info), Anfragen alle „zu tun“ (Warnung: Rückruf gewünscht).
+     * (Rest Info), Anfragen alle „zu tun“ (Warnung: Rückruf gewünscht), Reklamationen alle offenen „zu tun“ (Warnung: neu, F16).
      *
      * @return array{count: int|null, warn: int, todo: int|null, info: int}
      */

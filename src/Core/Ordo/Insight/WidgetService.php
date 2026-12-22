@@ -32,7 +32,7 @@ class WidgetService
     public const OVERALL_TEMPLATE = 'LdOrdo.widgets.overallTemplate';
     public const OVERALL = 'overall';
     /** Ordo-Stationstypen mit eigener Seite statt Stationsliste */
-    private const ROUTED_TYPES = ['ordo.offers_open', 'ordo.inquiries', 'ordo.returns', 'ordo.statistics'];
+    private const ROUTED_TYPES = ['ordo.offers_open', 'ordo.inquiries', 'ordo.returns', 'ordo.complaints', 'ordo.statistics'];
     private const ALL_GROUPS = ['chef', 'service', 'artwork', 'production', 'logistics', 'accounting'];
 
     public function __construct(
