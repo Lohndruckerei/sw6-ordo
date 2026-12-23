@@ -293,12 +293,14 @@ class ReturnService
         $this->dispatch(ReturnReceivedEvent::class, $row['id'], $context, false);
     }
 
-    /** Ergebnis festlegen; Erstattung über Pecunia. `customerNote` (1.51) nur bei `none`: Begründung für den Kunden in der Abschlussmail. */
+    /** Ergebnis festlegen; Erstattung über Pecunia. `customerNote` (1.51) nur bei `none`: Begründung für den Kunden in der Abschlussmail, mehr als 1000 Zeichen → Fehler (W-35). */
     public function decide(string $id, array $input, Context $context): void
     {
         $row = $this->row($id);
         ReturnRules::assertMove((string) $row['state'], ReturnRules::DECIDED);
         $decision = ReturnRules::decision($input['resolution'] ?? null, $input['amountNet'] ?? null, $input['percent'] ?? null, $input['note'] ?? null);
+        // W-35: vor jeder Änderung prüfen (zu lang → Fehler, nichts gespeichert)
+        $customerNote = ReturnRules::customerNote($decision['resolution'], $input['customerNote'] ?? null);
         $positions = json_decode((string) $row['positions'], true) ?: [];
         // G-35: Ersatz und Geld für dasselbe Stück nur mit ausdrücklicher Bestätigung
         $refundQuantities = ReturnRules::needsSettlement($decision['resolution']) ? ReturnRules::refundQuantities($input['refundQuantities'] ?? null, $positions) : null;
@@ -321,7 +323,6 @@ class ReturnService
             $this->history($row['id'], 'return_double_settlement', $text, $context);
             $this->orderFiles->log((string) $row['ordoOrderId'], 'return_double_settlement', $row['number'] . ': ' . $text, ['returnId' => $row['id'], 'conflicts' => array_values($overlap)], $context);
         }
-        $customerNote = ReturnRules::customerNote($decision['resolution'], $input['customerNote'] ?? null);
         $this->connection->update('ld_ordo_return', [
             'resolution' => $decision['resolution'],
             'customer_note' => $customerNote,
