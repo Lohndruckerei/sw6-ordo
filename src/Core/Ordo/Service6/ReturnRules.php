@@ -128,7 +128,7 @@ final class ReturnRules
     }
 
     /**
-     * Begründung für den Kunden (1.51, W-19): nur bei `none`, getrimmt, leer = null, höchstens MAX_CUSTOMER_NOTE Zeichen.
+     * Begründung für den Kunden (1.51, W-19): nur bei `none`, getrimmt, leer = null; mehr als MAX_CUSTOMER_NOTE Zeichen → Fehler (W-35).
      * Bei anderen Ergebnissen wird ein mitgeschickter Text verworfen (die Mail nennt dort Betrag bzw. Ersatz).
      */
     public static function customerNote(string $resolution, mixed $text): ?string
@@ -137,7 +137,13 @@ final class ReturnRules
             return null;
         }
 
-        return mb_substr(trim($text), 0, self::MAX_CUSTOMER_NOTE);
+        $text = trim($text);
+        if (mb_strlen($text) > self::MAX_CUSTOMER_NOTE) {
+            // W-35: nicht still kürzen – der Kunde bekäme einen abgeschnittenen Satz
+            throw new \InvalidArgumentException(\sprintf('Die Begründung für den Kunden ist zu lang (%d von höchstens %d Zeichen).', mb_strlen($text), self::MAX_CUSTOMER_NOTE));
+        }
+
+        return $text;
     }
 
     /** Ergebnis, das über Pecunia reguliert wird? */

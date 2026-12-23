@@ -74,7 +74,7 @@ export default {
                     v-model="form.customerNote"
                     :label="$tc('ld-ordo-service.returns.customerNote')"
                     :help-text="$tc('ld-ordo-service.returns.customerNoteHelp')"
-                    :maxlength="1000"
+                    :max-length="1000"
                 />
                 <template v-if="doubleWarning">
                     <mt-banner variant="attention" :title="$tc('ld-ordo-service.returns.double.title')">
@@ -187,7 +187,9 @@ export default {
                 case 'received': return !!f.condition;
                 case 'decide':
                     return !!f.resolution && !!note && (f.resolution !== 'refund_partial' || (Number(f.amountNet) > 0) !== (Number(f.percent) > 0))
-                        && !this.doubleNothingLeft && (!this.doubleConfirm || f.confirmDouble === true);
+                        && !this.doubleNothingLeft && (!this.doubleConfirm || f.confirmDouble === true)
+                        // W-35: Begründung für den Kunden höchstens 1000 Zeichen (Server lehnt mehr ab, statt zu kürzen)
+                        && (f.resolution !== 'none' || (f.customerNote || '').trim().length <= 1000);
                 default: return !this.noteRequired || !!note;
             }
         },

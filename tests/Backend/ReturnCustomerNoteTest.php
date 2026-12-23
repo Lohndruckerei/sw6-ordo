@@ -20,7 +20,15 @@ class ReturnCustomerNoteTest extends TestCase
         static::assertSame(null, ReturnRules::customerNote('none', null));
         static::assertSame(null, ReturnRules::customerNote('refund_full', 'Text'));
         static::assertSame(null, ReturnRules::customerNote('replacement', 'Text'));
-        static::assertSame(ReturnRules::MAX_CUSTOMER_NOTE, mb_strlen((string) ReturnRules::customerNote('none', str_repeat('ä', 1500))));
+        static::assertSame(ReturnRules::MAX_CUSTOMER_NOTE, mb_strlen((string) ReturnRules::customerNote('none', ' ' . str_repeat('ä', 1000) . ' ')));
+        $error = null;
+        try {
+            ReturnRules::customerNote('none', str_repeat('ä', 1001));
+        } catch (\InvalidArgumentException $e) {
+            $error = $e->getMessage();
+        }
+        static::assertSame(true, \is_string($error) && str_contains($error, '1001 von höchstens 1000'), (string) $error);
+        static::assertSame(null, ReturnRules::customerNote('refund_full', str_repeat('ä', 1001)));
     }
 
     public function testWordingIsIdempotent(): void
