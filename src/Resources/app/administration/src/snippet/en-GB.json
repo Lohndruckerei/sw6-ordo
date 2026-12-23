@@ -76,6 +76,10 @@
             "noRight": {
                 "subject": "Order file",
                 "who": "view orders"
+            },
+            "notFound": {
+                "title": "Order file not found",
+                "text": "There is no order file for this address. Open the file via the search or the list; a Shopware order ID alone is not enough."
             }
         },
         "actions": {
@@ -989,7 +993,9 @@
                 "info": {
                     "title": "Enter a complaint manually",
                     "text": "For complaints by phone or email. Ordo assigns the number (e.g. REKLA_270001 - 1), calculates the reporting deadline from “received on” and sends the customer a confirmation if the complaint is visible to them. Photos are optional here."
-                }
+                },
+                "missing": "Still missing: {fields}",
+                "missingDescription": "Description (at least 10 characters)"
             },
             "order": {
                 "title": "Complaints",

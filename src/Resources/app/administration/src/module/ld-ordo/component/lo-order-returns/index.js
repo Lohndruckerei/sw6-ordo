@@ -19,7 +19,7 @@ export default {
             <div class="ldd-muted">{{ item.positions.map((p) => p.label + ' × ' + p.quantity).join(', ') }}</div>
         </li>
     </ul>
-    <div v-if="mayCreate" class="lo-order-panel__actions">
+    <div v-if="mayCreate && createRequest === null" class="lo-order-panel__actions">
         <mt-button size="small" variant="secondary" @click="creating = true">
             <mt-icon name="regular-undo" size="14px" /> {{ $tc('ld-ordo-service.returns.create') }}
         </mt-button>
@@ -35,7 +35,7 @@ export default {
 
     inject: ['acl'],
 
-    emits: ['loaded', 'changed'],
+    emits: ['loaded', 'changed', 'create-started'],
 
     props: {
         ordoOrderId: { type: String, required: true },
@@ -44,6 +44,8 @@ export default {
         embedded: { type: Boolean, default: false },
         /** null = nach Recht ld_ordo.complaint; die Akte gibt im Nur-Ansehen-Modus false */
         canCreate: { type: Boolean, default: null },
+        /** W-27: Die Akte zeigt „Retoure anlegen“ im Kopf des Abschnitts; jede Erhöhung öffnet den Dialog (null = eigener Knopf). */
+        createRequest: { type: Number, default: null },
     },
 
     data() {
@@ -62,6 +64,15 @@ export default {
     watch: {
         ordoOrderId() {
             this.load();
+        },
+        createRequest: {
+            immediate: true,
+            handler(value) {
+                if (value) {
+                    this.creating = true;
+                    this.$emit('create-started');
+                }
+            },
         },
     },
 
