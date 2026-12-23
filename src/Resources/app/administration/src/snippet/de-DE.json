@@ -76,6 +76,10 @@
             "noRight": {
                 "subject": "Auftragsakte",
                 "who": "Aufträge ansehen"
+            },
+            "notFound": {
+                "title": "Akte nicht gefunden",
+                "text": "Zu dieser Adresse gibt es keine Auftragsakte. Öffne die Akte über die Suche oder die Liste; eine Shopware-Bestellnummer allein reicht nicht."
             }
         },
         "actions": {
@@ -989,7 +993,9 @@
                 "info": {
                     "title": "Reklamation von Hand erfassen",
                     "text": "Für Reklamationen per Telefon oder Mail. Ordo vergibt die Nummer (z. B. REKLA_270001 - 1), rechnet die Meldefrist aus „erhalten am“ und schickt dem Kunden eine Bestätigung, wenn die Reklamation für ihn sichtbar ist. Fotos sind hier freiwillig."
-                }
+                },
+                "missing": "Es fehlt noch: {fields}",
+                "missingDescription": "Beschreibung (mind. 10 Zeichen)"
             },
             "order": {
                 "title": "Reklamationen",

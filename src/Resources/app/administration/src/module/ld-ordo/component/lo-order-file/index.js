@@ -254,30 +254,51 @@ export default {
             <!-- Reklamationen der Akte (Vertrag 5.7): mit Einträgen oder mit dem Recht, eine zu erfassen -->
             <ldd-section
                 v-if="complaintCount || canCreateComplaint"
+                ref="complaintSection"
                 name="ordo-akte-reklamation"
                 icon="regular-exclamation-triangle"
                 :title="$tc('ld-ordo.complaint.order.title')"
                 :count="complaintCount || null"
                 :summary="complaintCount ? '' : $tc('ld-ordo.complaint.order.empty')"
             >
-                <lo-order-complaints :ordo-order-id="ordoOrderId" :position-id="focusPositionId" @changed="onComplaintsChanged" />
+                <!-- W-27 (Volltest 3): Knopf im Kopf, auch bei zugeklapptem Abschnitt sichtbar -->
+                <template v-if="canCreateComplaint" #actions>
+                    <mt-button size="small" variant="secondary" :title="$tc('ld-ordo.complaint.order.createHelp')" @click="requestCreate('complaint')">
+                        <mt-icon name="regular-plus-xs" size="12px" /> {{ $tc('ld-ordo.complaint.order.create') }}
+                    </mt-button>
+                </template>
+                <lo-order-complaints
+                    :ordo-order-id="ordoOrderId"
+                    :position-id="focusPositionId"
+                    :create-request="canCreateComplaint ? complaintCreate : null"
+                    @create-started="complaintCreate = 0"
+                    @changed="onComplaintsChanged"
+                />
             </ldd-section>
 
             <!-- G-34 (Gesamttest 21.12.): Retouren der Akte mit „Retoure anlegen“ (Vertrag 5.17.5), auch im Kundenservice-Arbeitsplatz -->
             <ldd-section
                 v-if="order?.id && (returnCount || canCreateReturn)"
+                ref="returnSection"
                 name="ordo-akte-retouren"
                 icon="regular-undo"
                 :title="$tc('ld-ordo-service.returns.title')"
                 :count="returnCount || null"
                 :summary="returnCount ? '' : $tc('ld-ordo-service.returns.orderEmpty')"
             >
+                <template v-if="canCreateReturn" #actions>
+                    <mt-button size="small" variant="secondary" @click="requestCreate('return')">
+                        <mt-icon name="regular-undo" size="14px" /> {{ $tc('ld-ordo-service.returns.create') }}
+                    </mt-button>
+                </template>
                 <lo-order-returns
                     :key="'returns-' + reloadKey"
                     :ordo-order-id="ordoOrderId"
                     :order-id="order.id"
                     embedded
                     :can-create="canCreateReturn"
+                    :create-request="canCreateReturn ? returnCreate : null"
+                    @create-started="returnCreate = 0"
                     @loaded="returnCount = $event"
                 />
             </ldd-section>
@@ -325,6 +346,14 @@ export default {
             </ldd-section>
         </ldd-sections>
     </template>
+    <!-- Volltest 3 W-25: falsche ID (z. B. Shopware-Bestell-ID statt Akte) – Meldung statt endlosem „Bestellung …“ -->
+    <ldd-empty-state
+        v-else
+        variant="filter"
+        icon="regular-search"
+        :title="$tc('ld-ordo.detail.notFound.title')"
+        :text="$tc('ld-ordo.detail.notFound.text')"
+    />
         <lo-assignment-modal
             v-if="assigning"
             :position="assigning"
@@ -371,7 +400,7 @@ export default {
     },
 
     data() {
-        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0, returnCount: 0, deadlines: {} };
+        return { file: null, transitions: {}, states: {}, isLoading: true, isSaving: false, pending: null, noteText: '', assignments: {}, assigning: null, assigningCancel: false, reloadKey: 0, resetting: null, editingReference: null, complaintCount: 0, returnCount: 0, deadlines: {}, complaintCreate: 0, returnCreate: 0 };
     },
 
     computed: {
@@ -538,6 +567,19 @@ export default {
     },
 
     methods: {
+        /** W-27: Abschnitt aufklappen (falls zu) und den Dialog „Reklamation erfassen“ bzw. „Retoure anlegen“ öffnen. */
+        requestCreate(kind) {
+            const section = this.$refs[kind === 'return' ? 'returnSection' : 'complaintSection'];
+            if (section && !section.isOpen) {
+                section.toggle();
+            }
+            if (kind === 'return') {
+                this.returnCreate += 1;
+            } else {
+                this.complaintCreate += 1;
+            }
+        },
+
         async load() {
             this.isLoading = true;
             const criteria = new Criteria(1, 1);
@@ -549,6 +591,10 @@ export default {
             try {
                 this.file = (await this.repository.search(criteria, await languageContext())).first();
                 this.$emit('loaded', this.file);
+                if (!this.file) {
+                    // W-25: keine Akte zu dieser ID – keine Folgeanfragen (die liefen sonst in 500er)
+                    return;
+                }
                 this.reloadKey += 1;
                 this.$emit('path-position', this.pathPosition || null);
                 await Promise.all([this.loadTransitions(), this.loadAssignments(), this.loadComplaintCount(), this.loadReturnCount(), this.loadDeadlines()]);

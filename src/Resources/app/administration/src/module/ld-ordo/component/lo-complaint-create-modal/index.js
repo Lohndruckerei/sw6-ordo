@@ -154,6 +154,10 @@ export default {
 
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
+        <!-- W-27 (Volltest 3): sagen, was noch fehlt, statt den Knopf nur grau zu lassen -->
+        <span v-if="missing.length && !isSaving" class="ldd-muted lo-complaint-create__missing">
+            {{ $tc('ld-ordo.complaint.create.missing', 0, { fields: missing.join(', ') }) }}
+        </span>
         <mt-button variant="primary" size="small" :disabled="!canSubmit" :is-loading="isSaving" @click="submit">
             {{ $tc('ld-ordo.complaint.create.submit') }}
         </mt-button>
@@ -231,6 +235,26 @@ export default {
             }
             return this.form.amountKind === 'percent' ? this.form.percent > 0 : this.form.amount > 0;
         },
+        /** W-27: fehlende Pflichtangaben in Formular-Reihenfolge (Hinweis neben dem Knopf) */
+        missing() {
+            const list = [];
+            if (!this.positions.length) {
+                list.push(this.$tc('ld-ordo.complaint.create.positions'));
+            }
+            if (!this.form.problemType) {
+                list.push(this.$tc('ld-ordo.complaint.fields.problemType'));
+            }
+            if (!this.form.channel) {
+                list.push(this.$tc('ld-ordo.complaint.fields.channel'));
+            }
+            if (this.form.description.trim().length < 10) {
+                list.push(this.$tc('ld-ordo.complaint.create.missingDescription'));
+            }
+            if (!this.proposalValid) {
+                list.push(this.$tc('ld-ordo.complaint.fields.amount'));
+            }
+            return list;
+        },
         canSubmit() {
             return !this.isSaving && !this.uploading && this.positions.length > 0 && !!this.form.problemType && !!this.form.channel
                 && this.form.description.trim().length >= 10 && this.proposalValid;
@@ -247,8 +271,11 @@ export default {
         try {
             this.options = await getOptions(this.ordoOrderId);
             const position = this.options.positions?.find((entry) => entry.positionId === this.positionId);
-            if (position && this.available(position) > 0) {
-                this.selected = { [position.positionId]: this.available(position) };
+            // W-27: angesprungene Position vorauswählen, sonst die einzige reklamierbare
+            const open = (this.options.positions || []).filter((entry) => this.available(entry) > 0);
+            const pick = position && this.available(position) > 0 ? position : (open.length === 1 ? open[0] : null);
+            if (pick) {
+                this.selected = { [pick.positionId]: this.available(pick) };
             }
         } catch (error) {
             this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo.complaint.errorLoad')) });

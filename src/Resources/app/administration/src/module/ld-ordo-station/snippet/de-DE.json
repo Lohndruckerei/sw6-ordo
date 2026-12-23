@@ -14,7 +14,7 @@
             "hint1": "Stationen anlegen (Reiter „Stationen“ oder „Vorschläge“).",
             "hint2": "Arbeitsplätze zusammenstellen und Rollen zum Bearbeiten oder Ansehen zuweisen.",
             "hint3": "Im Reiter „Rollen“ prüfen, was jede Rolle dadurch bekommt; Ordo übernimmt die Rechte nach jedem Speichern.",
-            "noRightWho": "die Administration",
+            "noRightWho": "Administrator",
             "noRightAction": "die Stationen und Rollen ansehen und ändern"
         },
         "tabs": {

@@ -76,26 +76,17 @@ final class PositionState
 
     /**
      * Volltest 3 W-4: Wartezustände je Bereich – sie stehen in der Liste, sind aber keine Arbeit (Zählvertrag 1.44: Info statt „zu tun“).
-     * Im Kundenservice wartet „freigegeben“ nur bei internen Positionen (die Produktion startet); mit Ziel Lieferant bestellt der
-     * Kundenservice selbst, das bleibt Arbeit.
+     * Im Kundenservice ist „freigegeben“ immer Info (Volltest 3 Teil 2, W-24): intern startet die Produktion, mit Ziel Lieferant
+     * steht die Arbeit an der Station „Bestellen“ (sonst zählte sie doppelt und die Karte hieß „Für Produktion frei“).
      */
     public const AREA_WAITING = [
-        'service' => [self::AWAITING_INFO, self::AWAITING_PAYMENT, self::SUPPLIER_ORDERED],
+        'service' => [self::AWAITING_INFO, self::AWAITING_PAYMENT, self::RELEASED, self::SUPPLIER_ORDERED],
     ];
 
-    /** Bereiche, in denen „freigegeben“ ohne Ziel Lieferant nur Info ist. */
-    public const AREA_RELEASED_WAITS_UNLESS_SUPPLIER = ['service'];
-
-    public const TARGET_SUPPLIER = 'supplier';
-
     /** W-4: ist eine Position im Bereich Arbeit („zu tun“) oder nur Info? Gleiche Regel wie die SQL-Bedingung der Warteschlange. */
-    public static function isAreaTodo(string $area, string $state, ?string $target): bool
+    public static function isAreaTodo(string $area, string $state): bool
     {
-        if (\in_array($state, self::AREA_WAITING[$area] ?? [], true)) {
-            return false;
-        }
-
-        return !($state === self::RELEASED && \in_array($area, self::AREA_RELEASED_WAITS_UNLESS_SUPPLIER, true) && $target !== self::TARGET_SUPPLIER);
+        return !\in_array($state, self::AREA_WAITING[$area] ?? [], true);
     }
 
     /** „Abschließen“ an einer Station: Status => Aktion zum nächsten Schritt. */

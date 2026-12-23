@@ -41,19 +41,15 @@ class StationCountsTest extends TestCase
     /** Volltest 3 W-4: Wartezustände in der Auftragsannahme sind Info, keine Arbeit. */
     public function testServiceWaitingStatesAreNoWork(): void
     {
-        foreach ([PositionState::AWAITING_PAYMENT, PositionState::AWAITING_INFO, PositionState::SUPPLIER_ORDERED] as $state) {
-            self::assertSame(false, PositionState::isAreaTodo('service', $state, 'internal'), $state);
-            self::assertSame(false, PositionState::isAreaTodo('service', $state, 'supplier'), $state);
+        foreach ([PositionState::AWAITING_PAYMENT, PositionState::AWAITING_INFO, PositionState::RELEASED, PositionState::SUPPLIER_ORDERED] as $state) {
+            self::assertSame(false, PositionState::isAreaTodo('service', $state), $state);
         }
-        // „Für Produktion frei“: intern wartet der Kundenservice auf die Produktion, beim Lieferanten bestellt er selbst
-        self::assertSame(false, PositionState::isAreaTodo('service', PositionState::RELEASED, 'internal'));
-        self::assertSame(false, PositionState::isAreaTodo('service', PositionState::RELEASED, null));
-        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::RELEASED, 'supplier'));
-        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::NEW, 'internal'));
-        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::ON_HOLD, 'internal'));
+        // W-24: „Für Produktion frei“ ist im Kundenservice immer Info – mit Ziel Lieferant zählt die Station „Bestellen“
+        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::NEW));
+        self::assertSame(true, PositionState::isAreaTodo('service', PositionState::ON_HOLD));
         // andere Bereiche unverändert: freigegeben ist in der Produktion Arbeit
-        self::assertSame(true, PositionState::isAreaTodo('production', PositionState::RELEASED, 'internal'));
-        self::assertSame(true, PositionState::isAreaTodo('artwork', PositionState::ARTWORK_CHECK, 'internal'));
+        self::assertSame(true, PositionState::isAreaTodo('production', PositionState::RELEASED));
+        self::assertSame(true, PositionState::isAreaTodo('artwork', PositionState::ARTWORK_CHECK));
         // jeder Wartezustand gehört auch zum Bereich (sonst wäre die Regel wirkungslos)
         foreach (PositionState::AREA_WAITING as $area => $states) {
             self::assertSame([], array_values(array_diff($states, PositionState::AREAS[$area])), $area);

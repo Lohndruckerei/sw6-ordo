@@ -13,7 +13,7 @@ export default {
 <mt-card :title="$tc('ld-ordo.complaint.order.title')" position-identifier="lo-order-complaints" class="lo-order-complaints">
     <template #headerRight>
         <mt-button
-            v-if="canCreate"
+            v-if="canCreate && createRequest === null"
             size="small"
             variant="secondary"
             :title="$tc('ld-ordo.complaint.order.createHelp')"
@@ -78,12 +78,14 @@ export default {
 
     mixins: [Shopware.Mixin.getByName('lo-edit')],
 
-    emits: ['changed'],
+    emits: ['changed', 'create-started'],
 
     props: {
         ordoOrderId: { type: String, required: true },
         /** Angesprungene Position (Suche, Einsprung): Vorauswahl beim Erfassen. */
         positionId: { type: String, default: null },
+        /** W-27: Die Akte zeigt „Reklamation erfassen“ im Kopf des Abschnitts; jede Erhöhung öffnet den Dialog (null = eigener Knopf). */
+        createRequest: { type: Number, default: null },
     },
 
     data() {
@@ -102,6 +104,15 @@ export default {
     watch: {
         ordoOrderId() {
             this.load();
+        },
+        createRequest: {
+            immediate: true,
+            handler(value) {
+                if (value) {
+                    this.creating = true;
+                    this.$emit('create-started');
+                }
+            },
         },
     },
 

@@ -451,17 +451,11 @@ class StationQueueService
                 return ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], false];
             }
             $waiting = PositionState::AREA_WAITING[$area] ?? [];
-            $releasedWaits = \in_array($area, PositionState::AREA_RELEASED_WAITS_UNLESS_SUPPLIER, true);
-            if ($waiting === [] && !$releasedWaits) {
+            if ($waiting === []) {
                 return ['s.`technical_name` IN (:states)', ['states' => $states], ['states' => ArrayParameterType::STRING], null];
             }
-            $params = ['states' => $states, 'waiting' => $waiting === [] ? ['-'] : $waiting, 'waitReleased' => PositionState::RELEASED,
-                'supplierTarget' => PositionState::TARGET_SUPPLIER];
-            $todo = 'NOT (s.`technical_name` IN (:waiting)' . ($releasedWaits
-                ? ' OR (s.`technical_name` = :waitReleased AND COALESCE(p.`target`, \'\') <> :supplierTarget)' : '') . ')';
-            if (!$releasedWaits) {
-                unset($params['waitReleased'], $params['supplierTarget']);
-            }
+            $params = ['states' => $states, 'waiting' => $waiting];
+            $todo = 'NOT (s.`technical_name` IN (:waiting))';
 
             return ['s.`technical_name` IN (:states)', $params, ['states' => ArrayParameterType::STRING, 'waiting' => ArrayParameterType::STRING], $todo];
         }

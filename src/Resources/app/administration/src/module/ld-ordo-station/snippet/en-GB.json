@@ -14,7 +14,7 @@
             "hint1": "Create stations (tab “Stations” or “Suggestions”).",
             "hint2": "Build workspaces and assign roles to edit or view.",
             "hint3": "Check in tab “Roles” what each role gets; Ordo applies the permissions after every save.",
-            "noRightWho": "the administration",
+            "noRightWho": "Administrator",
             "noRightAction": "view and change stations and roles"
         },
         "tabs": {
