@@ -38,6 +38,8 @@ final class ReturnRules
     public const CONDITIONS = ['ok', 'damaged', 'incomplete'];
     public const RESOLUTIONS = ['refund_full', 'refund_partial', 'replacement', 'none'];
     public const MAX_NOTE = 2000;
+    /** Begründung für den Kunden bei „Nichts erstatten“ (1.51, W-19): steht in der Abschlussmail. */
+    public const MAX_CUSTOMER_NOTE = 1000;
 
     public static function canMove(string $from, string $to): bool
     {
@@ -123,6 +125,19 @@ final class ReturnRules
         }
 
         return ['resolution' => $resolution, 'amountNet' => $amount, 'percent' => $pct, 'note' => mb_substr($note, 0, self::MAX_NOTE)];
+    }
+
+    /**
+     * Begründung für den Kunden (1.51, W-19): nur bei `none`, getrimmt, leer = null, höchstens MAX_CUSTOMER_NOTE Zeichen.
+     * Bei anderen Ergebnissen wird ein mitgeschickter Text verworfen (die Mail nennt dort Betrag bzw. Ersatz).
+     */
+    public static function customerNote(string $resolution, mixed $text): ?string
+    {
+        if ($resolution !== 'none' || !\is_string($text) || trim($text) === '') {
+            return null;
+        }
+
+        return mb_substr(trim($text), 0, self::MAX_CUSTOMER_NOTE);
     }
 
     /** Ergebnis, das über Pecunia reguliert wird? */

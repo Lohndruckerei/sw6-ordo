@@ -1,1 +1,0 @@
-import{s as e,t as a}from"./ld-ordo-BOYt2TCh.js";const l={template:'<ldd-status v-if="state" :state="kind" :label="label" />',props:{state:{type:Object,required:!1,default:null}},computed:{kind(){var t;return a((t=this.state)==null?void 0:t.technicalName)},label(){return e(this,this.state)}}};export{l as default};

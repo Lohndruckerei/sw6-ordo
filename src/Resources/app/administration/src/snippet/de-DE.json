@@ -2133,6 +2133,8 @@
             "customHint": "Individuell gefertigt – vom Widerruf ausgeschlossen; nur Kulanz oder Reklamation. Du kannst die Retoure trotzdem anlegen.",
             "note": "Notiz",
             "noteHelp": "Für das Team und den Verlauf. Beispiel: „Kunde bringt die Ware selbst vorbei“.",
+            "customerNote": "Begründung für den Kunden",
+            "customerNoteHelp": "Steht in der Mail „Retoure abgeschlossen“, die der Kunde bekommt; freiwillig. Die Begründung darunter bleibt intern. Beispiel: „Die Ware wurde nach Ihren Vorgaben bedruckt und ist vom Umtausch ausgeschlossen.“",
             "reasonText": "Begründung",
             "label": "Rücksendeschein",
             "labelAuto": "über Vectura",

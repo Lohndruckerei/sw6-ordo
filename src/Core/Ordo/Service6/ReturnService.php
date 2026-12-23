@@ -293,7 +293,7 @@ class ReturnService
         $this->dispatch(ReturnReceivedEvent::class, $row['id'], $context, false);
     }
 
-    /** Ergebnis festlegen; Erstattung über Pecunia. */
+    /** Ergebnis festlegen; Erstattung über Pecunia. `customerNote` (1.51) nur bei `none`: Begründung für den Kunden in der Abschlussmail. */
     public function decide(string $id, array $input, Context $context): void
     {
         $row = $this->row($id);
@@ -321,12 +321,15 @@ class ReturnService
             $this->history($row['id'], 'return_double_settlement', $text, $context);
             $this->orderFiles->log((string) $row['ordoOrderId'], 'return_double_settlement', $row['number'] . ': ' . $text, ['returnId' => $row['id'], 'conflicts' => array_values($overlap)], $context);
         }
+        $customerNote = ReturnRules::customerNote($decision['resolution'], $input['customerNote'] ?? null);
         $this->connection->update('ld_ordo_return', [
             'resolution' => $decision['resolution'],
+            'customer_note' => $customerNote,
             'amount' => $amount !== null ? json_encode($amount, \JSON_THROW_ON_ERROR) : null,
         ], ['id' => Uuid::fromHexToBytes($row['id'])]);
         $labels = ['refund_full' => 'ganz erstatten', 'refund_partial' => 'teilweise erstatten', 'replacement' => 'Ersatz', 'none' => 'nichts erstatten'];
-        $this->move($row, ReturnRules::DECIDED, 'Entschieden: ' . $labels[$decision['resolution']] . ' – ' . $decision['note'], $context);
+        $this->move($row, ReturnRules::DECIDED, 'Entschieden: ' . $labels[$decision['resolution']] . ' – ' . $decision['note']
+            . ($customerNote !== null ? ' · Für den Kunden: ' . $customerNote : ''), $context);
         $this->resolveTask(TaskRules::RETURN_DECIDE, $row['id'], 'Retoure entschieden');
         $this->dispatch(ReturnDecidedEvent::class, $row['id'], $context, false);
         if (ReturnRules::needsSettlement($decision['resolution'])) {
@@ -540,7 +543,7 @@ class ReturnService
 
     private const COLUMNS = "LOWER(HEX(r.`id`)) AS id, r.`number`, LOWER(HEX(r.`ordo_order_id`)) AS ordoOrderId, LOWER(HEX(r.`order_id`)) AS orderId,
         LOWER(HEX(r.`complaint_id`)) AS complaintId, LOWER(HEX(r.`inquiry_id`)) AS inquiryId, r.`positions`, r.`reason`, r.`note`, r.`state`,
-        r.`label_mode` AS labelMode, r.`label`, r.`receipt`, r.`resolution`, r.`amount`, r.`settlement`, r.`created_by` AS createdBy,
+        r.`label_mode` AS labelMode, r.`label`, r.`receipt`, r.`resolution`, r.`customer_note` AS customerNote, r.`amount`, r.`settlement`, r.`created_by` AS createdBy,
         r.`created_at` AS createdAt, r.`updated_at` AS updatedAt, o.`order_number` AS orderNumber,
         TRIM(CONCAT(COALESCE(oc.`company`, ''), IF(oc.`company` IS NULL OR oc.`company` = '', '', ' · '), COALESCE(oc.`first_name`, ''), ' ', COALESCE(oc.`last_name`, ''))) AS customerName";
 
@@ -554,7 +557,7 @@ class ReturnService
             'id' => $r['id'], 'number' => $r['number'], 'ordoOrderId' => $r['ordoOrderId'], 'orderId' => $r['orderId'], 'orderNumber' => $r['orderNumber'],
             'customerName' => $r['customerName'], 'complaintId' => $r['complaintId'], 'inquiryId' => $r['inquiryId'], 'positions' => $positions,
             'reason' => $r['reason'], 'note' => $r['note'], 'state' => $r['state'], 'labelMode' => $r['labelMode'], 'label' => $json($r['label']),
-            'receipt' => $json($r['receipt']), 'resolution' => $r['resolution'], 'amount' => $json($r['amount']), 'settlement' => $json($r['settlement']),
+            'receipt' => $json($r['receipt']), 'resolution' => $r['resolution'], 'customerNote' => $r['customerNote'] ?? null, 'amount' => $json($r['amount']), 'settlement' => $json($r['settlement']),
             'customHint' => ReturnRules::customHint($positions, (string) $r['reason']),
             'createdBy' => $r['createdBy'], 'createdAt' => $r['createdAt'], 'updatedAt' => $r['updatedAt'],
         ];
@@ -766,7 +769,7 @@ class ReturnService
             $values = [
                 'id' => $item['id'], 'number' => $item['number'], 'orderId' => $item['orderId'], 'state' => $item['state'], 'reason' => $item['reason'],
                 'positions' => $item['positions'], 'labelMode' => $item['labelMode'], 'returnAddress' => $this->returnAddress($order['salesChannelId']),
-                'carrier' => $label['carrier'] ?? null, 'carrierName' => $label['carrierName'] ?? null, 'trackingCode' => $label['trackingCode'] ?? null, 'resolution' => $item['resolution'],
+                'carrier' => $label['carrier'] ?? null, 'carrierName' => $label['carrierName'] ?? null, 'trackingCode' => $label['trackingCode'] ?? null, 'resolution' => $item['resolution'], 'customerNote' => $item['customerNote'],
                 'amountGross' => $settlement['amountGross'] ?? ($item['amount']['gross'] ?? null), 'currencyIsoCode' => $settlement['currencyIsoCode'] ?? null,
                 'documentNumber' => $settlement['documentNumber'] ?? null, 'complaintId' => $item['complaintId'], 'inquiryId' => $item['inquiryId'],
                 'eventId' => Uuid::randomHex(),
