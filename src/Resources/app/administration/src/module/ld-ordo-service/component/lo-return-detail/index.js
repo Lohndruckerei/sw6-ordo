@@ -36,6 +36,10 @@ export default {
                 <dt>{{ $tc('ld-ordo-service.returns.resolution') }}</dt>
                 <dd>{{ $tc('ld-ordo-service.returns.resolutions.' + item.resolution) }}{{ amountText }}</dd>
             </template>
+            <template v-if="item.customerNote">
+                <dt>{{ $tc('ld-ordo-service.returns.customerNote') }}</dt>
+                <dd>{{ item.customerNote }}</dd>
+            </template>
             <template v-if="item.settlement">
                 <dt>{{ $tc('ld-ordo-service.returns.settlement') }}</dt>
                 <dd>{{ item.settlement.documentNumber || '–' }} · {{ currency(item.settlement.amountGross) }} · {{ item.settlement.refundState }}</dd>
@@ -65,6 +69,13 @@ export default {
                     <mt-number-field v-model="form.amountNet" :label="$tc('ld-ordo-service.returns.amountNet')" :help-text="$tc('ld-ordo-service.returns.amountNetHelp')" :min="0" :digits="2" number-type="float" />
                     <mt-number-field v-model="form.percent" :label="$tc('ld-ordo-service.returns.percent')" :help-text="$tc('ld-ordo-service.returns.percentHelp')" :min="0" :max="99" number-type="float" />
                 </div>
+                <mt-textarea
+                    v-if="form.resolution === 'none'"
+                    v-model="form.customerNote"
+                    :label="$tc('ld-ordo-service.returns.customerNote')"
+                    :help-text="$tc('ld-ordo-service.returns.customerNoteHelp')"
+                    :maxlength="1000"
+                />
                 <template v-if="doubleWarning">
                     <mt-banner variant="attention" :title="$tc('ld-ordo-service.returns.double.title')">
                         {{ $tc('ld-ordo-service.returns.double.text') }}
@@ -239,7 +250,7 @@ export default {
             }
             this.action = action;
             this.file = null;
-            this.form = { label: this.item.vectura ? 'auto' : 'manual', condition: 'ok', resolution: null, amountNet: null, percent: null, note: '', carrier: '', trackingCode: '', quantities: suggestedQuantities(this.item.replacementConflicts), confirmDouble: false };
+            this.form = { label: this.item.vectura ? 'auto' : 'manual', condition: 'ok', resolution: null, amountNet: null, percent: null, note: '', customerNote: '', carrier: '', trackingCode: '', quantities: suggestedQuantities(this.item.replacementConflicts), confirmDouble: false };
         },
         onFile(event) {
             this.file = event.target.files?.[0] || null;
@@ -260,6 +271,7 @@ export default {
                 received: () => api.returnAction(id, 'received', { condition: f.condition, note: f.note || null }),
                 decide: () => api.returnAction(id, 'decide', {
                     resolution: f.resolution, amountNet: f.amountNet || null, percent: f.percent || null, note: f.note,
+                    customerNote: f.resolution === 'none' ? (f.customerNote || '').trim() || null : null,
                     ...decidePayload(f.resolution, this.item.replacementConflicts, f.quantities, f.confirmDouble),
                 }),
                 rejected: () => api.returnAction(id, 'state', { state: 'rejected', reason: f.note }),

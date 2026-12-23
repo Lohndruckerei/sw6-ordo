@@ -2133,6 +2133,8 @@
             "customHint": "Custom-made – excluded from withdrawal; only goodwill or complaint. You can still create the return.",
             "note": "Note",
             "noteHelp": "For the team and the history. Example: “Customer brings the goods in person”.",
+            "customerNote": "Reason for the customer",
+            "customerNoteHelp": "Appears in the “Return completed” email the customer receives; optional. The reason below stays internal. Example: “The goods were printed to your specification and cannot be exchanged.”",
             "reasonText": "Reason",
             "label": "Return label",
             "labelAuto": "via Vectura",
