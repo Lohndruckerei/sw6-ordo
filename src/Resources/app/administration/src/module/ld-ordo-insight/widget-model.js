@@ -64,7 +64,20 @@ export function applySettings(items, id, settings) {
     return items.map((item) => (item.id === id ? { ...item, settings: { ...item.settings, ...settings }, fresh: true } : item));
 }
 
-/** Neue Reihenfolge aus dem Raster übernehmen; „Jetzt zu tun“ bleibt vorn. */
+/** Anordnung der Startseite (Admin-Design 4.24 `ldd-widget-grid`): `grouped` (Vorgabe) oder `free`. */
+export const GROUPED = 'grouped';
+export const FREE = 'free';
+
+export function arrangementOf(value) {
+    return value === FREE ? FREE : GROUPED;
+}
+
+/** Fest oben steht nur, was Pflicht und nicht verschiebbar ist („Jetzt zu tun“); „Meine Aufgaben“ ist Pflicht, aber `movable`. */
+export function isFixed(item) {
+    return !!item?.required && !item?.movable;
+}
+
+/** Neue Reihenfolge aus dem Raster übernehmen; „Jetzt zu tun“ bleibt vorn, „Meine Aufgaben“ darf wandern. */
 export function reorder(items, ordered) {
     const byId = new Map(items.map((item) => [item.id, item]));
     const list = (ordered || []).map((entry) => byId.get(entry.id)).filter(Boolean);
@@ -74,7 +87,7 @@ export function reorder(items, ordered) {
         }
     });
 
-    return [...list.filter((item) => item.required), ...list.filter((item) => !item.required)];
+    return [...list.filter(isFixed), ...list.filter((item) => !isFixed(item))];
 }
 
 /** Stationen aus der Leiste des Rahmens (`@nav`): Map id → { count, warn, info, to, label, icon }. */

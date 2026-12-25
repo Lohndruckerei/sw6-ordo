@@ -1918,6 +1918,7 @@
             "failedTitle": "Startseite nicht geladen",
             "failedText": "Die Startseite ließ sich gerade nicht laden. Bitte die Seite neu laden.",
             "saveFailed": "Die Startseite ließ sich nicht speichern.",
+            "orderSaveFailed": "Die neue Reihenfolge ließ sich nicht speichern, die Startseite zeigt wieder die vorige.",
             "empty": "Gerade nichts zu zeigen.",
             "nowEmpty": "Alles erledigt – gut gemacht.",
             "week": "KW {week}",

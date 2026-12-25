@@ -57,8 +57,12 @@ class WidgetService
     public function page(?string $workspaceId, Context $context): array
     {
         $scope = $this->scope($workspaceId, $context);
-        $stored = $this->userLayout($scope, $context);
-        $template = $this->template($scope);
+        $storedPage = $this->userLayout($scope, $context);
+        $templatePage = $this->template($scope);
+        $stored = $storedPage['widgets'] ?? null;
+        $template = $templatePage['widgets'] ?? null;
+        // „Boxen verschieben“: Anordnung aus dem eigenen Layout, sonst aus der Vorlage, sonst gruppiert
+        $arrangement = ($storedPage ?? $templatePage)['arrangement'] ?? WidgetRules::GROUPED;
 
         // Definitionen: im Katalog-Modus nur, wenn noch nichts gespeichert ist (Vorgabe aus den ★), sonst reicht der Widget-Lauf
         $raw = $stored ?? $template;
@@ -77,7 +81,7 @@ class WidgetService
         $requested[WidgetRules::NOW] = [];
         $collected = $this->collect($scope, $context, HomeTilesCollectEvent::MODE_WIDGETS, $requested);
         $definitions = $collected['definitions'];
-        $layout = WidgetRules::layout($layout, $definitions, array_keys($scope['stations']));
+        $layout = WidgetRules::layout($layout, $definitions, array_keys($scope['stations']), $arrangement);
         $german = $this->german($context);
 
         $items = [];
@@ -93,6 +97,7 @@ class WidgetService
             'mode' => $scope['pageMode'],
             'custom' => $stored !== null,
             'template' => $template !== null,
+            'arrangement' => $arrangement,
             'mayTemplate' => self::mayTemplate($context),
             'generatedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
             'items' => $items,
@@ -127,10 +132,11 @@ class WidgetService
 
     /**
      * Eigenes Layout speichern (je Benutzer). Unerlaubtes fällt weg, „Jetzt zu tun“ kommt nach vorn.
+     * `arrangement` (`grouped`|`free`) wird mitgespeichert; fehlt es (`null`), bleibt die bisher gespeicherte Anordnung.
      *
-     * @return list<array<string, mixed>> gespeichertes Layout
+     * @return array{widgets: list<array<string, mixed>>, arrangement: string} gespeichertes Layout
      */
-    public function saveLayout(?string $workspaceId, mixed $widgets, Context $context): array
+    public function saveLayout(?string $workspaceId, mixed $widgets, Context $context, mixed $arrangement = null): array
     {
         $userId = self::userId($context);
         if ($userId === null) {
@@ -140,10 +146,12 @@ class WidgetService
             throw new \DomainException('„widgets“ muss eine Liste sein.');
         }
         $scope = $this->scope($workspaceId, $context);
+        $arrangement = $arrangement === null ? ($this->userLayout($scope, $context)['arrangement'] ?? WidgetRules::GROUPED) : WidgetRules::arrangement($arrangement);
         $definitions = $this->collect($scope, $context, HomeTilesCollectEvent::MODE_CATALOG, [])['definitions'];
-        $layout = WidgetRules::layout($widgets, $definitions, array_keys($scope['stations']));
+        $layout = WidgetRules::layout($widgets, $definitions, array_keys($scope['stations']), $arrangement);
         $key = self::CONFIG_PREFIX . ($scope['workspaceId'] ?? self::OVERALL);
-        $value = json_encode(['version' => 1, 'widgets' => $layout], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
+        // im vorhandenen JSON von `user_config` (ohne Migration); alte Einträge ohne `arrangement` gelten als `grouped`
+        $value = json_encode(['version' => 1, 'widgets' => $layout, 'arrangement' => $arrangement], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
         $now = (new \DateTimeImmutable())->format('Y-m-d H:i:s.v');
         $this->connection->executeStatement(
             'INSERT INTO `user_config` (`id`, `user_id`, `key`, `value`, `created_at`) VALUES (:id, :user, :key, :value, :now)
@@ -151,7 +159,7 @@ class WidgetService
             ['id' => Uuid::randomBytes(), 'user' => Uuid::fromHexToBytes($userId), 'key' => $key, 'value' => $value, 'now' => $now]
         );
 
-        return self::layoutJson($layout);
+        return ['widgets' => self::layoutJson($layout), 'arrangement' => $arrangement];
     }
 
     /** „Zurücksetzen“: eigenes Layout löschen, danach gilt die Vorlage. */
@@ -169,10 +177,11 @@ class WidgetService
     /**
      * Vorlage des Arbeitsplatzes (bzw. der Gesamt-Startseite) setzen; `null` = zurück zur Vorgabe aus den ★-Widgets.
      * Nur Chef oder Einrichtung (`ld_ordo.chef`, `ld_ordo.setup`). Notizen gehören nie in eine Vorlage.
+     * `arrangement` (`grouped`|`free`) wird mitgespeichert; fehlt es (`null`), bleibt die bisherige Anordnung der Vorlage.
      *
-     * @return list<array<string, mixed>>|null
+     * @return array{widgets: list<array<string, mixed>>, arrangement: string}|null
      */
-    public function saveTemplate(?string $workspaceId, mixed $widgets, Context $context): ?array
+    public function saveTemplate(?string $workspaceId, mixed $widgets, Context $context, mixed $arrangement = null): ?array
     {
         if (!self::mayTemplate($context)) {
             throw new \DomainException('Vorlagen ändern nur Chef und Einrichtung.');
@@ -189,23 +198,25 @@ class WidgetService
             }
             // Die Vorlage gilt für alle: Bibliothek der speichernden Person, ohne persönliche Notiz und ohne Stationen (die sind je Person verschieden)
             $scope = $this->scope($workspaceId, $context, true);
+            $arrangement = $arrangement === null ? ($this->template($scope)['arrangement'] ?? WidgetRules::GROUPED) : WidgetRules::arrangement($arrangement);
             $definitions = array_filter($this->collect($scope, $context, HomeTilesCollectEvent::MODE_CATALOG, [])['definitions'],
                 static fn (array $d): bool => $d['kind'] !== 'station');
             $layout = array_map(static function (array $item): array {
                 unset($item['settings']['text']);
 
                 return $item;
-            }, WidgetRules::layout($widgets, $definitions, []));
+            }, WidgetRules::layout($widgets, $definitions, [], $arrangement));
         }
-        $json = $layout === null ? null : json_encode(['version' => 1, 'widgets' => $layout], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
+        $stored = $layout === null ? null : ['version' => 1, 'widgets' => $layout, 'arrangement' => $arrangement];
+        $json = $stored === null ? null : json_encode($stored, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
         if ($workspaceId === null) {
-            $this->config->set(self::OVERALL_TEMPLATE, $layout === null ? null : ['version' => 1, 'widgets' => $layout]);
+            $this->config->set(self::OVERALL_TEMPLATE, $stored);
         } else {
             $this->connection->executeStatement('UPDATE `ld_ordo_workspace` SET `home_widgets` = :json, `updated_at` = :now WHERE `id` = :id',
                 ['json' => $json, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s.v'), 'id' => Uuid::fromHexToBytes($workspaceId)]);
         }
 
-        return $layout === null ? null : self::layoutJson($layout);
+        return $layout === null ? null : ['widgets' => self::layoutJson($layout), 'arrangement' => $arrangement];
     }
 
     /** Leere Einstellungen als JSON-Objekt `{}` statt `[]`. */
@@ -371,6 +382,7 @@ class WidgetService
             'size' => $item['size'],
             'sizes' => $definition['sizes'],
             'required' => $definition['required'],
+            'movable' => $definition['movable'] ?? false,
             'settings' => self::settingsJson($item['settings']),
             'settingsSchema' => self::schemaWithStations($definition['settings'], $scope),
             'position' => $index,
@@ -554,7 +566,11 @@ class WidgetService
             'hint' => $rows === [] ? ($german ? 'Keine freien Tage in den nächsten vier Monaten.' : 'No days off in the next four months.') : null];
     }
 
-    /** Eigenes Layout aus `user_config` (null = keins). */
+    /**
+     * Eigenes Layout aus `user_config` (null = keins).
+     *
+     * @return array{widgets: list<mixed>, arrangement: string}|null
+     */
     private function userLayout(array $scope, Context $context): ?array
     {
         $userId = self::userId($context);
@@ -567,6 +583,7 @@ class WidgetService
         return self::widgetsOf($value);
     }
 
+    /** @return array{widgets: list<mixed>, arrangement: string}|null */
     private function template(array $scope): ?array
     {
         if ($scope['workspaceId'] === null) {
@@ -577,13 +594,15 @@ class WidgetService
         return self::widgetsOf($value);
     }
 
+    /** Gespeicherter Wert `{version, widgets, arrangement?}` → Widgets und Anordnung (fehlt sie: `grouped`). */
     private static function widgetsOf(mixed $value): ?array
     {
         if (\is_string($value)) {
             $value = json_decode($value, true);
         }
 
-        return \is_array($value) && \is_array($value['widgets'] ?? null) ? array_values($value['widgets']) : null;
+        return \is_array($value) && \is_array($value['widgets'] ?? null)
+            ? ['widgets' => array_values($value['widgets']), 'arrangement' => WidgetRules::arrangement($value['arrangement'] ?? null)] : null;
     }
 
     private function german(Context $context): bool

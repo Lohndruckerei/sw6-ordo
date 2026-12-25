@@ -2,13 +2,15 @@ import './lo-widget-home.scss';
 import insightApi from '../../insight-api';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import {
-    addWidget, applySettings, homeGroups, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId,
-    withGroups, withNav,
+    addWidget, applySettings, arrangementOf, GROUPED, homeGroups, isoWeek, layoutOf, NOW, otherWork, removeWidget, remaining, reorder, resizeWidget,
+    searchTarget, widgetId, withGroups, withNav,
 } from '../../widget-model';
 
 const { Mixin } = Shopware;
 const RELOAD_MS = 60000;
 const TICK_MS = 15000;
+/** Sicherheitsnetz: bleibt `drag-end` aus (Widget beim Ziehen verschwunden), gilt das Ziehen nach dieser Zeit als beendet */
+const DRAG_STALE_MS = 120000;
 /** Zeiten wie im Kopf des Arbeitsplatzes in der Zeitzone des Betriebs, unabhängig vom Rechner */
 const ZONE = 'Europe/Berlin';
 
@@ -77,7 +79,19 @@ export default {
             icon="regular-home"
         />
 
-        <ldd-widget-grid v-else :items="shownItems" :groups="groups" :editing="editing" @update:items="onReorder">
+        <!-- „Boxen verschieben“ (Admin-Design 4.24): Ziehen auch ohne Bearbeiten, über Gruppen hinweg (dann `free`); Rückgängig und
+             „Nach Arbeitsplatz ordnen“ macht das Raster und meldet beide Ereignisse. Zwischen drag-start und drag-end wird nicht neu geladen. -->
+        <ldd-widget-grid
+            v-else
+            :items="shownItems"
+            :groups="groups"
+            :editing="editing"
+            :arrangement="arrangement"
+            @update:arrangement="onArrangement"
+            @update:items="onReorder"
+            @drag-start="onDragStart"
+            @drag-end="onDragEnd"
+        >
             <template #item="{ item }">
                 <ldd-widget
                     :widget="item"
@@ -196,6 +210,17 @@ export default {
             now: new Date(),
             loadedAt: 0,
             timer: null,
+            /** Anordnung der Seite (`grouped`|`free`), kommt mit dem Layout vom Server und wird mit ihm gespeichert */
+            arrangement: GROUPED,
+            /** Zeitpunkt von `drag-start` des Rasters, 0 = es wird nicht gezogen */
+            draggingSince: 0,
+            /** zählt jede eigene Änderung; eine Antwort von `load()`, die älter ist, wird verworfen */
+            revision: 0,
+            /** laufende Speichervorgänge (nacheinander, damit die letzte Reihenfolge gewinnt) */
+            pendingSaves: 0,
+            saveQueue: Promise.resolve(),
+            /** `update:arrangement` kommt vor `update:items`: Anordnung vor der Änderung, bis die Liste da ist */
+            arrangementBefore: null,
         };
     },
 
@@ -271,7 +296,11 @@ export default {
         }
         this.timer = window.setInterval(() => {
             this.now = new Date();
-            if (!this.workspaceId && !this.editing && !this.saving && Date.now() - this.loadedAt > RELOAD_MS && document.visibilityState !== 'hidden') {
+            if (this.draggingSince && Date.now() - this.draggingSince > DRAG_STALE_MS) {
+                this.draggingSince = 0;
+            }
+            if (!this.workspaceId && !this.editing && !this.saving && !this.draggingSince && Date.now() - this.loadedAt > RELOAD_MS
+                && document.visibilityState !== 'hidden') {
                 this.load();
             }
         }, TICK_MS);
@@ -285,13 +314,22 @@ export default {
         load() {
             this.loadedAt = Date.now();
             const wanted = this.workspaceId;
+            const revision = this.revision;
 
             return insightApi.widgets(wanted).then((page) => {
                 if (wanted !== this.workspaceId) {
                     return;
                 }
+                // „Boxen verschieben“: nicht unter den Händen umbauen – während des Ziehens oder nach einer eigenen Änderung, die die
+                // Antwort noch nicht kennt, gilt die Antwort nicht; der nächste Takt lädt dann neu
+                if (revision !== this.revision || this.draggingSince) {
+                    this.loadedAt = 0;
+
+                    return;
+                }
                 this.failed = false;
                 this.page = page;
+                this.arrangement = arrangementOf(page.arrangement);
                 this.items = this.forView(withNav(page.items || [], this.nav));
             }).catch((error) => {
                 if (wanted !== this.workspaceId) {
@@ -306,7 +344,7 @@ export default {
 
         onNav(nav) {
             this.nav = nav;
-            if (this.page && !this.editing) {
+            if (this.page && !this.editing && !this.draggingSince) {
                 this.items = this.forView(withNav(this.page.items || [], nav));
             }
         },
@@ -405,9 +443,36 @@ export default {
             this.persist(false);
         },
 
+        onDragStart() {
+            this.draggingSince = Date.now();
+        },
+
+        onDragEnd() {
+            this.draggingSince = 0;
+        },
+
+        /** Das Raster meldet die Anordnung vor der Liste; gespeichert wird beides zusammen in `onReorder`. */
+        onArrangement(value) {
+            if (this.arrangementBefore === null) {
+                this.arrangementBefore = this.arrangement;
+            }
+            this.arrangement = arrangementOf(value);
+            // kommt (wider Erwarten) keine Liste hinterher, die Anordnung allein speichern
+            this.$nextTick(() => {
+                if (this.arrangementBefore !== null) {
+                    const before = { items: this.items, arrangement: this.arrangementBefore };
+                    this.arrangementBefore = null;
+                    this.persist(false, before);
+                }
+            });
+        },
+
+        /** Nach jedem Ziehen (auch Rückgängig, „Nach Arbeitsplatz ordnen“) sofort speichern; scheitert es, alter Stand zurück. */
         onReorder(ordered) {
+            const before = { items: this.items, arrangement: this.arrangementBefore ?? this.arrangement };
+            this.arrangementBefore = null;
             this.items = reorder(this.items, ordered);
-            this.persist(false);
+            this.persist(false, before);
         },
 
         openSettings(widget) {
@@ -427,21 +492,56 @@ export default {
             this.persist(false);
         },
 
-        /** Layout speichern; `reload` = danach Daten neu holen (neue Widgets, geänderte Einstellungen). */
-        persist(reload = true) {
+        /**
+         * Layout mit Anordnung speichern; `reload` = danach Daten neu holen (neue Widgets, geänderte Einstellungen).
+         * `before` ({ items, arrangement }): Stand vor der Änderung; scheitert das Speichern, gehen Liste und Anordnung dorthin zurück
+         * (das Raster folgt den Props). Speichervorgänge laufen nacheinander, damit die letzte Reihenfolge gewinnt.
+         */
+        persist(reload = true, before = null) {
+            this.revision += 1;
+            const revision = this.revision;
+            const workspaceId = this.workspaceId;
+            const items = this.items;
+            const arrangement = this.arrangement;
+            // sofort in die Seite übernehmen, damit `@nav` der Leiste nicht den alten Stand zurückholt
+            if (this.page) {
+                this.page = { ...this.page, items, arrangement };
+            }
+            this.pendingSaves += 1;
             this.saving = true;
-
-            return insightApi.saveWidgetLayout(this.workspaceId, layoutOf(this.items)).then(() => {
+            const run = () => insightApi.saveWidgetLayout(workspaceId, layoutOf(items), arrangement).then(() => {
                 if (this.page) {
-                    this.page = { ...this.page, custom: true, items: this.items };
+                    this.page = { ...this.page, custom: true };
                 }
 
+                // `load()` verwirft seine Antwort selbst, wenn inzwischen weiter geändert wurde
                 return reload ? this.load() : null;
             }).catch((error) => {
-                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-insight.widgets.saveFailed')) });
+                this.createNotificationError({ message: before
+                    ? `${this.$tc('ld-ordo-insight.widgets.orderSaveFailed')} ${apiErrorText(error, '')}`.trim()
+                    : apiErrorText(error, this.$tc('ld-ordo-insight.widgets.saveFailed')) });
+                if (workspaceId !== this.workspaceId) {
+                    return null;
+                }
+                if (before && revision === this.revision) {
+                    this.items = before.items;
+                    this.arrangement = before.arrangement;
+                    if (this.page) {
+                        this.page = { ...this.page, items: before.items, arrangement: before.arrangement };
+                    }
+
+                    return null;
+                }
+
+                // danach schon weiter geändert: den gespeicherten Stand vom Server holen statt einen Zwischenstand herzustellen
+                return before ? this.load() : null;
             }).finally(() => {
-                this.saving = false;
+                this.pendingSaves -= 1;
+                this.saving = this.pendingSaves > 0;
             });
+            this.saveQueue = this.saveQueue.then(run, run);
+
+            return this.saveQueue;
         },
 
         resetLayout() {
@@ -457,7 +557,7 @@ export default {
 
         saveTemplate() {
             this.saving = true;
-            insightApi.saveWidgetTemplate(this.workspaceId, layoutOf(this.items)).then(() => this.load()).then(() => {
+            insightApi.saveWidgetTemplate(this.workspaceId, layoutOf(this.items), this.arrangement).then(() => this.load()).then(() => {
                 this.createNotificationSuccess({ message: this.templateHelp });
             }).catch((error) => {
                 this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-insight.widgets.saveFailed')) });

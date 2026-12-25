@@ -42,8 +42,9 @@ class WidgetController extends AbstractController
     #[Route(path: self::PREFIX . '/layout', name: 'api.action.ld-ordo.widgets.layout.save', methods: ['POST'])]
     public function saveLayout(Request $request, Context $context): Response
     {
-        return $this->run($context, fn () => ['widgets' => $this->widgets->saveLayout(self::workspace($request->request->get('workspaceId')),
-            $request->request->all()['widgets'] ?? null, $context)]);
+        // Antwort `{widgets, arrangement}`; `arrangement` (grouped|free) ist optional, ohne bleibt die gespeicherte Anordnung
+        return $this->run($context, fn () => $this->widgets->saveLayout(self::workspace($request->request->get('workspaceId')),
+            $request->request->all()['widgets'] ?? null, $context, $request->request->all()['arrangement'] ?? null));
     }
 
     #[Route(path: self::PREFIX . '/layout', name: 'api.action.ld-ordo.widgets.layout.reset', methods: ['DELETE'])]
@@ -63,8 +64,8 @@ class WidgetController extends AbstractController
             return self::forbidden(OrdoAcl::CHEF);
         }
 
-        return $this->run($context, fn () => ['widgets' => $this->widgets->saveTemplate(self::workspace($request->request->get('workspaceId')),
-            $request->request->all()['widgets'] ?? null, $context)]);
+        return $this->run($context, fn () => $this->widgets->saveTemplate(self::workspace($request->request->get('workspaceId')),
+            $request->request->all()['widgets'] ?? null, $context, $request->request->all()['arrangement'] ?? null) ?? ['widgets' => null]);
     }
 
     #[Route(path: self::PREFIX . '/template', name: 'api.action.ld-ordo.widgets.template.reset', methods: ['DELETE'])]
