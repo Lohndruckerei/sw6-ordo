@@ -655,4 +655,62 @@ class MoveRulesTest extends TestCase
         $this->assertSame('p2', MoveRules::firstStationOf(['gone', 'p2', 'p1'], $stations), 'abgeschaltete/ausgeblendete übersprungen');
         $this->assertSame(null, MoveRules::firstStationOf(['gone'], $stations));
     }
+
+    /**
+     * 1.53.4 (Befund Pecunia 25.12.): Vorgabe-Gründe je Arbeitsplatz (Migration 1795004860). Erkennung über Stationen mit Vorrang
+     * (Opus-Station in Logistik bzw. beim Chef macht sie nicht zur Produktion), nur unveränderte Gründe, fehlende werden angelegt.
+     */
+    public function testReasonScopesPerWorkspace(): void
+    {
+        $chef = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaa0006';
+        $workspaces = [
+            ['id' => self::W_SERVICE, 'stations' => [['typeKey' => 'list:ld.ordo.workspace/service', 'plugin' => 'ordo'], ['typeKey' => 'ordo.supplier', 'plugin' => 'ordo']]],
+            ['id' => self::W_ARTWORK, 'stations' => [['typeKey' => 'list:ld.proba.workspace/eingang', 'plugin' => 'proba']]],
+            ['id' => self::W_PROD, 'stations' => [['typeKey' => 'opus.station', 'plugin' => 'opus']]],
+            ['id' => self::W_SHIP, 'stations' => [['typeKey' => 'list:ld.ordo.workspace/shipping', 'plugin' => 'ordo'], ['typeKey' => 'opus.station', 'plugin' => 'opus']]],
+            ['id' => self::W_ACC, 'stations' => [['typeKey' => 'list:ld.pecunia.workspace/offen', 'plugin' => 'pecunia'], ['typeKey' => 'ordo.handover', 'plugin' => 'ordo']]],
+            ['id' => $chef, 'stations' => [['typeKey' => 'list:ld.ordo.workspace/chef', 'plugin' => 'ordo'], ['typeKey' => 'opus.metrics', 'plugin' => 'opus']]],
+        ];
+        $this->assertSame(MoveDefaults::SHIPPING, MoveDefaults::primaryKind($workspaces[3]['stations']));
+        $this->assertSame(MoveDefaults::CHEF, MoveDefaults::primaryKind($workspaces[5]['stations']));
+        $this->assertSame(null, MoveDefaults::primaryKind([['typeKey' => 'ordo.statistics', 'plugin' => 'ordo']]));
+
+        $reasons = [];
+        foreach (MoveDefaults::REASONS as $index => [$de, $en]) {
+            $reasons[] = ['id' => 'r' . $index, 'label' => ['de-DE' => $de, 'en-GB' => $en], 'workspaceIds' => null];
+        }
+        $reasons[] = ['id' => 'off', 'label' => ['de-DE' => MoveDefaults::REASON_STATION_OFF, 'en-GB' => MoveDefaults::REASON_STATION_OFF_EN], 'workspaceIds' => null];
+        $reasons[] = ['id' => 'own', 'label' => ['de-DE' => 'Geklärt', 'en-GB' => 'Sorted'], 'workspaceIds' => null];
+        $reasons[1]['label']['en-GB'] = 'Bad data'; // „Daten fehlerhaft“ vom Benutzer geändert
+        $reasons[2]['workspaceIds'] = [self::W_SERVICE]; // „Maschine belegt“ schon zugeordnet
+
+        $scopes = MoveDefaults::reasonScopes($reasons, $workspaces);
+        $this->assertSame([
+            'r0' => [self::W_SERVICE, self::W_PROD, $chef],
+            'r5' => [self::W_PROD],
+        ], $scopes['update'], 'Rückfrage/Falsche Station überall, geänderte und Station abgeschaltet unberührt');
+        $this->assertSame(['Änderungswunsch des Kunden', 'Ware beschädigt', 'Menge fehlt', 'Zahlung unklar', 'Rechnungsangaben falsch'],
+            array_column($scopes['insert'], 'de'), '„Geklärt“ gibt es schon (eigener englischer Text)');
+        $this->assertSame([self::W_SHIP], $scopes['insert'][1]['workspaceIds']);
+        $this->assertSame([self::W_ACC], $scopes['insert'][3]['workspaceIds']);
+        $this->assertSame('Payment unclear', $scopes['insert'][3]['en']);
+
+        // Buchhaltung bekommt danach weder „Maschine belegt“ noch „Besseres Druckergebnis“
+        $after = array_map(static fn (array $reason): array => ['workspaceIds' => $scopes['update'][$reason['id']] ?? $reason['workspaceIds']]
+            + $reason + ['active' => true, 'position' => 0], $reasons);
+        $this->assertSame(['Daten fehlerhaft', 'Falsche Station', 'Geklärt', 'Rückfrage beim Kunden'],
+            array_map(static fn (array $reason): string => $reason['label']['de-DE'], MoveRules::reasonsFor($after, [self::W_ACC])),
+            '„Daten fehlerhaft“ (vom Benutzer geändert) und „Geklärt“ (eigener) bleiben überall');
+        // level = order mit mehreren Quellen: Vereinigung
+        $this->assertSame(['r0', 'r5'], array_values(array_intersect(['r0', 'r5'],
+            array_column(MoveRules::reasonsFor($after, [self::W_ACC, self::W_PROD]), 'id'))));
+
+        // ohne Logistik/Buchhaltung: deren Gründe werden nicht angelegt; zweiter Lauf ändert nichts
+        $this->assertSame(['Geklärt', 'Änderungswunsch des Kunden'], array_column(MoveDefaults::reasonScopes([], array_slice($workspaces, 0, 3))['insert'], 'de'));
+        $again = array_map(static fn (array $reason): array => ['workspaceIds' => $scopes['update'][$reason['id']] ?? $reason['workspaceIds']] + $reason, $reasons);
+        foreach ($scopes['insert'] as $index => $added) {
+            $again[] = ['id' => 'n' . $index, 'label' => ['de-DE' => $added['de'], 'en-GB' => $added['en']], 'workspaceIds' => $added['workspaceIds']];
+        }
+        $this->assertSame(['update' => [], 'insert' => []], MoveDefaults::reasonScopes($again, $workspaces));
+    }
 }
