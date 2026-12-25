@@ -2800,6 +2800,7 @@ Benutzer über die Ordo-Arbeitsplätze sieht (z. B. Opus: Mitarbeiter ↔ Maschi
 | `version(): string` | `'1.0'` (erhöht sich nur ergänzend) |
 | `isConfigured(): bool` | Gibt es mindestens einen aktiven Arbeitsplatz mit einer sichtbaren Station? Ohne das gilt beim Leser sein eigener Rückfall. |
 | `stationsOfUser(string $userId): list<array{id: string, plugin: ?string, typeKey: string, kind: string, name: string, config: array, workspaceId: string, workspaceIds: list<string>, edit: bool}>` | Stationen aller Arbeitsplätze, die die Rollen des Benutzers sehen, je Station einmal |
+| `stationsWithWorkspace(string $plugin): list<array{id: string, typeKey: string, config: array}>` (ab 1.52, `version()` `'1.1'`) | aktive, nicht ausgeblendete Stationen des Plugins in mindestens einem aktiven Arbeitsplatz (5.34.9) |
 
 - Grundlage ist dieselbe Rechnung wie `GET stations/mine` (5.12.4): aktive Arbeitsplätze, aktive und nicht ausgeblendete Stationen mit
   verfügbarem Typ; Rollen des Benutzers, abgelaufene Vertretung zählt nicht. **Shop-Admin und Chef (`ld_ordo.chef`)** bekommen alle Stationen
@@ -3405,10 +3406,15 @@ der Empfänger „von <Arbeitsplatz>, <Name>“. Ein Grund wird nie gelöscht, w
 | `undoOfMoveId`, `returnOfMoveId` | Verweis bei Rückgängig bzw. „Zurück an Absender“ |
 | `startedAt`, `closedAt` | |
 
-**`started`** setzt Ordo, sobald nach der Verschiebung an derselben Position (a) eine Aktion aus 5.13.3 oder 5.34 ausgeführt wird, (b) jemand
-anderes den Ordo-Status ändert oder (c) ein Fach-Plugin einen eigenen Protokolleintrag zur Position liefert (`opus.*`, `proba.*` … in
-`ld_ordo_event`, die Ordo heute schon führt). Dafür brauchen die Partner nichts Neues. **`closed`** setzt Ordo, wenn die Position die Zielstation
-wieder verlässt (`forward`, neue Verschiebung, Abschluss der Aufgabe bei `level = order`).
+**`started`** setzt Ordo, sobald nach der Verschiebung an derselben Position (a) jemand eine Aktion aus 5.13.3 oder 5.34 ausführt, (b) jemand
+den Ordo-Status ändert (nicht die Verschiebung selbst) oder (c) ein Fach-Plugin ein Ereignis meldet, das es selbst als **„begonnen“** angemeldet
+hat. Dafür meldet jedes Plugin in `ordo.station_types.collect` mit der neuen Methode **`addStartEvents(['plugin' => …, 'events' => [Namen]])`**,
+welche seiner Ereignisse Arbeit an der Position bedeuten (Opus: `opus.step.started`, `.finished`, `.blocked`, `.skipped`, `.problem_reported`;
+Ordo kennt keine fremden Namen fest). **Nicht** zählen Ereignisse, die die Verschiebung selbst auslöst: alles, was während der Ausführung von
+`execute`/`relocate` gemeldet wird oder die `moveId` bzw. die `eventId` der Verschiebung trägt. Meldet ein Plugin nichts, zählen nur (a) und (b). **`closed`** setzt Ordo, wenn die Position die Zielstation
+wieder verlässt (`forward`, neue Verschiebung, Abschluss der Aufgabe bei `level = order`) **oder** der Eigentümer die Arbeit an einer anderen
+Station als dran meldet, ohne dass Ordo verschoben hat (Opus: `opus.step.ready` an einer anderen Station, z. B. gesammelt verlegt). Die Position
+erscheint dann dort (der Weg kommt ohnehin vom Eigentümer); das Kennzeichen `moveIn` geht weg.
 
 **Kennzeichen beim Empfänger** („von <Arbeitsplatz>, <Name>: <Grund>“), solange die Verschiebung `open` oder `started` ist, als Feld `moveIn`:
 `{moveId, fromWorkspaceName, fromStationName, userName, reason, text, at, canUndo, canReturn}`, neu in
@@ -3454,7 +3460,10 @@ Schlägt die Ausführung fehl (Eigentümer meldet `fail` oder niemand `handled`)
 `{ok: false, error}` (5.34.8). Jede Verschiebung schreibt einen Protokolleintrag (`path_moved` mit `moveId`; neue Typen `move_undone`,
 `move_returned`) und löst das Flow-Ereignis **`ordo.position.moved`** aus (5.34.9).
 
-**Rückgängig** (solange `state = open`): Ordo verschiebt zurück an `fromStationId`, ohne Regel- und Grundprüfung (die Sicherungen 5.34.5 gelten),
+**Rückgängig** (solange `state = open`): Ordo verschiebt zurück an `fromStationId`, ohne Regel- und Grundprüfung (die Sicherungen 5.34.5 gelten).
+Lief die Verschiebung über einen Eigentümer (`move`, `back`, `relocate`), geht auch das Rückgängig über `ordo.position_path.execute` an **denselben**
+Eigentümer, mit `getUndoOfMoveId()` = ursprüngliche `moveId`: Er stellt den Weg davor **genau** wieder her (übersprungene Schritte, eingefügte
+Schritte, „Weg verlassen“) oder meldet `fail` (z. B. inzwischen begonnen oder geändert); dann bleibt alles, wie es ist,
 bei `artwork_direct` bzw. `service` über den gespeicherten `previousState`/`previousHold`; die Aufgabe `returned` bzw. `moved` wird als erledigt
 geschlossen („Rückgängig gemacht“). Dürfen: wer verschoben hat, und Chef.
 **Zurück an Absender** (solange `open` oder `started`): neue Verschiebung an `fromStationId`, ohne Regelprüfung (der Absender war ja die
@@ -3536,9 +3545,15 @@ Fehler wie 1.: 400 `LD_ORDO__INVALID` mit Text (Ziel gesperrt mit dem Text aus 5
   **Automatisch** (5.14.2): jede verwaltete Rolle mit mindestens einem Arbeitsplatz zum **Bearbeiten** bekommt `ld_ordo.move` als Grundrecht.
   Beim Plugin-Update übernimmt Ordo die Rechte der **verwalteten** Rollen einmal neu (wie `ld_ordo.role_expiry`, aus den gespeicherten
   `privileges`), damit die Abnahme ohne Klick läuft. Von Hand gepflegte Rollen fasst Ordo nicht an (5.14.1); dort trägt der Einrichter das Recht ein.
+- **Opus-Rechte aus der Rechte-Ableitung (5.14.2, Opus 0.31 Punkt A):** Eine verwaltete Rolle, die automatisch `ld_opus.worker` bekommt, bekommt
+  auch **`ld_opus.route`** („Produktionsweg anpassen“, wirkt in Opus nur an eigenen Stationen); eine verwaltete Rolle mit `ld_ordo.chef` bekommt
+  **`ld_opus.route_all`**. Beide nie aus „Ansehen“; „nie automatisch“ (5.14.1) bleibt unverändert. Fehlt Opus, entfallen sie.
 - **Flow-Ereignis `ordo.position.moved`** (`ScalarValuesAware`, `getValues()['move']`): `{moveId, batchId, kind: move|undo|return, level,
   positionId, lineItemId, orderId, fromWorkspaceId, fromStationId, toWorkspaceId, toStationId, toSection, toPlugin, reason, text, actor, eventId}`.
   Dafür gibt es keine Shopware-Mail (intern).
+- **`ordo.station_access` (5.21) Version `1.1`, neue Methode** `stationsWithWorkspace(string $plugin): list<array{id, typeKey, config}>`: alle aktiven,
+  nicht ausgeblendeten Stationen des Plugins, die in **mindestens einem aktiven Arbeitsplatz** liegen (Opus: Warnung `station_without_workspace`
+  über `config.opusStationIds`). Fehlt die Methode (älterer Stand), entfällt nur die Warnung.
 - **Lesedienst `ordo.move_info`** (Dienst-ID, lose wie 5.31): `forPositions(array $positionIds): array` → `{<positionId>: {moveIn|null, frozen: bool}}` und
   `forStation(string $ordoStationId): array` → offene Verschiebungen an diese Station. Fehlt ein Eintrag, gibt es kein Kennzeichen.
 - `ordo.position.state_changed` bekommt optional `moveId` und `customerFrozen`; eingefroren kommt es ohne Flow-Builder-Schnittstelle (5.34.14).
@@ -3550,20 +3565,21 @@ Fehler wie 1.: 400 `LD_ORDO__INVALID` mit Text (Ziel gesperrt mit dem Text aus 5
 | Schritt-Feld `alternatives` | Liste von Ordo-Stations-IDs, die **dieselbe Arbeit** machen (Opus: aktive Stationen desselben Prozesses). Gruppe `same`, kein „Weg verlassen“ |
 | `blockTarget(string $positionId, string $stationId, string $code, string $text)` | Sperre aus Fachsicht (`owner:<code>`), allgemeine Schnittstelle für künftige Fälle; nie für Stationen derselben Arbeit |
 | `warnTarget(string $positionId, string $stationId, string $code, string $text)` | Warnung, wählbar nach Bestätigung, z. B. Fähigkeiten passen nicht |
-| `setStationSection(string $stationId, string $section)` | Abschnitt **je Station** (Benutzer 25.12., offener Punkt c): z. B. Opus meldet seine Verpackungs- und Versand-Stationen als `shipping`, die übrigen `opus.station` bleiben bei der Vorgabe des Typs (`production`). Ohne Meldung gilt `section` aus `addType`; Ordo nutzt den Wert auch für `move-targets`, `relocate-preview` und die Sicherungen |
+| `setStationSection(string $stationId, string $section)` | Abschnitt **je Station** (Benutzer 25.12., offener Punkt c): z. B. Opus meldet die Station mit seinem Kennzeichen `shipping` als `shipping` (nie nach Kürzel), die übrigen `opus.station` bleiben bei der Vorgabe des Typs (`production`). Ohne Meldung gilt `section` aus `addType`; Ordo nutzt den Wert auch für `move-targets`, `relocate-preview` und die Sicherungen |
 `getStations(string $typeKey)` liefert ab 1.52 zusätzlich `section` (Stand nach den Meldungen).
 
 **Erweiterung von `ordo.position_path.execute` (5.13.4), nur ergänzt:** neue Aktion **`relocate`** (an den Eigentümer der **Zielstation**) und
 neue Lesemethoden `getTargetStation()` `{id, typeKey, plugin, name, config, section}`, `getFromStation()` (gleiche Form oder `null`),
-`getMoveId()`. Für `move`/`back` im selben Abschnitt kommt `getTargetStation()` ebenfalls mit. Antwort wie bisher `handled()`/`fail()`.
+`getMoveId()` und `getUndoOfMoveId()` (gesetzt beim Rückgängig, 5.34.6; der Eigentümer merkt sich je `moveId` den Weg davor). Für `move`/`back` im selben Abschnitt kommt `getTargetStation()` ebenfalls mit. Antwort wie bisher `handled()`/`fail()`.
 
 **Erweiterung von `ordo.station_types.collect` (5.12.2):** `addType` mit optional `section` (Vorgabe-Abschnitt der Stationen dieses Typs, je Station
 überschreibbar mit `setStationSection`; ohne beides nur über den Weg) und `acceptsMove` (bool, Vorgabe `true` für Typen mit `kind = flow`, `false` für `overview`). Neue Methode
-**`addRelocator(['typeKey' => …])`**: der Typ kann beim Abschalten seine wartende Arbeit selbst verlegen (5.34.11).
+**`addRelocator(['typeKey' => …])`**: der Typ kann beim Abschalten seine wartende Arbeit selbst verlegen (5.34.11). Neue Methode
+**`addStartEvents(['plugin' => …, 'events' => [Namen]])`**: Ereignisse, die „begonnen“ bedeuten (5.34.4).
 
 | Plugin | Liefert | Ohne das |
 |---|---|---|
-| **Opus** (0.31) | `alternatives` je Schritt aus dem Prozess der Station; `warnTarget` aus den Fähigkeiten und beim Sprung in einen späteren Abschnitt (übersprungene Schritte); `execute` `move` mit `station:<id>` auch zu Stationen anderer Prozesse **im Job** (bisher schon) und `relocate` **in** Opus-Stationen (früherer Abschnitt: Job an dieser Station fortsetzen bzw. Schritt einfügen; späterer: offene Schritte `skipped`, oder `fail` mit Text); auf `ordo.position.state_changed` mit `to = artwork_check` und `moveId` den Job wie bei `on_hold` blockieren (Kennung „von Ordo angehalten“), Neustart wie bisher über `afterArtworkRequest`; Hörer auf `ordo.position.state_changed` nutzt nur Namen und `getValues()` (5.34.14); `addType` `section: production` und `setStationSection(…, 'shipping')` für Verpackung/Versand; `addRelocator` für `opus.station` (verlegt wartende Arbeitsgänge beim Abschalten einer Station) | Gruppe `same` leer, keine Warnungen aus Fachsicht; Ziele in Opus nur innerhalb des Jobs |
+| **Opus** (0.31) | `alternatives` je Schritt aus dem Prozess der Station; `warnTarget` aus den Fähigkeiten und beim Sprung in einen späteren Abschnitt (übersprungene Schritte); `execute` `move` mit `station:<id>` auch zu Stationen anderer Prozesse **im Job** (bisher schon) und `relocate` **in** Opus-Stationen (früherer Abschnitt: Job an dieser Station fortsetzen bzw. Schritt einfügen; späterer: offene Schritte `skipped`, oder `fail` mit Text); auf `ordo.position.state_changed` mit `to = artwork_check` und `moveId` den Job wie bei `on_hold` blockieren (Kennung „von Ordo angehalten“), Neustart wie bisher über `afterArtworkRequest`; Hörer auf `ordo.position.state_changed` nutzt nur Namen und `getValues()` (5.34.14); `addType` `section: production` und `setStationSection(…, 'shipping')` für Verpackung/Versand; `addRelocator` für `opus.station` (verlegt wartende Arbeitsgänge beim Abschalten einer Station); `addStartEvents` (`opus.step.started`, `.finished`, `.blocked`, `.skipped`, `.problem_reported`); Rückgängig über `getUndoOfMoveId()`; `opus.step.ready` an anderer Station wie bisher | Gruppe `same` leer, keine Warnungen aus Fachsicht; Ziele in Opus nur innerhalb des Jobs |
 | **Proba** | auf `ordo.position.moved` mit `toSection = artwork` die Position in den Eingang legen, mit Absender und Grund (wie „Anfragen von außen“, aber schon angenommen); ob eine erteilte Kundenfreigabe zurückgenommen wird, entscheidet nur Proba; solange `frozen`, keine automatische Kundenmail und keine neue Freigabe-Aufforderung ohne ausdrücklichen Auslöser eines Mitarbeiters (5.34.14); `addType` `section: artwork` für eigene Typen | Position steht bei Ordo in `artwork_check`, Probas Eingang zeigt sie nicht |
 | **Vectura** | optional: `addType` `section: shipping`, `acceptsMove` und `relocate` für eigene Stationen (z. B. „Paketschein“) | Vectura-Stationen sind `not_accepted`; Logistik bekommt Arbeit über Opus' Verpackungs-Stationen |
 | **Pecunia** | nichts am Server; im Browser `ldd-move` mit `level: order` | – |
@@ -3574,10 +3590,12 @@ neue Lesemethoden `getTargetStation()` `{id, typeKey, plugin, name, config, sect
 - **`GET /station/{id}/relocate-preview`** → `{count, items[] {positionId, positionNumber, label}, suggestion: {stationId, name} | null, targets[]}`.
   `count` zählt Ordo für eigene Typen selbst; für fremde Typen fragt Ordo den Eigentümer (bestehendes `StationCountsCollectEvent`). Vorschlag =
   nächste passende Station: zuerst `alternatives` (dieselbe Arbeit), sonst eine andere Station desselben Typs in denselben Arbeitsplätzen, sonst `null`.
-- **`POST /station/{id}/relocate`** verlegt alles nach `toStationId` (Verschiebung je Position, Grund Vorgabe „Station abgeschaltet“, `level = position`,
-  Sicherungen gelten) und schaltet bei `deactivate: true` ab, wenn danach nichts mehr liegt. Hat der Typ einen Relocator (`addRelocator`), schickt Ordo
-  das Server-Ereignis **`ordo.station.relocate`** (nur der Name; `getStation()`, `getTargetStation()`, `getReason()`, `getActor()`, `handled(int $moved, array $failed = [])`)
-  und der Eigentümer verlegt seine wartende Arbeit selbst (z. B. Opus-Arbeitsgänge ohne Ordo-Position).
+- **`POST /station/{id}/relocate`** verlegt alles nach `toStationId` und schaltet bei `deactivate: true` ab, wenn danach nichts mehr liegt.
+  - Typ **mit** Relocator (`addRelocator`): Ordo schickt **nur** das Server-Ereignis **`ordo.station.relocate`** (nur der Name; `getStation()`,
+    `getTargetStation()`, `getReason()`, `getActor()`, `handled(int $moved, array $failed = [])`), der Eigentümer verlegt seine wartende Arbeit
+    selbst (Opus: wie „gesammelt verlegen“). Ordo verschiebt dann **nicht** zusätzlich je Position; die Positionen folgen über den Weg, offene
+    Verschiebungen dorthin schließen sich (5.34.4).
+  - Typ **ohne** Relocator: Verschiebung je Position (Grund Vorgabe „Station abgeschaltet“, `level = position`, Sicherungen gelten).
 - Was nicht verlegt werden kann, steht in `failed` mit Text; die Station bleibt dann aktiv. **Nie verwaiste Positionen.**
 - Alte Protokolleinträge und `ld_ordo_move` behalten den Namen der Station.
 - Löscht der Einrichter einen Arbeitsplatz, verschwinden seine Regeln (Fremdschlüssel); offene `moveIn` an seine Stationen bleiben lesbar.
@@ -3620,7 +3638,8 @@ Das Ende protokolliert Ordo (`customer_freeze_ended`, Grund). Im Arbeitsplatz ze
   sie mit „Zurück an Absender“ zurück oder verschiebt sie an ein anderes erlaubtes Ziel (der Halt aus der Verschiebung löst sich dabei). Ohne Grund
   geht es auch („von Produktion, Sepp“).
 - Der Kunde merkt von keiner Verschiebung etwas: gleicher Stand im Kundenkonto und Portal, keine Mail (5.34.14).
-- Sepp verschiebt am RIP von Maschine A auf B (Gruppe `same`, kein „Weg verlassen“).
+- Liegt der Auftrag an Maschine A (aktueller Schritt dort, wartet noch), verschiebt Sepp ihn auf Maschine B desselben Prozesses (Gruppe `same`,
+  kein „Weg verlassen“; Opus gibt demselben Schritt die neue Station). Den Weg am RIP planen ist Opus' Produktionsweg (Opus 0.31), nicht Verschieben.
 - Sepp bekommt die Buchhaltung nicht angeboten; `POST /move` dorthin → 403.
 - Neue Teststation anlegen und in einen Arbeitsplatz legen: ohne Codeänderung Ziel. Teststation mit Arbeit abschalten: Verlegen wird angeboten,
   nichts verwaist.
