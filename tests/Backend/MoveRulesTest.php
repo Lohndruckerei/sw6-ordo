@@ -491,4 +491,24 @@ class MoveRulesTest extends TestCase
         static::assertSame('u', $new->getUndoOfMoveId());
         static::assertSame(null, $new->getFromStation());
     }
+
+    /** Shop-Test 25.12.: ohne Abschnitt nimmt eine Station nichts an; Ordo-Station im selben Abschnitt außerhalb des Wegs ebenso. */
+    public function testShopTestUnknownSectionAndOrdoStationOutsidePath(): void
+    {
+        $flat = self::flat($this->targetsFor(self::W_SERVICE, null, [], true));
+        $this->assertSame('not_accepted', $flat[self::S_PECUNIA]['blocked']['code'] ?? null);
+
+        $path = $this->path();
+        $this->assertSame(true, MoveRules::inPath(self::S_LAMINATE, $path));
+        $this->assertSame(false, MoveRules::inPath(self::S_SERVICE . 'x', $path));
+
+        // Position in der Auftragsannahme (Ordo-Weg, Abschnitt service): weitere Ordo-Liste im Abschnitt service, die kein Schritt trägt
+        $position = $this->position(['state' => 'awaiting_info']);
+        $intake = PathRules::compose($position, []);
+        $stock = ['id' => 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0099', 'name' => 'Lagerprüfung', 'typeKey' => 'ordo.stock_check', 'plugin' => 'ordo', 'kind' => 'flow',
+            'position' => 11, 'available' => true, 'acceptsMove' => true, 'typeSection' => 'service'];
+        $ws = ['id' => self::W_SERVICE, 'name' => 'Kundenservice', 'position' => 1, 'stationIds' => [$stock['id']], 'moveToAll' => true];
+        $targets = MoveRules::targets($position, $intake, [$stock], [$stock['id'] => self::W_SERVICE], [self::W_SERVICE => $ws], $this->ctx());
+        $this->assertSame('not_accepted', self::flat($targets)[$stock['id']]['blocked']['code'] ?? null);
+    }
 }

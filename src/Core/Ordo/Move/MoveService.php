@@ -639,7 +639,9 @@ class MoveService
                     $this->paths->executeAtOwner($this->executeEvent($kind, $owner, (string) $current['key'], $targetKey, $note, $position, $moveId, $station, $fromStation, null, $context));
                 }
                 // „Weg verlassen“ wie `move` (5.13.9), außer dieselbe Arbeit an einer anderen Maschine; `back` (früherer Schritt) wie bisher ohne
+                $execution['previousOffPath'] = !empty($position['offPath']);
                 if ($kind === MoveRules::KIND_MOVE && ($target['group'] ?? null) !== MoveRules::GROUP_SAME) {
+                    $execution['leftPath'] = true;
                     $this->paths->leavePath((string) $this->paths->ordoOrderIdOf($positionId), $positionId, 'move', $note, $current['key'] ?? null, $targetKey, $moveId, $context);
                 }
                 break;
@@ -705,6 +707,7 @@ class MoveService
                 return;
             }
         }
+        throw new \DomainException('Diese Station zeigt Positionen nach ihrem Stand; dorthin lässt sich nicht verschieben.');
     }
 
     /**
@@ -735,6 +738,11 @@ class MoveService
                         $undoId, $fromStation, $toStation, $move['id'], $context));
                 } elseif ($previous !== null && $position['state'] !== $previous) {
                     $this->orderFileService->transitionWithValues($positionId, PositionState::MOVE_PREFIX . $previous, $note, $system, ['moveId' => $undoId]);
+                }
+                // genau wiederherstellen (5.34.6): „Weg verlassen“ nur, wenn die Verschiebung es gesetzt hat und es vorher nicht stand;
+                // bei fremden Eigentümern stellt der Eigentümer den Weg wieder her, das Ordo-Kennzeichen setzt Ordo selbst zurück
+                if (!empty($execution['leftPath']) && empty($execution['previousOffPath'])) {
+                    $this->paths->returnToPath((string) $this->paths->ordoOrderIdOf($positionId), $positionId, 'undo', $note, $undoId, $context);
                 }
                 break;
             case MoveRules::KIND_ARTWORK:

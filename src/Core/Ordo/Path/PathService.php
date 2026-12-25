@@ -812,7 +812,7 @@ class PathService
         $this->dispatch(new PathLeftEvent($this->values($positionId, $reason, $eventId, $context) + ['action' => $action, 'fromStep' => $fromStep, 'toStep' => $toStep], $context));
     }
 
-    private function returnToPath(string $ordoOrderId, string $positionId, string $how, ?string $reason, string $eventId, Context $context): void
+    public function returnToPath(string $ordoOrderId, string $positionId, string $how, ?string $reason, string $eventId, Context $context): void
     {
         $this->update($positionId, ['off_path' => 0]);
         $this->orderFileService->log($ordoOrderId, 'path_returned', $reason, ['how' => $how, 'eventId' => $eventId], $context, $positionId);

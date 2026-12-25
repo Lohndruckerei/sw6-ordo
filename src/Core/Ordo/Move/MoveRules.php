@@ -239,6 +239,18 @@ final class MoveRules
         };
     }
 
+    /** Trägt irgendein Schritt des Wegs die Station? */
+    public static function inPath(string $stationId, array $path): bool
+    {
+        foreach ($path['steps'] as $step) {
+            if (\in_array($stationId, $step['stationIds'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Liegt die Station in einem Schritt vor dem aktuellen? */
     public static function isEarlier(string $stationId, array $path): bool
     {
@@ -363,6 +375,12 @@ final class MoveRules
             $kind = self::kind($station, $section, $path);
             $alternative = $current !== null && \in_array($id, $current['alternatives'] ?? [], true);
             $blocked = self::blocked($position, $station, $section, $kind, $alternative, $ctx);
+            // Shop-Test 25.12.: Ordo-Stationen zeigen Positionen nach ihrem Stand; im selben Abschnitt erreicht Ordo nur Stationen eines
+            // Schritts im Weg (sonst liefe die Verschiebung ins Leere, z. B. Auftragsannahme → Lagerprüfung)
+            if ($blocked === null && !$alternative && \in_array($kind, [self::KIND_MOVE, self::KIND_BACK], true)
+                && ($station['plugin'] ?? null) === 'ordo' && !self::inPath($id, $path)) {
+                $blocked = self::reason('not_accepted');
+            }
             $target = [
                 'stationId' => $id,
                 'name' => $station['name'],
