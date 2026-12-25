@@ -6,6 +6,8 @@ import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import { byUrgency } from '../../../../ld-admin-design/urgency';
 import { workWithoutCards } from '../../widget-model';
 import './lo-my-tasks.scss';
+import { onMoved } from '../../../../ld-admin-design/move';
+import { positionFlags } from '../../../ld-ordo/move-flags';
 
 /** Höchstens so viele Stationen und Einträge laden (VM schonen); Knöpfe nur für die obersten Akten. */
 const MAX_STATIONS = 8;
@@ -19,6 +21,7 @@ const MAX_ACTIONS = 10;
  * Daten: `stations/mine` → `station/{id}/positions` (sortiert nach Termin) → `order/{id}/actions`; nur lesende Routen plus `action/forward`.
  * Volltest 2 Teil 2 V-18: Aufgaben ohne Position an der Station „Aufgaben“ (z. B. „Reklamation ausführen“) stehen als eigene Karte
  * dabei (`ld_ordo_task`, gleiche Auswahl wie die Station: offen, nicht zurückgestellt, ggf. nur ihr Arbeitsplatz); Klick öffnet die Akte.
+ * Ab 1.52 (DESIGN.md 7.51): neben „Weiter an …“ der Knopf „Verschieben“ und das Kennzeichen „von …: Grund“; ab 1.53 „Abweichung“.
  */
 export default {
     template: `
@@ -35,6 +38,9 @@ export default {
                 :due="item.dueDate || null"
                 :status="{ state: stateKind(item), label: item.isTask ? $tc('ld-ordo-insight.myTasks.task') : stateName(item.state) }"
                 :next-step="nextStepOf(item)"
+                :move="moveOf(item)"
+                :move-in="item.isTask ? null : (item.moveIn || null)"
+                :flags="item.isTask ? [] : flagsOf(item)"
                 :busy="busy === item.positionId"
                 @open="openFile(item)"
                 @next="forward(item, $event)"
@@ -93,6 +99,12 @@ export default {
 
     created() {
         this.load();
+        // 1.52: nach Verschieben, Rückgängig und „Zurück an Absender“ neu laden
+        this.offMoved = onMoved(() => this.load());
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -217,6 +229,19 @@ export default {
                 return [[id, data?.positions || {}]];
             });
             this.actionsByOrder = Object.fromEntries(loaded.flat());
+        },
+
+        /** 1.52: „Verschieben“ an Positionskarten (nur Stationen zum Bearbeiten stehen hier); ohne `ld_ordo.move` kein Knopf. */
+        moveOf(item) {
+            if (item.isTask || !Shopware.Service('acl')?.can('ld_ordo.move')) {
+                return null;
+            }
+
+            return { positionIds: [item.positionId], labels: { [item.positionId]: item.positionNumber || item.label || '' }, workspaceId: item.workspaceId || null };
+        },
+
+        flagsOf(item) {
+            return positionFlags(item, (key, count) => this.$tc(key, count, { count }));
         },
 
         nextStepOf(item) {

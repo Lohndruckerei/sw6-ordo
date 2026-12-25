@@ -8,7 +8,7 @@ import { buildExpansion, needsApply, stationKeys } from '../../rights-model';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 
 const { Mixin } = Shopware;
-const TABS = ['stations', 'offers', 'workspaces', 'rollen', 'kalender'];
+const TABS = ['stations', 'offers', 'workspaces', 'rollen', 'verschieben', 'kalender'];
 const STATE = {
     active: { state: 'ok', label: 'ld-ordo-station.state.active' },
     hidden: { state: 'warn', label: 'ld-ordo-station.state.hidden' },
@@ -22,6 +22,8 @@ const STATE = {
  * Vorschläge (A2), Arbeitsplätze zusammenstellen (eine Station darf in mehreren stehen, F2), Abschalten nur wenn leer, sonst
  * ausblenden (A3); Reiter „Rollen“. Nach jedem Speichern übernimmt die Seite die Alltagsrechte in die Rollen „von Ordo verwaltet“
  * (`roles/apply` mit der Auflösung der Schlüssel aus Shopwares Rechtedienst). Läuft im Ordo-Rahmen unter „Einrichtung“.
+ * Ab 1.52 (5.34.11, 5.34.12): Reiter „Verschieben“ (`lo-move-setup`) und beim Abschalten einer Station mit Arbeit der Dialog „Verlegen“
+ * (`relocate-preview`, Vorschlag vorausgewählt, `relocate` mit `deactivate: true`).
  */
 export default {
     template: `
@@ -185,6 +187,9 @@ export default {
                         />
                     </template>
 
+                    <!-- Verschieben (Vertrag 1.52, 5.34.12): Raster „Von × Nach“ und Gründe -->
+                    <lo-move-setup v-if="activeTab === 'verschieben'" :readonly="!canEdit" />
+
                     <!-- Rollen (Stufe 3) -->
                     <!-- Arbeitstage-Kalender (Vertrag 1.29, 5.19) -->
                     <lo-calendar-setup v-if="activeTab === 'kalender'" />
@@ -225,6 +230,54 @@ export default {
         </template>
     </sw-modal>
 
+    <!-- 1.52 (5.34.11): Station abschalten, auf der noch Arbeit liegt – erst verlegen, nie verwaiste Positionen -->
+    <sw-modal v-if="relocating" :class="lddDesignClass" class="lo-station-setup__relocate" :title="$tc('ld-ordo-station.relocate.title', 0, { name: relocating.station.name })" @modal-close="closeRelocate">
+        <template v-if="relocating.result">
+            <mt-banner :variant="relocating.result.failed.length ? 'attention' : 'positive'">
+                {{ relocateResultText }}
+            </mt-banner>
+            <ul v-if="relocating.result.failed.length" class="lo-station-setup__relocate-items">
+                <li v-for="(item, index) in relocating.result.failed" :key="index">
+                    <b v-if="item.positionId">{{ itemLabel(item.positionId) }}:</b> {{ item.error }}
+                </li>
+            </ul>
+        </template>
+        <template v-else>
+            <p>{{ $tc('ld-ordo-station.relocate.text', relocating.preview.count, { name: relocating.station.name, count: relocating.preview.count }) }}</p>
+            <ul v-if="relocating.preview.items.length" class="lo-station-setup__relocate-items">
+                <li v-for="item in relocating.preview.items.slice(0, 8)" :key="item.positionId">
+                    <b>{{ item.positionNumber || '–' }}</b><template v-if="item.label"> · {{ item.label }}</template>
+                </li>
+                <li v-if="relocating.preview.count > 8" class="ldd-muted">{{ $tc('ld-ordo-station.relocate.more', 0, { count: relocating.preview.count - 8 }) }}</li>
+            </ul>
+            <ldd-choice-list
+                v-model="relocating.toStationId"
+                :label="$tc('ld-ordo-station.relocate.where')"
+                :options="relocateOptions"
+                :empty-text="$tc('ld-ordo-station.relocate.noTargets')"
+            />
+            <mt-text-field
+                v-model="relocating.text"
+                :label="$tc('ld-ordo-station.relocate.reason')"
+                :help-text="$tc('ld-ordo-station.relocate.reasonHelp')"
+                :maxlength="1000"
+            />
+            <p class="ldd-muted">{{ relocateConsequence }}</p>
+        </template>
+        <template #modal-footer>
+            <template v-if="relocating.result">
+                <mt-button size="small" variant="primary" @click="closeRelocate">{{ $tc('ld-ordo-station.relocate.close') }}</mt-button>
+            </template>
+            <template v-else>
+                <mt-button size="small" variant="secondary" :disabled="saving" @click="closeRelocate">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button v-if="!relocating.station.hidden" size="small" variant="secondary" :disabled="saving" @click="hideFromRelocate">{{ $tc('ld-ordo-station.stations.hide') }}</mt-button>
+                <mt-button size="small" variant="primary" :disabled="saving || !relocating.toStationId" :is-loading="saving" @click="runRelocate">
+                    {{ $tc('ld-ordo-station.relocate.confirm') }}
+                </mt-button>
+            </template>
+        </template>
+    </sw-modal>
+
     <sw-modal v-if="hideInstead" :class="lddDesignClass" :title="$tc('ld-ordo-station.stations.notEmptyTitle')" variant="small" @modal-close="hideInstead = null">
         <p>{{ hideInstead.text }}</p>
         <template #modal-footer>
@@ -253,6 +306,8 @@ export default {
             hideInstead: null,
             draft: null,
             applying: false,
+            /** 1.52: Dialog „Verlegen“ { station, preview, toStationId, text, result } */
+            relocating: null,
         };
     },
 
@@ -301,8 +356,47 @@ export default {
                     warn: needsApply(data.roles),
                     warnText: this.$tc('ld-ordo-station.roles.pending'),
                 },
+                { name: 'verschieben', label: this.$tc('ld-ordo-station.tabs.move'), icon: 'regular-arrows' },
                 { name: 'kalender', label: this.$tc('ld-ordo-station.tabs.calendar'), icon: 'regular-calendar' },
             ];
+        },
+
+        /** 1.52 (5.34.11): Ziele zum Verlegen, Vorschlag des Servers markiert; gleiche Art zuerst (Server sortiert). */
+        relocateOptions() {
+            const preview = this.relocating?.preview;
+            if (!preview) {
+                return [];
+            }
+
+            return (preview.targets || []).map((target) => ({
+                value: target.stationId,
+                title: target.name,
+                meta: (target.workspaceNames || []).join(', '),
+                tags: [
+                    ...(preview.suggestion?.stationId === target.stationId ? [this.$tc('ld-ordo-station.relocate.suggestion')] : []),
+                    ...(target.sameType ? [this.$tc('ld-ordo-station.relocate.sameType')] : []),
+                ],
+            }));
+        },
+
+        relocateConsequence() {
+            const target = (this.relocating?.preview?.targets || []).find((item) => item.stationId === this.relocating?.toStationId);
+
+            return target
+                ? this.$tc('ld-ordo-station.relocate.consequence', 0, { target: target.name, name: this.relocating.station.name })
+                : this.$tc('ld-ordo-station.relocate.pick');
+        },
+
+        relocateResultText() {
+            const result = this.relocating?.result;
+            if (!result) {
+                return '';
+            }
+            if (result.failed.length) {
+                return this.$tc('ld-ordo-station.relocate.partial', 0, { moved: result.moved, failed: result.failed.length, name: this.relocating.station.name });
+            }
+
+            return this.$tc(result.deactivated ? 'ld-ordo-station.relocate.doneOff' : 'ld-ordo-station.relocate.done', result.moved, { count: result.moved, name: this.relocating.station.name });
         },
     },
 
@@ -472,10 +566,16 @@ export default {
             return this.run(() => api.stationState(station.id, action), this.$tc(`ld-ordo-station.stations.done.${action}`, 0, { name: station.name }));
         },
 
-        /** A3: leer → abschalten; nicht leer oder Zähler unbekannt → Dialog „nur ausblenden“. Ordo-Bereiche prüft der Server. */
+        /**
+         * A3: leer → abschalten; nicht leer oder Zähler unbekannt → ab 1.52 Dialog „Verlegen“ (5.34.11), sonst wie bisher „nur ausblenden“.
+         * Ordo-Bereiche prüft der Server.
+         */
         async deactivate(station) {
             const count = this.countOf(station);
             const mode = deactivateMode(station, count);
+            if ((mode === 'hide' || mode === 'unknown') && await this.openRelocate(station)) {
+                return;
+            }
             if (mode === 'hide' || mode === 'unknown') {
                 this.hideInstead = {
                     station,
@@ -492,11 +592,79 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo-station.stations.done.deactivate', 0, { name: station.name }) });
                 await this.onSaved();
             } catch (error) {
-                // Server: nicht leer (Ordo-Bereich) → ausblenden anbieten
+                // Server: nicht leer (Ordo-Bereich) → verlegen (1.52), sonst ausblenden anbieten
+                this.saving = false;
+                if (await this.openRelocate(station)) {
+                    return;
+                }
                 this.hideInstead = { station, text: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) };
             } finally {
                 this.saving = false;
             }
+        },
+
+        /** 1.52 (5.34.11): Vorschau holen; nur wenn wirklich Arbeit liegt, öffnet der Dialog „Verlegen“ (Vorschlag vorausgewählt). */
+        async openRelocate(station) {
+            if (!this.canEdit) {
+                return false;
+            }
+            let preview;
+            try {
+                preview = await api.relocatePreview(station.id);
+            } catch {
+                return false;
+            }
+            if (!preview || (!Number(preview.count) && !(preview.items || []).length)) {
+                return false;
+            }
+            this.relocating = {
+                station,
+                preview: { count: Number(preview.count) || (preview.items || []).length, items: preview.items || [], targets: preview.targets || [], suggestion: preview.suggestion || null },
+                toStationId: preview.suggestion?.stationId || null,
+                text: '',
+                result: null,
+            };
+
+            return true;
+        },
+
+        async runRelocate() {
+            const relocating = this.relocating;
+            if (!relocating?.toStationId || this.saving) {
+                return;
+            }
+            this.saving = true;
+            try {
+                const result = await api.relocate(relocating.station.id, {
+                    toStationId: relocating.toStationId,
+                    ...(relocating.text.trim() ? { text: relocating.text.trim() } : {}),
+                    deactivate: true,
+                });
+                relocating.result = { moved: Number(result?.moved || 0), failed: result?.failed || [], deactivated: !!result?.deactivated };
+                await this.onSaved();
+            } catch (error) {
+                this.createNotificationError({ message: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) });
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        closeRelocate() {
+            if (!this.saving) {
+                this.relocating = null;
+            }
+        },
+
+        async hideFromRelocate() {
+            const { station } = this.relocating;
+            this.relocating = null;
+            await this.setState(station, 'hide');
+        },
+
+        itemLabel(positionId) {
+            const item = (this.relocating?.preview?.items || []).find((entry) => entry.positionId === positionId);
+
+            return item?.positionNumber || positionId;
         },
 
         async hideFromDialog() {

@@ -7,6 +7,8 @@ import './lo-station-queue.scss';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
 import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
+import { onMoved } from '../../../../ld-admin-design/move';
+import { positionFlags } from '../../../ld-ordo/move-flags';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -16,6 +18,8 @@ const LIMIT = 25;
  * Kunde, Position, Status und „Weg verlassen“; Klick öffnet die Ordo-Akte im Arbeitsplatz (`ld.ordo.workspaceOrder`, Welle 1 O2) mit `?position=&station=`.
  * Darunter Weg und Knöpfe der gewählten Position (`lo-order-path` kompakt), damit man in der Liste weiterleiten kann.
  * Route `ld.ordo.station.queue` im Ordo-Rahmen; die Station markiert der Rahmen über `stationId`.
+ * Ab 1.52 (5.34, DESIGN.md 7.51): je Karte „Weiter an …“ und „Verschieben“, Mehrfachauswahl verschiebt alle gewählten (`POST /move`),
+ * Kennzeichen „von …: Grund“ aus `moveIn`; ab 1.53 Kennzeichen „Abweichung“ aus `deviation`.
  */
 export default {
     template: `
@@ -89,23 +93,25 @@ export default {
                 ref="list"
                 :items="items"
                 item-key="positionId"
-                :selectable="bulkNext !== null || picked.length > 0"
+                :selectable="canMove || bulkNext !== null || picked.length > 0"
                 :selected="picked"
                 :total="total"
                 :page="page"
                 :limit="limit"
                 :loading="loading || bulkRunning"
-                :next-label="bulkNext && !bulkNext.final ? bulkNext.label : ''"
                 @update:selected="picked = $event"
                 @page="go"
                 @more="loadMore"
                 @next-all="forwardPicked"
             >
+                <!-- 7.51: Reihenfolge „Weiter an …“, „Verschieben“ auch in der Sammelleiste -->
                 <template #bulk>
-                    <mt-button v-if="bulkNext && bulkNext.final" size="small" variant="primary" :disabled="bulkRunning" @click="forwardPicked">
-                        <mt-icon name="regular-checkmark" size="12px" />
-                        {{ $tc('ld-ordo.nextStep.finish') }} ({{ picked.length }})
+                    <mt-button v-if="bulkNext" size="small" variant="primary" :disabled="bulkRunning" @click="forwardPicked">
+                        <mt-icon :name="bulkNext.final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
+                        <template v-if="bulkNext.final">{{ $tc('ld-ordo.nextStep.finish') }} ({{ picked.length }})</template>
+                        <template v-else>{{ $tc('ldd-design.workList.nextAll', 0, { station: bulkNext.label, count: picked.length }) }}</template>
                     </mt-button>
+                    <ldd-move v-if="canMove" :position-ids="picked" :labels="pickedLabels" :workspace-id="workspaceId" :disabled="bulkRunning" />
                 </template>
                 <template #card="{ item, selected: isPicked, toggle }">
                     <ldd-work-card
@@ -116,10 +122,12 @@ export default {
                         :customer="item.customer || ''"
                         :due="item.dueDate || null"
                         :status="{ state: stateKind(item), label: stateName(item.state) }"
-                        :flags="item.offPath ? [{ key: 'offPath', label: $tc('ld-ordo.path.offPath'), color: 'c4' }] : []"
-                        :selectable="!!nextStepOf(item)"
+                        :flags="flagsOf(item)"
+                        :selectable="canMove || !!nextStepOf(item)"
                         :selected="isPicked"
                         :next-step="nextStepOf(item)"
+                        :move="moveOf(item)"
+                        :move-in="item.moveIn || null"
                         :busy="busy === item.positionId"
                         @update:selected="toggle"
                         @open="selected = selected === item.positionId ? null : item.positionId"
@@ -148,6 +156,7 @@ export default {
                     :ordo-order-id="selectedItem.ordoOrderId"
                     :position-id="selectedItem.positionId"
                     :station-id="stationId"
+                    :position-label="selectedItem.positionNumber || selectedItem.label || ''"
                     compact
                     @changed="onChanged"
                 />
@@ -168,6 +177,8 @@ export default {
             items: [], total: 0, page: 1, limit: LIMIT, term: '', loading: false, loaded: false, error: null, selected: null, searchTimer: null,
             // Station und Arbeitsplatz aus `stations/mine` (Überschrift, `?ws=` beim Öffnen der Akte)
             station: null, workspaceId: null, sortByDue: false,
+            // 1.52: darf der Benutzer hier verschieben? (Arbeitsplatz zum Bearbeiten oder Chef; der Server prüft je Position erneut)
+            mayMoveHere: false,
             // 1.39: Knöpfe je Akte aus `GET order/{id}/actions` (für „Weiter an …“), Auswahl je Position, laufende Aktion
             actionsByOrder: {}, picked: [], busy: null, bulkRunning: false,
         };
@@ -212,6 +223,16 @@ export default {
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
         },
+        /** 1.52 (7.51): „Verschieben“ nur mit `ld_ordo.move` und an einer Station, die der Benutzer bearbeitet (Chef immer). */
+        canMove() {
+            const acl = Shopware.Service('acl');
+
+            return !!acl?.can('ld_ordo.move') && (this.mayMoveHere || !!acl?.can('ld_ordo.chef'));
+        },
+        pickedLabels() {
+            return Object.fromEntries(this.items.filter((item) => this.picked.includes(item.positionId))
+                .map((item) => [item.positionId, item.positionNumber || item.label || '']));
+        },
         /** Gemeinsames Ziel der gewählten Positionen für die Sammelleiste; null, wenn sie verschieden weitergehen. */
         bulkNext() {
             const steps = this.items.filter((item) => this.picked.includes(item.positionId)).map((item) => this.nextStepOf(item));
@@ -247,10 +268,16 @@ export default {
     created() {
         this.load();
         this.loadStation();
+        // 1.52: nach Verschieben, Rückgängig und „Zurück an Absender“ (auch aus dem Balken) die Liste neu laden
+        this.offMoved = onMoved(() => {
+            this.picked = [];
+            this.load();
+        });
     },
 
     beforeUnmount() {
         window.clearTimeout(this.searchTimer);
+        this.offMoved?.();
     },
 
     methods: {
@@ -320,6 +347,20 @@ export default {
             };
             await Promise.all([worker(), worker(), worker()]);
             this.actionsByOrder = result;
+        },
+
+        /** 1.52 (7.51): Props für `ldd-move` an der Karte. */
+        moveOf(item) {
+            return this.canMove ? {
+                positionIds: [item.positionId],
+                labels: { [item.positionId]: item.positionNumber || item.label || '' },
+                workspaceId: this.workspaceId,
+            } : null;
+        },
+
+        /** Kennzeichen der Karte: „Weg verlassen“, ab 1.53 „Abweichung“. */
+        flagsOf(item) {
+            return positionFlags(item, (key, count) => this.$tc(key, count, { count }));
         },
 
         /** Props von `ldd-next-step` aus `forward` (ab 1.39 mit `next`); ohne `forward` kein Hauptknopf. */
@@ -398,8 +439,10 @@ export default {
                 const hit = hits.find((item) => item.workspace.id === wanted) || hits[0] || null;
                 this.station = hit?.station || null;
                 this.workspaceId = hit?.workspace.id || null;
+                this.mayMoveHere = hits.some((item) => item.workspace.mode === 'edit');
             } catch {
                 this.station = null;
+                this.mayMoveHere = false;
             }
         },
 
