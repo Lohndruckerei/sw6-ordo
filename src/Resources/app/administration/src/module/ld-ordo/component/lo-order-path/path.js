@@ -86,9 +86,12 @@ export function moveButtons(buttons, { reroute = null } = {}) {
         });
 }
 
-/** „Lieferant wechseln“ (bisher „Umleiten“) nur für Kundenservice und Chef: `ld_ordo.editor` bzw. `ld_ordo.chef`. */
+/**
+ * „Lieferant wechseln“ (bisher „Umleiten“) nur für Kundenservice und Chef (Benutzer 25.12.): `ld_ordo.editor` zusammen mit
+ * `ld_ordo.service`, oder `ld_ordo.chef`. Logistik hat `ld_ordo.editor`, aber nicht `ld_ordo.service`. Der Server prüft dasselbe.
+ */
 export function mayReroute(acl) {
-    return !!acl && (acl.can('ld_ordo.editor') || acl.can('ld_ordo.chef'));
+    return !!acl && (acl.can('ld_ordo.chef') || (acl.can('ld_ordo.editor') && acl.can('ld_ordo.service')));
 }
 
 /** Aktion nach Schlüssel. */
