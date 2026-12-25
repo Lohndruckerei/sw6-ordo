@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Path;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry;
@@ -52,6 +53,8 @@ class PathService
         private readonly LoggerInterface $logger,
         // ab 1.52 (5.34.4): Kennzeichen `moveIn` je Position im Weg
         private readonly ?MoveInfoService $moveInfo = null,
+        // ab 1.53 (5.35.3): Kennzeichen `deviation` je Position im Weg
+        private readonly ?DeviationInfoService $deviationInfo = null,
     ) {
     }
 
@@ -69,11 +72,14 @@ class PathService
 
         $moveIn = $this->moveInfo?->moveIn(array_keys($loaded['positions']), $context) ?? [];
         $frozen = $this->moveInfo?->frozen(array_keys($loaded['positions']), $context) ?? [];
+        $deviations = $this->deviationInfo?->flags(array_map('strval', array_keys($loaded['positions']))) ?? [];
 
         // ab 1.52 (5.34.4): `moveIn` je Position (null ohne offene Verschiebung); 5.34.14: `customerFreeze` („Kunde sieht: <label>“)
         return ['positions' => array_map(static fn (array $entry): array => $entry['path'] + [
             'moveIn' => $moveIn[$entry['position']['positionId']] ?? null,
             'customerFreeze' => $frozen[$entry['position']['positionId']] ?? null,
+            // ab 1.53 (5.35.3): {count, open} bzw. null ohne Abweichung
+            'deviation' => $deviations[$entry['position']['positionId']] ?? null,
         ], $loaded['positions'])];
     }
 

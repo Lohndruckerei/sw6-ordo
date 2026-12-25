@@ -752,6 +752,24 @@ Vorgaben der Migration, `MoveService`, `MoveSetupService`, `MoveInfoService` fü
 - Lesedienst `ordo.move_info` (`MoveInfoService`): `forPositions()`, `forLineItems()`, `forStation()`, optional mit Kontext (sonst ohne Knöpfe).
 - `moveIn` an den Aufgaben `moved`/`returned` (Runtime-Feld, `TaskMoveInSubscriber`), `customerFreeze` je Position in `GET /order/{id}/path`.
 
+## „Abweichung von der Bestellung“ (Vertrag 1.53, Entwurf 2026-12-25, `contract/admin-api.md` 5.35)
+
+Code in `src/Core/Ordo/Deviation/`; reine Regeln in `DeviationRules` (Tests `tests/Backend/DeviationRulesTest.php`).
+- **Opus → Ordo:** `opus.order.deviation_changed` (Opus 0.31 §5a), nur über den Namen (`DeviationSubscriber`), Werte aus `getValues()`
+  (unter `opus` oder direkt). `DeviationService::onChanged` gleicht je Job den vollen Stand ab: neue Keys anlegen, geänderter Ist-Wert
+  (Entscheidung fällt weg, außer `surcharge`), fehlende Keys und `clearedKeys` → `withdrawn` (offene Aufgabe erledigt). `revision` ≤
+  gespeicherter oder gleiche `eventId` ändert nichts. `lineItemId` wird auf die Bestellposition oberster Ebene hochgeführt; ohne
+  Ordo-Position wird die Meldung übergangen (Log). Tabelle `ld_ordo_deviation` (Migration 1795004850), Merker `text_edited`.
+- **Aufgabe** `deviation` (Bereich `service`, Arbeitsplatz mit Station `list:ld.ordo.workspace/service`, `sourceRef` = Abweichung);
+  Protokoll `deviation_reported`, `deviation_changed` (auch „hinfällig“), `deviation_decided`.
+- **Routen:** `GET /order/{id}/deviations[?all=1]` (zusätzlich `invoiceExists`), `POST /deviation/{id}/decide` (`ld_ordo.service`,
+  `ld_ordo.editor` oder `ld_ordo.chef`; `surcharge` → 400 `LD_ORDO__DEVIATION_USE_CHARGE`; gesperrt → 400 `LD_ORDO__DEVIATION_LOCKED`),
+  `POST /order/{id}/charge` mit `deviationId` (Art `deviation`; bei `charged` → `surcharge` + `chargeId`).
+- **Kennzeichen** `deviation` `{count, open}` bzw. null an `GET /station/{id}/positions` und je Position in `GET /order/{id}/path`.
+- **Flow-Ereignis** `ordo.order_deviation.decided` (`OrderDeviationDecidedEvent`, `getValues()['deviation']`), ohne Empfänger.
+- **Pecunia:** Lesedienst **`ordo.deviation_info`** (`DeviationInfoService::forOrder(string $orderId)`), öffentlich, wirft nie; liefert die
+  zu druckenden Hinweise `{deviationId, lineItemId, positionNumber, customerText, decision, chargeId}` in Positionsreihenfolge.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |

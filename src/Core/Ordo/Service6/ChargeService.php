@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Service6;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationService;
 use Lohndruckerei\Ordo\Core\Ordo\Shipping\ShippingService;
 use Lohndruckerei\Ordo\Event\OrderChargeAddedEvent;
 use Lohndruckerei\Ordo\Service\OrderFileService;
@@ -40,6 +41,8 @@ class ChargeService
         private readonly ?TaskService $tasks = null,
         /** Pecunia `Lohndruckerei\Pecunia\Service\Charge\OrderChargeService` (lose) */
         private readonly ?object $pecunia = null,
+        /** ab 1.53 (5.35.3): Nachberechnung zu einer Abweichung (`deviationId`) */
+        private readonly ?DeviationService $deviations = null,
     ) {
     }
 
@@ -83,6 +86,14 @@ class ChargeService
         $clean = ChargeRules::validate($input, $this->maxNet(), new \DateTimeImmutable());
         if ($clean['lineItemId'] !== null && !\in_array($clean['lineItemId'], array_keys($this->taxRates($order['orderId'])), true)) {
             throw new \InvalidArgumentException('Die Bezugsposition gehört nicht zu dieser Bestellung.');
+        }
+        // ab 1.53 (5.35.3): optional `deviationId`; gehört sie zur Akte und ist sie noch offen?
+        $deviationId = null;
+        if (($input['deviationId'] ?? null) !== null && $input['deviationId'] !== '') {
+            if ($this->deviations === null) {
+                throw new \InvalidArgumentException('Abweichungen sind nicht verfügbar.');
+            }
+            $deviationId = (string) $this->deviations->forCharge($input['deviationId'], $ordoOrderId)['id'];
         }
         if ($this->invoiceExists($order['orderId'])) {
             throw new ChargeInvoiceExistsException(ChargeInvoiceExistsException::INVOICE_EXISTS);
@@ -161,6 +172,10 @@ class ChargeService
             } catch (\Throwable $e) {
                 $this->logger->error('Ordo: Aufgabe zur Nachberechnung nicht angelegt.', ['charge' => $id, 'exception' => $e->getMessage()]);
             }
+        }
+        if ($status === ChargeRules::STATUS_BOOKED && $deviationId !== null) {
+            // nur bei `charged`; bei invoice_exists/already_paid kam es nicht bis hier, bei manual/failed bleibt die Abweichung offen
+            $this->deviations?->markSurcharge($deviationId, $id, $clean['label'], $context);
         }
         if ($status === ChargeRules::STATUS_BOOKED) {
             try {

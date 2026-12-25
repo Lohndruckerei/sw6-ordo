@@ -764,6 +764,7 @@
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -822,6 +823,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -1126,6 +1128,39 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Pecunia\Service\Charge\OrderChargeService" on-invalid="null"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationService"/>
+        </service>
+
+        <!-- „Abweichung von der Bestellung“ (Vertrag 1.53, admin-api.md 5.35): Opus meldet, der Kundenservice entscheidet, Pecunia druckt -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_deviation"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <!-- Lesedienst `ordo.deviation_info` für Pecunia (5.35.4), lose wie die anderen Lesedienste -->
+        <service id="ordo.deviation_info" alias="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService" public="true"/>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationSubscriber">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationService"/>
+            <argument type="service" id="logger"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Deviation\Api\DeviationController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Service6\ChargeService"/>

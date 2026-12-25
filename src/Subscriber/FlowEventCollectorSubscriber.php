@@ -72,6 +72,8 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         \Lohndruckerei\Ordo\Event\InquiryAnsweredEvent::class,
         \Lohndruckerei\Ordo\Event\InquiryClosedEvent::class,
         \Lohndruckerei\Ordo\Event\OrderChargeAddedEvent::class,
+        // „Abweichung von der Bestellung“ (Vertrag 1.53, 5.35.3)
+        \Lohndruckerei\Ordo\Event\OrderDeviationDecidedEvent::class,
         \Lohndruckerei\Ordo\Event\ReturnCreatedEvent::class,
         \Lohndruckerei\Ordo\Event\ReturnApprovedEvent::class,
         \Lohndruckerei\Ordo\Event\ReturnLabelSentEvent::class,

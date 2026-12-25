@@ -10,7 +10,8 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Service6;
  */
 final class ChargeRules
 {
-    public const KINDS = ['data_service', 'other'];
+    /** ab 1.53 (5.35.3): `deviation` aus „Abweichung von der Bestellung“ */
+    public const KINDS = ['data_service', 'other', 'deviation'];
     public const AGREEMENT_CHANNELS = ['phone', 'mail', 'in_person'];
     public const STATUS_BOOKED = 'booked';
     public const STATUS_MANUAL = 'manual';

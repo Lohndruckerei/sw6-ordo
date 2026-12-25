@@ -463,6 +463,7 @@
                 "customer_inquiry": "Kundenanfrage beantworten",
                 "charge_manual": "Nachberechnung von Hand buchen",
                 "data_service_suggested": "Datenservice nachberechnen?",
+                "deviation": "Abweichung von der Bestellung – Hinweis, Nachberechnung oder stillschweigend?",
                 "return_review": "Retoure prüfen",
                 "return_label": "Rücksendeschein erstellen",
                 "return_decide": "Retoure entscheiden",
@@ -1439,7 +1440,8 @@
             "kindHelp": "Datenservice für Arbeit an Druckdaten, sonst „Sonstiges“. Beispiel: Beschnitt ergänzt → Datenservice.",
             "kinds": {
                 "data_service": "Datenservice",
-                "other": "Sonstiges"
+                "other": "Sonstiges",
+                "deviation": "Abweichung"
             },
             "label": "Text der Position",
             "labelHelp": "So steht es in der Bestellung und auf der Rechnung. Beispiel: „Datenservice: Beschnitt ergänzt“.",
@@ -1641,6 +1643,9 @@
             "path_returned": "Position zurück auf dem Weg",
             "pathReturned": "Position zurück auf dem Weg",
             "moved": "Position verschoben",
+            "order_deviation": "Abweichung von der Bestellung",
+            "orderDeviation": "Abweichung von der Bestellung",
+            "decided": "Entschieden",
             "goods_received": "Ware eingegangen",
             "goodsReceived": "Ware eingegangen",
             "task": "Aufgabe",

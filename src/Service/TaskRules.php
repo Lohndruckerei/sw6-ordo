@@ -76,6 +76,9 @@ final class TaskRules
     public const SHIPMENT_PROBLEM = 'shipment_problem';
     public const RETURN_REPLACEMENT = 'return_replacement';
 
+    /** Abweichung von der Bestellung (Vertrag 1.53, 5.35.3): Hinweis, Nachberechnung oder stillschweigend? `sourceRef` = Abweichung. */
+    public const DEVIATION = 'deviation';
+
     /** Bereich Buchhaltung: erledigen dürfen Chef und wer eines dieser Pecunia-Rechte hat (ohne Pecunia: ld_ordo.editor). */
     public const ACCOUNTING_PRIVILEGES = ['ld_pecunia.payment', 'ld_pecunia.refund', 'ld_pecunia.dunning'];
 
@@ -119,6 +122,8 @@ final class TaskRules
         self::SUPPLIER_CANCEL => 'service',
         self::SHIPMENT_PROBLEM => 'service',
         self::RETURN_REPLACEMENT => 'service',
+        // ab 1.53 (5.35.3)
+        self::DEVIATION => 'service',
     ];
 
     /** Bereiche, an die eine Aufgabe von Hand gehen darf (Problem melden, Wiedervorlage). */

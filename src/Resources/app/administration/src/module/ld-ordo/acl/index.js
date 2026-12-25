@@ -38,6 +38,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 // Verschieben (Vertrag 1.52, 5.34.3/5.34.4): lesen; schreiben nur der Kern
                 'ld_ordo_move:read',
                 'ld_ordo_move_reason:read',
+                // Abweichung von der Bestellung (Vertrag 1.53, 5.35.2): lesen; schreiben nur der Kern
+                'ld_ordo_deviation:read',
             ],
             dependencies: [],
         },

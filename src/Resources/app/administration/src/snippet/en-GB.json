@@ -463,6 +463,7 @@
                 "customer_inquiry": "Answer customer inquiry",
                 "charge_manual": "Book additional charge manually",
                 "data_service_suggested": "Charge data service?",
+                "deviation": "Deviation from the order – notice, additional charge or silent?",
                 "return_review": "Review return",
                 "return_label": "Create return label",
                 "return_decide": "Decide on return",
@@ -1439,7 +1440,8 @@
             "kindHelp": "Data service for work on print files, otherwise “Other”. Example: bleed added → Data service.",
             "kinds": {
                 "data_service": "Data service",
-                "other": "Other"
+                "other": "Other",
+                "deviation": "Deviation"
             },
             "label": "Item text",
             "labelHelp": "As shown in the order and on the invoice. Example: “Data service: bleed added”.",
@@ -1641,6 +1643,9 @@
             "path_returned": "Position back on path",
             "pathReturned": "Position back on path",
             "moved": "Position moved",
+            "order_deviation": "Deviation from the order",
+            "orderDeviation": "Deviation from the order",
+            "decided": "Decided",
             "goods_received": "Goods received",
             "goodsReceived": "Goods received",
             "task": "Task",
