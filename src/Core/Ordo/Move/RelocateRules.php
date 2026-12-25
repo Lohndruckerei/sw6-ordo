@@ -104,6 +104,47 @@ final class RelocateRules
         return $requested && $failed === [] && $remaining === 0;
     }
 
+    /**
+     * Ab 1.53.2: Welche Positionen verwaisen, wenn die Liste `$listId` ausgeht? Eine Position verwaist, wenn die Liste zu den Stationen
+     * ihres aktuellen Schritts gehört und keine der übrigen Stationen dieses Schritts sichtbar ist (aktiv, nicht ausgeblendet, in einem
+     * aktiven Arbeitsplatz). Liegt die Liste nicht im aktuellen Schritt, ist sie für die Position nur eine Ansicht und es verwaist nichts.
+     * Nie verwaiste Positionen (Bauplan §1.3).
+     *
+     * @param array<string, list<string>> $currentStationIds positionId => Stationen des aktuellen Schritts (nur offene Positionen)
+     * @param list<string> $shownStationIds sichtbare Stationen (aktiv, nicht ausgeblendet, mit aktivem Arbeitsplatz)
+     *
+     * @return list<string> verwaiste Positionen
+     */
+    public static function orphans(string $listId, array $currentStationIds, array $shownStationIds): array
+    {
+        $shown = array_flip($shownStationIds);
+        unset($shown[$listId]);
+        $result = [];
+        foreach ($currentStationIds as $positionId => $stationIds) {
+            if (!\in_array($listId, $stationIds, true)) {
+                continue;
+            }
+            $elsewhere = false;
+            foreach ($stationIds as $stationId) {
+                if ($stationId !== $listId && isset($shown[$stationId])) {
+                    $elsewhere = true;
+                    break;
+                }
+            }
+            if (!$elsewhere) {
+                $result[] = (string) $positionId;
+            }
+        }
+
+        return $result;
+    }
+
+    /** Ab 1.53.2: Text, wenn eine Liste nicht ausgehen darf, weil sonst `$count` Positionen verwaisen. */
+    public static function orphanMessage(int $count): string
+    {
+        return \sprintf('Hier liegen noch %d Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verlegen.', $count);
+    }
+
     /** @param array<string, mixed> $station */
     private static function answer(array $station): array
     {

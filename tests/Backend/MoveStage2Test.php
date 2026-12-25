@@ -235,6 +235,20 @@ class MoveStage2Test extends TestCase
         self::assertSame(true, StationService::deactivateNeedsEmpty('ordo.supplier'));
     }
 
+    public function testListNeverLeavesOrphans(): void
+    {
+        // l1 = abzuschaltende Liste, s2 = zweite sichtbare Station (aktiv, mit Arbeitsplatz), s3 = ohne Arbeitsplatz/ausgeblendet
+        $shown = ['l1', 's2'];
+        self::assertSame(['p1'], RelocateRules::orphans('l1', ['p1' => ['l1']], $shown), 'Liste als einziger Ort: gesperrt');
+        self::assertSame([], RelocateRules::orphans('l1', ['p1' => ['l1', 's2']], $shown), 'zweite aktive Station mit Arbeitsplatz: frei');
+        self::assertSame([], RelocateRules::orphans('l1', ['p1' => ['s2'], 'p2' => ['s9']], $shown), 'Liste nicht im aktuellen Schritt: frei');
+        self::assertSame(['p1'], RelocateRules::orphans('l1', ['p1' => ['l1', 's3']], $shown), 'übrige Station nicht sichtbar: gesperrt');
+        self::assertSame(['p1', 'p3'], RelocateRules::orphans('l1', ['p1' => ['l1'], 'p2' => ['s2', 'l1'], 'p3' => ['l1', 'l1']], $shown));
+        self::assertSame([], RelocateRules::orphans('l1', [], $shown), 'keine offenen Positionen');
+        self::assertSame('Hier liegen noch 2 Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verlegen.',
+            RelocateRules::orphanMessage(2));
+    }
+
     public function testDeactivateOnlyWhenEmptyAndWithoutErrors(): void
     {
         self::assertSame(true, RelocateRules::mayDeactivate(true, [], 0));
