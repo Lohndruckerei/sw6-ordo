@@ -192,6 +192,8 @@ export default {
         positionLabel: { type: String, required: false, default: null },
         // Welle 5: Shopware order.id für Mail/Anrufen in der Aktionsleiste (ohne: kein Kontakt)
         orderId: { type: String, required: false, default: null },
+        // „Verschieben“ ausblenden (z. B. Opus-Akte, die es selbst zeigt); Hinweis „von …“ bleibt
+        hideMove: { type: Boolean, required: false, default: false },
     },
 
     data() {
@@ -249,7 +251,7 @@ export default {
         },
         /** 1.52 (DESIGN.md 7.51): Props für `ldd-move`; ohne Recht `ld_ordo.move` kein Knopf (die Komponente prüft es auch). */
         move() {
-            if (!this.acl.can('ld_ordo.move')) {
+            if (this.hideMove || !this.acl.can('ld_ordo.move')) {
                 return null;
             }
             const label = this.positionLabel || this.position?.orderLineItem?.label || '';
