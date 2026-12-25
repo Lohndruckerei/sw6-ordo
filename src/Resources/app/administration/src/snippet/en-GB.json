@@ -1918,6 +1918,7 @@
             "failedTitle": "Start page not loaded",
             "failedText": "The start page could not be loaded right now. Please reload the page.",
             "saveFailed": "The start page could not be saved.",
+            "orderSaveFailed": "The new order could not be saved; the start page shows the previous one again.",
             "empty": "Nothing to show right now.",
             "nowEmpty": "All done – well done.",
             "week": "CW {week}",

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     addWidget, applySettings, isoWeek, layoutOf, NOW, otherWork, workWithoutCards, removeWidget, remaining, reorder, resizeWidget, searchTarget, widgetId, withNav,
-    GENERAL_GROUP, homeGroups, withGroups,
+    GENERAL_GROUP, homeGroups, withGroups, arrangementOf, isFixed, FREE, GROUPED,
 } from '../../src/Resources/app/administration/src/module/ld-ordo-insight/widget-model.js';
 
 const now = { id: NOW, key: NOW, kind: 'tile', size: 'M', sizes: ['M', 'L'], required: true, settings: {},
@@ -41,6 +41,29 @@ test('Reihenfolge aus dem Raster, Pflicht vorn', () => {
     const b = { id: 'b', key: 'b' };
     const result = reorder([now, clock, b], [{ id: 'b' }, { id: NOW }]);
     assert.deepEqual(result.map((i) => i.id), [NOW, 'b', 'ordo.clock']);
+});
+
+test('„Boxen verschieben“: Meine Aufgaben wandert, Jetzt zu tun bleibt vorn', () => {
+    const mine = { id: 'ordo.my_day', key: 'ordo.my_day', kind: 'mytasks', required: true, movable: true };
+    const b = { id: 'b', key: 'b' };
+    assert.equal(isFixed(now), true);
+    assert.equal(isFixed(mine), false);
+    assert.equal(isFixed(b), false);
+    // „Meine Aufgaben“ ans Ende gezogen bleibt dort, „Jetzt zu tun“ springt zurück nach vorn
+    const result = reorder([now, mine, clock, b], [{ id: 'b' }, { id: 'ordo.clock' }, { id: NOW }, { id: 'ordo.my_day' }]);
+    assert.deepEqual(result.map((i) => i.id), [NOW, 'b', 'ordo.clock', 'ordo.my_day']);
+    // nicht entfernbar bleibt es trotzdem
+    assert.equal(removeWidget([now, mine], 'ordo.my_day').length, 2);
+    // neues Widget aus der Bibliothek kommt ans Ende
+    assert.equal(addWidget(result, { key: 'ordo.note', kind: 'note', sizes: ['M'] }).at(-1).id, 'ordo.note');
+    // im gespeicherten Layout bleibt die Reihenfolge (das Raster kennt kein position)
+    assert.deepEqual(layoutOf(result).map((i) => i.key), [NOW, 'b', 'ordo.clock', 'ordo.my_day']);
+});
+
+test('Anordnung grouped/free', () => {
+    assert.equal(arrangementOf('free'), FREE);
+    assert.equal(arrangementOf(undefined), GROUPED);
+    assert.equal(arrangementOf('egal'), GROUPED);
 });
 
 test('Zähler der Leiste in „Jetzt zu tun“ und Stations-Widgets', () => {

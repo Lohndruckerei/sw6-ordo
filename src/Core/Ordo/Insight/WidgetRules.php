@@ -10,6 +10,8 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Insight;
  * - Widget-Schlüssel `<plugin>.<key>` (z. B. `ordo.follow_ups_today`, `proba.to_check`), gleich dem Kachel-Schlüssel aus 1.25.
  * - Definition: `{key, plugin, area, label, description, size, sizes, kind, standard, required, settings[{name, type, options?, default}], privilege, to, order}`.
  * - Layout (je Benutzer bzw. Vorlage): `[{key, size, settings}]`; „Jetzt zu tun“ (`ordo.now`) steht immer oben und bleibt.
+ * - Anordnung (`arrangement`, Wunsch „Boxen verschieben“, Admin-Design 4.24): `grouped` (Vorgabe, nach Arbeitsplatz gruppiert) oder `free`
+ *   (eigene Reihenfolge über Gruppen hinweg). „Meine Aufgaben“ ist Pflicht, aber verschiebbar (`movable`).
  */
 final class WidgetRules
 {
@@ -40,6 +42,9 @@ final class WidgetRules
     /** Name des gespeicherten Werts je Einstellungsart */
     public const SETTING_NAMES = ['period' => 'period', 'station' => 'stationId', 'mine' => 'mine', 'text' => 'text'];
     public const MAX_WIDGETS = 40;
+    public const GROUPED = 'grouped';
+    public const FREE = 'free';
+    public const ARRANGEMENTS = [self::GROUPED, self::FREE];
     public const MAX_NOTE = 2000;
 
     /**
@@ -100,6 +105,8 @@ final class WidgetRules
             // ★ in der Vorlage: true = im eigenen Bereich, Liste = in diesen Bereichen (z. B. „Überfällig“ für Chef)
             'standard' => self::standardAreas($raw['standard'] ?? false, $area),
             'required' => \in_array($full, [self::NOW, self::MY_DAY], true),
+            // „Boxen verschieben“: nicht entfernbar, aber frei verschiebbar; fest oben bleibt nur „Jetzt zu tun“
+            'movable' => $full === self::MY_DAY,
             'settings' => array_values($settings),
             'privilege' => isset($raw['privilege']) && $raw['privilege'] !== '' ? (string) $raw['privilege'] : null,
             'to' => \is_array($raw['to'] ?? null) ? $raw['to'] : null,
@@ -184,25 +191,34 @@ final class WidgetRules
         return $result;
     }
 
+    /** Anordnung prüfen: nur `free` oder `grouped`; alles andere (fehlt, alt, kaputt) gilt als `grouped`. */
+    public static function arrangement(mixed $raw): string
+    {
+        return $raw === self::FREE ? self::FREE : self::GROUPED;
+    }
+
     /**
      * Layout normalisieren: nur bekannte Widgets, jedes höchstens einmal (Ausnahme: `station` je Station), Größe erlaubt,
      * „Jetzt zu tun“ vorn. Unbekannte Schlüssel fallen weg (Plugin aus, Recht entzogen); beim nächsten Speichern ist der Eintrag fort.
+     * „Meine Aufgaben“ behält seinen Platz aus dem Layout (verschiebbar); fehlt es, kommt es bei `grouped` direkt unter „Jetzt zu tun“,
+     * bei `free` ans Ende (die eigene Reihenfolge bleibt unberührt).
      *
      * @param array<string, array<string, mixed>> $definitions Schlüssel => Definition (nur erlaubte)
      * @param list<string> $stationIds
      *
      * @return list<array{key: string, size: string, settings: array<string, mixed>}>
      */
-    public static function layout(mixed $raw, array $definitions, array $stationIds): array
+    public static function layout(mixed $raw, array $definitions, array $stationIds, string $arrangement = self::GROUPED): array
     {
         $items = [];
         $seen = [];
-        foreach (\is_array($raw) ? array_values($raw) : [] as $entry) {
-            if (!\is_array($entry) || !\is_string($entry['key'] ?? null) || !isset($definitions[$entry['key']])) {
+        $raw = \is_array($raw) ? array_values($raw) : [];
+        foreach ($raw as $entry) {
+            if (!\is_array($entry) || !\is_string($entry['key'] ?? null) || !isset($definitions[$entry['key']]) || $entry['key'] === self::NOW) {
                 continue;
             }
             $definition = $definitions[$entry['key']];
-            $settings = self::settings($entry['settings'] ?? [], $definition, $stationIds);
+            $settings = $entry['key'] === self::MY_DAY ? [] : self::settings($entry['settings'] ?? [], $definition, $stationIds);
             $identity = $definition['key'] . ($definition['kind'] === 'station' ? '#' . ($settings['stationId'] ?? '') : '');
             if (isset($seen[$identity]) || ($definition['kind'] === 'station' && ($settings['stationId'] ?? null) === null)) {
                 continue;
@@ -212,22 +228,31 @@ final class WidgetRules
             $items[] = ['key' => $definition['key'], 'size' => \in_array($size, $definition['sizes'], true) ? $size : $definition['size'],
                 'settings' => $settings];
         }
-        $items = array_values(array_filter($items, static fn (array $item): bool => !\in_array($item['key'], [self::NOW, self::MY_DAY], true)));
-        if (isset($definitions[self::MY_DAY])) {
-            $mine = $definitions[self::MY_DAY];
-            $old = array_values(array_filter(\is_array($raw) ? $raw : [], static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::MY_DAY))[0] ?? [];
-            $size = strtoupper((string) ($old['size'] ?? ''));
-            array_unshift($items, ['key' => self::MY_DAY, 'size' => \in_array($size, $mine['sizes'], true) ? $size : $mine['size'], 'settings' => []]);
+        if (isset($definitions[self::MY_DAY]) && !isset($seen[self::MY_DAY])) {
+            $mine = ['key' => self::MY_DAY, 'size' => $definitions[self::MY_DAY]['size'], 'settings' => []];
+            if (self::arrangement($arrangement) === self::FREE) {
+                $items[] = $mine;
+            } else {
+                array_unshift($items, $mine);
+            }
         }
         if (isset($definitions[self::NOW])) {
             $now = $definitions[self::NOW];
-            $old = array_values(array_filter(\is_array($raw) ? $raw : [], static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::NOW))[0] ?? [];
+            $old = array_values(array_filter($raw, static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::NOW))[0] ?? [];
             $size = strtoupper((string) ($old['size'] ?? ''));
             array_unshift($items, ['key' => self::NOW, 'size' => \in_array($size, $now['sizes'], true) ? $size : $now['size'],
                 'settings' => self::settings($old['settings'] ?? [], $now, $stationIds)]);
         }
+        $items = \array_slice($items, 0, self::MAX_WIDGETS);
+        // „Meine Aufgaben“ darf beim Abschneiden nicht verloren gehen (Pflicht): dann weicht das letzte frei gewählte Widget
+        if (isset($definitions[self::MY_DAY]) && !\in_array(self::MY_DAY, array_column($items, 'key'), true)) {
+            $kept = array_values(array_filter($raw, static fn ($e): bool => \is_array($e) && ($e['key'] ?? null) === self::MY_DAY))[0] ?? [];
+            $size = strtoupper((string) ($kept['size'] ?? ''));
+            $items[\count($items) - 1] = ['key' => self::MY_DAY,
+                'size' => \in_array($size, $definitions[self::MY_DAY]['sizes'], true) ? $size : $definitions[self::MY_DAY]['size'], 'settings' => []];
+        }
 
-        return \array_slice($items, 0, self::MAX_WIDGETS);
+        return $items;
     }
 
     /**
