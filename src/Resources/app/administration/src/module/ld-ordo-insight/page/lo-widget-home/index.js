@@ -79,7 +79,7 @@ export default {
             icon="regular-home"
         />
 
-        <!-- „Boxen verschieben“ (Admin-Design 4.24): Ziehen auch ohne Bearbeiten, über Gruppen hinweg (dann `free`); Rückgängig und
+        <!-- „Boxen verschieben“ (Admin-Design 4.24): Ziehen auch ohne Bearbeiten, über Gruppen hinweg (dann „free“); Rückgängig und
              „Nach Arbeitsplatz ordnen“ macht das Raster und meldet beide Ereignisse. Zwischen drag-start und drag-end wird nicht neu geladen. -->
         <ldd-widget-grid
             v-else
