@@ -167,7 +167,7 @@ class ComplaintProgressService
 
     /**
      * `opus.*` mit `complaintId` (Opus 0.14): `job.created` verknüpft `jobId`/`jobNumber` mit `replacement`,
-     * `job.finished` → `replacement.readyAt` (versandbereit, 1.38.2), `job.cancelled` und ab 1.40 `step.problem_reported` → Aufgabe `complaint_execute` (`step.unblocked` erledigt die Problem-Aufgabe), alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
+     * `job.finished` → `replacement.readyAt` (versandbereit, 1.38.2), `job.cancelled` und ab 1.40 `step.problem_reported` → Aufgabe `complaint_execute` (`step.unblocked` erledigt die Problem-Aufgabe), Grund bzw. Problemtext in `data.text` und im Text (`data.message`), alles andere nur Protokoll. Zuordnung über `complaintId` + `jobId`.
      *
      * @param array<string, mixed> $data
      */
@@ -201,12 +201,14 @@ class ComplaintProgressService
                     // 1.38.2 (Testtag R-1): Ersatz fertig → versandbereit; Vectura liest ihn über ordo.shipping_overview::replacementsReady
                     $this->saveReplacement($p['id'], ['readyAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)] + $replacement);
                 } elseif ($name === 'opus.job.cancelled' && ComplaintExecutionRules::replacementOpen($replacement)) {
-                    $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Opus-Job %s abgebrochen – Ersatz prüfen', $jobNumber ?? $p['reference']), ['jobId' => $jobId]);
+                    $text = self::problemText($data);
+                    $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Opus-Job %s abgebrochen%s – Ersatz prüfen', $jobNumber ?? $p['reference'], $text !== null ? ' (' . $text . ')' : ''),
+                        ['jobId' => $jobId] + ($text !== null ? ['text' => $text] : []));
                 } elseif ($name === 'opus.step.problem_reported' && ComplaintExecutionRules::replacementOpen($replacement)) {
                     // B1 (Testtag 20.12.): Problem am Ersatz-Job erreicht den Kundenservice (StageEvents/PathSubscriber übergehen REKLA_-Jobs)
                     $text = self::problemText($data);
                     $this->notifier->raiseTask($row, TaskRules::COMPLAINT_EXECUTE, \sprintf('Problem am Ersatz-Job %s%s', $jobNumber ?? $p['reference'], $text !== null ? ': ' . $text : ''),
-                        ['jobId' => $jobId, 'step' => self::STEP_OPUS_PROBLEM]);
+                        ['jobId' => $jobId, 'step' => self::STEP_OPUS_PROBLEM] + ($text !== null ? ['text' => $text] : []));
                 } elseif ($name === 'opus.step.unblocked') {
                     $open = $this->notifier->openTask($row, TaskRules::COMPLAINT_EXECUTE);
                     if ($open !== null && ($open['data']['step'] ?? null) === self::STEP_OPUS_PROBLEM && ($open['data']['jobId'] ?? null) === $jobId) {
@@ -334,14 +336,15 @@ class ComplaintProgressService
     public const STEP_OPUS_PROBLEM = 'replacement_opus_problem';
 
     /**
-     * Text einer Opus-Problemmeldung (`opus.text`, `text`, `blockReason`), gekürzt; sonst null.
+     * Text einer Opus-Meldung (`opus.text`, `text`, `blockReason`, `reason`, bei `job.cancelled` `cancelReason`), gekürzt; sonst null.
+     * Bei „Zurückgeben“ (Verschieben eines Ersatz-Jobs an Kundenservice bzw. Datenprüfung, Opus 0.31.2) steht hier der Grund.
      *
      * @param array<string, mixed> $data
      */
     public static function problemText(array $data): ?string
     {
         $inner = \is_array($data['opus'] ?? null) ? $data['opus'] : (\is_array($data['data'] ?? null) ? $data['data'] : $data);
-        foreach (['text', 'blockReason', 'reason'] as $key) {
+        foreach (['text', 'blockReason', 'reason', 'cancelReason'] as $key) {
             foreach ([$inner, $data] as $source) {
                 if (\is_string($source[$key] ?? null) && trim($source[$key]) !== '') {
                     return mb_substr(trim($source[$key]), 0, 200);

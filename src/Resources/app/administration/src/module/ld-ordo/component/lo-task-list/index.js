@@ -246,13 +246,13 @@ export default {
             return orderNumber;
         },
 
-        /** Kurzangaben je Art aus `data`, mit „ · “ abgeschlossen. */
+        /** Kurzangaben je Art aus `data` (Text bzw. Grund, z. B. einer Rückgabe aus Opus), mit „ · “ abgeschlossen. */
         detail(task) {
             const data = task.data || {};
             if (task.type === 'number_range_full') {
                 return `${this.$tc('ld-ordo.taskList.numberRangeFull', 0, { year: data.year ?? '–', lastValue: data.lastValue ?? '–' })} · `;
             }
-            const text = data.supplier || data.message || data.errorText || '';
+            const text = data.supplier || data.message || data.text || data.errorText || '';
             return text ? `${text} · ` : '';
         },
 
