@@ -1,7 +1,7 @@
 // Stationen Stufe 2 (Vertrag 1.22, 5.13.10/5.13.11): Auftragsweg und Knöpfe in der Akte, Sperre der Statusfelder
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionButtons, findAction, formReady, labelOf, latest, pathSteps, targetOptions } from '../../src/Resources/app/administration/src/module/ld-ordo/component/lo-order-path/path.js';
+import { actionButtons, findAction, formReady, labelOf, latest, mayMove, pathSteps, targetOptions } from '../../src/Resources/app/administration/src/module/ld-ordo/component/lo-order-path/path.js';
 import { isLocked } from '../../src/Resources/app/administration/src/module/ld-ordo/extension/sw-order-detail/lock.js';
 
 test('Beschriftung als Text oder je Sprache', () => {
@@ -75,4 +75,14 @@ test('Ware über uns: nur Lieferanten-Positionen, Weiterverarbeitung verlangt Pr
     assert.equal(goodsInReady({ next: 'production', processes: [], reason: 'Kaschieren' }, 0), true);
     assert.equal(goodsInReady({ next: 'shipping', processes: [], reason: '' }, 3), false);
     assert.equal(goodsInReady({ next: 'none', reason: 'zurück' }, 3), true);
+});
+
+test('1.53.5 „Verschieben“ nur mit Recht und canMove; ohne canMove (alter Server) nach Recht', () => {
+    const acl = (rights) => ({ can: (key) => rights.includes(key) });
+    assert.equal(mayMove({ canEdit: false, canMove: false, actions: [] }, acl(['ld_ordo.move'])), false, 'Akte 2610107: test-hs/test-lv an RIP');
+    assert.equal(mayMove({ canEdit: true, canMove: true, actions: [] }, acl(['ld_ordo.move'])), true);
+    assert.equal(mayMove({ canEdit: true, actions: [] }, acl(['ld_ordo.move'])), true, 'alter Server');
+    assert.equal(mayMove(undefined, acl(['ld_ordo.move'])), true, 'Knöpfe noch nicht geladen');
+    assert.equal(mayMove({ canMove: true }, acl([])), false, 'ohne Recht');
+    assert.equal(mayMove({ canMove: true }, null), false);
 });

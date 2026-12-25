@@ -117,6 +117,18 @@ final class MoveRules
     }
 
     /**
+     * Darf der Benutzer die Position verschieben (1.53.5, `canMove` in `GET /order/{id}/actions`)? Gleiche Regel wie
+     * `move-targets`: Recht zum Verschieben und eine Quelle (sources()); Chef/Admin braucht keine Quelle (sonst `no_source`).
+     *
+     * @param list<string> $currentStationIds
+     * @param list<array<string, mixed>> $editWorkspaces Arbeitsplätze, die der Benutzer bearbeiten darf
+     */
+    public static function canMove(array $currentStationIds, array $editWorkspaces, bool $chef, bool $mayMove): bool
+    {
+        return $mayMove && ($chef || self::sources($currentStationIds, $editWorkspaces, null, false, $editWorkspaces) !== []);
+    }
+
+    /**
      * Quelle bei `level = order` (5.34.7): ohne aktuelle Station der angefragte Arbeitsplatz bzw. alle, die der Benutzer bearbeiten darf.
      *
      * @param list<array<string, mixed>> $editWorkspaces

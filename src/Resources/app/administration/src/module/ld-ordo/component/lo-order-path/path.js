@@ -94,6 +94,14 @@ export function mayReroute(acl) {
     return !!acl && (acl.can('ld_ordo.chef') || (acl.can('ld_ordo.editor') && acl.can('ld_ordo.service')));
 }
 
+/**
+ * 1.53.5 (Befund 25.12.): „Verschieben“ anbieten? Recht `ld_ordo.move` und `canMove` des Servers (Position liegt an einer Station
+ * in einem eigenen Arbeitsplatz bzw. Chef). Fehlt `canMove` (älterer Server), zählt nur das Recht.
+ */
+export function mayMove(actions, acl) {
+    return !!acl && acl.can('ld_ordo.move') && actions?.canMove !== false;
+}
+
 /** Aktion nach Schlüssel. */
 export function findAction(actions, key) {
     return (actions || []).find((action) => action.key === key) || null;

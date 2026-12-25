@@ -91,9 +91,19 @@ class PathService
     public function actions(string $ordoOrderId, Context $context): ?array
     {
         $loaded = $this->load($ordoOrderId, $context);
-        if ($loaded === null) {
-            return null;
-        }
+
+        return $loaded === null ? null : $this->actionsFor($loaded, $context);
+    }
+
+    /**
+     * Knöpfe je Position einer schon geladenen Akte (load()); PathController ergänzt damit `canMove` (1.53.5), ohne neu zu laden.
+     *
+     * @param array{positions: array<string, array{position: array<string, mixed>, path: array<string, mixed>}>} $loaded
+     *
+     * @return array{positions: array<string, array{canEdit: bool, actions: list<array<string, mixed>>}>}
+     */
+    public function actionsFor(array $loaded, Context $context): array
+    {
         $result = [];
         foreach ($loaded['positions'] as $positionId => $entry) {
             $result[$positionId] = $this->actionsOf($entry['position'], $entry['path'], $context);

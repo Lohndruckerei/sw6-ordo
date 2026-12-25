@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Path\Api;
 use Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService;
 use Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
@@ -42,6 +43,8 @@ class PathController extends AbstractController
         private readonly ?MoveInfoService $moveInfo = null,
         // ab 1.53 (5.35.3): Kennzeichen `deviation` je Zeile der Stationsliste
         private readonly ?DeviationInfoService $deviationInfo = null,
+        // ab 1.53.5: `canMove` je Position in den Knöpfen
+        private readonly ?MoveService $moveService = null,
     ) {
     }
 
@@ -54,7 +57,22 @@ class PathController extends AbstractController
     #[Route(path: self::PREFIX . '/order/{ordoOrderId}/actions', name: 'api.action.ld-ordo.order.actions', defaults: ['_acl' => ['ld_ordo_position:read']], methods: ['GET'])]
     public function actions(string $ordoOrderId, Context $context): Response
     {
-        return $this->found($this->paths->actions($ordoOrderId, $context));
+        if ($this->moveService === null) {
+            return $this->found($this->paths->actions($ordoOrderId, $context));
+        }
+        $loaded = $this->paths->load($ordoOrderId, $context);
+        if ($loaded === null) {
+            return $this->found(null);
+        }
+        $result = $this->paths->actionsFor($loaded, $context);
+        // 1.53.5: „Verschieben“ nur anbieten, wenn move-targets eine Quelle fände (Befund 25.12.: sonst nur „geht nicht“)
+        foreach ($this->moveService->canMoveOf($loaded, $context) as $positionId => $canMove) {
+            if (isset($result['positions'][$positionId])) {
+                $result['positions'][$positionId]['canMove'] = $canMove;
+            }
+        }
+
+        return $this->found($result);
     }
 
     #[Route(

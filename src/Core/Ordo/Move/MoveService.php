@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Move;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathRules;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathService;
@@ -449,14 +450,7 @@ class MoveService
         $entry = $loaded['positions'][$positionId] ?? throw new \OutOfBoundsException();
         $position = $entry['position'];
         $path = $entry['path'];
-        $current = PathRules::currentStep($path);
-        $currentStationIds = $current['stationIds'] ?? [];
-        // Shop-Test 25.12.: angehalten durch eine Verschiebung (Kundenservice) liegt die Position an deren Zielstation, nicht am Schritt
-        // des Wegs (der Eigentümer meldet seinen Schritt weiter als aktuell) → Quelle, Ausschluss und Absender von dort
-        $heldAt = $this->heldAtStation($position);
-        if ($heldAt !== null) {
-            $currentStationIds = [$heldAt];
-        }
+        $currentStationIds = self::currentStations($path, $this->heldAtStations([$positionId => $position])[$positionId] ?? null);
         $sources = $sourcesOverride ?? MoveRules::sources($currentStationIds, $base['editWorkspaces'], $workspaceId, $base['chef'], $base['workspaces']);
         if ($sources === [] && !$base['chef'] && $allowedOverride === null) {
             return ['targets' => ['movable' => false, 'reason' => MoveRules::reason('no_source'), 'groups' => []], 'sources' => [], 'source' => null];
@@ -477,19 +471,74 @@ class MoveService
         return ['targets' => $targets, 'sources' => $sources, 'source' => $this->sourceInfo($sources, $currentStationIds)];
     }
 
-    /** Zielstation der Verschiebung, die die Position angehalten hat (`holdByMoveId`, noch offen oder begonnen), sonst null. */
-    private function heldAtStation(array $position): ?string
+    /**
+     * `canMove` je Position für `GET /order/{ordoOrderId}/actions` (1.53.5): true genau dann, wenn `move-targets` eine Quelle fände
+     * (MoveRules::canMove). Billig: eine Abfrage für angehaltene Positionen, Arbeitsplätze aus base() (einmal je Anfrage).
+     *
+     * @param array{positions: array<string, array{position: array<string, mixed>, path: array<string, mixed>}>} $loaded PathService::load()
+     *
+     * @return array<string, bool> Position-ID => darf verschieben
+     */
+    public function canMoveOf(array $loaded, Context $context): array
     {
-        $moveId = $position['holdByMoveId'] ?? null;
-        if (($position['state'] ?? null) !== PositionState::ON_HOLD || !\is_string($moveId) || !Uuid::isValid($moveId)) {
-            return null;
+        $positions = $loaded['positions'] ?? [];
+        if (!self::mayMove($context)) {
+            return array_map(static fn (): bool => false, $positions);
         }
-        $station = $this->connection->fetchOne(
-            "SELECT LOWER(HEX(`to_station_id`)) FROM `ld_ordo_move` WHERE `id` = :id AND `state` IN ('open', 'started')",
-            ['id' => Uuid::fromHexToBytes($moveId)],
-        );
+        $base = $this->base($context);
+        $held = $base['chef'] ? [] : $this->heldAtStations(array_map(static fn (array $entry): array => $entry['position'], $positions));
+        $result = [];
+        foreach ($positions as $positionId => $entry) {
+            $result[$positionId] = MoveRules::canMove(self::currentStations($entry['path'], $held[$positionId] ?? null), $base['editWorkspaces'], $base['chef'], true);
+        }
 
-        return \is_string($station) && $station !== '' ? $station : null;
+        return $result;
+    }
+
+    /**
+     * Stationen, an denen die Position liegt: Shop-Test 25.12.: angehalten durch eine Verschiebung (Kundenservice) liegt sie an deren
+     * Zielstation, nicht am Schritt des Wegs (der Eigentümer meldet seinen Schritt weiter als aktuell) → Quelle, Ausschluss und
+     * Absender von dort.
+     *
+     * @return list<string>
+     */
+    private static function currentStations(array $path, ?string $heldAt): array
+    {
+        return $heldAt !== null ? [$heldAt] : (PathRules::currentStep($path)['stationIds'] ?? []);
+    }
+
+    /**
+     * Zielstation der Verschiebung, die die Position angehalten hat (`holdByMoveId`, noch offen oder begonnen); eine Abfrage für alle.
+     *
+     * @param array<string, array<string, mixed>> $positions Position-ID => Position
+     *
+     * @return array<string, string> Position-ID => Station-ID (nur angehaltene)
+     */
+    private function heldAtStations(array $positions): array
+    {
+        $moveIds = [];
+        foreach ($positions as $positionId => $position) {
+            $moveId = $position['holdByMoveId'] ?? null;
+            if (($position['state'] ?? null) === PositionState::ON_HOLD && \is_string($moveId) && Uuid::isValid($moveId)) {
+                $moveIds[$positionId] = strtolower($moveId);
+            }
+        }
+        if ($moveIds === []) {
+            return [];
+        }
+        $stations = $this->connection->fetchAllKeyValue(
+            "SELECT LOWER(HEX(`id`)), LOWER(HEX(`to_station_id`)) FROM `ld_ordo_move` WHERE `id` IN (:ids) AND `state` IN ('open', 'started')",
+            ['ids' => Uuid::fromHexToBytesList(array_values(array_unique($moveIds)))],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+        $result = [];
+        foreach ($moveIds as $positionId => $moveId) {
+            if (\is_string($stations[$moveId] ?? null) && $stations[$moveId] !== '') {
+                $result[$positionId] = $stations[$moveId];
+            }
+        }
+
+        return $result;
     }
 
     /** @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>} */
@@ -1284,6 +1333,18 @@ class MoveService
     public static function requireMove(Context $context): void
     {
         OrdoAcl::requireAny($context, [OrdoAcl::MOVE, OrdoAcl::CHEF]);
+    }
+
+    /** Wie requireMove(), ohne Ausnahme. */
+    public static function mayMove(Context $context): bool
+    {
+        try {
+            self::requireMove($context);
+        } catch (MissingPrivilegeException) {
+            return false;
+        }
+
+        return true;
     }
 
     private static function id(mixed $value): ?string

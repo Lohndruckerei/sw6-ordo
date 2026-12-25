@@ -218,6 +218,30 @@ class MoveRulesTest extends TestCase
         static::assertSame(5, \count(MoveRules::orderSources($ws, null)));
     }
 
+    /**
+     * 1.53.5 `canMove` (Befund 25.12., Akte 2610107): Position an RIP (Produktion). Heiner (Kundenservice) und Lisa (Logistik) haben
+     * `ld_ordo.move`, aber keinen Arbeitsplatz mit RIP → kein „Verschieben“; Produktion ja, Chef immer; ohne Recht nie.
+     */
+    public function testCanMove(): void
+    {
+        $ws = array_column($this->workspaces(), null, 'id');
+        $path = PathRules::compose($this->position(), [
+            'production' => [['plugin' => 'opus', 'key' => 'opus:1', 'label' => 'RIP', 'state' => 'current', 'stationIds' => [self::S_RIP]]],
+        ]);
+        $current = PathRules::currentStep($path)['stationIds'];
+        static::assertSame([self::S_RIP], $current);
+        static::assertSame(false, MoveRules::canMove($current, [$ws[self::W_SERVICE]], false, true), 'test-hs (Kundenservice)');
+        static::assertSame(false, MoveRules::canMove($current, [$ws[self::W_SHIP]], false, true), 'test-lv (Logistik)');
+        static::assertSame(true, MoveRules::canMove($current, [], true, true), 'test-ch (Chef, ohne eigenen Arbeitsplatz)');
+        static::assertSame(true, MoveRules::canMove($current, [$ws[self::W_SERVICE], $ws[self::W_PROD]], false, true), 'Produktion bearbeitbar');
+        static::assertSame(false, MoveRules::canMove($current, [$ws[self::W_PROD]], false, false), 'ohne ld_ordo.move');
+        static::assertSame(false, MoveRules::canMove([], [$ws[self::W_PROD]], false, true), 'an keiner Station');
+        // gleiche Regel wie move-targets: canMove ⇔ sources() nicht leer bzw. Chef
+        foreach ($ws as $id => $workspace) {
+            static::assertSame(MoveRules::sources($current, [$workspace], null, false, $this->workspaces()) !== [], MoveRules::canMove($current, [$workspace], false, true), $id);
+        }
+    }
+
     public function testShippedNotMovable(): void
     {
         foreach (['shipped', 'delivered', 'cancelled'] as $state) {

@@ -829,6 +829,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deviation\DeviationInfoService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
