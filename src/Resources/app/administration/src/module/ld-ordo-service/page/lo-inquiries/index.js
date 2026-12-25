@@ -2,6 +2,8 @@ import api, { day } from '../../service-api';
 import '../lo-service-page.scss';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
+import { loadToolboxes } from '../../../ld-ordo/toolbox';
+import { onMoved } from '../../../../ld-admin-design/move';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -13,6 +15,8 @@ const ANSWER_CHANNELS = ['phone', 'mail', 'self_service', 'none'];
  * Offene Anfragen, Rückrufe zuerst; je Zeile Mail/Anrufen mit Baustein „Antwort auf Anfrage“, Status mit Antwortweg,
  * Detail mit Nachricht (nur als Text), Selbstbedienungs-Hinweis und Verlauf. Mails und Anrufe erfasst der Kundenservice
  * über „Anfrage erfassen“.
+ * Ab 1.53.7 (DESIGN.md 7.53): Anfragen zu einer Position zeigen den Werkzeugkasten (`ldd-position-tools compact`) vor „…“; die Knöpfe
+ * kommen mit einer DAL-Anfrage für die ganze Seite (`ld_ordo_position` nach `orderLineItemId`, Laufzeitfelder des Servers).
  */
 export default {
     template: `
@@ -104,6 +108,13 @@ export default {
                         </td>
                         <td class="lo-service-page__actions">
                             <lo-contact-buttons v-if="hasContactButtons" compact context="inquiry" :context-id="item.id" @logged="load" />
+                            <ldd-position-tools
+                                v-if="item.lineItemId && boxes[item.lineItemId]"
+                                compact
+                                :move="{ positionIds: [boxes[item.lineItemId].positionId], labels: { [boxes[item.lineItemId].positionId]: item.orderNumber || '' } }"
+                                :move-button="boxes[item.lineItemId].moveButton"
+                                :return-button="boxes[item.lineItemId].returnButton"
+                            />
                             <sw-context-button :title="$tc('ld-ordo-service.inquiries.actions')">
                                 <sw-context-menu-item @click="openDetail(item)">{{ $tc('ld-ordo-service.inquiries.details') }}</sw-context-menu-item>
                                 <sw-context-menu-item :disabled="!canEdit || item.status !== 'open'" @click="setState(item, 'in_progress')">
@@ -245,7 +256,7 @@ export default {
             items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', topic: null,
             loading: false, loaded: false, error: null, saving: false,
             detail: null, answerFor: null, returnFor: null, answerChannel: null, answerNote: '', createForm: null,
-            searchTimer: null,
+            searchTimer: null, boxes: {},
         };
     },
 
@@ -291,6 +302,12 @@ export default {
             this.filter = 'all';
         }
         this.load();
+        // nach Verschieben, Rückgängig oder Zurückgeben ändern sich die Knöpfe
+        this.offMoved = onMoved(() => this.loadBoxes());
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -308,6 +325,15 @@ export default {
         statusState(status) {
             return { open: 'warn', in_progress: 'ok', answered: 'ok', closed: 'off' }[status] || 'off';
         },
+        /** Werkzeugkasten der Anfragen mit Position (nur Bearbeiter), eine Anfrage; ohne Leserecht bleibt die Liste ohne. */
+        async loadBoxes() {
+            const lineItemIds = this.items.map((item) => item.lineItemId).filter(Boolean);
+            if (!lineItemIds.length || !this.canEdit || !this.acl.can('ld_ordo_position:read')) {
+                this.boxes = {};
+                return;
+            }
+            this.boxes = (await loadToolboxes(Shopware.Service('repositoryFactory'), Shopware.Data.Criteria, { lineItemIds })).byLineItem;
+        },
         async load() {
             this.loading = true;
             this.error = null;
@@ -318,6 +344,7 @@ export default {
                 });
                 this.items = result.items || [];
                 this.total = result.total || 0;
+                this.loadBoxes();
             } catch (error) {
                 this.error = apiErrorText(error, this.$tc('ld-ordo-service.inquiries.loadError'));
             } finally {

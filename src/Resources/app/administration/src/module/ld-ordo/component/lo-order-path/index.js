@@ -1,7 +1,9 @@
-import { workspaces } from '../../../../ld-admin-design/workspace';
+import { isWorkspaceWindow, workspaces } from '../../../../ld-admin-design/workspace';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
-import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, mayMove, mayReroute, moveButtons, pathSteps, targetOptions } from './path';
+import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, mayMove, mayReroute, moveButtons, pathSteps,
+    productionDone, serverKey, targetOptions } from './path';
+import { boxProps } from '../../toolbox';
 import './lo-order-path.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
@@ -22,6 +24,8 @@ onMoved(() => cache.clear());
  * Wiedervorlage und das Protokoll über alle Stationen (E19).
  * Ab 1.52 (5.34, DESIGN.md 7.51): „Weiter an …“, daneben „Verschieben“ (`ldd-move`), alles Übrige im Menü „⋯“; „Zurück“, „Verschieben“ (alt)
  * und „Umleiten“ entfallen, der Wechsel intern ↔ Lieferant bleibt als „Lieferant wechseln“ im Menü (nur `ld_ordo.editor`/Chef).
+ * Ab 1.53.7 (5.34.15, DESIGN.md 7.53): Werkzeugkasten aus `moveButton`/`returnButton` (`GET …/actions`); „Zurück auf den Weg“ bleibt im Menü.
+ * Fertig produziert: grauer Hinweis und Menüeintrag „Ersatz über Reklamation“ (Formular mit der Position, Wunsch „Neuproduktion“).
  * Kennzeichen „von …: Grund“ (`moveIn`), „Kunde sieht: …“ (`customerFreeze`, 5.34.14) und „Abweichung“ (`deviation`, 5.35.3). Ausführen über `POST /position/{id}/action/{key}`; Fachaktionen
  * anderer Plugins über deren `registerStationType … actions`.
  *
@@ -56,12 +60,30 @@ export default {
                 <sw-help-text :text="$tc('ld-ordo.move.customerSeesHelp')" />
             </span>
         </div>
-        <!-- 1.52 (5.34.4, DESIGN.md 7.51): „von Produktion, Sepp: Material fehlt“ mit „Zurück an Absender“ und „Rückgängig“ -->
+        <!-- 1.52 (5.34.4, DESIGN.md 7.51/7.53): „von Produktion, Sepp: Material fehlt“ mit „Rückgängig“; „Zurückgeben“ steht im Werkzeugkasten -->
         <ldd-move-note v-if="entry.path.moveIn" :move-in="entry.path.moveIn" @changed="onMoved" />
 
         <ldd-order-path :steps="steps" @select="onSelect" />
 
-        <ldd-station-actions v-if="buttons.length || showContact || move" :actions="buttons" :move="move" :busy="isSaving" @action="onAction" @moved="onMoved">
+        <!-- Fertig produziert (Vertrag 1.53.6, Sperre production_done): Ersatz nur über eine Reklamation, direkt von hier mit der Position vorausgewählt -->
+        <p v-if="canReplace" class="lo-order-path__replacement ldd-muted">
+            <mt-icon name="regular-info-circle" size="12px" />
+            {{ $tc('ld-ordo.path.replacement.hint') }}
+            <a href="#" @click.prevent="startReplacement">{{ $tc('ld-ordo.path.replacement.button') }}</a>
+        </p>
+
+        <!-- 1.53.7 (5.34.15, DESIGN.md 7.53): Werkzeugkasten mit moveButton/returnButton vom Server; ohne sie wie bisher „Verschieben“ nach Recht -->
+        <ldd-station-actions
+            v-if="buttons.length || showContact || move || box.moveButton"
+            :actions="buttons"
+            :move="move"
+            :move-button="box.moveButton"
+            :return-button="box.returnButton"
+            :move-in="hideMove ? null : (entry.path.moveIn || null)"
+            :busy="isSaving"
+            @action="onAction"
+            @moved="onMoved"
+        >
             <!-- Kontakt (Mail/Anrufen über Outlook/Starface mit Textbausteinen, 5.16.3): ab Admin-Design 4.22 fest vor „⋯“ -->
             <template v-if="showContact" #contact>
                 <lo-contact-buttons compact :order-id="orderId" :line-item-id="position?.orderLineItemId || null" />
@@ -171,11 +193,27 @@ export default {
         @close="rerouting = null"
         @done="onRerouted"
     />
+
+    <!-- „Ersatz über Reklamation“: Position und Wunsch „Neuproduktion“ vorausgewählt; danach öffnet die Reklamation („Neuproduktion anstoßen“) -->
+    <lo-complaint-create-modal
+        v-if="replacing"
+        :ordo-order-id="ordoOrderId"
+        :position-id="positionId"
+        proposal="reproduction"
+        @close="replacing = false"
+        @created="onComplaintCreated"
+    />
+    <sw-modal v-if="complaintId" :title="$tc('ld-ordo.complaint.order.window')" variant="full" @modal-close="closeComplaint">
+        <lo-complaint-file :complaint-id="complaintId" :show-order-link="false" />
+        <template #modal-footer>
+            <mt-button variant="secondary" size="small" @click="closeComplaint">{{ $tc('global.default.close') }}</mt-button>
+        </template>
+    </sw-modal>
 </div>`,
 
     inject: ['acl', 'repositoryFactory'],
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lo-edit')],
 
     emits: ['changed', 'loaded'],
 
@@ -207,6 +245,8 @@ export default {
             rerouting: null,
             goodsIn: null,
             processOptions: [],
+            replacing: false,
+            complaintId: null,
         };
     },
 
@@ -246,25 +286,45 @@ export default {
             if (this.canGoodsIn) {
                 list.push({ key: 'goods_in', label: this.$tc('ld-ordo.path.goodsIn.button'), icon: 'regular-inbox' });
             }
+            if (this.canReplace) {
+                // Heiner (fertig produziert): Ersatz über eine Reklamation, im Menü „⋯“ höchstens zwei Klicks bis zum Formular
+                list.push({ key: 'complaint_replacement', label: this.$tc('ld-ordo.path.replacement.button'), icon: 'regular-exclamation-triangle' });
+            }
 
             return this.canFollowUp ? [...list, { key: 'followup', label: this.$tc('ld-ordo.path.followUp') }] : list;
         },
-        /** 1.52 (DESIGN.md 7.51): Props für `ldd-move`; ohne Recht `ld_ordo.move` kein Knopf (die Komponente prüft es auch). */
-        move() {
-            if (this.hideMove || !this.acl.can('ld_ordo.move')) {
-                return null;
+        /**
+         * 1.53.7 (5.34.15, DESIGN.md 7.53): Werkzeugkasten aus `positions[id].moveButton`/`returnButton` von `GET …/actions`; dann steht
+         * er immer da (was nicht geht, grau mit Grund). Ohne die Felder (älterer Server) wie 1.53.5: „Verschieben“ nur mit `ld_ordo.move`
+         * und `canMove`, kein Knopf, der nur „liegt an keiner Station, die du bearbeiten darfst“ sagt.
+         */
+        box() {
+            if (this.hideMove || !this.entry) {
+                return { move: null, moveButton: null, returnButton: null };
             }
-            // 1.53.5: kein Knopf, der nur „liegt an keiner Station, die du bearbeiten darfst“ sagt
-            if (!mayMove(this.entry?.actions, this.acl)) {
-                return null;
-            }
-            const label = this.positionLabel || this.position?.orderLineItem?.label || '';
 
-            return {
-                positionIds: [this.positionId],
-                labels: { [this.positionId]: label },
+            return boxProps(this.entry.actions, {
+                positionId: this.positionId,
+                label: this.positionLabel || this.position?.orderLineItem?.label || '',
                 workspaceId: this.$route?.query?.ws || null,
-            };
+                fallback: mayMove(this.entry.actions, this.acl),
+            });
+        },
+        /** Props für `ldd-move` im Kasten */
+        move() {
+            return this.box.move;
+        },
+        /**
+         * Heiner (Benutzer 25.12.): Ist die Position fertig produziert, nimmt keine Produktions-Station sie mehr an (`production_done`);
+         * der Kundenservice stößt Ersatz über eine Reklamation an. Nur mit `ld_ordo.complaint` und beim Bearbeiten.
+         */
+        canReplace() {
+            return !!this.entry && this.loCanEdit && this.acl.can('ld_ordo.complaint')
+                && Shopware.Component.getComponentRegistry().has('lo-complaint-create-modal')
+                && productionDone(this.position || this.entry.path, this.entry.path);
+        },
+        inWorkspace() {
+            return isWorkspaceWindow() || String(this.$route?.name || '').startsWith('ld.ordo.workspace');
         },
         deviationLabel() {
             const flag = this.entry?.path.deviation || {};
@@ -374,7 +434,11 @@ export default {
                 this.startReroute();
                 return;
             }
-            const action = findAction(this.actions, key);
+            if (key === 'complaint_replacement') {
+                this.startReplacement();
+                return;
+            }
+            const action = findAction(this.actions, serverKey(key));
             if (!action) {
                 return;
             }
@@ -400,7 +464,7 @@ export default {
                 this.runForeign(action, reason, action.options?.handler);
                 return;
             }
-            this.execute(key, { reason });
+            this.execute(serverKey(key), { reason });
         },
 
         submitForm() {
@@ -504,6 +568,33 @@ export default {
             } catch {
                 this.openOrdoFile();
             }
+        },
+
+        /** „Ersatz über Reklamation“: Formular mit dieser Position und dem Wunsch „Neuproduktion“. */
+        startReplacement() {
+            this.form = null;
+            this.goodsIn = null;
+            this.replacing = true;
+        },
+
+        /** Angelegt: Reklamation öffnen (im Arbeitsplatz als Fenster, sonst ihre Seite); dort steht „Neuproduktion anstoßen“ vorn. */
+        onComplaintCreated(complaint) {
+            this.replacing = false;
+            refreshWorkspaces();
+            if (complaint?.id && this.inWorkspace) {
+                // Bescheid an die Akte erst beim Schließen: Sie lädt dann neu und baut diese Komponente samt Fenster neu auf
+                this.complaintId = complaint.id;
+                return;
+            }
+            this.$emit('changed', { action: 'complaint', positionId: this.positionId });
+            if (complaint?.id) {
+                this.$router.push({ name: 'ld.ordo.complaint', params: { id: complaint.id } });
+            }
+        },
+
+        closeComplaint() {
+            this.complaintId = null;
+            this.$emit('changed', { action: 'complaint', positionId: this.positionId });
         },
 
         async onRerouted() {

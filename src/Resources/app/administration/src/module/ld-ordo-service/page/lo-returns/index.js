@@ -3,6 +3,10 @@ import { RETURN_STATES } from '../../component/lo-return-detail';
 import '../lo-service-page.scss';
 import { apiErrorText } from '../../../../ld-admin-design/api';
 import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
+import { loadToolboxes } from '../../../ld-ordo/toolbox';
+import { onMoved } from '../../../../ld-admin-design/move';
+
+const { Criteria } = Shopware.Data;
 
 const LIMIT = 25;
 
@@ -10,6 +14,8 @@ const LIMIT = 25;
  * „Retouren“ (E14, Vertrag 1.26, admin-api.md 5.17.5), Station `ordo.returns`, Route `ld.ordo.returns`.
  * Offene Retouren nach Status (eingegangene zuerst); Detail mit allen Schritten. Angelegt werden Retouren in der Akte
  * bzw. aus einer Kundenanfrage.
+ * Ab 1.53.7 (DESIGN.md 7.53): je Position der Werkzeugkasten (`ldd-position-tools compact`); die Retoure kennt nur die Shopware-Bestellposition,
+ * die Knöpfe kommen mit einer DAL-Anfrage für die ganze Seite (`ld_ordo_position` nach `orderLineItemId`, Laufzeitfelder des Servers).
  */
 export default {
     template: `
@@ -60,7 +66,16 @@ export default {
                             <div class="ldd-muted">{{ item.customerName }}</div>
                         </td>
                         <td>
-                            <div v-for="p in item.positions" :key="p.orderLineItemId">{{ p.label }} × {{ p.quantity }}</div>
+                            <div v-for="p in item.positions" :key="p.orderLineItemId" class="lo-returns__position">
+                                {{ p.label }} × {{ p.quantity }}
+                                <ldd-position-tools
+                                    v-if="boxes[p.orderLineItemId]"
+                                    compact
+                                    :move="{ positionIds: [boxes[p.orderLineItemId].positionId], labels: { [boxes[p.orderLineItemId].positionId]: p.label || '' } }"
+                                    :move-button="boxes[p.orderLineItemId].moveButton"
+                                    :return-button="boxes[p.orderLineItemId].returnButton"
+                                />
+                            </div>
                         </td>
                         <td>
                             {{ $tc('ld-ordo-service.returns.reasons.' + item.reason) }}
@@ -86,7 +101,7 @@ export default {
 </ldd-workspace-frame>`,
 
     data() {
-        return { items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', loading: false, loaded: false, error: null, openId: null, searchTimer: null };
+        return { items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', loading: false, loaded: false, error: null, openId: null, searchTimer: null, boxes: {} };
     },
 
     computed: {
@@ -109,6 +124,12 @@ export default {
             this.filter = 'all';
         }
         this.load();
+        // nach Verschieben, Rückgängig oder Zurückgeben ändern sich die Knöpfe
+        this.offMoved = onMoved(() => this.loadBoxes());
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -125,12 +146,22 @@ export default {
                 const result = await api.returns({ page: this.page, limit: this.limit, term: this.term || undefined, state: this.filter === 'all' ? undefined : this.filter });
                 this.items = result.items || [];
                 this.total = result.total || 0;
+                this.loadBoxes();
             } catch (error) {
                 this.error = apiErrorText(error, this.$tc('ld-ordo-service.returns.loadError'));
             } finally {
                 this.loading = false;
                 this.loaded = true;
             }
+        },
+        /** Werkzeugkasten je Bestellposition der gezeigten Retouren, eine Anfrage; ohne Leserecht bleibt die Liste ohne. */
+        async loadBoxes() {
+            const lineItemIds = this.items.flatMap((item) => (item.positions || []).map((position) => position.orderLineItemId));
+            if (!lineItemIds.length || !Shopware.Service('acl')?.can('ld_ordo_position:read')) {
+                this.boxes = {};
+                return;
+            }
+            this.boxes = (await loadToolboxes(Shopware.Service('repositoryFactory'), Criteria, { lineItemIds })).byLineItem;
         },
         select(key) {
             this.filter = key;

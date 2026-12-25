@@ -9,6 +9,7 @@ import * as fmt from '../../../../ld-admin-design/format';
 import { globalSearchRoute, isRunSheetCode } from '../../../ld-ordo/global-search';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { positionFlags } from '../../../ld-ordo/move-flags';
+import { boxProps, bulkMovable } from '../../../ld-ordo/toolbox';
 
 const { Mixin } = Shopware;
 const LIMIT = 25;
@@ -20,6 +21,7 @@ const LIMIT = 25;
  * Route `ld.ordo.station.queue` im Ordo-Rahmen; die Station markiert der Rahmen über `stationId`.
  * Ab 1.52 (5.34, DESIGN.md 7.51): je Karte „Weiter an …“ und „Verschieben“, Mehrfachauswahl verschiebt alle gewählten (`POST /move`),
  * Kennzeichen „von …: Grund“ aus `moveIn`; ab 1.53 Kennzeichen „Abweichung“ aus `deviation`.
+ * Ab 1.53.7 (5.34.15, DESIGN.md 7.53): Werkzeugkasten je Karte und in der Sammelleiste aus `moveButton`/`returnButton` der Zeilen.
  */
 export default {
     template: `
@@ -93,7 +95,7 @@ export default {
                 ref="list"
                 :items="items"
                 item-key="positionId"
-                :selectable="canMove || bulkNext !== null || picked.length > 0"
+                :selectable="canBulkMove || bulkNext !== null || picked.length > 0"
                 :selected="picked"
                 :total="total"
                 :page="page"
@@ -116,10 +118,12 @@ export default {
                         :due="item.dueDate || null"
                         :status="{ state: stateKind(item), label: stateName(item.state) }"
                         :flags="flagsOf(item)"
-                        :selectable="canMove || !!nextStepOf(item)"
+                        :selectable="canBulkMove || !!nextStepOf(item)"
                         :selected="isPicked"
                         :next-step="nextStepOf(item)"
-                        :move="moveOf(item)"
+                        :move="boxOf(item).move"
+                        :move-button="boxOf(item).moveButton"
+                        :return-button="boxOf(item).returnButton"
                         :move-in="item.moveIn || null"
                         :busy="busy === item.positionId"
                         @update:selected="toggle"
@@ -226,9 +230,16 @@ export default {
             return Object.fromEntries(this.items.filter((item) => this.picked.includes(item.positionId))
                 .map((item) => [item.positionId, item.positionNumber || item.label || '']));
         },
-        /** Admin-Design 4.22: „Verschieben“ in der Sammelleiste setzt ldd-work-list selbst (Auswahl = positionIds). */
+        /**
+         * Sammelleiste mit „Verschieben“: alte Regel (`canMove`) oder ab 1.53.7 mindestens eine Zeile, die sich laut Server bewegen lässt;
+         * gemischte Auswahl zählt und begründet ldd-work-list selbst aus `moveButton` der Zeilen.
+         */
+        canBulkMove() {
+            return !!Shopware.Service('acl')?.can('ld_ordo.move') && bulkMovable(this.items, this.canMove);
+        },
+        /** Admin-Design 4.22/4.25: „Verschieben“ in der Sammelleiste setzt ldd-work-list selbst (Auswahl = positionIds). */
         bulkMove() {
-            return this.canMove ? { labels: this.pickedLabels, workspaceId: this.workspaceId, disabled: this.bulkRunning } : null;
+            return this.canBulkMove ? { labels: this.pickedLabels, workspaceId: this.workspaceId, disabled: this.bulkRunning } : null;
         },
         /** Gemeinsames Ziel der gewählten Positionen für die Sammelleiste; null, wenn sie verschieden weitergehen. */
         bulkNext() {
@@ -346,13 +357,14 @@ export default {
             this.actionsByOrder = result;
         },
 
-        /** 1.52 (7.51): Props für `ldd-move` an der Karte. */
-        moveOf(item) {
-            return this.canMove ? {
-                positionIds: [item.positionId],
-                labels: { [item.positionId]: item.positionNumber || item.label || '' },
+        /** 1.53.7 (7.53): Werkzeugkasten der Karte aus der Zeile; ohne `moveButton` (älterer Server) „Verschieben“ wie 1.52 nach `canMove`. */
+        boxOf(item) {
+            return boxProps(item, {
+                positionId: item.positionId,
+                label: item.positionNumber || item.label || '',
                 workspaceId: this.workspaceId,
-            } : null;
+                fallback: this.canMove,
+            });
         },
 
         /** Kennzeichen der Karte: „Weg verlassen“, ab 1.53 „Abweichung“. */

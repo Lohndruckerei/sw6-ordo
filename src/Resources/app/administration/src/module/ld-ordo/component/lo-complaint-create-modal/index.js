@@ -172,6 +172,8 @@ export default {
         ordoOrderId: { type: String, required: true },
         /** Vorauswahl, z. B. die Position, an der „Reklamation erfassen“ geklickt wurde. */
         positionId: { type: String, default: null },
+        /** Vorbelegter Wunsch des Kunden, z. B. `reproduction` bei „Ersatz über Reklamation“ (fertig produzierte Position, lo-order-path). */
+        proposal: { type: String, default: null },
     },
 
     data() {
@@ -187,7 +189,7 @@ export default {
                 channel: 'phone',
                 receivedAt: null,
                 description: '',
-                proposalType: null,
+                proposalType: this.proposal,
                 amountKind: 'net',
                 amount: null,
                 percent: null,
