@@ -12,6 +12,7 @@
     <import resource="../../Core/Ordo/Path/Api/" type="attribute"/>
     <!-- „Verschieben“ (Vertrag 1.52) -->
     <import resource="../../Core/Ordo/Move/Api/" type="attribute"/>
+    <import resource="../../Core/Ordo/Deviation/Api/" type="attribute"/>
     <!-- Stationen Stufe 5: Startseiten, Kontakt, Statistik, Nachkalkulation (Vertrag 1.25) -->
     <import resource="../../Core/Ordo/Insight/Api/" type="attribute"/>
     <import resource="../../Core/Ordo/Service6/Api/" type="attribute"/>
