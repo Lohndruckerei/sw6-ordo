@@ -165,7 +165,9 @@ class MoveRulesTest extends TestCase
         // Verpackung: Opus meldet sie als shipping, sonst wäre sie production (Weg) – hier über den Weg: Schritt im Abschnitt shipping
         static::assertSame('shipping', $flat[self::S_PACK]['section']);
         static::assertSame(MoveRules::KIND_RELOCATE, $flat[self::S_PACK]['execution']);
-        static::assertSame(MoveRules::HINTS[MoveRules::KIND_ARTWORK], $flat[self::S_CHECK]['hint']);
+        // 1.53.6: Hinweis mit dem Stationsnamen, aus der Produktion
+        static::assertSame(['de-DE' => 'Kommt direkt an „Prüfen“. Die Produktion wartet so lange.', 'en-GB' => 'Goes straight to “Prüfen”. Production waits until then.'],
+            $flat[self::S_CHECK]['hint']);
     }
 
     public function testSectionOrder(): void
@@ -521,6 +523,84 @@ class MoveRulesTest extends TestCase
         static::assertSame(true, MoveRules::moveIn(['state' => 'started'] + $move, true, true)['canReturn']);
         static::assertSame(null, MoveRules::moveIn(['state' => 'closed'] + $move, true, true));
         static::assertSame(null, MoveRules::moveIn(null, true, true));
+        // 1.53.6: Ziel der Verschiebung (Vectura: zurückgekommen oder weggeschickt?)
+        $full = MoveRules::moveIn($move + ['toStationId' => self::S_PACK, 'toStationName' => 'Verpackung', 'returnOfMoveId' => 'm0'], true, true);
+        static::assertSame([self::S_PACK, 'Verpackung', 'm0'], [$full['toStationId'], $full['toStationName'], $full['returnOfMoveId']]);
+        static::assertSame([null, null], [$in['toStationId'], $in['returnOfMoveId']]);
+        static::assertSame(false, MoveRules::moveIn(['execution' => ['kind' => MoveRules::KIND_RESTORE]] + $move, true, true)['canUndo']);
+    }
+
+    /** Weg nach der Produktion: alle Produktionsschritte erledigt, Verpacken (Versand) aktuell */
+    private function packingPath(array $position): array
+    {
+        return PathRules::compose($position, [
+            'artwork' => [['plugin' => 'proba', 'key' => 'proba:check', 'label' => 'Prüfen', 'state' => 'done', 'stationIds' => [self::S_CHECK]]],
+            'production' => [
+                ['plugin' => 'opus', 'key' => 'opus:1', 'label' => 'RIP', 'state' => 'done', 'stationIds' => [self::S_RIP]],
+                ['plugin' => 'opus', 'key' => 'opus:2', 'label' => 'Druck', 'state' => 'done', 'stationIds' => [self::S_MIMAKI_A], 'alternatives' => [self::S_MIMAKI_B]],
+                ['plugin' => 'opus', 'key' => 'opus:3', 'label' => 'Laminieren', 'state' => 'done', 'stationIds' => [self::S_LAMINATE]],
+            ],
+            'shipping' => [['plugin' => 'opus', 'key' => 'opus:4', 'label' => 'Verpacken', 'state' => 'current', 'stationIds' => [self::S_PACK]]],
+        ]);
+    }
+
+    /** Ziele als Chef (alle Arbeitsplätze erlaubt) für einen eigenen Weg */
+    private function chefTargets(array $position, array $path): array
+    {
+        $byId = array_column($this->workspaces(), null, 'id');
+        $sources = MoveRules::sources(PathRules::currentStep($path)['stationIds'] ?? [], [], null, true, $this->workspaces());
+        $allowed = MoveRules::allowed($sources, $this->workspaces(), $this->rules(), MoveRules::nextStepStations($path), true);
+
+        return MoveRules::targets($position, $path, $this->stations(), $allowed, $byId, $this->ctx());
+    }
+
+    public function testArtworkHintOnlyFromProductionOrShipping(): void
+    {
+        $position = $this->position(['state' => 'ready_to_ship']);
+        $flat = self::flat($this->chefTargets($position, $this->packingPath($position)));
+        static::assertSame(['de-DE' => 'Kommt direkt an „Prüfen“. Der Versand wartet so lange.', 'en-GB' => 'Goes straight to “Prüfen”. Shipping waits until then.'],
+            $flat[self::S_CHECK]['hint'], 'aus dem Versand');
+        static::assertSame(null, MoveRules::artworkHint('Prüfen', 'service'), 'aus dem Kundenservice kein Hinweis');
+        static::assertSame(null, MoveRules::artworkHint('Prüfen', 'artwork'));
+        static::assertSame(null, MoveRules::artworkHint('Prüfen', null), 'ohne aktuellen Abschnitt kein Hinweis');
+        // Position noch in der Auftragsannahme (Kundenservice): Ziel Datenprüfung ohne Hinweis
+        $intake = $this->position(['state' => 'open']);
+        $path = PathRules::compose($intake, ['artwork' => [['plugin' => 'proba', 'key' => 'proba:check', 'label' => 'Prüfen', 'state' => 'planned', 'stationIds' => [self::S_CHECK]]]]);
+        static::assertSame(false, isset(self::flat($this->chefTargets($intake, $path))[self::S_CHECK]['hint']));
+    }
+
+    public function testProductionDoneBlocksProductionTargetsOneLinePerWorkspace(): void
+    {
+        $position = $this->position(['state' => 'ready_to_ship']);
+        $path = $this->packingPath($position);
+        static::assertSame(true, MoveRules::productionDone($position, $path));
+        static::assertSame(false, MoveRules::productionDone($this->position(), $this->path()), 'in Produktion nicht fertig');
+        static::assertSame(true, MoveRules::productionDone($this->position(['state' => 'on_hold', 'heldFrom' => 'ready_to_ship']), $this->path()), 'angehalten nach der Produktion');
+        $flat = self::flat($this->chefTargets($position, $path));
+        foreach ([self::S_RIP, self::S_MIMAKI_A, self::S_MIMAKI_B, self::S_LAMINATE] as $id) {
+            static::assertSame(false, $flat[$id]['enabled'], $flat[$id]['name']);
+            static::assertSame(['code' => 'production_done', 'text' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er lässt Ersatz produzieren.'],
+                $flat[$id]['blocked']);
+        }
+        $direct = array_values(array_filter([self::S_RIP, self::S_MIMAKI_A, self::S_MIMAKI_B, self::S_LAMINATE], static fn (string $id): bool => !$flat[$id]['more']));
+        static::assertSame([self::S_RIP], $direct, 'je Arbeitsplatz eine gesperrte Zeile direkt, die erste in seiner Reihenfolge');
+        static::assertSame(true, $flat[self::S_SERVICE]['enabled'], 'Kundenservice bleibt Ziel');
+        static::assertSame('Already fully produced. Please hand it to customer service; they will have a replacement produced.', MoveRules::TEXTS_EN['production_done']);
+    }
+
+    public function testReturnRestoresOnlyForNotAccepting(): void
+    {
+        static::assertSame(true, MoveRules::returnRestores(['enabled' => false, 'blocked' => MoveRules::reason('not_accepted')]));
+        static::assertSame(true, MoveRules::returnRestores(['enabled' => false, 'blocked' => ['code' => 'owner:not_accepted', 'text' => 'Liste']]));
+        static::assertSame(false, MoveRules::returnRestores(['enabled' => false, 'blocked' => MoveRules::reason('payment_open')]), 'andere Sperren gelten weiter');
+        static::assertSame(false, MoveRules::returnRestores(['enabled' => true]), 'nimmt an: normale Rückgabe');
+        static::assertSame(false, MoveRules::returnRestores(null));
+        // Liste von Vectura (nimmt nichts an) als Ursprungsstation: Rückgabe stellt den Stand wieder her
+        $stations = array_merge($this->stations(), [['id' => 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0011', 'name' => 'Zu versenden', 'typeKey' => 'vectura.list', 'plugin' => 'vectura',
+            'kind' => 'flow', 'position' => 11, 'available' => true, 'acceptsMove' => false, 'typeSection' => 'shipping']]);
+        $targets = MoveRules::targets($this->position(['state' => 'on_hold', 'heldFrom' => 'ready_to_ship', 'holdByMoveId' => 'm1']), $this->path(), $stations,
+            ['bbbbbbbbbbbbbbbbbbbbbbbbbbbb0011' => self::W_SHIP], array_column($this->workspaces(), null, 'id'), $this->ctx());
+        static::assertSame(true, MoveRules::returnRestores(MoveRules::find($targets, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0011')));
     }
 
     public function testNextStepStations(): void

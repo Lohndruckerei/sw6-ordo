@@ -856,6 +856,8 @@
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
             <argument type="service" id="logger"/>
+            <!-- ab 1.53.6: `canMove` im Lesedienst; als Closure, weil MoveService selbst MoveInfoService nutzt -->
+            <argument type="service_closure" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -870,6 +872,8 @@
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\CustomerFreezeService"/>
+            <!-- ab 1.53.6: Zähler der Ziele 20 s je Benutzer -->
+            <argument type="service" id="cache.object"/>
         </service>
         <!-- Etappe 2: Merker, Einfrieren, Zustand der Verschiebungen, Hörer, Lesedienst, Verlegen beim Abschalten -->
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution"/>

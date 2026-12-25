@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * in Lesewegen (Fehler → kein Kennzeichen).
  *
  * Zugleich der Lesedienst **`ordo.move_info`** (5.34.9, Dienst-ID, lose wie 5.31): `forPositions()`, `forLineItems()`, `forStation()`.
+ * Ab 1.53.6 tragen `forPositions()`/`forLineItems()` je Position `canMove` (gleiche Regel wie `canMove` in `GET /order/{id}/actions`).
  * Fehlt ein Eintrag, gibt es kein Kennzeichen. Die Methoden des Lesedienstes werfen nie.
  */
 class MoveInfoService
@@ -41,6 +42,8 @@ class MoveInfoService
         private readonly Connection $connection,
         private readonly StationService $stations,
         private readonly LoggerInterface $logger,
+        /** ab 1.53.6: liefert MoveService (Closure gegen den Kreis MoveService → MoveInfoService) */
+        private readonly ?\Closure $moves = null,
     ) {
     }
 
@@ -188,7 +191,10 @@ class MoveInfoService
      *
      * @param list<mixed> $positionIds
      *
-     * @return array<string, array{moveIn: array<string, mixed>|null, frozen: bool}>
+     * Ab 1.53.6 dazu `canMove` (bool): darf der Benutzer aus `$context` die Position verschieben (MoveService::canMoveFor(), Regel wie
+     * `move-targets`: Recht und Quelle); ohne Kontext bzw. ohne Admin-Benutzer false.
+     *
+     * @return array<string, array{moveIn: array<string, mixed>|null, frozen: bool, canMove: bool}>
      */
     public function forPositions(array $positionIds, ?Context $context = null): array
     {
@@ -203,9 +209,10 @@ class MoveInfoService
                 ['ids' => ArrayParameterType::BINARY],
             );
             $moveIn = $this->moveInFor(array_keys($known), $context);
+            $canMove = $this->canMove(array_map('strval', array_keys($known)), $context);
             $result = [];
             foreach ($known as $positionId => $frozen) {
-                $result[(string) $positionId] = ['moveIn' => $moveIn[$positionId] ?? null, 'frozen' => (bool) $frozen];
+                $result[(string) $positionId] = ['moveIn' => $moveIn[$positionId] ?? null, 'frozen' => (bool) $frozen, 'canMove' => $canMove[$positionId] ?? false];
             }
 
             return $result;
@@ -221,7 +228,7 @@ class MoveInfoService
      *
      * @param list<mixed> $lineItemIds
      *
-     * @return array<string, array{positionId: string, moveIn: array<string, mixed>|null, frozen: bool}>
+     * @return array<string, array{positionId: string, moveIn: array<string, mixed>|null, frozen: bool, canMove: bool}>
      */
     public function forLineItems(array $lineItemIds, ?Context $context = null): array
     {
@@ -385,6 +392,29 @@ class MoveInfoService
             self::SELECT . ' WHERE m.`ordo_order_id` = :id ORDER BY m.`created_at` DESC',
             ['id' => Uuid::fromHexToBytes(strtolower($ordoOrderId))],
         ));
+    }
+
+    /**
+     * `canMove` je Position (1.53.6); Fehler → false (der Lesedienst wirft nie).
+     *
+     * @param list<string> $positionIds
+     *
+     * @return array<string, bool>
+     */
+    private function canMove(array $positionIds, ?Context $context): array
+    {
+        if ($this->moves === null || $context === null) {
+            return [];
+        }
+        try {
+            $moves = ($this->moves)();
+
+            return $moves instanceof MoveService ? $moves->canMoveFor($positionIds, $context) : [];
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: canMove für ordo.move_info nicht lesbar', ['exception' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     /** @return list<string> Stationen in Arbeitsplätzen, die der Benutzer bearbeiten darf */

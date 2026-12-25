@@ -44,6 +44,39 @@ class StationService
     ) {
     }
 
+    /** Tiefe von remember(); > 0 = Stationen und Arbeitsplätze werden nur einmal gelesen */
+    private int $remember = 0;
+
+    /** @var array{stations?: list<array<string, mixed>>, workspaces?: list<array<string, mixed>>} */
+    private array $remembered = [];
+
+    /**
+     * Nur lesende Abläufe (z. B. `move-targets`, 1.53.6): Stationen und Arbeitsplätze in `$callback` nur einmal aus der Datenbank lesen
+     * statt bei jedem Aufruf (vorher 13 gleiche Abfragen je Position). Danach und bei jedem Speichern wird wieder frisch gelesen.
+     *
+     * @template T
+     *
+     * @param callable(): T $callback
+     *
+     * @return T
+     */
+    public function remember(callable $callback): mixed
+    {
+        ++$this->remember;
+        try {
+            return $callback();
+        } finally {
+            if (--$this->remember === 0) {
+                $this->remembered = [];
+            }
+        }
+    }
+
+    private function forget(): void
+    {
+        $this->remembered = [];
+    }
+
     /**
      * Alles für die Einrichtung in einer Antwort: Typen, Vorschläge (A2), Stationen (mit `available`, `workspaceIds`),
      * Arbeitsplätze (mit Stationen in Reihenfolge und Rollen) und die Shopware-Rollen zur Auswahl.
@@ -238,6 +271,7 @@ class StationService
      */
     public function saveStation(array $data, Context $context): string
     {
+        $this->forget();
         $id = $this->optionalId($data['id'] ?? null);
         $existing = $id ? $this->station($id) : null;
         if ($id && !$existing) {
@@ -304,6 +338,7 @@ class StationService
      */
     public function setStationState(string $id, string $action, mixed $count, Context $context, ?ListOrphanService $orphans = null): void
     {
+        $this->forget();
         $station = $this->station($id) ?? throw new \OutOfBoundsException();
         $payload = ['id' => $id];
         switch ($action) {
@@ -352,6 +387,7 @@ class StationService
      */
     public function deactivateRelocated(string $id, Context $context): void
     {
+        $this->forget();
         $this->station($id) ?? throw new \OutOfBoundsException();
         $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->update([['id' => $id, 'active' => false]], $system));
     }
@@ -359,6 +395,7 @@ class StationService
     /** Löschen nur, wenn die Station abgeschaltet ist und in keinem Arbeitsplatz steht. */
     public function deleteStation(string $id, Context $context): void
     {
+        $this->forget();
         $station = $this->station($id) ?? throw new \OutOfBoundsException();
         if ($station['active']) {
             throw new \DomainException('Bitte die Station zuerst abschalten.');
@@ -378,6 +415,7 @@ class StationService
      */
     public function saveWorkspace(array $data, Context $context): string
     {
+        $this->forget();
         $id = $this->optionalId($data['id'] ?? null);
         $existing = $id ? $this->connection->fetchAssociative('SELECT `name`, `icon`, `position`, `active` FROM `ld_ordo_workspace` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]) : null;
         if ($id && !$existing) {
@@ -452,6 +490,7 @@ class StationService
 
     public function deleteWorkspace(string $id, Context $context): void
     {
+        $this->forget();
         if (!$this->connection->fetchOne('SELECT 1 FROM `ld_ordo_workspace` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)])) {
             throw new \OutOfBoundsException();
         }
@@ -514,6 +553,16 @@ class StationService
     /** @return list<array<string, mixed>> */
     private function loadStations(): array
     {
+        if ($this->remember > 0) {
+            return $this->remembered['stations'] ??= $this->readStations();
+        }
+
+        return $this->readStations();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function readStations(): array
+    {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(`id`)) AS `id`, `type_key`, `plugin`, `name`, `short_name`, `icon`, `color`, `kind`, `config`, `active`, `hidden`,
                     `hide_when_empty`, `position`
@@ -554,6 +603,16 @@ class StationService
 
     /** @return list<array<string, mixed>> */
     private function loadWorkspaces(): array
+    {
+        if ($this->remember > 0) {
+            return $this->remembered['workspaces'] ??= $this->readWorkspaces();
+        }
+
+        return $this->readWorkspaces();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function readWorkspaces(): array
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(`id`)) AS `id`, `name`, `icon`, `position`, `home_tiles`, `active` FROM `ld_ordo_workspace` ORDER BY `position`, `name`',
