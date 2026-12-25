@@ -186,24 +186,15 @@ export default {
                 :loading="isLoading"
                 @page="onPageChange({ page: $event })"
                 @more="loadMore"
+                :next-step-of="(item, key) => bulkNextStepOf(key)"
+                :move="bulkMove"
+                @next-all="onNextAll"
                 @update:selected="setSelection"
             >
                 <template #bulk>
                     <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
-                    <!-- 7.51: „Weiter an …“, „Verschieben“, danach die übrigen gemeinsamen Aktionen -->
+                    <!-- 7.51 / Admin-Design 4.22: „Weiter an …“ und „Verschieben“ setzt ldd-work-list selbst, hier nur die übrigen Aktionen -->
                     <template v-else>
-                        <mt-button
-                            v-for="item in bulkSorted.first"
-                            :key="item.action"
-                            :variant="bulkVariant(item.action)"
-                            size="small"
-                            :disabled="bulkRunning"
-                            @click="startBulk(item.action)"
-                        >
-                            <mt-icon :name="nextOf(item.action).final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
-                            {{ bulkLabel(item.action) }}
-                        </mt-button>
-                        <ldd-move v-if="canMove" :position-ids="selectedIds" :labels="selectedLabels" :disabled="bulkRunning" />
                         <mt-button
                             v-for="item in bulkSorted.rest"
                             :key="item.action"
@@ -464,6 +455,10 @@ export default {
             });
         },
         /** 7.51: Weiter-Aktionen vor „Verschieben“, alle übrigen danach. */
+        /** Admin-Design 4.22: „Verschieben“ der Sammelleiste (Auswahl = positionIds). */
+        bulkMove() {
+            return this.canMove ? { labels: this.selectedLabels, disabled: this.bulkRunning } : null;
+        },
         bulkSorted() {
             const actions = this.bulkActions.actions;
 
@@ -847,6 +842,24 @@ export default {
                 return { label: this.$tc(`ld-ordo.workspace.areas.${area}.title`), final: false };
             }
             return action === 'ship' ? { label: '', final: true } : null;
+        },
+
+        /**
+         * Admin-Design 4.22: nächster Schritt einer gewählten Position für das Sammel-„Weiter“; „In Produktion geben“ (Nebenschritt)
+         * und Positionen ohne Schritt zählen als „kein gemeinsamer Schritt“ (ldd-work-list zeigt dann einen Hinweis).
+         */
+        bulkNextStepOf(positionId) {
+            const position = this.positions.find((item) => item.id === positionId);
+            const step = position ? this.nextStep(position) : null;
+
+            return step && !step.requiresSubsteps ? step : null;
+        },
+        /** Sammel-„Weiter“: dieselbe gemeinsame Aktion wie bisher (Server-Bulk), nur der Knopf sitzt jetzt in ldd-work-list. */
+        onNextAll() {
+            const item = this.bulkSorted.first[0];
+            if (item && !this.bulkRunning) {
+                this.startBulk(item.action);
+            }
         },
 
         /** Props von `ldd-next-step` für eine Position; „In Produktion geben“ ist der Nebenschritt „Start“ vor „Weiter an Versand“. */

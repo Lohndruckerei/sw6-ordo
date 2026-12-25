@@ -102,17 +102,10 @@ export default {
                 @update:selected="picked = $event"
                 @page="go"
                 @more="loadMore"
+                :next-step-of="(item) => nextStepOf(item)"
+                :move="bulkMove"
                 @next-all="forwardPicked"
             >
-                <!-- 7.51: Reihenfolge „Weiter an …“, „Verschieben“ auch in der Sammelleiste -->
-                <template #bulk>
-                    <mt-button v-if="bulkNext" size="small" variant="primary" :disabled="bulkRunning" @click="forwardPicked">
-                        <mt-icon :name="bulkNext.final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
-                        <template v-if="bulkNext.final">{{ $tc('ld-ordo.nextStep.finish') }} ({{ picked.length }})</template>
-                        <template v-else>{{ $tc('ldd-design.workList.nextAll', 0, { station: bulkNext.label, count: picked.length }) }}</template>
-                    </mt-button>
-                    <ldd-move v-if="canMove" :position-ids="picked" :labels="pickedLabels" :workspace-id="workspaceId" :disabled="bulkRunning" />
-                </template>
                 <template #card="{ item, selected: isPicked, toggle }">
                     <ldd-work-card
                         dense
@@ -232,6 +225,10 @@ export default {
         pickedLabels() {
             return Object.fromEntries(this.items.filter((item) => this.picked.includes(item.positionId))
                 .map((item) => [item.positionId, item.positionNumber || item.label || '']));
+        },
+        /** Admin-Design 4.22: „Verschieben“ in der Sammelleiste setzt ldd-work-list selbst (Auswahl = positionIds). */
+        bulkMove() {
+            return this.canMove ? { labels: this.pickedLabels, workspaceId: this.workspaceId, disabled: this.bulkRunning } : null;
         },
         /** Gemeinsames Ziel der gewählten Positionen für die Sammelleiste; null, wenn sie verschieden weitergehen. */
         bulkNext() {
