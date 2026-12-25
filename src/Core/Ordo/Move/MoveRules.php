@@ -34,6 +34,8 @@ final class MoveRules
     public const KIND_TASK = 'task';
     /** Ziel ist eine Lieferanten-Station: nicht über `POST /move`, sondern über die vorhandene Umleiten-Route (`assign`, 5.13.3). */
     public const KIND_REROUTE = 'reroute';
+    /** ab 1.53.6: „Zurück an Absender“ an eine Station, die nichts annimmt – Stand von davor wie beim Rückgängig (nicht rückgängig zu machen) */
+    public const KIND_RESTORE = 'restore';
 
     public const STATES = ['open', 'started', 'closed', 'undone', 'returned'];
 
@@ -52,10 +54,25 @@ final class MoveRules
         'artwork_request_open' => 'Anfrage an die Datenprüfung läuft.',
         'on_hold' => 'Angehalten',
         'not_accepted' => 'Diese Station nimmt nichts an.',
+        // ab 1.53.6: Produktions-Ziele, wenn die Produktion der Position abgeschlossen ist (vorher erst `POST /move` abgelehnt, von Opus)
+        'production_done' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er lässt Ersatz produzieren.',
+    ];
+
+    /** Englische Texte (ab 1.53.6) für Sperren, die Ordo in der Sprache des Benutzers ausgibt; die übrigen bleiben deutsch wie bisher. */
+    public const TEXTS_EN = [
+        'production_done' => 'Already fully produced. Please hand it to customer service; they will have a replacement produced.',
+    ];
+
+    /**
+     * Hinweis am Ziel der Datenprüfung (Ausführung `artwork_direct`), ab 1.53.6 mit dem Namen der Station und nur, wenn die Position aus der
+     * Produktion bzw. dem Versand kommt (aktueller Abschnitt): Abschnitt => [de-DE, en-GB], `%s` = Stationsname.
+     */
+    public const ARTWORK_HINTS = [
+        'production' => ['Kommt direkt an „%s“. Die Produktion wartet so lange.', 'Goes straight to “%s”. Production waits until then.'],
+        'shipping' => ['Kommt direkt an „%s“. Der Versand wartet so lange.', 'Goes straight to “%s”. Shipping waits until then.'],
     ];
 
     public const HINTS = [
-        self::KIND_ARTWORK => 'Kommt direkt in den Eingang. Die Produktion wartet so lange.',
         self::KIND_SERVICE => 'Die Position wird angehalten; der Kundenservice bekommt eine Aufgabe.',
         self::KIND_REROUTE => 'Lieferant wechseln bitte über „Lieferant wechseln“ im Menü „⋯“.',
         self::KIND_TASK => 'Die Bestellung geht als Aufgabe an diesen Arbeitsplatz.',
@@ -298,6 +315,48 @@ final class MoveRules
     }
 
     /**
+     * Ist die Produktion der Position abgeschlossen (1.53.6)? Stand `ready_to_ship` (auch angehalten von dort) oder alle Schritte im
+     * Abschnitt `production` erledigt bzw. übersprungen (mindestens einer). Dann nimmt keine Produktions-Station sie mehr an (Opus lehnt
+     * mit „Die Produktion ist abgeschlossen“ ab); der Kundenservice lässt Ersatz produzieren.
+     *
+     * @param array<string, mixed> $position
+     * @param array<string, mixed> $path
+     */
+    public static function productionDone(array $position, array $path): bool
+    {
+        if (PathRules::effectiveState($position) === PositionState::READY_TO_SHIP) {
+            return true;
+        }
+        $steps = array_values(array_filter($path['steps'] ?? [], static fn (array $step): bool => ($step['section'] ?? null) === 'production'));
+
+        return $steps !== [] && array_filter($steps, static fn (array $step): bool => !\in_array($step['state'] ?? null, ['done', 'skipped'], true)) === [];
+    }
+
+    /**
+     * Hinweis am Ziel der Datenprüfung (1.53.6): `{de-DE, en-GB}` mit dem Stationsnamen, nur aus Produktion bzw. Versand, sonst null.
+     *
+     * @return array{de-DE: string, en-GB: string}|null
+     */
+    public static function artworkHint(string $stationName, ?string $currentSection): ?array
+    {
+        $texts = self::ARTWORK_HINTS[$currentSection ?? ''] ?? null;
+
+        return $texts !== null ? ['de-DE' => \sprintf($texts[0], $stationName), 'en-GB' => \sprintf($texts[1], $stationName)] : null;
+    }
+
+    /**
+     * „Zurück an Absender“ (1.53.6): Nimmt die Absender-Station grundsätzlich nichts an (`not_accepted`, auch vom Eigentümer, z. B. eine
+     * Liste von Vectura), stellt Ordo den Stand von vor der Verschiebung wieder her wie beim Rückgängig, statt mit 400 abzulehnen.
+     * Andere Sperren (Zahlung, Freigabe, Halt …) gelten weiter.
+     *
+     * @param array<string, mixed>|null $target Ziel aus targets() zur Absender-Station (null = fehlt, z. B. weil sie nichts annimmt)
+     */
+    public static function returnRestores(?array $target): bool
+    {
+        return $target !== null && empty($target['enabled']) && self::refuses($target);
+    }
+
+    /**
      * Gar nicht verschiebbar (5.34.5 `shipped`): versendet, zugestellt, storniert oder abgeschlossen.
      *
      * @return array{code: string, text: string}|null
@@ -341,6 +400,9 @@ final class MoveRules
 
             return ['code' => 'on_hold', 'text' => self::TEXTS['on_hold'] . ($reason !== '' ? ': ' . mb_substr($reason, 0, 160) : '') . '.'];
         }
+        if ($section === 'production' && !empty($ctx['productionDone'])) {
+            return self::reason('production_done');
+        }
         $late = \in_array($section, ['production', 'shipping'], true);
         $state = PathRules::effectiveState($position);
         if ($late && (!\in_array($state, self::RELEASED, true) || !empty($ctx['openApproval']))) {
@@ -375,6 +437,7 @@ final class MoveRules
             return ['movable' => false, 'reason' => $stop, 'groups' => []];
         }
         $current = PathRules::currentStep($path);
+        $ctx['productionDone'] ??= self::productionDone($position, $path);
         $exclude = (array) ($ctx['currentStationIds'] ?? ($current['stationIds'] ?? []));
         $groups = array_fill_keys(self::GROUPS, []);
         $rerouted = [];
@@ -415,8 +478,9 @@ final class MoveRules
             } elseif (isset($ctx['warnings'][$id])) {
                 $target['warning'] = ['code' => (string) $ctx['warnings'][$id]['code'], 'text' => (string) $ctx['warnings'][$id]['text']];
             }
-            if (isset(self::HINTS[$kind])) {
-                $target['hint'] = self::HINTS[$kind];
+            $hint = $kind === self::KIND_ARTWORK ? self::artworkHint((string) $station['name'], $current['section'] ?? null) : (self::HINTS[$kind] ?? null);
+            if ($hint !== null) {
+                $target['hint'] = $hint;
             }
             $groups[self::group($id, $section, $path)][] = $target + ['_order' => [(int) ($workspace['position'] ?? 0), (int) ($station['position'] ?? 0)]];
         }
@@ -519,6 +583,24 @@ final class MoveRules
             if ($entry !== null) {
                 $direct[$entry] = true;
             }
+        }
+        // 1.53.6: fertig produziert → je Arbeitsplatz nur eine gesperrte Zeile direkt (die erste in seiner Reihenfolge), nicht jede Maschine
+        $done = [];
+        foreach ($flat as $id => $target) {
+            if (($target['blocked']['code'] ?? null) === 'production_done') {
+                unset($direct[$id]);
+                $done[(string) ($target['workspaceId'] ?? '')][] = $id;
+            }
+        }
+        $orderOf = [];
+        foreach ($workspaces as $key => $workspace) {
+            $orderOf[(string) ($workspace['id'] ?? $key)] = array_values((array) ($workspace['stationIds'] ?? []));
+        }
+        foreach ($done as $workspaceId => $ids) {
+            $order = $orderOf[$workspaceId] ?? [];
+            usort($ids, static fn (string $a, string $b): int => (array_search($a, $order, true) === false ? \PHP_INT_MAX : array_search($a, $order, true))
+                <=> (array_search($b, $order, true) === false ? \PHP_INT_MAX : array_search($b, $order, true)));
+            $direct[$ids[0]] = true;
         }
         foreach ($result['groups'] ?? [] as $g => $group) {
             foreach ($group['targets'] as $t => $target) {
@@ -825,11 +907,15 @@ final class MoveRules
             'moveId' => $move['id'],
             'fromWorkspaceName' => $move['fromWorkspaceName'] ?? null,
             'fromStationName' => $move['fromStationName'] ?? null,
+            // ab 1.53.6 (Wunsch Vectura): Ziel der Verschiebung; bei „Zurück an Absender“ die Ursprungsstation, dazu `returnOfMoveId`
+            'toStationId' => $move['toStationId'] ?? null,
+            'toStationName' => $move['toStationName'] ?? null,
+            'returnOfMoveId' => $move['returnOfMoveId'] ?? null,
             'userName' => $move['userName'] ?? null,
             'reason' => $move['reasonLabel'] ?? null,
             'text' => $move['text'] ?? null,
             'at' => $move['createdAt'] ?? null,
-            'canUndo' => $canUndo && $move['state'] === 'open',
+            'canUndo' => $canUndo && $move['state'] === 'open' && ($move['execution']['kind'] ?? null) !== self::KIND_RESTORE,
             'canReturn' => $canReturn,
         ];
     }

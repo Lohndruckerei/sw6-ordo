@@ -749,7 +749,7 @@ Vorgaben der Migration, `MoveService`, `MoveSetupService`, `MoveInfoService` fü
   `ld_ordo.chef` (nur mit Opus); nach Install/Update/Aktivieren eines Plugins nachgetragen (`RoleRightsService::grantDerivedKeys`).
 - Station abschalten mit Verlegen (5.34.11, `StationRelocateService`): Typ mit Relocator → `ordo.station.relocate` (`StationRelocateEvent`),
   sonst je Position verschieben (Grund „Station abgeschaltet“, Migration 1795004800).
-- Lesedienst `ordo.move_info` (`MoveInfoService`): `forPositions()`, `forLineItems()`, `forStation()`, optional mit Kontext (sonst ohne Knöpfe).
+- Lesedienst `ordo.move_info` (`MoveInfoService`): `forPositions()`, `forLineItems()`, `forStation()`, optional mit Kontext (sonst ohne Knöpfe). Ab 1.53.6 je Position `canMove` (bool, nur mit Kontext eines Admin-Benutzers true möglich) und in `moveIn` `toStationId`, `toStationName`, `returnOfMoveId` (admin-api.md 5.34.4/5.34.9).
 - `moveIn` an den Aufgaben `moved`/`returned` (Runtime-Feld, `TaskMoveInSubscriber`), `customerFreeze` je Position in `GET /order/{id}/path`.
 
 ## „Abweichung von der Bestellung“ (Vertrag 1.53, Entwurf 2026-12-25, `contract/admin-api.md` 5.35)
