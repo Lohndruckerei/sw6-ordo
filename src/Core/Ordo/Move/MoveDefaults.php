@@ -218,4 +218,29 @@ final class MoveDefaults
 
         return ['rules' => $rules, 'moveToAll' => $moveToAll, 'moveDefaultTarget' => array_values($byKind[self::SERVICE] ?? [])];
     }
+
+    /** Werte von `fetchScope` am Arbeitsplatz (1.53.7, 5.34.15): nein · nur, was schon bei uns war · von jeder Station */
+    public const FETCH_NONE = 'none';
+    public const FETCH_VISITED = 'visited';
+    public const FETCH_ANY = 'any';
+    public const FETCH_SCOPES = [self::FETCH_NONE, self::FETCH_VISITED, self::FETCH_ANY];
+
+    /**
+     * Kern der Migration 1795004870 (rein): Vorgabe für `fetchScope` je Arbeitsplatz. Kundenservice und Chef (erkannt an ihren Stationen
+     * wie 5.34.2, kinds()) `any`, alle anderen `visited`. Nie am Namen.
+     *
+     * @param list<array{id: string, stations: list<array{typeKey: string, plugin: ?string}>}> $workspaces
+     *
+     * @return array<string, string> Arbeitsplatz-ID => fetchScope
+     */
+    public static function fetchScopes(array $workspaces): array
+    {
+        $result = [];
+        foreach ($workspaces as $workspace) {
+            $kinds = self::kinds($workspace['stations']);
+            $result[$workspace['id']] = array_intersect($kinds, [self::SERVICE, self::CHEF]) !== [] ? self::FETCH_ANY : self::FETCH_VISITED;
+        }
+
+        return $result;
+    }
 }

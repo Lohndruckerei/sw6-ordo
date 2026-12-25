@@ -50,18 +50,61 @@ final class MoveRules
         'no_source' => 'Die Position liegt an keiner Station, die du bearbeiten darfst.',
         'artwork_not_released' => 'Erst nach der Datenfreigabe.',
         'payment_open' => 'Erst wenn die Zahlung geklärt ist.',
-        'reroute_privilege' => 'Umleiten nur mit Recht „Aufträge bearbeiten“.',
+        'reroute_privilege' => 'Lieferant wechseln nur mit Recht „Aufträge bearbeiten“.',
         'artwork_request_open' => 'Anfrage an die Datenprüfung läuft.',
         'on_hold' => 'Angehalten',
         'not_accepted' => 'Diese Station nimmt nichts an.',
         // ab 1.53.6: Produktions-Ziele, wenn die Produktion der Position abgeschlossen ist (vorher erst `POST /move` abgelehnt, von Opus)
-        'production_done' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er lässt Ersatz produzieren.',
+        'production_done' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er stößt über eine Reklamation Ersatz an.',
     ];
 
     /** Englische Texte (ab 1.53.6) für Sperren, die Ordo in der Sprache des Benutzers ausgibt; die übrigen bleiben deutsch wie bisher. */
     public const TEXTS_EN = [
-        'production_done' => 'Already fully produced. Please hand it to customer service; they will have a replacement produced.',
+        'production_done' => 'Already produced. Please hand it to customer service; they trigger a replacement via a complaint.',
     ];
+
+    /** Art einer Verschiebung (1.53.7, `ld_ordo_move.kind`): frei gewählt bzw. „Zu mir holen“ */
+    public const MOVE_KIND_MOVE = 'move';
+    public const MOVE_KIND_FETCH = 'fetch';
+
+    /** `moveButton.mode` (1.53.7, 5.34.15) */
+    public const MODE_MOVE = 'move';
+    public const MODE_FETCH = 'fetch';
+    public const MODE_NONE = 'none';
+
+    /** `returnButton.target.via` (1.53.7) */
+    public const VIA_MOVE = 'move';
+    public const VIA_PATH = 'path';
+
+    /** Offene Datenanfrage beim Kunden (Stand, auch angehalten von dort): kein „Zu mir holen“ (5.34.15) */
+    public const CUSTOMER_REQUEST_STATES = [
+        PositionState::AWAITING_INFO, PositionState::AWAITING_ARTWORK, PositionState::ARTWORK_REJECTED, PositionState::AWAITING_APPROVAL,
+    ];
+
+    /**
+     * Texte des Werkzeugkastens (1.53.7, feste Wörter aus BEGRIFFE-VERSCHIEBEN.md): Code => [de-DE, en-GB]; `%1$s` Arbeitsplatz, `%2$s` Station.
+     */
+    public const TOOLBOX_TEXTS = [
+        'move' => ['Verschieben', 'Move'],
+        'fetch' => ['Zu mir holen', 'Bring to me'],
+        'return' => ['Zurückgeben', 'Return'],
+        'elsewhere' => ['Liegt gerade bei %1$s, %2$s. Verschieben kann nur, wer dort arbeitet.', 'Currently at %1$s, %2$s. Only people working there can move it.'],
+        'elsewhere_station' => ['Liegt gerade bei %2$s. Verschieben kann nur, wer dort arbeitet.', 'Currently at %2$s. Only people working there can move it.'],
+        'no_station' => ['Liegt an keiner Station, die du bearbeiten darfst.', 'Not at a station you can work on.'],
+        'shipped' => ['Schon versendet. Ändern geht nur über eine Reklamation.', 'Already shipped. Changes only via a complaint.'],
+        'closed' => ['Abgeschlossen.', 'Closed.'],
+        'no_right' => ['Dir fehlt das Recht zum Verschieben.', 'You do not have the right to move positions.'],
+        'no_user' => ['Nur für angemeldete Benutzer.', 'Only for signed-in users.'],
+        'fetch_customer' => ['Wartet auf den Kunden (Datenanfrage offen). Zu dir holen geht erst danach.', 'Waiting for the customer (open data request). Bring to me only afterwards.'],
+        'fetch_supplier' => ['Liegt beim Lieferanten. Dafür gibt es „Lieferant wechseln“.', 'At the supplier. Use “Change supplier” instead.'],
+        'no_origin' => ['Kam nicht von einer anderen Station.', 'Did not come from another station.'],
+    ];
+
+    /** Warnung beim Holen, wenn an der Quelle schon gearbeitet wird (5.34.15): mit bzw. ohne Person */
+    public const FETCH_WARNING = [
+        'Daran wird gerade gearbeitet: %1$s, %2$s. Trotzdem zu dir holen?', 'Someone is working on it: %1$s, %2$s. Bring it to you anyway?',
+    ];
+    public const FETCH_WARNING_STATION = ['Daran wird gerade gearbeitet: %1$s. Trotzdem zu dir holen?', 'Someone is working on it: %1$s. Bring it to you anyway?'];
 
     /**
      * Hinweis am Ziel der Datenprüfung (Ausführung `artwork_direct`), ab 1.53.6 mit dem Namen der Station und nur, wenn die Position aus der
@@ -920,13 +963,256 @@ final class MoveRules
         ];
     }
 
+    // ----------------------------------------------------------------------------------------------------------------------------
+    // Werkzeugkasten (1.53.7, 5.34.15)
+
+    /**
+     * Stationen, an denen die Position schon lag (`fetchScope = visited`): Stationen erledigter Schritte im Weg und Absender-Stationen ihrer
+     * Verschiebungen (Protokoll).
+     *
+     * @param array<string, mixed> $path
+     * @param list<array<string, mixed>> $moves Verschiebungen der Position (`fromStationId`)
+     *
+     * @return list<string>
+     */
+    public static function visitedStations(array $path, array $moves): array
+    {
+        $ids = [];
+        foreach ($path['steps'] ?? [] as $step) {
+            if (($step['state'] ?? null) === 'done') {
+                array_push($ids, ...array_map('strval', (array) ($step['stationIds'] ?? [])));
+            }
+        }
+        foreach ($moves as $move) {
+            if (\is_string($move['fromStationId'] ?? null) && $move['fromStationId'] !== '') {
+                $ids[] = $move['fromStationId'];
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Arbeitsplätze des Benutzers, die die Position zu sich holen dürfen (`fetchScope`): nicht die, in denen sie schon liegt (das ist
+     * Verschieben); `any` immer, `visited` nur, wenn sie schon an einer ihrer Stationen lag, `none` nie. Ist `$requested` darunter, nur er.
+     *
+     * @param list<array<string, mixed>> $editWorkspaces `{id, stationIds, fetchScope}`
+     * @param list<string> $currentStationIds
+     * @param list<string> $visitedStationIds visitedStations()
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function fetchWorkspaces(array $editWorkspaces, array $currentStationIds, array $visitedStationIds, ?string $requested = null): array
+    {
+        $result = [];
+        foreach ($editWorkspaces as $workspace) {
+            $stationIds = (array) ($workspace['stationIds'] ?? []);
+            if ($stationIds === [] || array_intersect($currentStationIds, $stationIds) !== []) {
+                continue;
+            }
+            $scope = (string) ($workspace['fetchScope'] ?? MoveDefaults::FETCH_VISITED);
+            if ($scope === MoveDefaults::FETCH_ANY || ($scope === MoveDefaults::FETCH_VISITED && array_intersect($stationIds, $visitedStationIds) !== [])) {
+                $result[] = $workspace;
+            }
+        }
+        foreach ($result as $workspace) {
+            if ($workspace['id'] === $requested) {
+                return [$workspace];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Sperre für „Zu mir holen“ (5.34.15) außer versendet/abgeschlossen (notMovable): offene Datenanfrage beim Kunden, Lieferanten-Station.
+     *
+     * @param array<string, mixed> $position
+     * @param list<array<string, mixed>> $currentStations Stationen, an denen sie liegt (`typeKey`, `typeSection`)
+     *
+     * @return string|null Code aus TOOLBOX_TEXTS
+     */
+    public static function fetchBlocked(array $position, ?array $currentStep, array $currentStations): ?string
+    {
+        if (\in_array(PathRules::effectiveState($position), self::CUSTOMER_REQUEST_STATES, true)) {
+            return 'fetch_customer';
+        }
+        foreach ($currentStations as $station) {
+            if (($station['typeKey'] ?? null) === 'ordo.supplier' || ($station['typeSection'] ?? null) === 'sourcing') {
+                return 'fetch_supplier';
+            }
+        }
+
+        return ($currentStep['section'] ?? null) === 'sourcing' ? 'fetch_supplier' : null;
+    }
+
+    /**
+     * `moveButton` ohne Texte (5.34.15): `mode` und Code des Grundes (nur bei `none`).
+     *
+     * @param array<string, mixed> $position
+     *
+     * @return array{mode: string, reason: ?string}
+     */
+    public static function moveButton(array $position, bool $user, bool $mayMove, bool $chef, bool $hasSource, bool $canFetch, ?string $fetchBlock, bool $atStation = true): array
+    {
+        $none = static fn (string $reason): array => ['mode' => self::MODE_NONE, 'reason' => $reason];
+        if (!$user) {
+            return $none('no_user');
+        }
+        if (!$mayMove) {
+            return $none('no_right');
+        }
+        $state = $position['state'] ?? null;
+        if (\in_array($state, [PositionState::SHIPPED, PositionState::DELIVERED], true)) {
+            return $none('shipped');
+        }
+        if (\in_array($state, PositionState::FINISHED, true)) {
+            return $none('closed');
+        }
+        if ($chef || $hasSource) {
+            return ['mode' => self::MODE_MOVE, 'reason' => null];
+        }
+        if ($canFetch) {
+            return $fetchBlock === null ? ['mode' => self::MODE_FETCH, 'reason' => null] : $none($fetchBlock);
+        }
+
+        return $none($atStation ? 'elsewhere' : 'no_station');
+    }
+
+    /**
+     * Ziel von „Zurückgeben“ (5.34.15): offene Verschiebung an die Position → deren Absender (`via: move`); sonst die Station des letzten
+     * erledigten Schritts vor dem aktuellen (`via: path`), bei mehreren die zuletzt benutzte (Verschiebungen), sonst die erste. Nie eine Station,
+     * an der sie gerade liegt.
+     *
+     * @param array<string, mixed>|null $openMove offene bzw. begonnene Verschiebung der Position (MoveInfoService::row())
+     * @param array<string, mixed> $path
+     * @param list<string> $currentStationIds
+     * @param list<array<string, mixed>> $moves alle Verschiebungen der Position, älteste zuerst
+     *
+     * @return array{stationId: string, via: string, moveId: ?string, workspaceName: ?string, stationName: ?string}|null
+     */
+    public static function returnTarget(?array $openMove, array $path, array $currentStationIds, array $moves): ?array
+    {
+        if ($openMove !== null && \in_array($openMove['state'] ?? null, ['open', 'started'], true) && \is_string($openMove['fromStationId'] ?? null)
+            && $openMove['fromStationId'] !== '' && !\in_array($openMove['fromStationId'], $currentStationIds, true)) {
+            return ['stationId' => $openMove['fromStationId'], 'via' => self::VIA_MOVE, 'moveId' => $openMove['id'] ?? null,
+                'workspaceName' => $openMove['fromWorkspaceName'] ?? null, 'stationName' => $openMove['fromStationName'] ?? null];
+        }
+        $last = null;
+        foreach ($path['steps'] ?? [] as $step) {
+            if (($path['current'] ?? null) !== null && $step['key'] === $path['current']) {
+                break;
+            }
+            $ids = array_values(array_diff(array_map('strval', (array) ($step['stationIds'] ?? [])), $currentStationIds));
+            if (($step['state'] ?? null) === 'done' && $ids !== []) {
+                $last = $ids;
+            }
+        }
+        if ($last === null) {
+            return null;
+        }
+        $chosen = $last[0];
+        foreach ($moves as $move) {
+            foreach (['fromStationId', 'toStationId'] as $key) {
+                if (\in_array($move[$key] ?? null, $last, true)) {
+                    $chosen = $move[$key];
+                }
+            }
+        }
+
+        return ['stationId' => $chosen, 'via' => self::VIA_PATH, 'moveId' => null, 'workspaceName' => null, 'stationName' => null];
+    }
+
+    /**
+     * `returnButton` ohne Texte (5.34.15): `enabled` nur bei `moveButton.mode = move` und einem Ziel; sonst Code des Grundes.
+     *
+     * @param array{mode: string, reason: ?string} $moveButton
+     * @param array<string, mixed>|null $target returnTarget()
+     *
+     * @return array{enabled: bool, reason: ?string}
+     */
+    public static function returnButton(array $moveButton, ?array $target): array
+    {
+        if ($moveButton['mode'] === self::MODE_NONE) {
+            return ['enabled' => false, 'reason' => $moveButton['reason']];
+        }
+        if ($moveButton['mode'] === self::MODE_FETCH) {
+            return ['enabled' => false, 'reason' => 'elsewhere'];
+        }
+
+        return $target === null ? ['enabled' => false, 'reason' => 'no_origin'] : ['enabled' => true, 'reason' => null];
+    }
+
+    /**
+     * Text des Werkzeugkastens in der Sprache des Benutzers; `elsewhere` ohne Arbeitsplatz nur mit Station, ohne beides „keine Station“.
+     */
+    public static function toolboxText(?string $code, string $locale, ?string $workspaceName = null, ?string $stationName = null): ?string
+    {
+        if ($code === null) {
+            return null;
+        }
+        if ($code === 'elsewhere' && ($workspaceName === null || $workspaceName === '')) {
+            $code = ($stationName === null || $stationName === '') ? 'no_station' : 'elsewhere_station';
+        }
+        $texts = self::TOOLBOX_TEXTS[$code] ?? [$code, $code];
+
+        return \sprintf($texts[$locale === 'en-GB' ? 1 : 0], (string) $workspaceName, (string) $stationName);
+    }
+
+    /** Warnung „Daran wird gerade gearbeitet“ (5.34.15) mit Station und, wenn bekannt, Person. */
+    public static function fetchWarning(string $stationName, ?string $person, string $locale): string
+    {
+        $index = $locale === 'en-GB' ? 1 : 0;
+
+        return $person !== null && trim($person) !== '' ? \sprintf(self::FETCH_WARNING[$index], $stationName, trim($person))
+            : \sprintf(self::FETCH_WARNING_STATION[$index], $stationName);
+    }
+
+    /**
+     * Wird an der Position gerade gearbeitet? Aus dem zuletzt gemeldeten Ereignis „begonnen“ eines Fach-Plugins (`ld_ordo_position.work_started`,
+     * MoveEventListener): ja, wenn sein Name auf `.started` endet (z. B. Opus „Schritt begonnen“); ein späteres „erledigt“, „angehalten“ usw.
+     * überschreibt es, jede Verschiebung löscht es. Ordo kennt keine fremden Namen fest, nur diese Endung.
+     *
+     * @param array<string, mixed>|null $work `{event, plugin, at, by}`
+     */
+    public static function workInProgress(?array $work): bool
+    {
+        return \is_string($work['event'] ?? null) && str_ends_with($work['event'], '.started');
+    }
+
+    /**
+     * `moveOut` (5.34.15): die offene bzw. begonnene Verschiebung weg von der bisherigen Station, für den, der vorher daran war.
+     *
+     * @param array<string, mixed>|null $move MoveInfoService::row()
+     *
+     * @return array{moveId: string, kind: string, byUserName: ?string, workspaceName: ?string, toStationName: ?string, reason: ?string, at: ?string}|null
+     */
+    public static function moveOut(?array $move): ?array
+    {
+        if ($move === null || !\in_array($move['state'] ?? null, ['open', 'started'], true)) {
+            return null;
+        }
+        $reason = self::ownerReason($move['reasonLabel'] ?? null, $move['text'] ?? null);
+
+        return [
+            'moveId' => (string) $move['id'],
+            'kind' => ($move['kind'] ?? null) === self::MOVE_KIND_FETCH ? self::MOVE_KIND_FETCH : self::MOVE_KIND_MOVE,
+            'byUserName' => $move['userName'] ?? null,
+            'workspaceName' => $move['toWorkspaceName'] ?? null,
+            'toStationName' => $move['toStationName'] ?? null,
+            'reason' => $reason !== '' ? $reason : null,
+            'at' => $move['createdAt'] ?? null,
+        ];
+    }
+
     /** @param array<string, list<array<string, mixed>>> $groups */
     private static function groups(array $groups): array
     {
         $labels = [
-            self::GROUP_BACK => ['de-DE' => 'Zurück an', 'en-GB' => 'Back to'],
+            // 1.53.7: feste Wörter (BEGRIFFE-VERSCHIEBEN.md), vorher „Zurück an“ bzw. „Abgeben an“
+            self::GROUP_BACK => ['de-DE' => 'Frühere Schritte', 'en-GB' => 'Earlier steps'],
             self::GROUP_SAME => ['de-DE' => 'Gleiche Arbeit, andere Maschine', 'en-GB' => 'Same work, other machine'],
-            self::GROUP_HANDOVER => ['de-DE' => 'Abgeben an', 'en-GB' => 'Hand over to'],
+            self::GROUP_HANDOVER => ['de-DE' => 'Andere Stationen', 'en-GB' => 'Other stations'],
         ];
         $result = [];
         foreach (self::GROUPS as $key) {

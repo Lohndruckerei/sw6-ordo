@@ -26,7 +26,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class MoveInfoService
 {
-    public const SELECT = 'SELECT LOWER(HEX(m.`id`)) AS `id`, LOWER(HEX(m.`batch_id`)) AS `batchId`, m.`level`, LOWER(HEX(m.`ordo_order_id`)) AS `ordoOrderId`,
+    public const SELECT = 'SELECT LOWER(HEX(m.`id`)) AS `id`, LOWER(HEX(m.`batch_id`)) AS `batchId`, m.`level`, m.`kind`, LOWER(HEX(m.`ordo_order_id`)) AS `ordoOrderId`,
             LOWER(HEX(m.`order_id`)) AS `orderId`, LOWER(HEX(m.`position_id`)) AS `positionId`,
             LOWER(HEX(m.`from_workspace_id`)) AS `fromWorkspaceId`, m.`from_workspace_name` AS `fromWorkspaceName`,
             LOWER(HEX(m.`from_station_id`)) AS `fromStationId`, m.`from_station_name` AS `fromStationName`,
@@ -107,9 +107,9 @@ class MoveInfoService
      *
      * @return array<string, array<string, mixed>|null>
      */
-    private function moveInFor(array $positionIds, ?Context $context): array
+    private function moveInFor(array $positionIds, ?Context $context, ?array $open = null): array
     {
-        $open = $this->openOf($positionIds);
+        $open ??= $this->openOf($positionIds);
         if ($open === []) {
             return [];
         }
@@ -193,8 +193,10 @@ class MoveInfoService
      *
      * Ab 1.53.6 dazu `canMove` (bool): darf der Benutzer aus `$context` die Position verschieben (MoveService::canMoveFor(), Regel wie
      * `move-targets`: Recht und Quelle); ohne Kontext bzw. ohne Admin-Benutzer false.
+     * Ab 1.53.7 (5.34.15) dazu `moveButton`, `returnButton` (MoveService::toolboxFor(), ohne Benutzer `mode none`) und `moveOut` (offene
+     * Verschiebung weg von der bisherigen Station, auch ohne Kontext).
      *
-     * @return array<string, array{moveIn: array<string, mixed>|null, frozen: bool, canMove: bool}>
+     * @return array<string, array{moveIn: array<string, mixed>|null, frozen: bool, canMove: bool, moveButton: array<string, mixed>, returnButton: array<string, mixed>, moveOut: array<string, mixed>|null}>
      */
     public function forPositions(array $positionIds, ?Context $context = null): array
     {
@@ -208,11 +210,14 @@ class MoveInfoService
                 ['ids' => Uuid::fromHexToBytesList($ids)],
                 ['ids' => ArrayParameterType::BINARY],
             );
-            $moveIn = $this->moveInFor(array_keys($known), $context);
-            $canMove = $this->canMove(array_map('strval', array_keys($known)), $context);
+            $open = $this->openOf(array_map('strval', array_keys($known)));
+            $moveIn = $this->moveInFor(array_keys($known), $context, $open);
+            $toolbox = $this->toolbox(array_map('strval', array_keys($known)), $context);
             $result = [];
             foreach ($known as $positionId => $frozen) {
-                $result[(string) $positionId] = ['moveIn' => $moveIn[$positionId] ?? null, 'frozen' => (bool) $frozen, 'canMove' => $canMove[$positionId] ?? false];
+                $box = $toolbox[$positionId] ?? self::noToolbox();
+                $result[(string) $positionId] = ['moveIn' => $moveIn[$positionId] ?? null, 'frozen' => (bool) $frozen, 'canMove' => $box['canMove'],
+                    'moveButton' => $box['moveButton'], 'returnButton' => $box['returnButton'], 'moveOut' => MoveRules::moveOut($open[$positionId] ?? null)];
             }
 
             return $result;
@@ -395,13 +400,13 @@ class MoveInfoService
     }
 
     /**
-     * `canMove` je Position (1.53.6); Fehler → false (der Lesedienst wirft nie).
+     * `canMove`, `moveButton`, `returnButton` je Position (1.53.6/1.53.7) in einem Aufruf; Fehler → `mode none` (der Lesedienst wirft nie).
      *
      * @param list<string> $positionIds
      *
-     * @return array<string, bool>
+     * @return array<string, array{canMove: bool, moveButton: array<string, mixed>, returnButton: array<string, mixed>}>
      */
-    private function canMove(array $positionIds, ?Context $context): array
+    private function toolbox(array $positionIds, ?Context $context): array
     {
         if ($this->moves === null || $context === null) {
             return [];
@@ -409,12 +414,28 @@ class MoveInfoService
         try {
             $moves = ($this->moves)();
 
-            return $moves instanceof MoveService ? $moves->canMoveFor($positionIds, $context) : [];
+            return $moves instanceof MoveService ? $moves->toolboxFor($positionIds, $context) : [];
         } catch (\Throwable $e) {
-            $this->logger->error('Ordo: canMove für ordo.move_info nicht lesbar', ['exception' => $e->getMessage()]);
+            $this->logger->error('Ordo: Werkzeugkasten für ordo.move_info nicht lesbar', ['exception' => $e->getMessage()]);
 
             return [];
         }
+    }
+
+    /**
+     * Ohne Benutzer bzw. ohne MoveService: grau, Grund „nur für angemeldete Benutzer“ (deutsch, kein Kontext für die Sprache).
+     *
+     * @return array{canMove: bool, moveButton: array<string, mixed>, returnButton: array<string, mixed>}
+     */
+    public static function noToolbox(): array
+    {
+        $reason = MoveRules::toolboxText('no_user', 'de-DE');
+
+        return [
+            'canMove' => false,
+            'moveButton' => ['mode' => MoveRules::MODE_NONE, 'text' => MoveRules::toolboxText('move', 'de-DE'), 'reason' => $reason],
+            'returnButton' => ['enabled' => false, 'text' => MoveRules::toolboxText('return', 'de-DE'), 'reason' => $reason, 'target' => null],
+        ];
     }
 
     /** @return list<string> Stationen in Arbeitsplätzen, die der Benutzer bearbeiten darf */

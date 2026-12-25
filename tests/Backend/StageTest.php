@@ -434,7 +434,7 @@ class StageTest extends TestCase
 
         $read = StageEvents::readRerouted('opus.step.rerouted', self::opus($reprint));
         static::assertSame([$reprint['lineItemId']], $read['lineItemIds']);
-        static::assertSame('Umgeleitet von Laminieren nach Druck: Neu drucken: Laminat wellt', $read['message']);
+        static::assertSame('Verschoben von Laminieren nach Druck: Neu drucken: Laminat wellt', $read['message']);
         static::assertSame([
             'eventId' => '01960000000070008000000000009801', 'name' => 'opus.step.rerouted', 'occurredAt' => '2026-11-30T11:05:00+01:00',
             'actor' => ['type' => 'user', 'name' => 'Max Muster', 'userId' => '0196000000007000800000000000e001'],
@@ -447,7 +447,7 @@ class StageTest extends TestCase
         ], $read['payload']);
 
         $check = StageEvents::readRerouted('opus.step.rerouted', self::opus($dataCheck));
-        static::assertSame('Umgeleitet von Laminieren nach Datenprüfung: Daten fehlerhaft: Schnittkontur fehlt, Kunde liefert neu', $check['message']);
+        static::assertSame('Verschoben von Laminieren nach Datenprüfung: Daten fehlerhaft: Schnittkontur fehlt, Kunde liefert neu', $check['message']);
         static::assertSame(true, $check['payload']['toDataCheck']);
         static::assertSame('data_error', $check['payload']['reasonCode']);
         static::assertSame(4, \count($check['payload']['newStepIds']));
@@ -462,10 +462,10 @@ class StageTest extends TestCase
         static::assertSame('opus-e1', StageEvents::readRerouted('opus.step.rerouted', self::opus(['eventId' => ' opus-e1 '] + $reprint))['payload']['eventId'], 'eventId, wenn Opus sie mitschickt');
         static::assertSame(null, StageEvents::readRerouted('opus.step.rerouted', self::opus(['lineItemId' => null] + $reprint)), 'ohne Position kein Eintrag');
         $bare = StageEvents::readRerouted('opus.step.rerouted', self::opus(['name' => 'opus.step.rerouted', 'lineItemId' => self::LINE, 'note' => 'Folie gerissen']));
-        static::assertSame('Umgeleitet: Folie gerissen', $bare['message'], 'fehlende Teile entfallen, Hinweis als Grund');
+        static::assertSame('Verschoben: Folie gerissen', $bare['message'], 'fehlende Teile entfallen, Hinweis als Grund');
         static::assertSame(['eventId' => null, 'actor' => null, 'toDataCheck' => false, 'newStepIds' => []],
             array_intersect_key($bare['payload'], ['eventId' => 1, 'actor' => 1, 'toDataCheck' => 1, 'newStepIds' => 1]));
-        static::assertSame('Umgeleitet von A nach B', StageEvents::reroutedMessage('A', 'B', null));
+        static::assertSame('Verschoben von A nach B', StageEvents::reroutedMessage('A', 'B', null));
 
         $status = json_decode((string) file_get_contents($dir . 'for-order-rerouted.json'), true);
         static::assertSame(true, $status[0]['offRoute'], 'Opus JobStatusProvider 0.8 hat offRoute; Ordo liest den Provider nicht, leitet aus opus_rerouted ab');

@@ -223,7 +223,7 @@
             "notFound": "This station no longer exists or does not belong to Ordo.",
             "error": "The list could not be loaded.",
             "hintTitle": "How the station works",
-            "hint": "Open a position (click the row), check or work on it and confirm with “Forward”. If something is wrong: “Report problem” or “Back”, always with a reason.",
+            "hint": "Open a position (click the row), check or work on it and confirm with “Next: …”. If something is wrong: “Report problem” or “Return”, always with a reason.",
             "colDue": "Due",
             "noDue": "–",
             "sortDue": "Sort by due date",
@@ -407,7 +407,7 @@
         },
         "moveSetup": {
             "infoTitle": "Who may move where?",
-            "infoText": "Every position has \"Next to …\" and \"Move\". Here you set which workplaces may move to which stations, and which reasons can be picked.",
+            "infoText": "Every position has the toolbox: \"Next: …\", \"Move\" or \"Bring to me\", and \"Return\". Here you set which workplaces may move to which stations, and which reasons can be picked.",
             "infoRules": "New stations of a workplace are targets right away, without further setup. Locks (e.g. \"Only after artwork approval\") are checked by Ordo on every move.",
             "loadError": "The move settings could not be loaded.",
             "gridTitle": "Grid \"From × To\"",
@@ -426,6 +426,19 @@
             "defaultTarget": "Default for new workplaces",
             "defaultTargetHelp": "A new workplace may move to these workplaces right away. Example: customer service, so everyone can hand over problems.",
             "defaultTargetFor": "Default for new workplaces: {name}",
+            "fetchScope": "Bring to me",
+            "fetchScopeHelp": "May this workplace bring positions from other stations to its own? Targets are always only its own stations; whoever worked on it before sees it. Example: customer service \"from any station\", artwork check \"only what was with us before\".",
+            "fetchScopeFor": "Bring to me: {name}",
+            "fetchScopes": {
+                "none": "no",
+                "visited": "only what was with us before",
+                "any": "from any station"
+            },
+            "fetchScopeHints": {
+                "none": "brings nothing; only moves what is at its own stations",
+                "visited": "only positions that were at one of its stations before (finished step or moved from here), e.g. artwork check brings a position back from production",
+                "any": "any position from any station, e.g. customer service brings an order a customer urgently wants to change"
+            },
             "scopes": {
                 "none": "–",
                 "all": "all stations",
@@ -484,7 +497,7 @@
             "sameType": "same kind",
             "consequence": "Everything goes to \"{target}\", then \"{name}\" is switched off. Anything that cannot be moved stays and the station stays on.",
             "pick": "Please choose a station.",
-            "confirm": "Move and switch off",
+            "confirm": "Move orders and switch off",
             "close": "Close",
             "done": "{count} item moved. | {count} items moved.",
             "doneOff": "{count} item moved, \"{name}\" is switched off. | {count} items moved, \"{name}\" is switched off.",

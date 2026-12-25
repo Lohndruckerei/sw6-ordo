@@ -36,7 +36,7 @@ class MoveDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['level' => 'position', 'state' => 'open'];
+        return ['level' => 'position', 'state' => 'open', 'kind' => 'move'];
     }
 
     protected function defineFields(): FieldCollection
@@ -45,6 +45,8 @@ class MoveDefinition extends EntityDefinition
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new IdField('batch_id', 'batchId'))->addFlags(new Required()),
             (new StringField('level', 'level', 16))->addFlags(new Required()),
+            // ab 1.53.7 (5.34.15): `move` bzw. `fetch` („Zu mir holen“)
+            new StringField('kind', 'kind', 16),
             (new IdField('ordo_order_id', 'ordoOrderId'))->addFlags(new Required()),
             new IdField('order_id', 'orderId'),
             new IdField('position_id', 'positionId'),

@@ -127,7 +127,7 @@
             "vectura_shipment_failed": "Shipment for {number} not handed over to Vectura",
             "vectura_shipment_warnings": "Notes from Vectura for {number}",
             "reorder_marked": "Reorder noted",
-            "opus_rerouted": "Rerouted from {stationName} to {toStationName}",
+            "opus_rerouted": "Moved from {stationName} to {toStationName}",
             "payment_released": "Payment released manually",
             "payment_release_withdrawn": "Manual payment release withdrawn",
             "payment_marked_paid": "Payment marked as paid",
@@ -165,7 +165,7 @@
             "invoice_unblocked": "Invoice payment unblocked",
             "mail_sent": "Mail sent",
             "move_undone": "Move undone",
-            "move_returned": "Back to sender",
+            "move_returned": "Returned",
             "customer_freeze_started": "Customer stage frozen (customer sees the stage before the move)",
             "customer_freeze_ended": "Customer stage up to date again",
             "deviation_reported": "Deviation from the order reported",
@@ -173,13 +173,13 @@
             "deviation_decided": "Deviation from the order decided"
         },
         "transition": {
-            "forward": "Forward",
-            "forwardButton": "Forward",
+            "forward": "Next: …",
+            "forwardButton": "Next: …",
             "forwardText": "Move “{position}” to another station – you can also skip or go back.",
             "target": "Target station",
             "targetHelp": "State the position moves to. Example: “Ready to ship” if finishing is not needed.",
             "reasonPlaceholder": "e.g. no lamination needed, straight to shipping",
-            "reroute": "Reroute"
+            "reroute": "Change supplier"
         },
         "workspace": {
             "title": "Ordo workspace",
@@ -236,17 +236,17 @@
                 "service": {
                     "title": "Customer service",
                     "tab": "Service",
-                    "info": "New orders, queries, payment and items released for production. The file shows the whole order; “Forward” sends a position to any station, e.g. back to artwork check."
+                    "info": "New orders, queries, payment and items released for production. The file shows the whole order; “Move” sends a position to any station, e.g. back to artwork check."
                 },
                 "artwork": {
                     "title": "Artwork check",
                     "tab": "Artwork",
-                    "info": "Positions whose artwork is missing, being checked or awaiting the customer’s approval. “Release for production” finishes the check; if the customer has to supply new files: “Forward” → “New files needed” with a reason."
+                    "info": "Positions whose artwork is missing, being checked or awaiting the customer’s approval. “Release for production” finishes the check; if the customer has to supply new files: “Next: …” → “New files needed” with a reason."
                 },
                 "production": {
                     "title": "Production",
                     "tab": "Production",
-                    "info": "Positions released for production and work in progress, most urgent first. “Start production” begins, “Ready to ship” finishes; tick several positions to do this for all at once. To skip or return a station use “Forward”."
+                    "info": "Positions released for production and work in progress, most urgent first. “Start production” begins, “Ready to ship” finishes; tick several positions to do this for all at once. To skip a station use “Next: …”; to another station “Move”; to the previous one “Return”."
                 },
                 "shipping": {
                     "title": "Shipping",
@@ -309,17 +309,17 @@
                 "manual": "manual"
             },
             "targetHelpMaterial": "You can choose the suppliers stored in LieferLotse for the material, default first; “Internal production” is always possible. Example: aluminium composite 3 mm – Comdatek (default) or Printer B.",
-            "explain": "The default is the supplier from the Mensura calculation, otherwise the material's default in LieferLotse, otherwise the LieferLotse supplier with the highest priority. If you choose something else, the position counts as “redirected”. Redirecting is only possible until the supplier order is placed.",
+            "explain": "The default is the supplier from the Mensura calculation, otherwise the material's default in LieferLotse, otherwise the LieferLotse supplier with the highest priority. If you choose something else, the position counts as “supplier changed”. Changing the supplier is only possible until the supplier order is placed.",
             "standardIs": "Default for this position: {supplier}",
-            "redirectWarning": "You are deviating from the default. The position will be marked as “redirected”; Proba and Opus take over the new target.",
-            "reasonLabel": "Reason for redirecting",
+            "redirectWarning": "You are deviating from the default. The position will be marked as “supplier changed”; Proba and Opus take over the new target.",
+            "reasonLabel": "Reason for changing supplier",
             "reasonHelp": "Required: why does the position go elsewhere? Shown in the log and in the event to Proba/Opus. Example: Comdatek has a supply shortage until week 49.",
             "standard": "Default",
             "materialDefault": "Material default",
-            "redirected": "redirected",
+            "redirected": "supplier changed",
             "redirectedHelp": "Chosen manually instead of the default ({supplier}).",
             "noStandard": "no default",
-            "locked": "In production or already on its way – redirecting is no longer possible."
+            "locked": "In production or already on its way – changing the supplier is no longer possible."
         },
         "supplierOrders": {
             "title": "Supplier orders",
@@ -411,22 +411,22 @@
             "cancelled": "Cancelled"
         },
         "cancel": {
-            "title": "Cancel and redirect",
+            "title": "Cancel and change supplier",
             "text": "“{position}” has already been ordered from the supplier. It will be cancelled there and go to the new target.",
             "warningTitle": "Attention: email to the supplier",
             "warning": "On submit, a cancellation email goes to {supplier} for order {number} immediately.",
             "partial": "Only this item is cancelled; the other {count} stay ordered.",
             "complete": "This is the last open item – the whole order will be cancelled.",
-            "unavailable": "Cancellation not available: LieferLotse is missing or cannot cancel yet (from 0.18.0). Please cancel with the supplier yourself and bring the item back to “Released for production” via “Change status → Forward”; then use “Change”.",
+            "unavailable": "Cancellation not available: LieferLotse is missing or cannot cancel yet (from 0.18.0). Please cancel with the supplier yourself and set the item back to “Released for production” via “Change status → Next: …”; then use “Change”.",
             "preview": "Preview cancellation email",
             "recipient": "Recipient",
             "subject": "Subject",
-            "submit": "Cancel and redirect",
-            "button": "Cancel and redirect",
+            "submit": "Cancel and change supplier",
+            "button": "Cancel and change supplier",
             "buttonHelp": "Cancels the item in order {number} with the supplier and redirects it.",
-            "done": "Cancellation for {number} sent, item redirected. {message}",
+            "done": "Cancellation for {number} sent, supplier changed. {message}",
             "failed": "Cancellation for {number} failed, item unchanged: {message}",
-            "error": "Cancel and redirect did not work.",
+            "error": "Cancel and change supplier did not work.",
             "noAttachments": "The cancellation email is sent without attachments.",
             "manualTitle": "Cancellation not possible via Ordo",
             "manualPortalTitle": "Cancel in the supplier portal",
@@ -434,9 +434,9 @@
             "phoneLabel": "Phone:",
             "phoneMissing": "No phone number is stored for this supplier – please add it in LieferLotse under suppliers.",
             "portalLink": "Open supplier portal",
-            "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, bring the item back to “Released for production” via “Change status → Forward” and reassign it via “Change”.",
+            "manualSteps": "Ordo sends nothing and leaves the item unchanged. After cancelling with the supplier, set the item back to “Released for production” via “Change status → Next: …” and reassign it via “Change”.",
             "orderInfo": "Order {number} at {supplier}.",
-            "reasonHelp": "Required: Why is the item cancelled and redirected? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
+            "reasonHelp": "Required: Why is the item cancelled and the supplier changed? Appears in the cancellation email to the supplier (or the portal note) and in the log. Example: customer needs the goods sooner, Comdatek cannot make week 49.",
             "reasonPlaceholder": "e.g. delivery date not feasible, goes to Druckerei Nord",
             "portalTextWithReason": "Create cancellation text with reason"
         },
@@ -446,7 +446,7 @@
                 "artwork_customer_action": "Customer not responding to artwork error notice",
                 "approval_missing": "Contact customer about print approval",
                 "target_open": "Set target (no supplier found)",
-                "supplier_order_failed": "Supplier order failed – resend or redirect",
+                "supplier_order_failed": "Supplier order failed – resend or change supplier",
                 "shipment_handover_failed": "Shipping notice not handed over to Vectura – check the shipment or create it manually",
                 "payment_open": "Clarify payment – final payment reminder sent, payment still open",
                 "number_range_full": "Number range almost full – this year's order numbers are running out, check the number range",
@@ -546,12 +546,12 @@
         },
         "reroute": {
             "title": "Off the planned route",
-            "help": "Production (Opus) has rerouted this line item at least once, e.g. back to printing because the laminate is wavy. The flag stays until the end.",
-            "count": "Rerouted {count}×",
+            "help": "Production (Opus) has moved this line item at least once, e.g. back to printing because the laminate is wavy. The flag stays until the end.",
+            "count": "Moved {count}×",
             "reasonCodes": {
                 "reprint": "Reprint",
                 "data_error": "Faulty artwork",
-                "other_machine": "Other machine",
+                "other_machine": "Moved to another machine",
                 "packing_error": "Packing error",
                 "other": "Other"
             },
@@ -1214,7 +1214,7 @@
             "return": "Back on path",
             "target": "Target",
             "backHelp": "Where the position goes back to, e.g. “To artwork check” if the print files need a new check.",
-            "moveHelp": "Another station in the same section, e.g. another machine. The artwork check only allows going back.",
+            "moveHelp": "Move to another station in the same section, e.g. another machine. The artwork check only allows “Return”.",
             "reasonPlaceholder": "e.g. customer sent new files",
             "reasonHelp": "Required; shown in the order log and at the next station, e.g. “Colour does not match, please check again”.",
             "problemText": "What is the problem?",
@@ -1265,7 +1265,7 @@
                 "other": "Entry ({type})",
                 "stage_changed": "Stage changed",
                 "move_undone": "Move undone",
-                "move_returned": "Back to sender",
+                "move_returned": "Returned",
                 "customer_freeze_started": "Customer stage frozen",
                 "customer_freeze_ended": "Customer stage up to date again",
                 "deviation_reported": "Deviation reported",
@@ -1675,8 +1675,8 @@
         "triggers": {
             "ordo": "Ordo (order workflow)",
             "position": "Position",
-            "target_changed": "Position target changed (assignment or redirect)",
-            "targetChanged": "Position target changed (assignment or redirect)",
+            "target_changed": "Position target changed (assignment or supplier change)",
+            "targetChanged": "Position target changed (assignment or supplier change)",
             "archive": "Archive",
             "stored": "File stored in the archive",
             "deleted": "Archive file deleted by retention rule",
@@ -1817,7 +1817,7 @@
                 "move": "Moved",
                 "skip": "Skipped",
                 "back": "Back",
-                "reroute": "Rerouted"
+                "reroute": "Supplier changed"
             },
             "complaintsPeriod": "Complaints in period",
             "complaintsOpen": "Open now",

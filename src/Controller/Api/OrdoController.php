@@ -240,7 +240,7 @@ class OrdoController extends AbstractController
             return $this->error('Zum Anhalten bitte einen Grund angeben, z. B. „Rückfrage zur Folienfarbe offen“.');
         }
         if (str_starts_with($action, PositionState::MOVE_PREFIX) && ($reason === null || $reason === '')) {
-            return $this->error('Zum Weiterleiten bitte einen Grund angeben, z. B. „Kaschierung entfällt, direkt in den Versand“.');
+            return $this->error('Für „Weiter an …“ bitte einen Grund angeben, z. B. „Kaschierung entfällt, direkt in den Versand“.');
         }
 
         try {

@@ -142,7 +142,7 @@ final class RelocateRules
     /** Ab 1.53.2: Text, wenn eine Liste nicht ausgehen darf, weil sonst `$count` Positionen verwaisen. */
     public static function orphanMessage(int $count): string
     {
-        return \sprintf('Hier liegen noch %d Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verlegen.', $count);
+        return \sprintf('Hier liegen noch %d Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verschieben.', $count);
     }
 
     /** @param array<string, mixed> $station */

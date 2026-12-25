@@ -524,26 +524,34 @@ class StationService
     /**
      * Ab 1.52 (5.34): aktive Arbeitsplätze mit ihren Stations-IDs (Reihenfolge) und den Schaltern für „Verschieben“.
      *
-     * @return list<array{id: string, name: string, position: int, stationIds: list<string>, moveToAll: bool, moveDefaultTarget: bool}>
+     * @return list<array{id: string, name: string, position: int, stationIds: list<string>, moveToAll: bool, moveDefaultTarget: bool, fetchScope: string}>
      */
     public function activeWorkspaces(): array
     {
         $flags = [];
         try {
             foreach ($this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(`id`)) AS `id`, `move_to_all`, `move_default_target` FROM `ld_ordo_workspace`',
+                'SELECT LOWER(HEX(`id`)) AS `id`, `move_to_all`, `move_default_target`, `fetch_scope` FROM `ld_ordo_workspace`',
             ) as $row) {
-                $flags[$row['id']] = [(bool) $row['move_to_all'], (bool) $row['move_default_target']];
+                $flags[$row['id']] = [(bool) $row['move_to_all'], (bool) $row['move_default_target'], (string) $row['fetch_scope']];
             }
         } catch (\Throwable) {
-            // Spalten fehlen vor der Migration 1795004790
+            // 1.53.7: `fetch_scope` fehlt vor der Migration 1795004870, die übrigen Spalten vor 1795004790
+            try {
+                foreach ($this->connection->fetchAllAssociative(
+                    'SELECT LOWER(HEX(`id`)) AS `id`, `move_to_all`, `move_default_target` FROM `ld_ordo_workspace`',
+                ) as $row) {
+                    $flags[$row['id']] = [(bool) $row['move_to_all'], (bool) $row['move_default_target'], 'visited'];
+                }
+            } catch (\Throwable) {
+            }
         }
         $result = [];
         foreach ($this->loadWorkspaces() as $workspace) {
             if ($workspace['active']) {
                 $result[] = ['id' => $workspace['id'], 'name' => $workspace['name'], 'position' => $workspace['position'],
                     'stationIds' => $workspace['stationIds'], 'moveToAll' => $flags[$workspace['id']][0] ?? false,
-                    'moveDefaultTarget' => $flags[$workspace['id']][1] ?? false];
+                    'moveDefaultTarget' => $flags[$workspace['id']][1] ?? false, 'fetchScope' => $flags[$workspace['id']][2] ?? 'visited'];
             }
         }
 

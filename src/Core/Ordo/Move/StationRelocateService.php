@@ -93,7 +93,7 @@ class StationRelocateService
     {
         $station = $this->stations->stationById(strtolower($stationId)) ?? throw new \OutOfBoundsException();
         $toStationId = \is_string($input['toStationId'] ?? null) && Uuid::isValid($input['toStationId']) ? strtolower($input['toStationId'])
-            : throw new \DomainException('Bitte eine Station wählen, an die die Arbeit verlegt wird.');
+            : throw new \DomainException('Bitte eine Station wählen, an die die Arbeit verschoben wird.');
         if ($toStationId === $station['id']) {
             throw new \DomainException('Bitte eine andere Station wählen.');
         }
@@ -122,7 +122,7 @@ class StationRelocateService
                 ['userId' => $actor['id'], 'userName' => $actor['name']], $context);
             $this->execution->run(null, fn () => $this->dispatcher->dispatch($event, StationRelocateEvent::NAME));
             if (!$event->isHandled()) {
-                $failed[] = ['positionId' => null, 'error' => 'Das zuständige Plugin hat die Arbeit nicht verlegt. Bitte später erneut versuchen.'];
+                $failed[] = ['positionId' => null, 'error' => 'Das zuständige Plugin hat die Arbeit nicht verschoben. Bitte später erneut versuchen.'];
             } else {
                 $moved = $event->getMoved();
                 $failed = $event->getFailed();

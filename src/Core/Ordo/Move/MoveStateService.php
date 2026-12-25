@@ -69,6 +69,35 @@ class MoveStateService
     }
 
     /**
+     * 1.53.7 (5.34.15): zuletzt gemeldetes Ereignis „begonnen“ je Position merken (`ld_ordo_position.work_started`), für die Warnung beim
+     * „Zu mir holen“ (MoveRules::workInProgress). Person aus `actor` (`name` bzw. Text), sonst null; Automatik ohne Person. Wirft nie.
+     *
+     * @param list<string> $positionIds
+     */
+    public function recordWork(array $positionIds, string $eventName, string $plugin, mixed $actor): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strtolower', $positionIds), [Uuid::class, 'isValid'])));
+        if ($ids === []) {
+            return;
+        }
+        $by = null;
+        if (!MoveEventRules::isAutomatic($actor)) {
+            $name = \is_array($actor) ? ($actor['name'] ?? $actor['userName'] ?? null) : $actor;
+            $by = \is_string($name) && trim($name) !== '' ? mb_substr(trim($name), 0, 120) : null;
+        }
+        try {
+            $this->connection->executeStatement(
+                'UPDATE `ld_ordo_position` SET `work_started` = :work WHERE `id` IN (:ids)',
+                ['work' => json_encode(['event' => $eventName, 'plugin' => $plugin, 'by' => $by, 'at' => (new \DateTimeImmutable())->format(\DATE_ATOM)], \JSON_UNESCAPED_UNICODE),
+                    'ids' => Uuid::fromHexToBytesList($ids)],
+                ['ids' => ArrayParameterType::BINARY],
+            );
+        } catch (\Throwable $e) {
+            $this->logger->warning('Ordo: Merker „in Arbeit“ nicht gespeichert', ['event' => $eventName, 'exception' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Offene bzw. begonnene Verschiebungen der Positionen schließen (Position verlässt die Zielstation, z. B. `forward`).
      *
      * @param list<string> $positionIds

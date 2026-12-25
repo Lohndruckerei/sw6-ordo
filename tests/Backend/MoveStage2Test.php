@@ -245,7 +245,7 @@ class MoveStage2Test extends TestCase
         self::assertSame(['p1'], RelocateRules::orphans('l1', ['p1' => ['l1', 's3']], $shown), 'übrige Station nicht sichtbar: gesperrt');
         self::assertSame(['p1', 'p3'], RelocateRules::orphans('l1', ['p1' => ['l1'], 'p2' => ['s2', 'l1'], 'p3' => ['l1', 'l1']], $shown));
         self::assertSame([], RelocateRules::orphans('l1', [], $shown), 'keine offenen Positionen');
-        self::assertSame('Hier liegen noch 2 Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verlegen.',
+        self::assertSame('Hier liegen noch 2 Aufträge, die sonst nirgends erscheinen. Bitte zuerst eine andere Station für diesen Schritt anlegen oder die Aufträge verschieben.',
             RelocateRules::orphanMessage(2));
     }
 

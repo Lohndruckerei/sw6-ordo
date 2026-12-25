@@ -115,11 +115,11 @@ final class OrdoAcl
             [self::VIEWER, self::EDITOR, self::CHEF, self::SERVICE, self::ARTWORK, self::PRODUCTION, self::SHIPPING, self::PURCHASE, self::MENSURA_PURCHASE, self::ADMIN, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE, self::CHARGE]],
         'Ordo – Kundenservice' => ['Alle Aufträge bearbeiten, Status jeder Station ändern, Zahlungstor, Reklamationen bearbeiten und entscheiden, Notizen.',
             [self::VIEWER, self::EDITOR, self::SERVICE, self::ARCHIVE, self::STAGE, self::PAYMENT_RELEASE, self::COMPLAINT, self::COMPLAINT_DECIDE]],
-        'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiterleiten.',
+        'Ordo – Datenprüfung' => ['Warteschlange Datenprüfung: prüfen, freigeben, zurückweisen, weiter an die nächste Station.',
             [self::VIEWER, self::ARTWORK, self::ARCHIVE, self::STAGE]],
-        'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiterleiten.',
+        'Ordo – Produktion' => ['Warteschlange Produktion: Arbeit starten, abschließen, weiter an die nächste Station.',
             [self::VIEWER, self::PRODUCTION, self::ARCHIVE, self::STAGE]],
-        'Ordo – Versand' => ['Warteschlange Versand: versandbereite Positionen versenden, weiterleiten.',
+        'Ordo – Versand' => ['Warteschlange Versand: versandbereite Positionen versenden, weiter an die nächste Station.',
             [self::VIEWER, self::SHIPPING, self::ARCHIVE, self::STAGE]],
     ];
 

@@ -29,6 +29,8 @@ class WorkspaceEntity extends Entity
 
     protected bool $moveDefaultTarget = false;
 
+    protected ?string $fetchScope = null;
+
     protected ?WorkspaceStationCollection $stations = null;
 
     protected ?WorkspaceRoleCollection $roles = null;
@@ -43,6 +45,7 @@ class WorkspaceEntity extends Entity
     public function isActive(): bool { return $this->active; }
     public function isMoveToAll(): bool { return $this->moveToAll; }
     public function isMoveDefaultTarget(): bool { return $this->moveDefaultTarget; }
+    public function getFetchScope(): string { return $this->fetchScope ?? 'visited'; }
     public function getStations(): ?WorkspaceStationCollection { return $this->stations; }
     public function getRoles(): ?WorkspaceRoleCollection { return $this->roles; }
 }

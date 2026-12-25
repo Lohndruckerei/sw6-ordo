@@ -3726,7 +3726,7 @@ geht, ist grau mit `reason` im Tooltip und rückt nicht nach. Keine dieser Funkt
 | `none` | beides nicht erlaubt | „Verschieben“ / „Move“, grau |
 `reason` (übersetzt, nur bei `none`, sonst null), z. B. „Liegt gerade bei Produktion, Druck Mimaki A. Verschieben kann nur, wer dort arbeitet.“,
 „Schon versendet. Ändern geht nur über eine Reklamation.“, „Abgeschlossen.“, „Dir fehlt das Recht zum Verschieben.“
-`canMove` (1.53.5/1.53.6) bleibt unverändert für ältere Oberflächen (`canMove = mode === 'move' || mode === 'fetch'`).
+`canMove` (1.53.5/1.53.6) bleibt unverändert für ältere Oberflächen (alte Regel: nur eigene Quelle bzw. Chef; `fetch` zählt dort nicht).
 
 **`returnButton`** (je Position): `{enabled, text, reason, target}`; `text` „Zurückgeben“ / „Return“.
 `target` = `{stationId, stationName, workspaceName, via}` oder null: die Station, von der die Position kam.

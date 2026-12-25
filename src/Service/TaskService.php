@@ -276,7 +276,7 @@ class TaskService
 
     /**
      * `supplier_order_failed`: erledigt, wenn von diesem Lieferanten keine offene, noch nicht bestellte Position mehr
-     * übrig ist (storniert oder umgeleitet). Das erfolgreiche Senden erledigt sie direkt (SupplierOrderManager).
+     * übrig ist (storniert oder Lieferant gewechselt). Das erfolgreiche Senden erledigt sie direkt (SupplierOrderManager).
      */
     public function syncSupplierFailed(string $ordoOrderId): void
     {
@@ -297,7 +297,7 @@ class TaskService
                     ['finished' => ArrayParameterType::STRING]
                 );
                 if ($remaining === 0) {
-                    $this->close($row, 'Keine offene Position dieses Lieferanten mehr (storniert oder umgeleitet)', Context::createDefaultContext(), true);
+                    $this->close($row, 'Keine offene Position dieses Lieferanten mehr (storniert oder Lieferant gewechselt)', Context::createDefaultContext(), true);
                 }
             }
         } catch (\Throwable $e) {
