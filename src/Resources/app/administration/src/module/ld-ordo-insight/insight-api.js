@@ -21,9 +21,10 @@ export default {
     // Startseite aus Widgets (Vertrag 1.32, 5.20)
     widgets: (workspaceId = null) => api.get('/widgets', { params: workspaceId ? { workspaceId } : undefined }),
     widgetCatalog: (workspaceId = null) => api.get('/widgets/catalog', { params: workspaceId ? { workspaceId } : undefined }),
-    saveWidgetLayout: (workspaceId, widgets) => api.post('/widgets/layout', { workspaceId, widgets }),
+    // „Boxen verschieben“: `arrangement` (grouped|free) wird mit dem Layout bzw. der Vorlage gespeichert
+    saveWidgetLayout: (workspaceId, widgets, arrangement = undefined) => api.post('/widgets/layout', { workspaceId, widgets, arrangement }),
     resetWidgetLayout: (workspaceId = null) => api.delete('/widgets/layout', { params: workspaceId ? { workspaceId } : undefined }),
-    saveWidgetTemplate: (workspaceId, widgets) => api.post('/widgets/template', { workspaceId, widgets }),
+    saveWidgetTemplate: (workspaceId, widgets, arrangement = undefined) => api.post('/widgets/template', { workspaceId, widgets, arrangement }),
     resetWidgetTemplate: (workspaceId = null) => api.delete('/widgets/template', { params: workspaceId ? { workspaceId } : undefined }),
 };
 

@@ -1,6 +1,8 @@
 import { AREAS } from '../../constants';
 import { createScanReader, normalizeTerm } from '../../page/lo-workspace/scan';
 import { authHeaders, notifyApiError } from '../../../../ld-admin-design/api';
+// .lo-search steht in lo-search-hits.scss: hier laden, sonst fehlen die Styles bis zum ersten Treffer und „Suchen“ rutscht unter das Feld
+import '../lo-search-hits/lo-search-hits.scss';
 
 /**
  * Eine Suche für alles in der Leiste (W1, Vertrag 1.41, 5.6.1) für Ordo-Seiten außerhalb von `lo-workspace` (Stationen, Startseite,

@@ -112,6 +112,44 @@ class WidgetRulesTest extends TestCase
         self::assertSame(true, \count(WidgetRules::layout(array_fill(0, 100, ['key' => 'ordo.station', 'settings' => ['stationId' => 'aa']]), $ordo, ['aa'])) === 3);
     }
 
+    public function testArrangementAndMovableMyTasks(): void
+    {
+        $ordo = self::ordo();
+        // Anordnung: nur „free“ gilt, alles andere (fehlt, alt, kaputt) ist „grouped“
+        self::assertSame('free', WidgetRules::arrangement('free'));
+        self::assertSame('grouped', WidgetRules::arrangement(null));
+        self::assertSame('grouped', WidgetRules::arrangement('FREE'));
+        self::assertSame('grouped', WidgetRules::arrangement(['free']));
+        // „Meine Aufgaben“ bleibt Pflicht, ist aber verschiebbar; „Jetzt zu tun“ bleibt fest
+        self::assertSame(true, $ordo['ordo.my_day']['required']);
+        self::assertSame(true, $ordo['ordo.my_day']['movable']);
+        self::assertSame(false, $ordo['ordo.now']['movable']);
+        self::assertSame(false, $ordo['ordo.clock']['movable']);
+
+        // verschoben: „Meine Aufgaben“ behält seinen Platz (beide Anordnungen), „Jetzt zu tun“ kommt trotzdem nach vorn
+        $moved = [['key' => 'ordo.clock'], ['key' => 'ordo.now'], ['key' => 'ordo.note'], ['key' => 'ordo.my_day', 'size' => 'M'], ['key' => 'ordo.weather']];
+        self::assertSame(['ordo.now', 'ordo.clock', 'ordo.note', 'ordo.my_day', 'ordo.weather'], array_column(WidgetRules::layout($moved, $ordo, [], 'free'), 'key'));
+        self::assertSame(['ordo.now', 'ordo.clock', 'ordo.note', 'ordo.my_day', 'ordo.weather'], array_column(WidgetRules::layout($moved, $ordo, []), 'key'));
+        self::assertSame('M', WidgetRules::layout($moved, $ordo, [], 'free')[3]['size']);
+
+        // fehlt es (neu dazugekommen, z. B. über eine neue Rolle): gruppiert oben, frei am Ende
+        $old = [['key' => 'ordo.clock'], ['key' => 'ordo.note']];
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.clock', 'ordo.note'], array_column(WidgetRules::layout($old, $ordo, []), 'key'));
+        self::assertSame(['ordo.now', 'ordo.clock', 'ordo.note', 'ordo.my_day'], array_column(WidgetRules::layout($old, $ordo, [], 'free'), 'key'));
+        self::assertSame(['ordo.now', 'ordo.my_day', 'ordo.clock', 'ordo.note'], array_column(WidgetRules::layout($old, $ordo, [], 'kaputt'), 'key'));
+
+        // beim Abschneiden auf MAX_WIDGETS geht „Meine Aufgaben“ nicht verloren
+        $stations = array_map(static fn (int $i): string => 's' . $i, range(1, 60));
+        $many = array_map(static fn (string $id): array => ['key' => 'ordo.station', 'settings' => ['stationId' => $id]], $stations);
+        $free = WidgetRules::layout($many, $ordo, $stations, 'free');
+        self::assertSame(WidgetRules::MAX_WIDGETS, \count($free));
+        self::assertSame('ordo.my_day', $free[WidgetRules::MAX_WIDGETS - 1]['key']);
+        self::assertSame('ordo.now', $free[0]['key']);
+        $grouped = WidgetRules::layout($many, $ordo, $stations);
+        self::assertSame(['ordo.now', 'ordo.my_day'], array_column(\array_slice($grouped, 0, 2), 'key'));
+        self::assertSame(WidgetRules::MAX_WIDGETS, \count($grouped));
+    }
+
     public function testDefaultLayoutByArea(): void
     {
         $ordo = self::ordo();
