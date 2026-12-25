@@ -33,7 +33,7 @@ class TaskTest extends TestCase
     {
         static::assertSame(['artwork_missing', 'approval_missing', 'target_open', 'supplier_order_failed', 'shipment_handover_failed', 'payment_open', 'number_range_full', 'complaint_review', 'complaint_supplier_answer', 'complaint_execute', 'complaint_refund_open',
             // ab 1.22 (Stationen Stufe 2, 5.13.7)
-            'problem', 'returned', 'follow_up', 'artwork_request', 'artwork_request_declined', 'stock_missing',
+            'problem', 'returned', 'moved', 'follow_up', 'artwork_request', 'artwork_request_declined', 'stock_missing',
             // ab 1.24 (Stationen Stufe 4, 5.15)
             'payment_proof_overdue', 'payment_proof_rejected', 'accounting_handover', 'partial_delivery_request', 'partial_delivery_charge',
             'invoice_failed', 'customer_dunning_hint',
