@@ -437,6 +437,10 @@
         </service>
 
         <service id="Lohndruckerei\Ordo\Controller\Api\OrdoController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\AssignmentService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\SupplierOrderManager"/>
+            <argument type="service_closure" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

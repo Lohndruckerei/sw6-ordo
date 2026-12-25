@@ -811,6 +811,32 @@ class MoveService
     }
 
     /** Halt aus einer Verschiebung lösen (Status vor dem Halt, wie `resume`) und deren Aufgabe `returned` erledigen. */
+    /**
+     * „Lieferant wechseln“ an einer Position, die eine Verschiebung angehalten hat (1.52.1): Halt lösen (zurück auf den Stand davor,
+     * Verschiebung schließen, Aufgabe `returned` erledigen), damit der Wechsel greift. `$changeable` = erlaubte Stände davor (sonst
+     * DomainException, nichts geändert). Andere Halte bleiben unberührt. Gibt true zurück, wenn ein Halt gelöst wurde.
+     *
+     * @param list<string>|null $changeable
+     */
+    public function releaseHoldForReroute(string $positionId, ?array $changeable, string $reason): bool
+    {
+        $positionId = strtolower($positionId);
+        $ordoOrderId = $this->paths->ordoOrderIdOf($positionId);
+        $loaded = $ordoOrderId !== null ? $this->paths->load($ordoOrderId, Context::createDefaultContext()) : null;
+        $position = $loaded['positions'][$positionId]['position'] ?? $loaded['positions'][$positionId] ?? null;
+        $holdMoveId = \is_array($position) ? ($position['holdByMoveId'] ?? null) : null;
+        if (!\is_string($holdMoveId) || ($position['state'] ?? null) !== PositionState::ON_HOLD) {
+            return false;
+        }
+        $held = $this->paths->heldFrom($ordoOrderId)[$positionId] ?? null;
+        if ($changeable !== null && ($held === null || !\in_array($held, $changeable, true))) {
+            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über „Stornieren und umleiten“.');
+        }
+        $this->releaseMoveHold($positionId, $holdMoveId, $reason);
+
+        return true;
+    }
+
     private function releaseMoveHold(string $positionId, string $holdMoveId, string $reason): void
     {
         $system = Context::createDefaultContext();

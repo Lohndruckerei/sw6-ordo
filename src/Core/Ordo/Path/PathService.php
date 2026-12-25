@@ -660,7 +660,7 @@ class PathService
         $actions = PathRules::actions($position, $path, [
             'canEdit' => $canEdit,
             'chef' => $chef,
-            'editor' => $chef || $context->isAllowed(OrdoAcl::EDITOR),
+            'editor' => OrdoAcl::mayReroute($context),
             'allowed' => $allowed,
             'workspaces' => $this->stationService->workspaceList(),
             'stations' => $stations,

@@ -112,6 +112,26 @@ class PathRulesTest extends TestCase
         static::assertSame(['step:opus:step:1', 'step:opus:step:3', 'station:s9'], array_column($move['targets'], 'key'));
         static::assertSame(null, PathRules::find($actions, 'move', 'step:ordo:shipping'), 'kein Sprung in einen anderen Abschnitt');
         static::assertSame([], PathRules::actions($position, $path, ['canEdit' => false]));
+        static::assertSame(['reroute'], self::actionKeys(PathRules::actions($position, $path, ['canEdit' => false, 'editor' => true])));
+    }
+
+    /** 1.52.1 (Umgebung 25.12.): „Lieferant wechseln“ für Kundenservice/Chef auch ohne Bearbeiten am Schritt und bei Halt aus Verschiebung. */
+    public function testRerouteForServiceWithoutStepAndOnMoveHold(): void
+    {
+        $position = $this->position(['state' => 'in_production']);
+        $path = PathRules::compose($position, []);
+        static::assertSame(['reroute'], self::actionKeys(PathRules::actions($position, $path, ['canEdit' => false, 'editor' => true])));
+        static::assertSame([], PathRules::actions($position, $path, ['canEdit' => false, 'editor' => false]), 'Logistik ohne Kundenservice');
+
+        $held = $this->position(['state' => 'on_hold', 'heldFrom' => 'released', 'holdByMoveId' => 'aa']);
+        $heldPath = PathRules::compose($held, []);
+        static::assertSame(['resume', 'problem', 'reroute'], self::actionKeys(PathRules::actions($held, $heldPath, ['canEdit' => true, 'editor' => true])));
+        static::assertSame(['reroute'], self::actionKeys(PathRules::actions($held, $heldPath, ['canEdit' => false, 'editor' => true])));
+
+        $other = $this->position(['state' => 'on_hold', 'heldFrom' => 'released', 'holdByMoveId' => null]);
+        $otherPath = PathRules::compose($other, []);
+        static::assertSame(['resume', 'problem'], self::actionKeys(PathRules::actions($other, $otherPath, ['canEdit' => true, 'editor' => true])), 'anderer Halt bleibt gesperrt');
+        static::assertSame([], PathRules::actions($other, $otherPath, ['canEdit' => false, 'editor' => true]));
     }
 
     public function testArtworkOnlyBackwards(): void
