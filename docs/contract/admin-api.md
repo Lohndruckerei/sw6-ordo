@@ -3330,8 +3330,12 @@ Statistik baut der Arbeitsplatz.
 Preis und Rechnung ändern sich nur über `surcharge` (also nur von Hand, mit Absprache, wie 5.17.4). **Nur ergänzt.** Migrationen ab 1795004850.
 
 #### 5.35.1 Meldung von Opus (Server-Ereignisse, nur der Name, wie 5.13)
-- **`opus.order_deviation.reported`** `{deviationId (Opus-ID, eindeutig), lineItemId, orderId, field (Schlüssel der Einstellungsart, z. B. lamination),
-  fieldLabel {de-DE, en-GB}, ordered {value, label}, actual {value, label}, note?, actor, eventId}`. Dieselbe `deviationId` noch einmal ändert die
+- **`opus.order_deviation.reported`** `{deviationId (Opus-ID, eindeutig), kind: setting|step_dropped, lineItemId, orderId, field (Schlüssel der
+  Einstellungsart, z. B. lamination, bzw. bei `step_dropped` der Prozess), fieldLabel {de-DE, en-GB}, ordered {value, label}, actual {value, label} | null,
+  note?, actor, eventId}`.
+  - `setting`: ein Wert weicht ab (Laminat glänzend statt matt).
+  - `step_dropped`: ein Schritt, der aus der Bestellung kommt, wurde weggelassen (Opus: Regel mit Bedingung auf die Bestellung, z. B. Laminieren);
+    `actual` ist `null`. Läuft in dieselbe Entscheidung des Kundenservice. Dieselbe `deviationId` noch einmal ändert die
   Angaben (neuer Ist-Wert), legt aber keine zweite Abweichung an.
 - **`opus.order_deviation.withdrawn`** `{deviationId, actor, eventId}`: wieder wie bestellt (z. B. „Zurück auf Vorschlag“). Ordo setzt `state = withdrawn`;
   eine offene Aufgabe wird erledigt; die Abweichung erscheint nirgends mehr beim Kunden.
@@ -3342,8 +3346,8 @@ Preis und Rechnung ändern sich nur über `surcharge` (also nur von Hand, mit Ab
 |---|---|
 | `id`, `sourcePlugin` (`opus`), `sourceRef` (= `deviationId`, eindeutig je Plugin) | |
 | `ordoOrderId`, `orderId`, `positionId`, `lineItemId` | |
-| `field`, `fieldLabel` (JSON), `ordered` (JSON), `actual` (JSON), `note` | wie gemeldet |
-| `customerText` | Hinweistext für Auftrag und Rechnung; Vorgabe „<Feld>: <Ist> statt <bestellt>“ in der Sprache der Bestellung, z. B. „Laminat: glänzend statt matt“; änderbar (≤ 500 Zeichen) |
+| `kind`, `field`, `fieldLabel` (JSON), `ordered` (JSON), `actual` (JSON oder `null`), `note` | wie gemeldet |
+| `customerText` | Hinweistext für Auftrag und Rechnung; Vorgabe „<Feld>: <Ist> statt <bestellt>“ bzw. bei `step_dropped` „Ohne <Schritt> (bestellt: <bestellt>)“ in der Sprache der Bestellung, z. B. „Laminat: glänzend statt matt“, „Ohne Laminieren (bestellt: matt)“; änderbar (≤ 500 Zeichen) |
 | `decision` | `null` (noch nicht entschieden, wirkt wie `notice`), `notice`, `surcharge`, `silent` |
 | `chargeId` | bei `surcharge` die Nachberechnung (5.17.4) |
 | `state` | `open` (gemeldet, nicht entschieden), `decided`, `withdrawn` |
@@ -3374,6 +3378,6 @@ Fehlt der Dienst bei Pecunia (älterer Stand), erscheint kein Hinweis; das ist k
 #### 5.35.5 Was die Partner liefern
 | Plugin | Liefert |
 |---|---|
-| **Opus** (0.31) | `opus.order_deviation.reported` und `.withdrawn` (5.35.1) |
+| **Opus** (0.31) | `opus.order_deviation.reported` (`setting` und `step_dropped`) und `.withdrawn` (5.35.1) |
 | **Pecunia** | liest `ordo.deviation_info` beim Erzeugen von Auftragsblatt/-bestätigung und Rechnung und druckt `customerText` |
 | **Admin-Design** | nichts Neues (Kennzeichen über das vorhandene Chip-Muster) |
