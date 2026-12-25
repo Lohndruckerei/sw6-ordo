@@ -553,6 +553,22 @@ final class MoveRules
         return $list;
     }
 
+    /**
+     * 5.34.4: Hat die Position die Zielstation einer offenen/begonnenen Verschiebung verlassen? Ja, wenn der aktuelle Schritt des Wegs
+     * die Zielstation nicht mehr trägt (Weitergabe über ein Fach-Plugin, Freigabe, Statuswechsel, gesammelt verlegt). Ohne aktuellen
+     * Schritt (Weg nicht lesbar) oder ohne Zielstation: nein.
+     *
+     * @param array<string, mixed>|null $currentStep
+     */
+    public static function leftTarget(?string $toStationId, ?array $currentStep): bool
+    {
+        if ($toStationId === null || $currentStep === null) {
+            return false;
+        }
+
+        return !\in_array($toStationId, \is_array($currentStep['stationIds'] ?? null) ? $currentStep['stationIds'] : [], true);
+    }
+
     /** Text in der Sprache des Benutzers (`de-DE`/`en-GB`), Rückfall Deutsch. */
     public static function label(mixed $label, string $locale): string
     {

@@ -179,7 +179,7 @@ class MoveStateService
                 $here = $current['stationIds'] ?? [];
                 $ids = [];
                 foreach ($moves as $move) {
-                    if ($move['toStationId'] !== null && $current !== null && !\in_array($move['toStationId'], $here, true)) {
+                    if (MoveRules::leftTarget($move['toStationId'], $current)) {
                         $ids[] = $move['id'];
                     }
                 }

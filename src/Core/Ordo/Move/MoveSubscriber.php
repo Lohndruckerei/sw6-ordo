@@ -27,7 +27,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 class MoveSubscriber implements EventSubscriberInterface
 {
     /** Ereignisse, nach denen Ordo prüft, ob die Position die Zielstation verlassen hat (nur Namen, die Ordo ohnehin hört). */
-    public const LEFT_CHECK_EVENTS = ['opus.step.ready'];
+    public const LEFT_CHECK_EVENTS = ['opus.step.ready', 'proba.artwork.status_changed'];
 
     public function __construct(
         private readonly MoveStateService $state,
@@ -82,6 +82,11 @@ class MoveSubscriber implements EventSubscriberInterface
                     $this->logger->error('Ordo: Aufgabe zur Verschiebung nicht erledigt', ['positionId' => $event->positionId, 'exception' => $e->getMessage()]);
                 }
             }
+        }
+        // 5.34.4: Statuswechsel, auch durch ein Fach-Plugin (z. B. Freigabe in Proba) → hat die Position die Zielstation verlassen, ist die
+        // Verschiebung `closed` (Befund Proba-Test 25.12.: moveIn blieb nach der Freigabe stehen)
+        if ($event->from !== $event->to) {
+            $this->state->closeIfLeft([$event->positionId], Context::createDefaultContext());
         }
         $source = $event->context->getSource();
         if (!$source instanceof AdminApiSource || $source->getUserId() === null) {
