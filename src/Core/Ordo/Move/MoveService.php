@@ -441,6 +441,12 @@ class MoveService
         $path = $entry['path'];
         $current = PathRules::currentStep($path);
         $currentStationIds = $current['stationIds'] ?? [];
+        // Shop-Test 25.12.: angehalten durch eine Verschiebung (Kundenservice) liegt die Position an deren Zielstation, nicht am Schritt
+        // des Wegs (der Eigentümer meldet seinen Schritt weiter als aktuell) → Quelle, Ausschluss und Absender von dort
+        $heldAt = $this->heldAtStation($position);
+        if ($heldAt !== null) {
+            $currentStationIds = [$heldAt];
+        }
         $sources = $sourcesOverride ?? MoveRules::sources($currentStationIds, $base['editWorkspaces'], $workspaceId, $base['chef'], $base['workspaces']);
         if ($sources === [] && !$base['chef'] && $allowedOverride === null) {
             return ['targets' => ['movable' => false, 'reason' => MoveRules::reason('no_source'), 'groups' => []], 'sources' => [], 'source' => null];
@@ -459,6 +465,21 @@ class MoveService
         ]);
 
         return ['targets' => $targets, 'sources' => $sources, 'source' => $this->sourceInfo($sources, $currentStationIds)];
+    }
+
+    /** Zielstation der Verschiebung, die die Position angehalten hat (`holdByMoveId`, noch offen oder begonnen), sonst null. */
+    private function heldAtStation(array $position): ?string
+    {
+        $moveId = $position['holdByMoveId'] ?? null;
+        if (($position['state'] ?? null) !== PositionState::ON_HOLD || !\is_string($moveId) || !Uuid::isValid($moveId)) {
+            return null;
+        }
+        $station = $this->connection->fetchOne(
+            "SELECT LOWER(HEX(`to_station_id`)) FROM `ld_ordo_move` WHERE `id` = :id AND `state` IN ('open', 'started')",
+            ['id' => Uuid::fromHexToBytes($moveId)],
+        );
+
+        return \is_string($station) && $station !== '' ? $station : null;
     }
 
     /** @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>} */
