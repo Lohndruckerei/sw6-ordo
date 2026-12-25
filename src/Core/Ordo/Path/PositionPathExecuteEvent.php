@@ -11,6 +11,20 @@ use Symfony\Contracts\EventDispatcher\Event;
  * Server-Ereignis `ordo.position_path.execute` (Vertrag 1.22, admin-api.md 5.13.4): Ordo hat Regeln und Rechte geprüft, der
  * Eigentümer des Schritts führt aus. Nur das Plugin, dem `getStepKey()` gehört (`getPlugin()`), antwortet mit `handled()`
  * bzw. `fail()`; danach stoppt das Ereignis.
+ *
+ * Ab 1.52 („Verschieben“, 5.34.6/5.34.10), nur ergänzt: neue Aktion `relocate` an den Eigentümer der **Zielstation** (die Position
+ * soll an dieser Station weiterlaufen; `getTargetKey()` = `station:<ordoStationId>`), dazu `getTargetStation()`, `getFromStation()`
+ * (je `{id, typeKey, plugin, name, config, section}` bzw. null), `getMoveId()` und `getUndoOfMoveId()` (gesetzt beim Rückgängig: der
+ * Eigentümer stellt den Weg vor dieser Verschiebung genau wieder her oder antwortet mit `fail`). Bei `move`/`back` aus „Verschieben“
+ * kommt `getTargetStation()` ebenfalls mit. Beispiel in einem Fach-Plugin:
+ *
+ *     if ($event->getPlugin() !== 'proba') { return; }
+ *     if ($event->getAction() === 'relocate') {
+ *         $undo = $event->getUndoOfMoveId();          // null = neue Verschiebung
+ *         $station = $event->getTargetStation();      // ['id' => …, 'typeKey' => 'proba.check', …]
+ *         // … Position in den Eingang legen bzw. Zustand vor $undo wiederherstellen …
+ *         $event->handled();                          // oder $event->fail('Inzwischen begonnen.');
+ *     }
  */
 final class PositionPathExecuteEvent extends Event
 {
@@ -37,7 +51,34 @@ final class PositionPathExecuteEvent extends Event
         private readonly array $position,
         private readonly string $eventId,
         private readonly Context $context,
+        // ab 1.52 (5.34.10), optional: bestehende Aufrufer bleiben unverändert
+        private readonly ?array $targetStation = null,
+        private readonly ?array $fromStation = null,
+        private readonly ?string $moveId = null,
+        private readonly ?string $undoOfMoveId = null,
     ) {
+    }
+
+    /** @return array{id: string, typeKey: string, plugin: ?string, name: string, config: array<string, mixed>, section: ?string}|null */
+    public function getTargetStation(): ?array
+    {
+        return $this->targetStation;
+    }
+
+    /** @return array{id: string, typeKey: string, plugin: ?string, name: string, config: array<string, mixed>, section: ?string}|null */
+    public function getFromStation(): ?array
+    {
+        return $this->fromStation;
+    }
+
+    public function getMoveId(): ?string
+    {
+        return $this->moveId;
+    }
+
+    public function getUndoOfMoveId(): ?string
+    {
+        return $this->undoOfMoveId;
     }
 
     public function getAction(): string

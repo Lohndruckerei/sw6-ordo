@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Move\FreezeRules;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -77,7 +78,21 @@ class CustomerProgressLoader
             ['ids' => ArrayParameterType::BINARY]
         ));
 
-        $rows = $this->positions($ids);
+        // ab 1.52 (5.34.14): eingefrorene Positionen zeigen den Stand vor der Verschiebung (Status, Zeitpunkt, Kundenstand)
+        $rows = array_map(static function (array $row): array {
+            $freeze = FreezeRules::decode($row['customerFreeze'] ?? null);
+            if ($freeze === null) {
+                return $row;
+            }
+            $view = FreezeRules::customerView([
+                'state' => (string) $row['state'],
+                'changedAt' => $row['changedAt'] !== null ? self::atom((string) $row['changedAt']) : null,
+                'customerStageId' => $row['customerStageId'] ?: null,
+                'customerStageSetAt' => $row['customerStageSetAt'] !== null ? self::atom((string) $row['customerStageSetAt']) : null,
+            ], $freeze);
+
+            return array_merge($row, $view);
+        }, $this->positions($ids));
         $stages = $this->stageProvider?->stages(array_values(array_filter(array_column($rows, 'customerStageId'))), [$languageId]) ?? [];
 
         $positions = [];
@@ -123,6 +138,7 @@ class CustomerProgressLoader
             'SELECT LOWER(HEX(o.order_id)) AS orderId, LOWER(HEX(li.id)) AS lineItemId, li.label, li.quantity,
                     s.technical_name AS state, p.created_at AS createdAt,
                     LOWER(HEX(p.customer_stage_id)) AS customerStageId, p.customer_stage_set_at AS customerStageSetAt,
+                    p.customer_freeze AS customerFreeze,
                     (SELECT MAX(h.created_at) FROM state_machine_history h
                      WHERE h.entity_name = :entity AND h.referenced_id = p.id) AS changedAt,
                     EXISTS(SELECT 1 FROM ld_ordo_event e WHERE e.position_id = p.id AND e.type = :stageChanged

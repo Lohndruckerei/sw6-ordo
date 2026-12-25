@@ -43,6 +43,20 @@ final class RightsRules
     /** Ab 1.33: Eine Rolle mit `ld_ordo.chef` bekommt diese Schlüssel nicht automatisch, sondern den Ersatz (Opus-Stationen nur ansehen). */
     public const CHEF_VIEW_ONLY = ['ld_opus.worker' => 'ld_opus.viewer'];
 
+    /** Ab 1.52 (5.34.9): „Positionen verschieben“ für jede verwaltete Rolle mit mindestens einem Arbeitsplatz zum Bearbeiten. */
+    public const MOVE_KEY = 'ld_ordo.move';
+
+    /** Ab 1.52 (5.34.9, Opus 0.31 Punkt A): wer automatisch `ld_opus.worker` bekommt, bekommt auch `ld_opus.route` (nie aus Ansehen). */
+    public const OPUS_WORKER = 'ld_opus.worker';
+    public const OPUS_ROUTE = 'ld_opus.route';
+
+    /** Ab 1.52: Rolle mit `ld_ordo.chef` bekommt `ld_opus.route_all`, wenn Opus aktiv ist. */
+    public const OPUS_ROUTE_ALL = 'ld_opus.route_all';
+    public const CHEF = 'ld_ordo.chef';
+
+    /** Ab 1.52: Schlüssel aus der Ableitung, die Ordo beim Plugin-Update in verwaltete Rollen nachträgt (RoleRightsService::grantDerivedKeys). */
+    public const DERIVED_KEYS = [self::MOVE_KEY, self::OPUS_ROUTE, self::OPUS_ROUTE_ALL];
+
     /**
      * Entity-Rechte zu Shopware-Schlüsseln, falls die Administration keine Auflösung mitschickt (Abbild von Shopwares
      * `sw-order/acl` 6.7, nur lesend; `integration:read` fällt über NEVER_ENTITIES ohnehin weg).
@@ -152,6 +166,13 @@ final class RightsRules
         }
         if ($keys !== []) {
             array_push($keys, ...self::BASE_KEYS, ...self::setupViewKeys($setupView));
+            if ($mode === 'edit') {
+                // ab 1.52 (5.34.9): Bearbeiten bringt „Positionen verschieben“; Opus-Bearbeiten zusätzlich „Produktionsweg anpassen“
+                $keys[] = self::MOVE_KEY;
+                if (\in_array(self::OPUS_WORKER, $keys, true)) {
+                    $keys[] = self::OPUS_ROUTE;
+                }
+            }
         }
 
         return self::allowed($keys);
@@ -196,20 +217,42 @@ final class RightsRules
      *
      * @return array<array-key, list<string>>
      */
-    public static function forRole(array $keysByAssignment): array
+    public static function forRole(array $keysByAssignment, bool $opus = false): array
     {
         $chef = false;
         foreach ($keysByAssignment as $keys) {
-            $chef = $chef || \in_array('ld_ordo.chef', $keys, true);
+            $chef = $chef || \in_array(self::CHEF, $keys, true);
         }
         if (!$chef) {
             return $keysByAssignment;
         }
 
-        return array_map(static fn (array $keys): array => self::allowed(array_map(
-            static fn (string $key): string => self::CHEF_VIEW_ONLY[$key] ?? $key,
-            $keys,
-        )), $keysByAssignment);
+        // ab 1.52 (5.34.9): Chef bekommt statt `ld_opus.route` (kommt nur mit `ld_opus.worker`) `ld_opus.route_all`, wenn Opus aktiv ist
+        return array_map(static fn (array $keys): array => self::allowed([
+            ...array_filter(array_map(static fn (string $key): string => self::CHEF_VIEW_ONLY[$key] ?? $key, $keys), static fn (string $key): bool => $key !== self::OPUS_ROUTE),
+            ...($opus && \in_array(self::CHEF, $keys, true) ? [self::OPUS_ROUTE_ALL] : []),
+        ]), $keysByAssignment);
+    }
+
+    /**
+     * Ab 1.52: abgeleitete Schlüssel (DERIVED_KEYS), die einer verwalteten Rolle noch fehlen, mit ihren Entity-Rechten (nur ergänzen).
+     *
+     * @param list<string> $keys Schlüssel der Rolle aus ihren gültigen Zuweisungen
+     * @param list<string> $autoPrivileges was Ordo der Rolle zuletzt gesetzt hat
+     * @param callable(string): list<string> $expand Entity-Rechte eines Schlüssels (z. B. OrdoAcl::PRIVILEGES), unbekannt = []
+     *
+     * @return list<string> fehlende Rechte (leer = nichts zu tun)
+     */
+    public static function missingDerived(array $keys, array $autoPrivileges, callable $expand): array
+    {
+        $missing = [];
+        foreach (self::DERIVED_KEYS as $key) {
+            if (\in_array($key, $keys, true) && !\in_array($key, $autoPrivileges, true)) {
+                array_push($missing, $key, ...array_map('strval', $expand($key)));
+            }
+        }
+
+        return array_values(array_diff(self::allowed($missing), $autoPrivileges));
     }
 
     /**

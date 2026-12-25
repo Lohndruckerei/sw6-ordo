@@ -31,6 +31,8 @@ class OrdoTaskEntity extends Entity
     protected ?string $workspaceId = null;
     protected ?string $assignedUserId = null;
     protected ?string $offerId = null;
+    /** @var array<string, mixed>|null ab 1.52 (5.34.4), Runtime */
+    protected ?array $moveIn = null;
     protected ?OrdoOrderEntity $ordoOrder = null;
     protected ?OrdoPositionEntity $position = null;
 
@@ -74,5 +76,11 @@ class OrdoTaskEntity extends Entity
     public function getAssignedUserId(): ?string { return $this->assignedUserId; }
     public function setAssignedUserId(?string $assignedUserId): void { $this->assignedUserId = $assignedUserId; }
     public function getOfferId(): ?string { return $this->offerId; }
+
+    /** @return array<string, mixed>|null */
+    public function getMoveIn(): ?array { return $this->moveIn; }
+
+    /** @param array<string, mixed>|null $moveIn */
+    public function setMoveIn(?array $moveIn): void { $this->moveIn = $moveIn; }
     public function setOfferId(?string $offerId): void { $this->offerId = $offerId; }
 }

@@ -324,7 +324,7 @@ class StageService
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(p.id)) AS id, LOWER(HEX(p.ordo_order_id)) AS ordoOrderId, LOWER(HEX(p.order_line_item_id)) AS lineItemId,
                     LOWER(HEX(o.order_id)) AS orderId, LOWER(HEX(p.stage_id)) AS stageId, p.stage_set_at, s.area, s.technical_name,
-                    st.technical_name AS state
+                    st.technical_name AS state, p.customer_freeze IS NOT NULL AS frozen
              FROM ld_ordo_position p
              JOIN ld_ordo_order o ON o.id = p.ordo_order_id
              LEFT JOIN ld_ordo_stage s ON s.id = p.stage_id
@@ -346,6 +346,8 @@ class StageService
             'technicalName' => $row['technical_name'] !== null ? (string) $row['technical_name'] : null,
             'setAt' => $row['stage_set_at'] !== null ? new \DateTimeImmutable((string) $row['stage_set_at'], new \DateTimeZone('UTC')) : null,
             'state' => $row['state'] !== null ? (string) $row['state'] : null,
+            // ab 1.52 (5.34.14): Kundenstand eingefroren
+            'frozen' => (bool) ($row['frozen'] ?? false),
         ];
     }
 
@@ -384,6 +386,11 @@ class StageService
             $customer = false;
             $customerStage = null;
         }
+        // ab 1.52 (5.34.14): solange eingefroren, wird der neue Stand nur intern gesetzt und protokolliert, nicht als Kundenstand
+        if (!empty($position['frozen'])) {
+            $customer = false;
+            $customerStage = null;
+        }
         $source = PositionStageProvider::source($origin['eventName']);
         $update = ['stage_id' => Uuid::fromHexToBytes($stage['id']), 'stage_set_at' => $at, 'stage_source' => $source];
         if ($customerStage !== null) {
@@ -402,6 +409,8 @@ class StageService
             'previousStageId' => $position['stageId'],
             'previousTechnicalName' => $position['technicalName'],
             'customerChanged' => $customer,
+            // ab 1.52 (5.34.14): intern gesetzt, solange der Kundenstand eingefroren ist (nicht im Kundenverlauf)
+            ...(!empty($position['frozen']) ? ['customerFrozen' => true] : []),
             ...($customerStage !== null && $customerStage['id'] !== $stage['id'] ? ['customerStageTechnicalName' => $customerStage['technicalName']] : []),
             ...$origin,
         ];

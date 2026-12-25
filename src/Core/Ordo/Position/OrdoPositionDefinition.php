@@ -9,6 +9,7 @@ use Lohndruckerei\Ordo\Core\Ordo\Stage\OrdoStageDefinition;
 use Lohndruckerei\Ordo\Core\Ordo\SupplierOrder\OrdoSupplierOrderDefinition;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
@@ -17,6 +18,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
@@ -88,6 +90,9 @@ class OrdoPositionDefinition extends EntityDefinition
             new JsonField('off_path_info', 'offPathInfo'),
             new JsonField('goods_in', 'goodsIn'),
             new JsonField('stock_check', 'stockCheck'),
+            // ab 1.52 (5.34.6/5.34.14): Halt aus einer Verschiebung, eingefrorener Kundenstand; nur lesen
+            (new IdField('hold_by_move_id', 'holdByMoveId'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
+            (new JsonField('customer_freeze', 'customerFreeze'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             // „Best.-Nr. - Pos.“ (F27 a, 5.6): ohne Speicherung, beim Lesen gesetzt (PositionNumberSubscriber)
             (new StringField('position_number', 'positionNumber'))->addFlags(new Runtime()),
             (new IntField('position_index', 'positionIndex'))->addFlags(new Runtime()),

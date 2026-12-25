@@ -35,6 +35,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_ordo_complaint_comment:read',
                 'ld_ordo_complaint_media:read',
                 'ld_ordo_complaint_history:read',
+                // Verschieben (Vertrag 1.52, 5.34.3/5.34.4): lesen; schreiben nur der Kern
+                'ld_ordo_move:read',
+                'ld_ordo_move_reason:read',
             ],
             dependencies: [],
         },
@@ -91,7 +94,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         setup_view: {
             privileges: [
                 'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
-                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read', 'ld_ordo_move_rule:read',
             ],
             dependencies: ['ld_ordo.viewer'],
         },
@@ -100,7 +103,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         setup: {
             privileges: [
                 'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
-                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+                'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read', 'ld_ordo_move_rule:read',
             ],
             dependencies: ['ld_ordo.viewer', 'ld_ordo.setup_view', 'ld_ordo.admin'],
         },
@@ -115,5 +118,10 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         complaint_decide: { privileges: [], dependencies: ['ld_ordo.viewer', 'ld_ordo.complaint'] },
         // Stufe 6 (5.17.4): Datenservice nachberechnen, nie automatisch
         charge: { privileges: [], dependencies: ['ld_ordo.viewer'] },
+        // Verschieben (Vertrag 1.52, 5.34.9): ohne ld_ordo_position:update; der Server prüft zusätzlich die Quelle
+        move: {
+            privileges: ['ld_ordo_position:read', 'ld_ordo_move:read', 'ld_ordo_move:create', 'ld_ordo_move_reason:read', 'ld_ordo_event:create', 'ld_ordo_task:create'],
+            dependencies: ['ld_ordo.viewer'],
+        },
     },
 });

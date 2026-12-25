@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station;
 
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
@@ -55,6 +57,9 @@ class WorkspaceDefinition extends EntityDefinition
             // ab 1.32 (5.20.4): Vorlage der Widget-Startseite; geschrieben nur über POST /widgets/template
             new JsonField('home_widgets', 'homeWidgets'),
             new BoolField('active', 'active'),
+            // ab 1.52 (5.34.2): Verschieben zu allen Arbeitsplätzen / Vorgabe-Ziel neuer Arbeitsplätze; nur lesen (POST /move/rules)
+            (new BoolField('move_to_all', 'moveToAll'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
+            (new BoolField('move_default_target', 'moveDefaultTarget'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             (new OneToManyAssociationField('stations', WorkspaceStationDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('roles', WorkspaceRoleDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),
         ]);

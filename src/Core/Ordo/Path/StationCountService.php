@@ -37,6 +37,20 @@ class StationCountService
         $visible = $this->visibleStations($context);
         $wanted = array_map('strtolower', array_filter($stationIds, 'is_string'));
         $stations = $wanted === [] ? $visible : array_intersect_key($visible, array_flip($wanted));
+
+        return $this->countStations($stations, $context);
+    }
+
+    /**
+     * Ab 1.52 (5.34.8a `waiting`): Zahlen für die übergebenen Stationen, ohne Sichtbarkeitsprüfung (Ziele von „Verschieben“ liegen
+     * oft in fremden Arbeitsplätzen). Ordo zählt eigene Stationen nur mit `ld_ordo_position:read`, fremde fragt es beim Eigentümer.
+     *
+     * @param array<string, array<string, mixed>> $stations Station-ID => Station `{id, plugin, typeKey, …}`
+     *
+     * @return array<string, array{todo: ?int, info: int, warn: int, count: ?int, source: string}>
+     */
+    public function countStations(array $stations, Context $context): array
+    {
         if ($stations === []) {
             return [];
         }

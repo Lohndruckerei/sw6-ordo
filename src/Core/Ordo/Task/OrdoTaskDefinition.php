@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
@@ -70,6 +71,8 @@ class OrdoTaskDefinition extends EntityDefinition
             new IdField('workspace_id', 'workspaceId'),
             new IdField('assigned_user_id', 'assignedUserId'),
             new IdField('offer_id', 'offerId'),
+            // ab 1.52 (5.34.4): Kennzeichen „verschoben“ an den Aufgaben `moved` und `returned` (nur lesen, gesetzt beim Laden)
+            (new JsonField('move_in', 'moveIn'))->addFlags(new Runtime()),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('position', 'position_id', OrdoPositionDefinition::class, 'id', false),
         ]);

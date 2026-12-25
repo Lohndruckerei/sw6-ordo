@@ -37,6 +37,8 @@ final class TaskRules
     public const PROBLEM = 'problem';
     /** „Zurück zum Kundenservice“ (Aktion `back` → `service`), je Position. */
     public const RETURNED = 'returned';
+    /** „Verschieben“ auf Ebene Bestellung (Vertrag 1.52, 5.34.7): Bestellung als Aufgabe an den Ziel-Arbeitsplatz, je Verschiebung. */
+    public const MOVED = 'moved';
     /** Wiedervorlage (E5), je Meldung; Bezug Akte, Position oder Angebot. */
     public const FOLLOW_UP = 'follow_up';
     /** Anfrage an die Datenprüfung (5.13.5), je Position höchstens eine offen; `sourceRef` = requestId. */
@@ -92,6 +94,7 @@ final class TaskRules
         self::COMPLAINT_REFUND_OPEN => 'chef',
         self::PROBLEM => 'service',
         self::RETURNED => 'service',
+        self::MOVED => 'service',
         self::FOLLOW_UP => 'service',
         self::ARTWORK_REQUEST => 'artwork',
         self::ARTWORK_REQUEST_DECLINED => 'service',

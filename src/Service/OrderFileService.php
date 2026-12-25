@@ -6,7 +6,11 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Lohndruckerei\Ordo\Core\Ordo\Order\OrdoOrderCollection;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
+use Lohndruckerei\Ordo\Core\Ordo\Move\CustomerFreezeService;
+use Lohndruckerei\Ordo\Core\Ordo\Move\FreezeRules;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
+use Lohndruckerei\Ordo\Event\PositionStateInternalEvent;
 use Lohndruckerei\Ordo\Event\PositionsAssignedEvent;
 use Lohndruckerei\Ordo\Event\PositionTargetChangedEvent;
 use Lohndruckerei\Ordo\Core\Ordo\Position\OrdoPositionCollection;
@@ -59,6 +63,9 @@ class OrderFileService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger = new NullLogger(),
         private readonly ?PositionNumber $positionNumber = null,
+        // ab 1.52 (5.34.14): Kundenstand einfrieren und Merker „Verschiebung läuft“
+        private readonly ?CustomerFreezeService $customerFreeze = null,
+        private readonly ?MoveExecution $moveExecution = null,
     ) {
     }
 
@@ -259,8 +266,29 @@ class OrderFileService
      * `PositionStateChangedEvent` (Ordos eigene Folgen: Stand, Aufgaben, Senden an den Lieferanten, Abschluss) und zuletzt
      * das Flow-Ereignis `ordo.position.state_changed` für andere Plugins, Flows und Mails – beide abgesichert.
      */
+    /**
+     * Ab 1.52 (5.34.6/5.34.9): wie transition(), mit Zusatzwerten für `ordo.position.state_changed` (z. B. `moveId`,
+     * `afterArtworkRequest`). Eigene Methode, damit die Signatur von transition() unverändert bleibt.
+     *
+     * @param array<string, mixed> $extra
+     */
+    public function transitionWithValues(string $positionId, string $action, ?string $reason, Context $context, array $extra): OrdoPositionEntity
+    {
+        $this->pendingValues = $extra;
+        try {
+            return $this->transition($positionId, $action, $reason, $context);
+        } finally {
+            $this->pendingValues = [];
+        }
+    }
+
+    /** @var array<string, mixed> Zusatzwerte des laufenden transitionWithValues() */
+    private array $pendingValues = [];
+
     public function transition(string $positionId, string $action, ?string $reason, Context $context): OrdoPositionEntity
     {
+        $extra = $this->pendingValues;
+        $this->pendingValues = [];
         $before = $this->position($positionId, $context);
         $from = $before->getStateMachineState()?->getTechnicalName();
         if (!OrdoAcl::mayHandle($from, $context)) {
@@ -294,14 +322,29 @@ class OrderFileService
             $this->positionRepository->update([[
                 'id' => $positionId,
                 'holdReason' => $to === PositionState::ON_HOLD ? ($reason ?: null) : null,
-            ]], $context);
+            ] + ($to !== PositionState::ON_HOLD ? ['holdByMoveId' => null] : [])], $context);
         });
 
         $this->log($after->getOrdoOrderId(), 'state_changed', $reason ?: null, [
             'action' => $action,
             'from' => $from,
             'to' => $to,
-        ], $context, $positionId);
+        ] + (isset($extra['moveId']) ? ['moveId' => $extra['moveId']] : []), $context, $positionId);
+
+        // ab 1.52 (5.34.14): Wechsel aus einer Verschiebung bzw. solange eingefroren gehen ohne Flow-Builder-Schnittstelle hinaus; ein
+        // Wechsel auf dem Regelweg, der den eingefrorenen (oder einen späteren) Status erreicht, beendet das Einfrieren – vor den Folgen
+        // (Stand), damit der echte Kundenstand wieder gesetzt wird
+        $fromMove = isset($extra['moveId']) || ($this->moveExecution?->isRunning() ?? false);
+        $moveId = \is_string($extra['moveId'] ?? null) ? $extra['moveId'] : $this->moveExecution?->currentMoveId();
+        $freeze = $this->customerFreeze?->get($positionId);
+        $internal = $fromMove || $freeze !== null;
+        if ($freeze !== null && !$fromMove) {
+            $end = FreezeRules::endsWith($freeze, $to);
+            if ($end !== null && $this->customerFreeze?->end($positionId, $end, ['to' => $to, 'from' => $from])) {
+                $internal = !FreezeRules::flowAfterEnd($freeze, $to);
+                $freeze = $internal ? $freeze : null;
+            }
+        }
 
         try {
             // Ordos eigene Folgen; Listener, die fremden Code aufrufen, sichern sich selbst ab (SupplierOrderSubscriber, Stand)
@@ -331,6 +374,17 @@ class OrderFileService
                     'afterArtworkRequest' => $to === PositionState::RELEASED ? $this->acceptedArtworkRequest($positionId, $context) : null,
                     // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
                 ] + ($this->positionNumber?->values($positionId) ?? ['positionNumber' => null, 'positionIndex' => null]), $context);
+                // ab 1.52 (5.34.6/5.34.9): Zusatzwerte aus einer Verschiebung (`moveId`, `afterArtworkRequest`) überschreiben die Vorgabe
+                if ($extra !== []) {
+                    $event = new PositionStateFlowEvent(array_merge($event->getPosition(), $extra), $context);
+                }
+                if ($internal) {
+                    // 5.34.14: gleicher Name, gleiche Werte, aber ohne FlowEventAware → kein Flow, keine Mail
+                    $event = new PositionStateInternalEvent(array_merge($event->getPosition(), [
+                        'moveId' => $moveId ?? ($freeze['moveId'] ?? null),
+                        'customerFrozen' => $freeze !== null,
+                    ]), $context);
+                }
                 $this->dispatcher->dispatch($event, $event->getName());
             }
         } catch (\Throwable $e) {

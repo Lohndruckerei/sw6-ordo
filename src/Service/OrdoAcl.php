@@ -41,6 +41,8 @@ final class OrdoAcl
     public const COMPLAINT_DECIDE = 'ld_ordo.complaint_decide';
     /** Datenservice nachberechnen (Vertrag 1.26, 5.17.4): nur von Hand nach Absprache mit dem Kunden; nie automatisch. */
     public const CHARGE = 'ld_ordo.charge';
+    /** Positionen verschieben (Vertrag 1.52, 5.34.8/5.34.9): ohne `ld_ordo_position:update`; dazu muss man die Quelle bearbeiten dürfen. */
+    public const MOVE = 'ld_ordo.move';
     /** Lesen der Reklamationen (in VIEWER). */
     public const COMPLAINT_READ = [
         'ld_ordo_complaint:read', 'ld_ordo_complaint_position:read', 'ld_ordo_complaint_comment:read',
@@ -62,6 +64,8 @@ final class OrdoAcl
             'ld_ordo_stage_translation:read', 'ld_ordo_stage_trigger:read', 'order:read', 'order_customer:read',
             'order_line_item:read', 'currency:read', 'state_machine:read', 'state_machine_state:read', 'state_machine_transition:read',
             ...self::COMPLAINT_READ,
+            // „Verschieben“ (1.52, 5.34.3/5.34.4): Verschiebungen und Gründe lesen; schreiben nur der Kern
+            'ld_ordo_move:read', 'ld_ordo_move_reason:read',
         ],
         self::EDITOR => [
             'ld_ordo_order:create', 'ld_ordo_order:update', 'ld_ordo_position:create', 'ld_ordo_position:update',
@@ -85,13 +89,13 @@ final class OrdoAcl
         // Einrichtung ansehen (F3, 5.29): dieselben Leserechte wie Einrichten, ohne zu ändern
         self::SETUP_VIEW => [
             'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
-            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read', 'ld_ordo_move_rule:read',
         ],
         // Einrichten (5.14.3): Leserechte wie `setup_view`; schreiben nur über die Routen. Ab 1.46 (G-F4) hängen die Einrichte-Rechte
         // der anderen Plugins nicht mehr daran: Preise und Schnittstellen ändert nur, wer deren Recht ausdrücklich hat.
         self::SETUP => [
             'ld_ordo_station:read', 'ld_ordo_workspace:read', 'ld_ordo_workspace_station:read', 'ld_ordo_workspace_role:read',
-            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read',
+            'ld_ordo_role:read', 'acl_role:read', 'acl_user_role:read', 'ld_ordo_move_rule:read',
         ],
         self::ARCHIVE => ['ld_ordo_archive_file:read'],
         self::STAGE => [],
@@ -99,6 +103,8 @@ final class OrdoAcl
         self::COMPLAINT => [],
         self::COMPLAINT_DECIDE => [],
         self::CHARGE => [],
+        // 5.34.9: kein ld_ordo_position:update
+        self::MOVE => ['ld_ordo_position:read', 'ld_ordo_move:read', 'ld_ordo_move:create', 'ld_ordo_move_reason:read', 'ld_ordo_event:create', 'ld_ordo_task:create'],
     ];
 
     /** Rollenvorschläge: Name => [Beschreibung, Schlüssel]. Werden nur angelegt, wenn der Name noch fehlt. */

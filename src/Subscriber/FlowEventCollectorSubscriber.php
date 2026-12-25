@@ -57,6 +57,8 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkRequestEvent::class,
         GoodsReceivedEvent::class,
         ProblemReportedEvent::class,
+        // „Verschieben“ (Vertrag 1.52, 5.34.9)
+        \Lohndruckerei\Ordo\Event\PositionMovedEvent::class,
         // Stationen Stufe 4 (Vertrag 1.24, 5.15)
         \Lohndruckerei\Ordo\Event\PaymentProofReleasedEvent::class,
         \Lohndruckerei\Ordo\Event\PaymentProofConfirmedEvent::class,
