@@ -300,7 +300,9 @@ final class MoveRules
         if ($alternative) {
             return null;
         }
-        if (empty($station['available']) || empty($station['acceptsMove'])) {
+        // Shop-Test 25.12.: ohne bekannten Abschnitt (weder Weg noch `setStationSection` noch Typ-`section`, z. B. Listen der
+        // Buchhaltung oder Stationen eines Plugins vor 1.52) weiß Ordo nicht, was Verschieben dorthin bedeutet → nimmt nichts an
+        if ($section === null || empty($station['available']) || empty($station['acceptsMove'])) {
             return self::reason('not_accepted');
         }
         if ($kind === self::KIND_REROUTE && empty($ctx['editor'])) {
