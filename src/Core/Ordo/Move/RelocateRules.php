@@ -52,10 +52,24 @@ final class RelocateRules
     }
 
     /**
-     * Ziele für den Dialog: alle übrigen aktiven Stationen, die eine Verschiebung annehmen; derselbe Typ zuerst, dann nach Name.
+     * Ist die Station ein sinnvolles Ziel zum Verlegen? Nur wenn ihr Typ eine Verschiebung annimmt (`acceptsMove`, verfügbar, keine
+     * Übersicht; fremde Listen nur mit `addMoveLists`), ihr Abschnitt bekannt ist (`section`; ohne weiß Ordo nicht, was Verschieben
+     * dorthin bedeutet, wie MoveRules::blocked) und sie in mindestens einem aktiven Arbeitsplatz steht (sonst sieht die Arbeit niemand).
+     * Die Abschnittsregeln je Position (z. B. Datenprüfung vor Produktion) prüft erst das Verschieben selbst.
+     *
+     * @param array<string, mixed> $candidate `{acceptsMove, section?, workspaceNames?}`
+     */
+    public static function accepts(array $candidate): bool
+    {
+        return !empty($candidate['acceptsMove']) && !empty($candidate['section']) && !empty($candidate['workspaceNames']);
+    }
+
+    /**
+     * Ziele für den Dialog: alle übrigen aktiven Stationen, die eine Verschiebung annehmen (accepts()); derselbe Typ zuerst, dann nach
+     * Name.
      *
      * @param array{id: string, typeKey: string} $station
-     * @param list<array<string, mixed>> $candidates `{id, name, typeKey, acceptsMove, workspaceNames?}`
+     * @param list<array<string, mixed>> $candidates `{id, name, typeKey, acceptsMove, section, workspaceNames}`
      *
      * @return list<array{stationId: string, name: string, typeKey: string, sameType: bool, workspaceNames: list<string>}>
      */
@@ -63,7 +77,7 @@ final class RelocateRules
     {
         $result = [];
         foreach ($candidates as $candidate) {
-            if (($candidate['id'] ?? null) === $station['id'] || empty($candidate['acceptsMove'])) {
+            if (($candidate['id'] ?? null) === $station['id'] || !self::accepts($candidate)) {
                 continue;
             }
             $result[] = [

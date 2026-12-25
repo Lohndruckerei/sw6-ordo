@@ -92,6 +92,8 @@
             "delete": "Löschen",
             "deleteTitle": "Station löschen",
             "deleteText": "„{name}“ wird gelöscht. Die Daten im Plugin (z. B. die Opus-Maschine) bleiben unverändert.",
+            "listOffTitle": "„{name}“ abschalten?",
+            "listOffText": "„{name}“ zeigt Aufträge nur nach ihrem Stand. Die Aufträge bleiben, wo sie sind; nur diese Ansicht verschwindet.",
             "notEmptyTitle": "Station ist nicht leer",
             "notEmptyText": "In „{name}“ liegt noch {n} Vorgang. Abschalten geht erst, wenn die Station leer ist. Bis dahin kannst du sie ausblenden. | In „{name}“ liegen noch {n} Vorgänge. Abschalten geht erst, wenn die Station leer ist. Bis dahin kannst du sie ausblenden.",
             "unknownCountText": "Für „{name}“ ist gerade kein Zähler da, z. B. weil das Plugin nicht aktiv ist oder dir das Recht fehlt. Ob die Station leer ist, lässt sich so nicht prüfen; du kannst sie aber ausblenden.",

@@ -73,7 +73,7 @@ class StationRelocateService
             'count' => $this->remaining($station, $context) ?? \count($items),
             'items' => \array_slice($items, 0, self::MAX_ITEMS),
             'suggestion' => RelocateRules::suggest(['id' => $station['id'], 'typeKey' => (string) $station['typeKey']],
-                array_values(array_filter($candidates, static fn (array $candidate): bool => $candidate['acceptsMove'])), $alternatives,
+                array_values(array_filter($candidates, RelocateRules::accepts(...))), $alternatives,
                 $this->workspaceStationIds($station['id'])),
             'targets' => RelocateRules::targets(['id' => $station['id'], 'typeKey' => (string) $station['typeKey']], $candidates),
             'relocator' => $this->types->collect()->hasRelocator((string) $station['typeKey']),
@@ -98,6 +98,11 @@ class StationRelocateService
         $target = $this->stations->stationById($toStationId);
         if ($target === null || !$target['active']) {
             throw new \DomainException('Die Zielstation gibt es nicht mehr. Bitte die Seite neu laden.');
+        }
+        // Nur Ziele, die auch die Vorschau zeigt (annehmend, aktiv, sichtbar, mit Arbeitsplatz)
+        $accepting = array_filter($this->candidates(), static fn (array $candidate): bool => $candidate['id'] === $toStationId && RelocateRules::accepts($candidate));
+        if ($accepting === []) {
+            throw new \DomainException('Diese Station nimmt nichts an. Bitte eine andere Station wählen.');
         }
         $reasonId = \is_string($input['reasonId'] ?? null) && $input['reasonId'] !== '' ? $input['reasonId'] : null;
         $reason = $this->moves->relocateReason($reasonId, $context);
@@ -244,7 +249,7 @@ class StationRelocateService
             'label' => isset($labels[$id]) ? (string) $labels[$id] : null], $found), array_values(array_unique($alternatives))];
     }
 
-    /** @return list<array<string, mixed>> aktive, sichtbare Stationen mit Typ-Angaben und Arbeitsplätzen */
+    /** @return list<array<string, mixed>> aktive, sichtbare Stationen mit Typ-Angaben (`acceptsMove`, `section`) und Arbeitsplätzen */
     private function candidates(): array
     {
         $names = [];
@@ -262,6 +267,7 @@ class StationRelocateService
             $result[] = [
                 'id' => $station['id'], 'name' => (string) $station['name'], 'typeKey' => (string) $station['typeKey'],
                 'acceptsMove' => (bool) ($type['acceptsMove'] ?? false) && ($station['kind'] ?? 'flow') !== 'overview',
+                'section' => $type['section'] ?? null,
                 'workspaceNames' => $names[$station['id']] ?? [],
             ];
         }

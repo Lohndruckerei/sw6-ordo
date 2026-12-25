@@ -10,6 +10,7 @@ use Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveRules;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveSubscriber;
 use Lohndruckerei\Ordo\Core\Ordo\Move\RelocateRules;
+use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionStateInternalEvent;
 use Lohndruckerei\Ordo\Event\StationRelocateEvent;
@@ -201,14 +202,37 @@ class MoveStage2Test extends TestCase
     public function testTargetsSameTypeFirstAndOnlyAccepting(): void
     {
         $targets = RelocateRules::targets(['id' => 's1', 'typeKey' => 'opus.station'], [
-            ['id' => 's1', 'name' => 'Mimaki A', 'typeKey' => 'opus.station', 'acceptsMove' => true],
-            ['id' => 's4', 'name' => 'Kundenservice', 'typeKey' => 'list:ld.ordo.workspace/service', 'acceptsMove' => true, 'workspaceNames' => ['Kundenservice']],
-            ['id' => 's2', 'name' => 'roland', 'typeKey' => 'opus.station', 'acceptsMove' => true],
-            ['id' => 's5', 'name' => 'Freigabe', 'typeKey' => 'proba.approval', 'acceptsMove' => false],
+            ['id' => 's1', 'name' => 'Mimaki A', 'typeKey' => 'opus.station', 'acceptsMove' => true, 'section' => 'production', 'workspaceNames' => ['Produktion']],
+            ['id' => 's4', 'name' => 'Kundenservice', 'typeKey' => 'list:ld.ordo.workspace/service', 'acceptsMove' => true, 'section' => 'service', 'workspaceNames' => ['Kundenservice']],
+            ['id' => 's2', 'name' => 'roland', 'typeKey' => 'opus.station', 'acceptsMove' => true, 'section' => 'production', 'workspaceNames' => ['Produktion']],
+            ['id' => 's5', 'name' => 'Freigabe', 'typeKey' => 'proba.approval', 'acceptsMove' => false, 'section' => 'artwork', 'workspaceNames' => ['Datenprüfung']],
+            // Shop-Test 25.12.: Listen der Buchhaltung (ohne addMoveLists), Ordo-Seiten ohne Abschnitt, Stationen ohne Arbeitsplatz
+            ['id' => 's6', 'name' => 'Offene Zahlungen', 'typeKey' => 'list:ld.pecunia.workspace/offen', 'acceptsMove' => false, 'section' => null, 'workspaceNames' => ['Buchhaltung']],
+            ['id' => 's7', 'name' => 'Übergabekorb', 'typeKey' => 'ordo.handover', 'acceptsMove' => true, 'section' => null, 'workspaceNames' => ['Buchhaltung']],
+            ['id' => 's8', 'name' => 'Eingang', 'typeKey' => 'proba.inbox', 'acceptsMove' => true, 'section' => 'artwork', 'workspaceNames' => []],
         ]);
         self::assertSame(['s2', 's4'], array_column($targets, 'stationId'));
         self::assertSame([true, false], array_column($targets, 'sameType'));
         self::assertSame(['Kundenservice'], $targets[1]['workspaceNames']);
+    }
+
+    public function testAcceptsOnlyAcceptingStationsWithSectionAndWorkspace(): void
+    {
+        $ok = ['acceptsMove' => true, 'section' => 'artwork', 'workspaceNames' => ['Datenprüfung']];
+        self::assertSame(true, RelocateRules::accepts($ok));
+        self::assertSame(false, RelocateRules::accepts(['acceptsMove' => false] + $ok), 'nimmt nichts an (z. B. fremde Liste ohne addMoveLists)');
+        self::assertSame(false, RelocateRules::accepts(['section' => null] + $ok), 'ohne Abschnitt (z. B. Übergabekorb)');
+        self::assertSame(false, RelocateRules::accepts(['workspaceNames' => []] + $ok), 'ohne Arbeitsplatz sieht die Arbeit niemand');
+        self::assertSame(false, RelocateRules::accepts([]));
+    }
+
+    public function testListStationsSwitchOffWithoutBeingEmpty(): void
+    {
+        self::assertSame(false, StationService::deactivateNeedsEmpty('list:ld.proba.workspace/eingang'), 'fremde Liste');
+        self::assertSame(false, StationService::deactivateNeedsEmpty('list:ld.ordo.workspace/artwork'), 'Ordo-Bereich');
+        self::assertSame(true, StationService::deactivateNeedsEmpty('proba.inbox'));
+        self::assertSame(true, StationService::deactivateNeedsEmpty('opus.station'));
+        self::assertSame(true, StationService::deactivateNeedsEmpty('ordo.supplier'));
     }
 
     public function testDeactivateOnlyWhenEmptyAndWithoutErrors(): void

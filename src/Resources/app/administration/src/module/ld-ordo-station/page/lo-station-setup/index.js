@@ -278,6 +278,15 @@ export default {
         </template>
     </sw-modal>
 
+    <!-- Shop-Test 25.12.: Stationen vom Typ „Liste“ zeigen nach Stand und sind nie leer → direkt abschalten, ohne Verlegen -->
+    <sw-modal v-if="listOff" :class="lddDesignClass" :title="$tc('ld-ordo-station.stations.listOffTitle', 0, { name: listOff.name })" variant="small" @modal-close="listOff = null">
+        <p>{{ $tc('ld-ordo-station.stations.listOffText', 0, { name: listOff.name }) }}</p>
+        <template #modal-footer>
+            <mt-button size="small" variant="secondary" :disabled="saving" @click="listOff = null">{{ $tc('global.default.cancel') }}</mt-button>
+            <mt-button size="small" variant="primary" :is-loading="saving" @click="deactivateList">{{ $tc('ld-ordo-station.stations.deactivate') }}</mt-button>
+        </template>
+    </sw-modal>
+
     <sw-modal v-if="hideInstead" :class="lddDesignClass" :title="$tc('ld-ordo-station.stations.notEmptyTitle')" variant="small" @modal-close="hideInstead = null">
         <p>{{ hideInstead.text }}</p>
         <template #modal-footer>
@@ -304,6 +313,7 @@ export default {
             editStation: undefined,
             removeStation: null,
             hideInstead: null,
+            listOff: null,
             draft: null,
             applying: false,
             /** 1.52: Dialog „Verlegen“ { station, preview, toStationId, text, result } */
@@ -568,9 +578,14 @@ export default {
 
         /**
          * A3: leer → abschalten; nicht leer oder Zähler unbekannt → ab 1.52 Dialog „Verlegen“ (5.34.11), sonst wie bisher „nur ausblenden“.
-         * Ordo-Bereiche prüft der Server.
+         * Ordo-Bereiche prüft der Server. Stationen vom Typ „Liste“ sind nie leer: nur bestätigen, kein Verlegen (Shop-Test 25.12.).
          */
         async deactivate(station) {
+            if (parseListKey(station.typeKey)) {
+                this.listOff = station;
+
+                return;
+            }
             const count = this.countOf(station);
             const mode = deactivateMode(station, count);
             if ((mode === 'hide' || mode === 'unknown') && await this.openRelocate(station)) {
@@ -600,6 +615,14 @@ export default {
                 this.hideInstead = { station, text: apiErrorText(error, this.$tc('ld-ordo-station.setup.saveError')) };
             } finally {
                 this.saving = false;
+            }
+        },
+
+        /** Liste abschalten: der Server prüft bei Listen nicht, ob sie leer sind; die Aufträge bleiben, wo sie sind. */
+        async deactivateList() {
+            const station = this.listOff;
+            if (await this.run(() => api.stationState(station.id, 'deactivate'), this.$tc('ld-ordo-station.stations.done.deactivate', 0, { name: station.name }))) {
+                this.listOff = null;
             }
         },
 
