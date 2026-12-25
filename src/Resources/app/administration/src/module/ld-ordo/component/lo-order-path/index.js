@@ -1,6 +1,7 @@
 import { workspaces } from '../../../../ld-admin-design/workspace';
+import { onMoved } from '../../../../ld-admin-design/move';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
-import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, pathSteps, targetOptions } from './path';
+import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, mayReroute, moveButtons, pathSteps, targetOptions } from './path';
 import './lo-order-path.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
@@ -11,11 +12,17 @@ const { Criteria } = Shopware.Data;
 /** Weg und Knöpfe einer Akte, einmal je Akte geladen und von allen Positionen geteilt (eine Anfrage je Route, 5.13.2/5.13.3). */
 const cache = new Map();
 const CACHE_MS = 15000;
+// 1.52: nach Verschieben, Rückgängig oder „Zurück an Absender“ ist jeder Weg veraltet. Einmal je Modul und vor den Hörern der Komponenten
+// angemeldet, damit alle Positionen einer Akte danach wieder dieselbe neue Anfrage teilen.
+onMoved(() => cache.clear());
 
 /**
  * Auftragsweg einer Position mit Aktionsleiste (Vertrag 1.22, admin-api.md 5.13.10; DESIGN.md 7.20): `ldd-order-path`, Kennzeichen
- * „Weg verlassen“, `ldd-station-actions` mit den Knöpfen, die der Server liefert, Dialog für Zurück/Verschieben/Problem melden,
- * Wiedervorlage und das Protokoll über alle Stationen (E19). Ausführen über `POST /position/{id}/action/{key}`; Fachaktionen
+ * „Weg verlassen“, `ldd-station-actions` mit den Knöpfen, die der Server liefert, Dialog für Problem melden,
+ * Wiedervorlage und das Protokoll über alle Stationen (E19).
+ * Ab 1.52 (5.34, DESIGN.md 7.51): „Weiter an …“, daneben „Verschieben“ (`ldd-move`), alles Übrige im Menü „⋯“; „Zurück“, „Verschieben“ (alt)
+ * und „Umleiten“ entfallen, der Wechsel intern ↔ Lieferant bleibt als „Lieferant wechseln“ im Menü (nur `ld_ordo.editor`/Chef).
+ * Kennzeichen „von …: Grund“ (`moveIn`), „Kunde sieht: …“ (`customerFreeze`, 5.34.14) und „Abweichung“ (`deviation`, 5.35.3). Ausführen über `POST /position/{id}/action/{key}`; Fachaktionen
  * anderer Plugins über deren `registerStationType … actions`.
  *
  *   <lo-order-path :ordo-order-id="file.id" :position-id="position.id" :position="position" :station-id="stationId" @changed="reload" />
@@ -34,15 +41,29 @@ export default {
             />
             <span class="ldd-muted">{{ offPathTitle }}</span>
         </div>
+        <!-- 1.52/1.53: Kennzeichen der Position – Abweichung von der Bestellung, eingefrorener Kundenstand -->
+        <div v-if="entry.path.deviation || entry.path.customerFreeze" class="lo-order-path__flags">
+            <ldd-chip
+                v-if="entry.path.deviation"
+                color="c3"
+                icon="regular-exclamation-triangle"
+                :label="deviationLabel"
+                :title="$tc('ld-ordo.deviation.flagHelp')"
+            />
+            <span v-if="entry.path.customerFreeze" class="lo-order-path__customer">
+                <mt-icon name="regular-eye" size="12px" />
+                {{ $tc('ld-ordo.move.customerSees', 0, { stage: entry.path.customerFreeze.label || '–' }) }}
+                <sw-help-text :text="$tc('ld-ordo.move.customerSeesHelp')" />
+            </span>
+        </div>
+        <!-- 1.52 (5.34.4, DESIGN.md 7.51): „von Produktion, Sepp: Material fehlt“ mit „Zurück an Absender“ und „Rückgängig“ -->
+        <ldd-move-note v-if="entry.path.moveIn" :move-in="entry.path.moveIn" @changed="onMoved" />
+
         <ldd-order-path :steps="steps" @select="onSelect" />
 
-        <ldd-station-actions v-if="buttons.length || canGoodsIn || showContact" :actions="buttons" :busy="isSaving" @action="onAction">
+        <ldd-station-actions v-if="buttons.length || showContact || move" :actions="buttons" :move="move" :busy="isSaving" @action="onAction" @moved="onMoved">
             <!-- Kontakt (Mail/Anrufen über Outlook/Starface mit Textbausteinen, 5.16.3) am festen Platz der Leiste -->
             <lo-contact-buttons v-if="showContact" compact :order-id="orderId" :line-item-id="position?.orderLineItemId || null" />
-            <mt-button v-if="canGoodsIn" size="small" variant="secondary" @click="startGoodsIn">
-                <mt-icon name="regular-inbox" size="12px" />
-                {{ $tc('ld-ordo.path.goodsIn.button') }}
-            </mt-button>
         </ldd-station-actions>
 
         <form v-if="goodsIn" class="lo-order-path__form" @submit.prevent="submitGoodsIn">
@@ -165,6 +186,8 @@ export default {
         stationId: { type: String, required: false, default: null },
         // nur Weg und Knöpfe
         compact: { type: Boolean, required: false, default: false },
+        // 1.52: Anzeigename der Position im Fenster „Verschieben“, z. B. „270061 - 1“
+        positionLabel: { type: String, required: false, default: null },
         // Welle 5: Shopware order.id für Mail/Anrufen in der Aktionsleiste (ohne: kein Kontakt)
         orderId: { type: String, required: false, default: null },
     },
@@ -206,13 +229,41 @@ export default {
         actions() {
             return this.entry?.actions.actions || [];
         },
-        /** Knöpfe des Servers plus Wiedervorlage (gemeinsamer Knopf der Vorlage, Datum tippbar, Welle 5). */
+        /**
+         * Knöpfe des Servers plus Wiedervorlage (gemeinsamer Knopf der Vorlage, Datum tippbar, Welle 5). Ab 1.52 ohne „Zurück“,
+         * „Verschieben“ (alt), „Überspringen“ und „Umleiten“ (`moveButtons`); „Lieferant wechseln“ und „Ware kommt über uns“ im Menü „⋯“.
+         */
         buttons() {
-            const list = actionButtons(this.actions, this.locale, {
+            const list = moveButtons(actionButtons(this.actions, this.locale, {
                 return: { label: this.$tc('ld-ordo.path.return'), icon: 'regular-undo' },
+            }), {
+                reroute: mayReroute(this.acl) ? { label: this.$tc('ld-ordo.move.switchSupplier'), icon: 'regular-exchange-s' } : null,
             });
+            if (this.canGoodsIn) {
+                list.push({ key: 'goods_in', label: this.$tc('ld-ordo.path.goodsIn.button'), icon: 'regular-inbox' });
+            }
 
             return this.canFollowUp ? [...list, { key: 'followup', label: this.$tc('ld-ordo.path.followUp') }] : list;
+        },
+        /** 1.52 (DESIGN.md 7.51): Props für `ldd-move`; ohne Recht `ld_ordo.move` kein Knopf (die Komponente prüft es auch). */
+        move() {
+            if (!this.acl.can('ld_ordo.move')) {
+                return null;
+            }
+            const label = this.positionLabel || this.position?.orderLineItem?.label || '';
+
+            return {
+                positionIds: [this.positionId],
+                labels: { [this.positionId]: label },
+                workspaceId: this.$route?.query?.ws || null,
+            };
+        },
+        deviationLabel() {
+            const flag = this.entry?.path.deviation || {};
+
+            return flag.open
+                ? this.$tc('ld-ordo.deviation.flagOpen', flag.count || 1, { count: flag.count || 1 })
+                : this.$tc('ld-ordo.deviation.flag', flag.count || 1, { count: flag.count || 1 });
         },
         showContact() {
             return !!this.orderId && Shopware.Component.getComponentRegistry().has('lo-contact-buttons') && this.acl.can('order:read');
@@ -266,6 +317,12 @@ export default {
 
     created() {
         this.load();
+        // 1.52: nach jedem Verschieben, Rückgängig oder „Zurück an Absender“ Weg und Knöpfe neu (alle Positionen derselben Akte teilen den Cache)
+        this.offMoved = onMoved(() => this.load());
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -301,16 +358,20 @@ export default {
                 this.submitFollowUp(date, reason);
                 return;
             }
+            if (key === 'goods_in') {
+                this.startGoodsIn();
+                return;
+            }
+            if (key === 'switch_supplier') {
+                this.startReroute();
+                return;
+            }
             const action = findAction(this.actions, key);
             if (!action) {
                 return;
             }
-            if (key === 'reroute') {
-                this.startReroute();
-                return;
-            }
-            if (['back', 'move', 'problem'].includes(key)) {
-                if (key === 'problem' && action.options?.handler) {
+            if (key === 'problem') {
+                if (action.options?.handler) {
                     // eigener Dialog des Eigentümers (z. B. Opus), Ordo legt die Aufgabe aus dessen Meldung an (5.13.3)
                     this.runForeign(action, null, action.options.handler);
                     return;
@@ -368,6 +429,15 @@ export default {
             } finally {
                 this.isSaving = false;
             }
+        },
+
+        /** 1.52: verschoben (auch Rückgängig, „Zurück an Absender“); den Weg lädt der Hörer aus `onMoved`, hier nur Bescheid geben. */
+        onMoved() {
+            refreshWorkspaces();
+            if (this.showHistory) {
+                this.loadHistory();
+            }
+            this.$emit('changed', { action: 'move', positionId: this.positionId });
         },
 
         async afterChange(key) {

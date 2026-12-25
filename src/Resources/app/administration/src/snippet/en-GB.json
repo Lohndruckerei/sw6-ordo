@@ -162,7 +162,14 @@
             "dunning_collection": "Handed over to collection",
             "invoice_blocked": "Invoice payment blocked",
             "invoice_unblocked": "Invoice payment unblocked",
-            "mail_sent": "Mail sent"
+            "mail_sent": "Mail sent",
+            "move_undone": "Move undone",
+            "move_returned": "Back to sender",
+            "customer_freeze_started": "Customer stage frozen (customer sees the stage before the move)",
+            "customer_freeze_ended": "Customer stage up to date again",
+            "deviation_reported": "Deviation from the order reported",
+            "deviation_changed": "Deviation from the order changed",
+            "deviation_decided": "Deviation from the order decided"
         },
         "transition": {
             "forward": "Forward",
@@ -1238,7 +1245,7 @@
             "historyTypes": {
                 "path_forwarded": "Forwarded",
                 "path_back": "Sent back",
-                "path_moved": "Moved (off path)",
+                "path_moved": "Moved",
                 "path_skipped": "Skipped (off path)",
                 "path_left": "Left path",
                 "path_returned": "Back on path",
@@ -1255,7 +1262,14 @@
                 "state_changed": "Status changed",
                 "note": "Note",
                 "other": "Entry ({type})",
-                "stage_changed": "Stage changed"
+                "stage_changed": "Stage changed",
+                "move_undone": "Move undone",
+                "move_returned": "Back to sender",
+                "customer_freeze_started": "Customer stage frozen",
+                "customer_freeze_ended": "Customer stage up to date again",
+                "deviation_reported": "Deviation reported",
+                "deviation_changed": "Deviation changed",
+                "deviation_decided": "Deviation decided"
             },
             "goodsIn": {
                 "button": "Goods via us",
@@ -1441,7 +1455,7 @@
             "kinds": {
                 "data_service": "Data service",
                 "other": "Other",
-                "deviation": "Deviation"
+                "deviation": "Deviation from the order"
             },
             "label": "Item text",
             "labelHelp": "As shown in the order and on the invoice. Example: “Data service: bleed added”.",
@@ -1577,6 +1591,50 @@
             "reference": "Customer reference",
             "commission": "Commission",
             "commissionPosition": "Commission item {position}"
+        },
+        "move": {
+            "customerSees": "Customer sees: {stage}",
+            "customerSeesHelp": "Moving is internal. Account, portal and mails keep showing this stage until the position reaches it again on the regular path or the customer has to act, e.g. send new files.",
+            "switchSupplier": "Change supplier"
+        },
+        "deviation": {
+            "chip": "Deviation from the order",
+            "flag": "Deviation | {count} deviations",
+            "flagOpen": "Deviation open | {count} deviations open",
+            "flagHelp": "Production deviates from the order, e.g. gloss instead of matt laminate. The order keeps running; customer service decides: note, surcharge or silently.",
+            "state": {
+                "open": "Still open (counts as note)",
+                "notice": "Note on invoice",
+                "surcharge": "Surcharged",
+                "silent": "Silently",
+                "withdrawn": "Withdrawn"
+            },
+            "reported": "Reported by {who} on {at}",
+            "decided": "decided by {who} on {at}",
+            "text": "Note for invoice and delivery note",
+            "textHelp": "Printed like this on the customer's invoice and delivery note, e.g. \"Laminate: 3Y laminate matt → gloss\". Changes are saved with the decision.",
+            "reason": "Internal note (optional)",
+            "reasonHelp": "Only in the file and log, never shown to the customer, e.g. \"Agreed with Ms Maier by phone\".",
+            "choose": "Decision on the deviation",
+            "choiceHelp": "Note: text appears on invoice and delivery note (default). Surcharge: opens \"Surcharge\" with this text, only after agreement with the customer. Silently: the customer sees nothing, only noted internally.",
+            "decisions": {
+                "notice": "Note",
+                "surcharge": "Surcharge",
+                "silent": "Silently"
+            },
+            "locked": {
+                "withdrawn": "This deviation is withdrawn; there is nothing to decide.",
+                "surcharge": "Surcharged – can only be reversed with a credit note.",
+                "invoice": "Invoice already created – the decision can no longer be changed."
+            },
+            "invoiceHint": "Invoice already created – a note only appears on a new invoice.",
+            "noRight": "Only customer service or the boss can decide on a deviation.",
+            "done": {
+                "notice": "Note saved. It appears on invoice and delivery note.",
+                "silent": "Saved: silently, the customer sees nothing."
+            },
+            "error": "The decision could not be saved.",
+            "chargeHint": "Prefilled from the deviation from the order. After booking, the deviation shows \"Surcharged\"."
         }
     },
     "global": {

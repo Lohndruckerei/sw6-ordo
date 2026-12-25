@@ -162,7 +162,14 @@
             "dunning_collection": "An Inkasso übergeben",
             "invoice_blocked": "Rechnungskauf gesperrt",
             "invoice_unblocked": "Rechnungskauf freigegeben",
-            "mail_sent": "Mail gesendet"
+            "mail_sent": "Mail gesendet",
+            "move_undone": "Verschieben rückgängig gemacht",
+            "move_returned": "Zurück an Absender",
+            "customer_freeze_started": "Kundenstand eingefroren (Kunde sieht den Stand vor dem Verschieben)",
+            "customer_freeze_ended": "Kundenstand wieder aktuell",
+            "deviation_reported": "Abweichung von der Bestellung gemeldet",
+            "deviation_changed": "Abweichung von der Bestellung geändert",
+            "deviation_decided": "Abweichung von der Bestellung entschieden"
         },
         "transition": {
             "forward": "Weiterleiten",
@@ -1238,7 +1245,7 @@
             "historyTypes": {
                 "path_forwarded": "Weitergeleitet",
                 "path_back": "Zurückgegeben",
-                "path_moved": "Verschoben (Weg verlassen)",
+                "path_moved": "Verschoben",
                 "path_skipped": "Übersprungen (Weg verlassen)",
                 "path_left": "Weg verlassen",
                 "path_returned": "Zurück auf den Weg",
@@ -1255,7 +1262,14 @@
                 "state_changed": "Status geändert",
                 "note": "Notiz",
                 "other": "Eintrag ({type})",
-                "stage_changed": "Stand geändert"
+                "stage_changed": "Stand geändert",
+                "move_undone": "Verschieben rückgängig gemacht",
+                "move_returned": "Zurück an Absender",
+                "customer_freeze_started": "Kundenstand eingefroren",
+                "customer_freeze_ended": "Kundenstand wieder aktuell",
+                "deviation_reported": "Abweichung gemeldet",
+                "deviation_changed": "Abweichung geändert",
+                "deviation_decided": "Abweichung entschieden"
             },
             "goodsIn": {
                 "button": "Ware über uns",
@@ -1441,7 +1455,7 @@
             "kinds": {
                 "data_service": "Datenservice",
                 "other": "Sonstiges",
-                "deviation": "Abweichung"
+                "deviation": "Abweichung von der Bestellung"
             },
             "label": "Text der Position",
             "labelHelp": "So steht es in der Bestellung und auf der Rechnung. Beispiel: „Datenservice: Beschnitt ergänzt“.",
@@ -1577,6 +1591,50 @@
             "reference": "Referenz des Kunden",
             "commission": "Kommission",
             "commissionPosition": "Kommission Pos. {position}"
+        },
+        "move": {
+            "customerSees": "Kunde sieht: {stage}",
+            "customerSeesHelp": "Verschieben ist intern. Kundenkonto, Portal und Mails zeigen weiter diesen Stand, bis die Position ihn auf dem Regelweg wieder erreicht oder der Kunde etwas tun muss, z. B. neue Daten schicken.",
+            "switchSupplier": "Lieferant wechseln"
+        },
+        "deviation": {
+            "chip": "Abweichung von der Bestellung",
+            "flag": "Abweichung | {count} Abweichungen",
+            "flagOpen": "Abweichung offen | {count} Abweichungen offen",
+            "flagHelp": "Die Produktion weicht von der Bestellung ab, z. B. Laminat glänzend statt matt. Der Auftrag läuft weiter; der Kundenservice entscheidet: Hinweis, Nachberechnen oder stillschweigend.",
+            "state": {
+                "open": "Noch offen (gilt als Hinweis)",
+                "notice": "Hinweis auf Rechnung",
+                "surcharge": "Nachberechnet",
+                "silent": "Stillschweigend",
+                "withdrawn": "Hinfällig"
+            },
+            "reported": "Gemeldet von {who} am {at}",
+            "decided": "entschieden von {who} am {at}",
+            "text": "Hinweis für Rechnung und Lieferschein",
+            "textHelp": "Steht so beim Kunden auf Rechnung und Lieferschein, z. B. „Laminat: 3J Laminat matt → glänzend“. Änderungen werden mit der Entscheidung gespeichert.",
+            "reason": "Notiz intern (freiwillig)",
+            "reasonHelp": "Nur in Akte und Protokoll, nie beim Kunden, z. B. „Mit Frau Maier telefonisch abgesprochen“.",
+            "choose": "Entscheidung zur Abweichung",
+            "choiceHelp": "Hinweis: Text erscheint auf Rechnung und Lieferschein (Vorgabe). Nachberechnen: öffnet „Nachberechnen“ mit diesem Text, nur nach Absprache mit dem Kunden. Stillschweigend: der Kunde sieht nichts, nur intern vermerkt.",
+            "decisions": {
+                "notice": "Hinweis",
+                "surcharge": "Nachberechnen",
+                "silent": "Stillschweigend"
+            },
+            "locked": {
+                "withdrawn": "Diese Abweichung ist hinfällig; es gibt nichts zu entscheiden.",
+                "surcharge": "Nachberechnet – zurück nur über eine Gutschrift.",
+                "invoice": "Rechnung schon erstellt – die Entscheidung lässt sich nicht mehr ändern."
+            },
+            "invoiceHint": "Rechnung schon erstellt – ein Hinweis erscheint erst auf einer neuen Rechnung.",
+            "noRight": "Nur der Kundenservice oder der Chef kann über eine Abweichung entscheiden.",
+            "done": {
+                "notice": "Hinweis gespeichert. Er erscheint auf Rechnung und Lieferschein.",
+                "silent": "Gespeichert: stillschweigend, der Kunde sieht nichts."
+            },
+            "error": "Die Entscheidung konnte nicht gespeichert werden.",
+            "chargeHint": "Vorbelegt aus der Abweichung von der Bestellung. Nach dem Buchen steht die Abweichung auf „Nachberechnet“."
         }
     },
     "global": {

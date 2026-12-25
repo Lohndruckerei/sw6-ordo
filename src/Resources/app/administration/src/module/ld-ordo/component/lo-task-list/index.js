@@ -1,6 +1,7 @@
 import { AREAS, positionNumber, taskTypeKey } from '../../constants';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
+import { onMoved } from '../../../../ld-admin-design/move';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -10,6 +11,9 @@ const { Criteria } = Shopware.Data;
  * Zeigt offene, nicht zurückgestellte Aufgaben (Chef: alle Bereiche); „Erledigen“ (Grund optional) und
  * „Zurückstellen“ (Zeitpunkt und Grund Pflicht) über POST /task/{id}/done bzw. /snooze. Handeln nur mit dem Recht des
  * Bereichs oder ld_ordo.editor, sonst deaktiviert mit Hinweis; der Server prüft noch einmal.
+ * Ab 1.52 (5.34.4/5.34.7): Aufgaben `moved`/`returned` aus einer Verschiebung zeigen „von …: Grund“ (`moveIn`, mit „Zurück an Absender“ und
+ * „Rückgängig“) und den Knopf „Verschieben“ (Position bzw. ganze Bestellung bei `moved` ohne Position). Ab 1.53 (5.35.3): an der Aufgabe
+ * `deviation` dieselben drei Knöpfe wie in der Akte (Hinweis, Nachberechnen, Stillschweigend).
  */
 export default {
     template: `
@@ -31,6 +35,14 @@ export default {
                     <template v-else>{{ $tc('ld-ordo.taskList.noOrder') }} · </template>
                     {{ detail(task) }}{{ $tc('ld-ordo.taskList.since', 0, { date: formatDateTime(task.createdAt) }) }}
                 </div>
+                <ldd-move-note v-if="task.moveIn" :move-in="task.moveIn" />
+                <lo-position-deviations
+                    v-if="task.type === 'deviation' && task.ordoOrderId && task.data?.deviationId"
+                    :ordo-order-id="task.ordoOrderId"
+                    :deviation-id="task.data.deviationId"
+                    compact
+                    @changed="onDeviationChanged"
+                />
             </div>
             <div class="lo-task-list__buttons">
                 <!-- ab 1.25 (5.16.3, E17): Kunde zur Aufgabe per Mail/Telefon -->
@@ -56,6 +68,15 @@ export default {
                     <mt-icon name="regular-long-arrow-right" size="12px" />
                     {{ $tc('ld-ordo.taskList.startReplacement') }}
                 </mt-button>
+                <!-- 1.52 (7.51): Verschobenes weitergeben, ganze Bestellung (Buchhaltung → Kundenservice) als level: order -->
+                <ldd-move
+                    v-if="moveOf(task)"
+                    :level="moveOf(task).level"
+                    :position-ids="moveOf(task).positionIds"
+                    :order-ids="moveOf(task).orderIds"
+                    :labels="moveOf(task).labels"
+                    :workspace-id="moveOf(task).workspaceId"
+                />
                 <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandle(task) }">
                     <mt-button size="small" :variant="task.type === 'invoice_failed' || isReplacementStart(task) ? 'secondary' : 'primary'" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
                         {{ $tc('ld-ordo.taskList.done') }}
@@ -146,6 +167,15 @@ export default {
 
     created() {
         this.load();
+        // 1.52: nach Verschieben, Rückgängig und „Zurück an Absender“ schließt der Server Aufgaben; Liste neu laden
+        this.offMoved = onMoved(() => {
+            this.load();
+            this.$emit('changed');
+        });
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -175,6 +205,26 @@ export default {
             } catch {
                 this.tasks = [];
             }
+        },
+
+        /** 1.52: Props für `ldd-move` an Aufgaben aus einer Verschiebung (`moveIn`); ohne Recht kein Knopf. */
+        moveOf(task) {
+            if (!task.moveIn || !this.canHandle(task) || !this.acl.can('ld_ordo.move')) {
+                return null;
+            }
+            const label = this.reference(task);
+            if (task.positionId) {
+                return { level: 'position', positionIds: [task.positionId], orderIds: [], labels: { [task.positionId]: label }, workspaceId: this.workspaceId || task.workspaceId || null };
+            }
+
+            return task.ordoOrderId
+                ? { level: 'order', positionIds: [], orderIds: [task.ordoOrderId], labels: { [task.ordoOrderId]: label }, workspaceId: null }
+                : null;
+        },
+
+        async onDeviationChanged() {
+            await this.load();
+            this.$emit('changed');
         },
 
         canHandle(task) {

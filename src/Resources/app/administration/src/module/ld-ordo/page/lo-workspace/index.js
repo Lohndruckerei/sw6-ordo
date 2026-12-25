@@ -8,6 +8,8 @@ import './lo-workspace.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import { fetchDeadlines, worstDeadline } from '../../deadline';
 import * as fmt from '../../../../ld-admin-design/format';
+import { onMoved } from '../../../../ld-admin-design/move';
+import { deviationFlags, latestMoves, moveInFromEntity, positionFlags } from '../../move-flags';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -21,6 +23,8 @@ const { Criteria } = Shopware.Data;
  * Auswahl, nacheinander über die Übergangs-Route; die Rechte prüft der Server je Position.
  * Suche mit Scanner (Ü3): Suchleiste rechts in der Kopfleiste, auch bei offener Akte. Ein Leser, der wie eine Tastatur
  * tippt und Enter sendet, wirkt auch ohne Klick ins Feld (scan.js); ein eindeutiger Treffer öffnet die Akte sofort.
+ * Ab 1.52 (5.34, DESIGN.md 7.51): je Position „Weiter an …“ und „Verschieben“, in der Sammelleiste „Verschieben“ für alle gewählten;
+ * „Umleiten“ (Statussprung) entfällt. Kennzeichen „von …: Grund“ und „Abweichung“ aus `ld_ordo_move` bzw. `ld_ordo_deviation` (DAL).
  */
 export default {
     template: `
@@ -186,22 +190,31 @@ export default {
             >
                 <template #bulk>
                     <span v-if="bulkLoading" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.loading') }}</span>
+                    <!-- 7.51: „Weiter an …“, „Verschieben“, danach die übrigen gemeinsamen Aktionen -->
                     <template v-else>
                         <mt-button
-                            v-for="item in bulkActions.actions"
+                            v-for="item in bulkSorted.first"
                             :key="item.action"
                             :variant="bulkVariant(item.action)"
                             size="small"
                             :disabled="bulkRunning"
                             @click="startBulk(item.action)"
                         >
-                            <mt-icon v-if="nextOf(item.action)" :name="nextOf(item.action).final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
+                            <mt-icon :name="nextOf(item.action).final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
                             {{ bulkLabel(item.action) }}
                         </mt-button>
-                        <mt-button v-if="bulkActions.moves.length" variant="secondary" size="small" :disabled="bulkRunning" @click="startBulk(null)">
-                            {{ $tc('ld-ordo.transition.reroute') }}…
+                        <ldd-move v-if="canMove" :position-ids="selectedIds" :labels="selectedLabels" :disabled="bulkRunning" />
+                        <mt-button
+                            v-for="item in bulkSorted.rest"
+                            :key="item.action"
+                            :variant="bulkVariant(item.action)"
+                            size="small"
+                            :disabled="bulkRunning"
+                            @click="startBulk(item.action)"
+                        >
+                            {{ bulkLabel(item.action) }}
                         </mt-button>
-                        <span v-if="!bulkActions.actions.length && !bulkActions.moves.length" class="ldd-muted">
+                        <span v-if="!bulkActions.actions.length && !canMove" class="ldd-muted">
                             {{ $tc('ld-ordo.workspace.bulk.none') }}
                         </span>
                     </template>
@@ -215,13 +228,11 @@ export default {
                         :selectable="canWork"
                         :selected-ids="selectedIds"
                         :positions="item.rows"
-                        :actions="cardActions(item)"
                         :busy="busyOrder === item.ordoOrderId"
                         @update:selected-ids="setGroupSelection(item, $event)"
                         @open="openFile(item.positions[0])"
                         @next="onCardNext(item, $event)"
                         @substep="onCardSubstep(item, $event)"
-                        @action="onCardAction(item, $event)"
                     >
                         <template #chips>
                             <lo-deadline-status v-if="deadlineOf(item)" :deadline="deadlineOf(item).deadline" :prefix="deadlineOf(item).prefix" />
@@ -256,13 +267,13 @@ export default {
     <ldd-reason-modal
         v-if="bulk && bulk.confirm"
         class="lo-workspace__bulk-modal"
-        :title="bulk.action ? actionName(bulk.action) : $tc('ld-ordo.transition.reroute')"
-        :text="$tc(bulk.action ? 'ld-ordo.workspace.bulk.confirmText' : 'ld-ordo.workspace.bulk.forwardText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' })"
+        :title="actionName(bulk.action)"
+        :text="$tc('ld-ordo.workspace.bulk.confirmText', bulk.positions.length, { count: bulk.positions.length, state: stateNames[bulkTo] || bulkTo || '–' })"
         :label="$tc(bulkReasonRequired ? 'ld-ordo.detail.reasonRequired' : 'ld-ordo.detail.reasonLabel')"
         :help-text="$tc('ld-ordo.workspace.bulk.reasonHelp')"
-        :placeholder="$tc(bulk.action ? 'ld-ordo.detail.reasonPlaceholder' : 'ld-ordo.transition.reasonPlaceholder')"
+        :placeholder="$tc('ld-ordo.detail.reasonPlaceholder')"
         :required="bulkReasonRequired"
-        :confirm-label="bulk.action ? bulkLabel(bulk.action) : $tc('ld-ordo.transition.reroute')"
+        :confirm-label="bulkLabel(bulk.action)"
         :variant="bulk.action === 'cancel' ? 'critical' : 'primary'"
         :can-confirm="!!bulkAction"
         :busy="bulkRunning"
@@ -273,26 +284,8 @@ export default {
             <li v-for="position in bulk.positions.slice(0, 8)" :key="position.id">{{ title(position) }}</li>
             <li v-if="bulk.positions.length > 8" class="ldd-muted">{{ $tc('ld-ordo.workspace.bulk.more', 0, { count: bulk.positions.length - 8 }) }}</li>
         </ul>
-        <mt-select
-            v-if="!bulk.action"
-            v-model="bulk.target"
-            :label="$tc('ld-ordo.transition.target')"
-            :help-text="$tc('ld-ordo.workspace.bulk.targetHelp')"
-            :options="bulkTargetOptions"
-            required
-        />
         <p v-if="bulkRunning" class="ldd-muted" role="status">{{ $tc('ld-ordo.workspace.bulk.progress', 0, { done: bulkProgress, count: bulk.positions.length }) }}</p>
     </ldd-reason-modal>
-
-    <lo-transition-modal
-        v-if="pending && pending.transitions"
-        :position="pending.position"
-        :transitions="pending.transitions"
-        :action="pending.action"
-        :state-names="stateNames"
-        @close="pending = null"
-        @done="onTransitionDone"
-    />
 </ldd-workspace-frame>`,
 
     inject: ['repositoryFactory', 'acl', 'loginService'],
@@ -321,7 +314,6 @@ export default {
             dueTotals: { today: null, all: null },
             stateNames: {},
             isLoading: false,
-            pending: null,
             openOrder: null,
             term: '',
             searchTerm: '',
@@ -343,6 +335,9 @@ export default {
             bulkResult: null,
             busyOrder: null,
             today: new Date(),
+            /** 1.52/1.53: Kennzeichen je Position (nachgeladen nach der Liste): offene Verschiebung an sie, Abweichungen */
+            moveIns: {},
+            deviations: {},
         };
     },
 
@@ -468,18 +463,27 @@ export default {
                 allow: (position, action) => action !== 'start_production' || position.target === 'internal',
             });
         },
-        bulkTargetOptions() {
-            return this.bulkActions.moves.map((move) => ({ value: move.action, label: this.stateNames[move.to] || move.to }));
+        /** 7.51: Weiter-Aktionen vor „Verschieben“, alle übrigen danach. */
+        bulkSorted() {
+            const actions = this.bulkActions.actions;
+
+            return { first: actions.filter((item) => this.nextOf(item.action)), rest: actions.filter((item) => !this.nextOf(item.action)) };
         },
         bulkAction() {
-            return this.bulk ? (this.bulk.action || this.bulk.target) : null;
+            return this.bulk ? this.bulk.action : null;
         },
         bulkTo() {
-            const all = [...this.bulkActions.actions, ...this.bulkActions.moves];
-            return all.find((item) => item.action === this.bulkAction)?.to || null;
+            return this.bulkActions.actions.find((item) => item.action === this.bulkAction)?.to || null;
         },
         bulkReasonRequired() {
-            return !this.bulk?.action || reasonRequired(this.bulk.action);
+            return !!this.bulk?.action && reasonRequired(this.bulk.action);
+        },
+        /** 1.52 (7.51): „Verschieben“ mit `ld_ordo.move` im Bereich, den der Benutzer bearbeitet; der Server prüft je Position die Quelle. */
+        canMove() {
+            return this.canWork && this.acl.can('ld_ordo.move');
+        },
+        selectedLabels() {
+            return Object.fromEntries(this.selectedPositions.map((position) => [position.id, this.title(position)]));
         },
         bulkCanSubmit() {
             return !!this.bulk && !this.bulkRunning && !!this.bulkAction
@@ -512,6 +516,11 @@ export default {
     created() {
         this.loadStateNames();
         this.load();
+        // 1.52: nach Verschieben, Rückgängig und „Zurück an Absender“ (auch aus dem Balken) die Liste neu laden
+        this.offMoved = onMoved(() => {
+            this.selectedIds = [];
+            this.load();
+        });
     },
 
     mounted() {
@@ -523,6 +532,7 @@ export default {
 
     beforeUnmount() {
         document.removeEventListener('keydown', this.onKeydown, true);
+        this.offMoved?.();
     },
 
     methods: {
@@ -573,6 +583,7 @@ export default {
                 this.transitionsById = {};
                 this.loadSelectedTransitions();
                 this.loadDeadlines();
+                this.loadMarks();
             } finally {
                 this.isLoading = false;
             }
@@ -583,7 +594,7 @@ export default {
 
         /** Ü3: Tastendruck an den Scan-Leser; nicht, solange ein Dialog offen ist (Scan soll keine Eingabe verwerfen). */
         onKeydown(event) {
-            if (!this.activeArea || this.pending || this.bulk || document.querySelector('.sw-modal, .mt-modal')) {
+            if (!this.activeArea || this.bulk || document.querySelector('.sw-modal, .mt-modal')) {
                 this.scanReader?.reset();
                 return;
             }
@@ -870,6 +881,7 @@ export default {
             if (position.supplierReference) {
                 flags.push({ key: 'ref', label: this.$tc('ld-ordo.supplierReference.short', 0, { reference: position.supplierReference }) });
             }
+            flags.push(...positionFlags({ deviation: this.deviations[position.id] }, (key, count) => this.$tc(key, count, { count })));
             return {
                 id: position.id,
                 label: this.title(position),
@@ -878,6 +890,8 @@ export default {
                 status: state ? { state: designState(state), label: this.stateNames[state] || state } : null,
                 flags,
                 nextStep: this.nextStep(position),
+                move: this.canMove ? { positionIds: [position.id], labels: { [position.id]: this.title(position) } } : null,
+                moveIn: this.moveIns[position.id] || null,
             };
         },
 
@@ -902,10 +916,6 @@ export default {
             return `${label} (${count})`;
         },
 
-        cardActions() {
-            return this.canWork ? [{ key: 'reroute', label: this.$tc('ld-ordo.transition.reroute') }] : [];
-        },
-
         setGroupSelection(group, ids) {
             this.setSelection(ids);
         },
@@ -914,6 +924,36 @@ export default {
         setSelection(ids) {
             this.selectedIds = [...new Set(ids || [])];
             this.loadSelectedTransitions();
+        },
+
+        /**
+         * 1.52/1.53: Kennzeichen der gezeigten Positionen aus der DAL (je eine Abfrage): offene Verschiebung an sie (`moveIn`,
+         * „von …: Grund“) und Abweichungen (`deviation`). Die Liste wartet nicht darauf; ohne Leserecht bleiben sie weg.
+         */
+        async loadMarks() {
+            const ids = this.positions.map((position) => position.id);
+            if (!ids.length) {
+                this.moveIns = {};
+                this.deviations = {};
+                return;
+            }
+            const userId = Shopware.Store.get('session')?.currentUser?.id || null;
+            const chef = this.acl.can('ld_ordo.chef');
+            const moves = new Criteria(1, 100);
+            moves.addFilter(Criteria.equalsAny('positionId', ids));
+            moves.addFilter(Criteria.equalsAny('state', ['open', 'started']));
+            moves.addSorting(Criteria.sort('createdAt', 'DESC'));
+            const deviations = new Criteria(1, 200);
+            deviations.addFilter(Criteria.equalsAny('positionId', ids));
+            deviations.addFilter(Criteria.not('AND', [Criteria.equals('state', 'withdrawn')]));
+            const [moveRows, deviationRows] = await Promise.all([
+                this.acl.can('ld_ordo_move:read') ? this.repositoryFactory.create('ld_ordo_move').search(moves).catch(() => []) : [],
+                this.acl.can('ld_ordo_deviation:read') ? this.repositoryFactory.create('ld_ordo_deviation').search(deviations).catch(() => []) : [],
+            ]);
+            const latest = latestMoves([...moveRows]);
+            this.moveIns = Object.fromEntries(Object.entries(latest)
+                .map(([positionId, move]) => [positionId, moveInFromEntity(move, { userId, chef, canReturn: this.canWork })]));
+            this.deviations = deviationFlags([...deviationRows]);
         },
 
         /** W3: Ampeln der gezeigten Positionen; die Liste wartet nicht darauf. */
@@ -956,18 +996,6 @@ export default {
             }
         },
 
-        /** „⋯ → Umleiten“: bei einer Position der bisherige Dialog (Ziel und Grund), bei mehreren die Akte. */
-        onCardAction(group, { key }) {
-            if (key !== 'reroute') {
-                return;
-            }
-            if (group.positions.length === 1) {
-                this.openTransition(group.positions[0], null);
-            } else {
-                this.openFile(group.positions[0]);
-            }
-        },
-
         async runAction(group, position, action, reason) {
             if (this.busyOrder) {
                 return;
@@ -989,28 +1017,6 @@ export default {
         loadMore() {
             this.limit = this.page * this.limit + 25;
             this.page = 1;
-            this.load();
-        },
-
-        async openTransition(position, action) {
-            this.pending = { position, action, transitions: null };
-            try {
-                const headers = authHeaders();
-                const { data } = await this.httpClient.get(`/_action/ld-ordo/position/${position.id}/transitions`, { headers });
-                if (action && !data.transitions.some((transition) => transition.action === action)) {
-                    this.createNotificationError({ message: this.$tc('ld-ordo.detail.errorTransition') });
-                    this.pending = null;
-                    return;
-                }
-                this.pending = { ...this.pending, transitions: data.transitions };
-            } catch {
-                this.pending = null;
-                this.createNotificationError({ message: this.$tc('ld-ordo.detail.errorTransition') });
-            }
-        },
-
-        onTransitionDone() {
-            this.pending = null;
             this.load();
         },
 

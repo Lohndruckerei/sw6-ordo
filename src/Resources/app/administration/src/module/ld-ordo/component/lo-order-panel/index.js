@@ -92,10 +92,13 @@ export default {
                     :position-id="position.id"
                     :position="position"
                     :station-id="stationId"
+                    :position-label="number(position)"
                     :compact="compact"
                     @loaded="onPathLoaded"
                     @changed="onPathChanged"
                 />
+                <!-- 1.53 (5.35.3): Abweichungen von der Bestellung mit den drei Knöpfen -->
+                <lo-position-deviations v-if="!compact" :ordo-order-id="file.id" :position-id="position.id" compact />
 
                 <div v-if="!pathReady && mayAct(position) && acting?.position.id !== position.id" class="lo-order-panel__actions">
                     <mt-button v-if="holdOf(position)" variant="secondary" size="small" @click="startAct(position, 'hold')">
