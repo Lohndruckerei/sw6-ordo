@@ -37,6 +37,41 @@ final class MoveDefaults
         ['Besseres Druckergebnis', 'Better print result'],
     ];
 
+    /** Weitere Vorgabe-Gründe (5.34.3, Migration 1795004860), nur angelegt, wenn es sie noch nicht gibt */
+    public const REASONS_ADDED = [
+        ['Geklärt', 'Clarified'],
+        ['Änderungswunsch des Kunden', 'Customer change request'],
+        ['Ware beschädigt', 'Goods damaged'],
+        ['Menge fehlt', 'Quantity missing'],
+        ['Zahlung unklar', 'Payment unclear'],
+        ['Rechnungsangaben falsch', 'Invoice details wrong'],
+    ];
+
+    /**
+     * Für welche Arbeitsplätze ein Vorgabe-Grund gilt (5.34.3, Migration 1795004860; Befund aus Pecunias Test 25.12.): deutscher Text =>
+     * Arten (siehe primaryKind()) oder null = überall. „Station abgeschaltet“ fehlt absichtlich: er bleibt, wie er ist.
+     */
+    public const REASON_KINDS = [
+        'Material fehlt' => [self::PRODUCTION, self::SERVICE, self::CHEF],
+        'Daten fehlerhaft' => [self::PRODUCTION, self::ARTWORK, self::SERVICE, self::CHEF],
+        'Maschine belegt' => [self::PRODUCTION],
+        'Rückfrage beim Kunden' => null,
+        'Falsche Station' => null,
+        'Besseres Druckergebnis' => [self::PRODUCTION],
+        'Geklärt' => [self::SERVICE, self::CHEF],
+        'Änderungswunsch des Kunden' => [self::SERVICE, self::CHEF],
+        'Ware beschädigt' => [self::SHIPPING],
+        'Menge fehlt' => [self::SHIPPING],
+        'Zahlung unklar' => [self::ACCOUNTING],
+        'Rechnungsangaben falsch' => [self::ACCOUNTING],
+    ];
+
+    /**
+     * Vorrang, wenn ein Arbeitsplatz mehrere Erkennungen hat. Produktion zuletzt: Opus-Stationen stehen auch in anderen Arbeitsplätzen
+     * (z. B. Packen in der Logistik, Kennzahlen beim Chef), die Ordo-Liste des Arbeitsplatzes bzw. das Fach-Plugin entscheidet.
+     */
+    private const PRIMARY_ORDER = [self::SERVICE, self::CHEF, self::ACCOUNTING, self::ARTWORK, self::SHIPPING, self::PRODUCTION];
+
     /** Vorgabe-Grund beim Verlegen einer Station, die abgeschaltet wird (5.34.11, Migration 1795004800) */
     public const REASON_STATION_OFF = 'Station abgeschaltet';
     public const REASON_STATION_OFF_EN = 'Station switched off';
@@ -66,6 +101,75 @@ final class MoveDefaults
         }
 
         return array_values(array_unique(array_filter($kinds)));
+    }
+
+    /**
+     * Die eine Art eines Arbeitsplatzes für die Gründe (aus kinds(), nach PRIMARY_ORDER) oder null, wenn er nicht erkannt wird.
+     *
+     * @param list<array{typeKey: string, plugin: ?string}> $stations
+     */
+    public static function primaryKind(array $stations): ?string
+    {
+        $kinds = self::kinds($stations);
+        foreach (self::PRIMARY_ORDER as $kind) {
+            if (\in_array($kind, $kinds, true)) {
+                return $kind;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Kern der Migration 1795004860 (rein): Vorgabe-Gründe je Arbeitsplatz. Ein bestehender Grund wird nur zugeordnet, solange er
+     * unverändert ist (deutscher und englischer Text wie angelegt, `workspaceIds` leer); fehlende Vorgabe-Gründe werden angelegt. Gibt es
+     * keinen der Arbeitsplätze eines Grundes, bleibt ein bestehender Grund überall gültig und ein fehlender wird nicht angelegt (sonst
+     * stünde er überall). Danach gehört alles dem Benutzer.
+     *
+     * @param list<array{id: string, label: array<string, string>|mixed, workspaceIds: list<string>|null}> $reasons alle Gründe
+     * @param list<array{id: string, stations: list<array{typeKey: string, plugin: ?string}>}> $workspaces in Reihenfolge
+     *
+     * @return array{update: array<string, list<string>>, insert: list<array{de: string, en: string, workspaceIds: list<string>|null}>}
+     */
+    public static function reasonScopes(array $reasons, array $workspaces): array
+    {
+        $kindOf = [];
+        foreach ($workspaces as $workspace) {
+            $kindOf[$workspace['id']] = self::primaryKind($workspace['stations']);
+        }
+        // Arbeitsplätze in ihrer Reihenfolge
+        $idsFor = static fn (?array $kinds): ?array => $kinds === null ? null
+            : array_values(array_map('strval', array_keys(array_filter($kindOf, static fn (?string $kind): bool => \in_array($kind, $kinds, true)))));
+        $english = [];
+        foreach ([...self::REASONS, ...self::REASONS_ADDED] as [$de, $en]) {
+            $english[$de] = $en;
+        }
+
+        $present = [];
+        $update = [];
+        foreach ($reasons as $reason) {
+            $label = \is_array($reason['label']) ? $reason['label'] : [];
+            $de = (string) ($label['de-DE'] ?? '');
+            $present[$de] = true;
+            if (!\array_key_exists($de, self::REASON_KINDS) || ($label['en-GB'] ?? null) !== $english[$de] || ($reason['workspaceIds'] ?? []) !== []) {
+                continue;
+            }
+            $ids = $idsFor(self::REASON_KINDS[$de]);
+            if ($ids !== null && $ids !== []) {
+                $update[$reason['id']] = $ids;
+            }
+        }
+
+        $insert = [];
+        foreach (self::REASONS_ADDED as [$de, $en]) {
+            $ids = $idsFor(self::REASON_KINDS[$de]);
+            if (isset($present[$de]) || $ids === []) {
+                continue;
+            }
+            $insert[] = ['de' => $de, 'en' => $en, 'workspaceIds' => $ids];
+        }
+
+        return ['update' => $update, 'insert' => $insert];
     }
 
     /**
