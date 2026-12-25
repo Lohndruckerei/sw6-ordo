@@ -1208,6 +1208,10 @@
             "hint": "Oben steht der Weg je Position: ✓ erledigt, ● aktuell, ○ geplant. Die Knöpfe darunter gelten für die gewählte Position; Ausnahmen wie Verschieben oder Überspringen brauchen einen Grund und erscheinen im Protokoll."
         },
         "path": {
+            "replacement": {
+                "button": "Ersatz über Reklamation",
+                "hint": "Fertig produziert: Ersatz gibt es nur über eine Reklamation mit Neuproduktion."
+            },
             "offPath": "Weg verlassen",
             "offPathHelp": "Die Position läuft nicht mehr auf ihrem geplanten Weg (verschoben oder übersprungen). Der Chef holt sie mit „Zurück auf den Weg“ zurück.",
             "offPathWarning": "Verschieben setzt das Kennzeichen „Weg verlassen“; die Position erscheint dann auch in der Station „Weg verlassen“.",

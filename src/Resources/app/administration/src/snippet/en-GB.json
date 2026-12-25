@@ -1208,6 +1208,10 @@
             "hint": "The order path per position is at the top: ✓ done, ● current, ○ planned. The buttons below apply to the selected position; exceptions such as move or skip need a reason and appear in the log."
         },
         "path": {
+            "replacement": {
+                "button": "Replacement via complaint",
+                "hint": "Already produced: a replacement is only possible via a complaint with reproduction."
+            },
             "offPath": "Off path",
             "offPathHelp": "The position no longer runs on its planned path (moved or skipped). The manager brings it back with “Back on path”.",
             "offPathWarning": "Moving sets the “Off path” flag; the position then also shows in the “Off path” station.",

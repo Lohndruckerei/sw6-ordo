@@ -63,7 +63,7 @@ export default {
                     v-for="action in actions"
                     :key="action"
                     size="small"
-                    :variant="action === 'decide' ? 'primary' : 'secondary'"
+                    :variant="['decide', 'replacement'].includes(action) ? 'primary' : 'secondary'"
                     :disabled="!can(action)"
                     :title="can(action) ? $tc('ld-ordo.complaint.actions.' + action + '.help') : $tc('sw-privileges.tooltip.warning')"
                     @click="pending = action"

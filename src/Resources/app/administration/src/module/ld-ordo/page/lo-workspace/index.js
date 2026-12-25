@@ -10,6 +10,7 @@ import { fetchDeadlines, worstDeadline } from '../../deadline';
 import * as fmt from '../../../../ld-admin-design/format';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { deviationFlags, latestMoves, moveInFromEntity, positionFlags } from '../../move-flags';
+import { boxProps, bulkMovable } from '../../toolbox';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -205,7 +206,7 @@ export default {
                         >
                             {{ bulkLabel(item.action) }}
                         </mt-button>
-                        <span v-if="!bulkActions.actions.length && !canMove" class="ldd-muted">
+                        <span v-if="!bulkActions.actions.length && !canBulkMove" class="ldd-muted">
                             {{ $tc('ld-ordo.workspace.bulk.none') }}
                         </span>
                     </template>
@@ -457,7 +458,11 @@ export default {
         /** 7.51: Weiter-Aktionen vor „Verschieben“, alle übrigen danach. */
         /** Admin-Design 4.22: „Verschieben“ der Sammelleiste (Auswahl = positionIds). */
         bulkMove() {
-            return this.canMove ? { labels: this.selectedLabels, disabled: this.bulkRunning } : null;
+            return this.canBulkMove ? { labels: this.selectedLabels, disabled: this.bulkRunning } : null;
+        },
+        /** 1.53.7 (7.53): Sammelleiste nach alter Regel oder wenn der Server mindestens eine gezeigte Position bewegbar meldet. */
+        canBulkMove() {
+            return this.canWork && this.acl.can('ld_ordo.move') && bulkMovable(this.positions, this.canMove);
         },
         bulkSorted() {
             const actions = this.bulkActions.actions;
@@ -903,7 +908,9 @@ export default {
                 status: state ? { state: designState(state), label: this.stateNames[state] || state } : null,
                 flags,
                 nextStep: this.nextStep(position),
-                move: this.canMove ? { positionIds: [position.id], labels: { [position.id]: this.title(position) } } : null,
+                // 1.53.7 (7.53): Werkzeugkasten aus den Laufzeitfeldern der DAL (`moveButton`, `returnButton`); nur beim Bearbeiten,
+                // ohne die Felder (älterer Server) „Verschieben“ nach Recht wie 1.52
+                ...boxProps(this.canWork ? position : null, { positionId: position.id, label: this.title(position), fallback: this.canMove }),
                 moveIn: this.moveIns[position.id] || null,
             };
         },

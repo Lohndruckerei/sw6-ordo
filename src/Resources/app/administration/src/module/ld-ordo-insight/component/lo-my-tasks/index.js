@@ -8,6 +8,7 @@ import { workWithoutCards } from '../../widget-model';
 import './lo-my-tasks.scss';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { positionFlags } from '../../../ld-ordo/move-flags';
+import { boxProps } from '../../../ld-ordo/toolbox';
 
 /** Höchstens so viele Stationen und Einträge laden (VM schonen); Knöpfe nur für die obersten Akten. */
 const MAX_STATIONS = 8;
@@ -22,6 +23,7 @@ const MAX_ACTIONS = 10;
  * Volltest 2 Teil 2 V-18: Aufgaben ohne Position an der Station „Aufgaben“ (z. B. „Reklamation ausführen“) stehen als eigene Karte
  * dabei (`ld_ordo_task`, gleiche Auswahl wie die Station: offen, nicht zurückgestellt, ggf. nur ihr Arbeitsplatz); Klick öffnet die Akte.
  * Ab 1.52 (DESIGN.md 7.51): neben „Weiter an …“ der Knopf „Verschieben“ und das Kennzeichen „von …: Grund“; ab 1.53 „Abweichung“.
+ * Ab 1.53.7 (DESIGN.md 7.53): Werkzeugkasten aus `moveButton`/`returnButton` der Stationszeilen.
  */
 export default {
     template: `
@@ -38,7 +40,9 @@ export default {
                 :due="item.dueDate || null"
                 :status="{ state: stateKind(item), label: item.isTask ? $tc('ld-ordo-insight.myTasks.task') : stateName(item.state) }"
                 :next-step="nextStepOf(item)"
-                :move="moveOf(item)"
+                :move="moveOf(item).move"
+                :move-button="moveOf(item).moveButton"
+                :return-button="moveOf(item).returnButton"
                 :move-in="item.isTask ? null : (item.moveIn || null)"
                 :flags="item.isTask ? [] : flagsOf(item)"
                 :busy="busy === item.positionId"
@@ -231,13 +235,17 @@ export default {
             this.actionsByOrder = Object.fromEntries(loaded.flat());
         },
 
-        /** 1.52: „Verschieben“ an Positionskarten (nur Stationen zum Bearbeiten stehen hier); ohne `ld_ordo.move` kein Knopf. */
+        /**
+         * Werkzeugkasten an Positionskarten (1.53.7, 7.53) aus der Stationszeile; ohne `moveButton` (älterer Server) „Verschieben“ wie 1.52
+         * nur mit `ld_ordo.move` (hier stehen nur Stationen zum Bearbeiten). Aufgaben ohne Position haben keinen.
+         */
         moveOf(item) {
-            if (item.isTask || !Shopware.Service('acl')?.can('ld_ordo.move')) {
-                return null;
-            }
-
-            return { positionIds: [item.positionId], labels: { [item.positionId]: item.positionNumber || item.label || '' }, workspaceId: item.workspaceId || null };
+            return boxProps(item.isTask ? null : item, {
+                positionId: item.isTask ? null : item.positionId,
+                label: item.positionNumber || item.label || '',
+                workspaceId: item.workspaceId || null,
+                fallback: !!Shopware.Service('acl')?.can('ld_ordo.move'),
+            });
         },
 
         flagsOf(item) {

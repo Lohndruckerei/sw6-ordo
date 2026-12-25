@@ -2,6 +2,7 @@ import { AREAS, positionNumber, taskTypeKey } from '../../constants';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
 import { onMoved } from '../../../../ld-admin-design/move';
+import { boxProps, hasToolbox } from '../../toolbox';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -11,9 +12,11 @@ const { Criteria } = Shopware.Data;
  * Zeigt offene, nicht zurückgestellte Aufgaben (Chef: alle Bereiche); „Erledigen“ (Grund optional) und
  * „Zurückstellen“ (Zeitpunkt und Grund Pflicht) über POST /task/{id}/done bzw. /snooze. Handeln nur mit dem Recht des
  * Bereichs oder ld_ordo.editor, sonst deaktiviert mit Hinweis; der Server prüft noch einmal.
- * Ab 1.52 (5.34.4/5.34.7): Aufgaben `moved`/`returned` aus einer Verschiebung zeigen „von …: Grund“ (`moveIn`, mit „Zurück an Absender“ und
- * „Rückgängig“) und den Knopf „Verschieben“ (Position bzw. ganze Bestellung bei `moved` ohne Position). Ab 1.53 (5.35.3): an der Aufgabe
- * `deviation` dieselben drei Knöpfe wie in der Akte (Hinweis, Nachberechnen, Stillschweigend).
+ * Ab 1.52 (5.34.4/5.34.7): Aufgaben `moved`/`returned` aus einer Verschiebung zeigen „von …: Grund“ (`moveIn`, mit „Rückgängig“) und den
+ * Knopf „Verschieben“ (Position bzw. ganze Bestellung bei `moved` ohne Position). Ab 1.53 (5.35.3): an der Aufgabe `deviation` dieselben drei
+ * Knöpfe wie in der Akte (Hinweis, Nachberechnen, Stillschweigend).
+ * Ab 1.53.7 (5.34.15, DESIGN.md 7.53): jede Aufgabe mit Position hat den Werkzeugkasten (`ldd-position-tools compact`) aus den
+ * Laufzeitfeldern `moveButton`/`returnButton` der DAL; ohne sie (älterer Server) wie bisher „Verschieben“ nur an Aufgaben aus einer Verschiebung.
  */
 export default {
     template: `
@@ -68,9 +71,9 @@ export default {
                     <mt-icon name="regular-long-arrow-right" size="12px" />
                     {{ $tc('ld-ordo.taskList.startReplacement') }}
                 </mt-button>
-                <!-- 1.52 (7.51): Verschobenes weitergeben, ganze Bestellung (Buchhaltung → Kundenservice) als level: order -->
+                <!-- 1.52 (7.51): ganze Bestellung (Buchhaltung → Kundenservice) als level: order bzw. älterer Server ohne Werkzeugkasten -->
                 <ldd-move
-                    v-if="moveOf(task)"
+                    v-if="!boxOf(task) && moveOf(task)"
                     :level="moveOf(task).level"
                     :position-ids="moveOf(task).positionIds"
                     :order-ids="moveOf(task).orderIds"
@@ -87,6 +90,15 @@ export default {
                         {{ $tc('ld-ordo.taskList.snooze') }}
                     </mt-button>
                 </span>
+                <!-- 1.53.7 (7.53): Werkzeugkasten der Position an fester Stelle (Weiter · Verschieben bzw. Zu mir holen · Zurückgeben) -->
+                <ldd-position-tools
+                    v-if="boxOf(task)"
+                    compact
+                    :move="boxOf(task).move"
+                    :move-button="boxOf(task).moveButton"
+                    :return-button="boxOf(task).returnButton"
+                    :move-in="task.moveIn || null"
+                />
             </div>
         </li>
     </ul>
@@ -205,6 +217,15 @@ export default {
             } catch {
                 this.tasks = [];
             }
+        },
+
+        /** 1.53.7: Werkzeugkasten einer Aufgabe mit Position (Laufzeitfelder der DAL); nur beim Bearbeiten, sonst null. */
+        boxOf(task) {
+            if (!task.positionId || !hasToolbox(task) || !this.loCanEdit) {
+                return null;
+            }
+
+            return boxProps(task, { positionId: task.positionId, label: this.reference(task), workspaceId: this.workspaceId || task.workspaceId || null });
         },
 
         /** 1.52: Props für `ldd-move` an Aufgaben aus einer Verschiebung (`moveIn`); ohne Recht kein Knopf. */

@@ -22,6 +22,16 @@
         font-size: 13px;
     }
 
+    // Fertig produziert: grauer Hinweis mit „Ersatz über Reklamation“
+    &__replacement {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 0;
+        font-size: 13px;
+    }
+
     &__customer {
         display: inline-flex;
         align-items: center;

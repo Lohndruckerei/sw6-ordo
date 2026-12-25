@@ -1,6 +1,8 @@
 import '../lo-service-page.scss';
 import { complaintStateKind, formatDate, keyLabel } from '../../../ld-ordo/component/lo-complaint-file/complaint';
 import { COMPLAINT_FILTERS } from '../../../ld-ordo/page/lo-complaint-list';
+import { loadToolboxes } from '../../../ld-ordo/toolbox';
+import { onMoved } from '../../../../ld-admin-design/move';
 
 const { Criteria } = Shopware.Data;
 const LIMIT = 25;
@@ -12,6 +14,8 @@ const TABS = { open: 'regular-inbox', review: 'regular-search', supplier: 'regul
  * Offene Reklamationen (nicht abgeschlossen), verspätete und neue zuerst; Klick öffnet die Reklamation (lo-complaint-file, derselbe Inhalt
  * wie die Reklamations-Seite der Administration) im Fenster, damit reine Arbeitsplatz-Benutzer im Rahmen bleiben. Bearbeiten nur mit
  * `ld_ordo.complaint` (prüft lo-complaint-file und der Server); die Chefin sieht die Station nur an.
+ * Ab 1.53.7 (DESIGN.md 7.53): je reklamierter Position der Werkzeugkasten (`ldd-position-tools compact`) vor „Öffnen“; die Knöpfe kommen mit
+ * einer DAL-Anfrage für die ganze Seite (`ld_ordo_position`, Laufzeitfelder `moveButton`/`returnButton`).
  */
 export default {
     template: `
@@ -69,6 +73,15 @@ export default {
                             <ldd-status v-if="item.late" state="err" :label="$tc('ld-ordo.complaint.late')" />
                         </td>
                         <td class="lo-service-page__actions">
+                            <template v-for="position in toolPositions(item)" :key="position.positionId">
+                                <span v-if="toolPositions(item).length > 1" class="ldd-muted">{{ position.reference }}</span>
+                                <ldd-position-tools
+                                    compact
+                                    :move="{ positionIds: [position.positionId], labels: { [position.positionId]: position.reference || '' } }"
+                                    :move-button="boxes[position.positionId].moveButton"
+                                    :return-button="boxes[position.positionId].returnButton"
+                                />
+                            </template>
                             <mt-button size="small" variant="secondary" @click.stop="openId = item.id">{{ $tc('ld-ordo-service.complaints.open') }}</mt-button>
                         </td>
                     </tr>
@@ -93,8 +106,10 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
+    mixins: [Shopware.Mixin.getByName('lo-edit')],
+
     data() {
-        return { items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', loading: false, loaded: false, error: null, openId: null, searchTimer: null };
+        return { items: [], total: 0, page: 1, limit: LIMIT, term: '', filter: 'open', loading: false, loaded: false, error: null, openId: null, searchTimer: null, boxes: {} };
     },
 
     computed: {
@@ -121,6 +136,12 @@ export default {
             this.term = term;
         }
         this.load();
+        // nach Verschieben, Rückgängig oder Zurückgeben ändern sich die Knöpfe
+        this.offMoved = onMoved(() => this.loadBoxes());
+    },
+
+    beforeUnmount() {
+        this.offMoved?.();
     },
 
     methods: {
@@ -159,6 +180,7 @@ export default {
                 ]));
             }
             criteria.addAssociation('ordoOrder.order.orderCustomer');
+            criteria.addAssociation('positions');
             criteria.addSorting(Criteria.sort('late', 'DESC'));
             criteria.addSorting(Criteria.sort('createdAt', 'ASC'));
             criteria.setTotalCountMode(1);
@@ -173,6 +195,7 @@ export default {
                 const result = await this.repository.search(this.criteria());
                 this.items = [...result];
                 this.total = result.total || 0;
+                this.loadBoxes();
             } catch {
                 this.items = [];
                 this.total = 0;
@@ -181,6 +204,21 @@ export default {
                 this.loading = false;
                 this.loaded = true;
             }
+        },
+
+        /** Reklamierte Positionen mit Werkzeugkasten (nur beim Bearbeiten und wenn der Server ihn liefert). */
+        toolPositions(item) {
+            return this.loCanEdit ? (item.positions || []).filter((position) => this.boxes[position.positionId]) : [];
+        },
+
+        /** Werkzeugkasten aller gezeigten Positionen, eine Anfrage; ohne Leserecht bleibt die Liste ohne. */
+        async loadBoxes() {
+            const positionIds = this.items.flatMap((item) => (item.positions || []).map((position) => position.positionId));
+            if (!positionIds.length || !this.acl.can('ld_ordo_position:read')) {
+                this.boxes = {};
+                return;
+            }
+            this.boxes = (await loadToolboxes(this.repositoryFactory, Criteria, { positionIds })).byPosition;
         },
 
         select(key) {

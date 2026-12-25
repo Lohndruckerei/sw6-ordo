@@ -70,14 +70,28 @@ export function actionButtons(actions, locale = 'de-DE', own = {}) {
 /** Ab 1.52 (5.34, DESIGN.md 7.51) ersetzt „Verschieben“ diese Knöpfe; der Server liefert sie weiter für ältere Aufrufer. */
 export const MOVE_REPLACED = ['back', 'move', 'skip'];
 
+/** Schlüssel von „Zurück auf den Weg“ in der Leiste (Server-Schlüssel `return`, siehe `serverKey`). */
+export const PATH_RETURN = 'path_return';
+
+/** Schlüssel der Leiste → Schlüssel der Server-Aktion (`POST /position/{id}/action/{key}`). */
+export function serverKey(key) {
+    return key === PATH_RETURN ? 'return' : key;
+}
+
 /**
- * Knöpfe ab 1.52: ohne „Zurück“, „Verschieben“ (alt) und „Überspringen“. „Umleiten“ (Wechsel intern ↔ Lieferant, `reroute`) bleibt nur,
+ * Knöpfe ab 1.52: ohne „Zurück“, „Verschieben“ (alt) und „Überspringen“ (ab 1.53.7 stehen sie im Werkzeugkasten: „Verschieben“,
+ * „Zurückgeben“). „Umleiten“ (Wechsel intern ↔ Lieferant, `reroute`) bleibt nur,
  * wenn `reroute` Beschriftung und Icon mitgibt (Kundenservice, Chef), als Fachaktion `switch_supplier` im Menü „⋯“.
  */
 export function moveButtons(buttons, { reroute = null } = {}) {
     return (buttons || [])
         .filter((button) => !MOVE_REPLACED.includes(button.key))
         .flatMap((button) => {
+            if (button.key === 'return') {
+                // „Zurück auf den Weg“ (Chef, Weg verlassen) ist kein „Zurückgeben“: eigener Schlüssel, damit der Werkzeugkasten
+                // (DESIGN.md 7.53 blendet `return` im Menü „⋯“ aus) ihn nicht verschluckt; ausgeführt wird weiter `return`
+                return [{ ...button, key: PATH_RETURN }];
+            }
             if (button.key !== 'reroute') {
                 return [button];
             }
@@ -100,6 +114,30 @@ export function mayReroute(acl) {
  */
 export function mayMove(actions, acl) {
     return !!acl && acl.can('ld_ordo.move') && actions?.canMove !== false;
+}
+
+/**
+ * Ist die Position fertig produziert (wie MoveRules::productionDone, Vertrag 1.53.6)? Stand `ready_to_ship` (auch angehalten von dort,
+ * `heldFrom`), schon versendet bzw. zugestellt, oder alle Schritte im Abschnitt `production` erledigt bzw. übersprungen (mindestens einer).
+ * Dann nimmt keine Produktions-Station sie mehr an; Ersatz gibt es über eine Reklamation mit „Neuproduktion anstoßen“.
+ *
+ * @param {object|null} position Entity (`stateMachineState.technicalName`, `heldFrom`) oder `{ state }`
+ * @param {object|null} path Weg der Position aus `GET …/path` (`steps[]` mit `section`, `state`)
+ */
+export function productionDone(position, path) {
+    let state = position?.stateMachineState?.technicalName || position?.state || null;
+    if (state === 'on_hold') {
+        state = position?.heldFrom || null;
+    }
+    if (state === 'cancelled') {
+        return false;
+    }
+    if (['ready_to_ship', 'shipped', 'delivered'].includes(state)) {
+        return true;
+    }
+    const steps = (path?.steps || []).filter((step) => step.section === 'production');
+
+    return steps.length > 0 && steps.every((step) => ['done', 'skipped'].includes(step.state));
 }
 
 /** Aktion nach Schlüssel. */

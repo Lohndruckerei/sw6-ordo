@@ -182,3 +182,11 @@
     border: 1px solid var(--ldd-off-dot);
     border-radius: 6px;
 }
+
+// 1.53.7 (DESIGN.md 7.53): Werkzeugkasten je Position in den Retouren
+.lo-returns__position {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
