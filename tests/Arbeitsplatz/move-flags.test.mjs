@@ -8,9 +8,9 @@ const t = (key, count) => `${key}#${count}`;
 
 test('Kennzeichen: Weg verlassen und Abweichung (offen bzw. entschieden)', () => {
     assert.deepEqual(positionFlags({}, t), []);
-    assert.deepEqual(positionFlags({ offPath: true }, t), [{ key: 'offPath', label: 'ld-ordo.path.offPath#1', color: 'c4' }]);
-    assert.deepEqual(positionFlags({ deviation: { count: 2, open: 1 } }, t), [{ key: 'deviation', label: 'ld-ordo.deviation.flagOpen#2', color: 'c3' }]);
-    assert.deepEqual(positionFlags({ deviation: { count: 1, open: 0 } }, t), [{ key: 'deviation', label: 'ld-ordo.deviation.flag#1', color: 'c3' }]);
+    assert.deepEqual(positionFlags({ offPath: true }, t), [{ key: 'offPath', label: 'ld-ordo.path.offPath#1', color: 'c4', icon: 'regular-exclamation-triangle', title: 'ld-ordo.path.offPathHelp#1' }]);
+    assert.deepEqual(positionFlags({ deviation: { count: 2, open: 1 } }, t), [{ key: 'deviation', label: 'ld-ordo.deviation.flagOpen#2', color: 'c3', icon: 'regular-exclamation-triangle', title: 'ld-ordo.deviation.flagHelp#1' }]);
+    assert.deepEqual(positionFlags({ deviation: { count: 1, open: 0 } }, t), [{ key: 'deviation', label: 'ld-ordo.deviation.flag#1', color: 'c3', icon: 'regular-exclamation-triangle', title: 'ld-ordo.deviation.flagHelp#1' }]);
     assert.deepEqual(positionFlags({ deviation: { count: 0, open: 0 } }, t), []);
 });
 

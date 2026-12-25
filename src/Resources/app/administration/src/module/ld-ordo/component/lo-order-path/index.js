@@ -62,8 +62,10 @@ export default {
         <ldd-order-path :steps="steps" @select="onSelect" />
 
         <ldd-station-actions v-if="buttons.length || showContact || move" :actions="buttons" :move="move" :busy="isSaving" @action="onAction" @moved="onMoved">
-            <!-- Kontakt (Mail/Anrufen über Outlook/Starface mit Textbausteinen, 5.16.3) am festen Platz der Leiste -->
-            <lo-contact-buttons v-if="showContact" compact :order-id="orderId" :line-item-id="position?.orderLineItemId || null" />
+            <!-- Kontakt (Mail/Anrufen über Outlook/Starface mit Textbausteinen, 5.16.3): ab Admin-Design 4.22 fest vor „⋯“ -->
+            <template v-if="showContact" #contact>
+                <lo-contact-buttons compact :order-id="orderId" :line-item-id="position?.orderLineItemId || null" />
+            </template>
         </ldd-station-actions>
 
         <form v-if="goodsIn" class="lo-order-path__form" @submit.prevent="submitGoodsIn">

@@ -13,12 +13,13 @@ export const MOVE_OPEN_STATES = ['open', 'started'];
 export function positionFlags(item, t) {
     const flags = [];
     if (item?.offPath) {
-        flags.push({ key: 'offPath', label: t('ld-ordo.path.offPath', 1), color: 'c4' });
+        flags.push({ key: 'offPath', label: t('ld-ordo.path.offPath', 1), color: 'c4', icon: 'regular-exclamation-triangle', title: t('ld-ordo.path.offPathHelp', 1) });
     }
     const deviation = item?.deviation;
     if (deviation && Number(deviation.count) > 0) {
         const count = Number(deviation.count);
-        flags.push({ key: 'deviation', label: t(Number(deviation.open) > 0 ? 'ld-ordo.deviation.flagOpen' : 'ld-ordo.deviation.flag', count), color: 'c3' });
+        flags.push({ key: 'deviation', label: t(Number(deviation.open) > 0 ? 'ld-ordo.deviation.flagOpen' : 'ld-ordo.deviation.flag', count), color: 'c3',
+            icon: 'regular-exclamation-triangle', title: t('ld-ordo.deviation.flagHelp', 1) });
     }
 
     return flags;
