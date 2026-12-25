@@ -579,13 +579,13 @@ class MoveRulesTest extends TestCase
         $flat = self::flat($this->chefTargets($position, $path));
         foreach ([self::S_RIP, self::S_MIMAKI_A, self::S_MIMAKI_B, self::S_LAMINATE] as $id) {
             static::assertSame(false, $flat[$id]['enabled'], $flat[$id]['name']);
-            static::assertSame(['code' => 'production_done', 'text' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er lässt Ersatz produzieren.'],
+            static::assertSame(['code' => 'production_done', 'text' => 'Schon fertig produziert. Bitte an den Kundenservice geben, er stößt über eine Reklamation Ersatz an.'],
                 $flat[$id]['blocked']);
         }
         $direct = array_values(array_filter([self::S_RIP, self::S_MIMAKI_A, self::S_MIMAKI_B, self::S_LAMINATE], static fn (string $id): bool => !$flat[$id]['more']));
         static::assertSame([self::S_RIP], $direct, 'je Arbeitsplatz eine gesperrte Zeile direkt, die erste in seiner Reihenfolge');
         static::assertSame(true, $flat[self::S_SERVICE]['enabled'], 'Kundenservice bleibt Ziel');
-        static::assertSame('Already fully produced. Please hand it to customer service; they will have a replacement produced.', MoveRules::TEXTS_EN['production_done']);
+        static::assertSame('Already produced. Please hand it to customer service; they trigger a replacement via a complaint.', MoveRules::TEXTS_EN['production_done']);
     }
 
     public function testReturnRestoresOnlyForNotAccepting(): void

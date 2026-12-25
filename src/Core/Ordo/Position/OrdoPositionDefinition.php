@@ -95,6 +95,9 @@ class OrdoPositionDefinition extends EntityDefinition
             (new JsonField('customer_freeze', 'customerFreeze'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             // „Best.-Nr. - Pos.“ (F27 a, 5.6): ohne Speicherung, beim Lesen gesetzt (PositionNumberSubscriber)
             (new StringField('position_number', 'positionNumber'))->addFlags(new Runtime()),
+            // ab 1.53.7 (5.34.15): Werkzeugkasten, nur beim Lesen über die Admin-API gesetzt (ToolboxSubscriber)
+            (new JsonField('move_button', 'moveButton'))->addFlags(new Runtime()),
+            (new JsonField('return_button', 'returnButton'))->addFlags(new Runtime()),
             (new IntField('position_index', 'positionIndex'))->addFlags(new Runtime()),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),

@@ -69,6 +69,13 @@ class MoveController extends AbstractController
         return $this->run(fn () => $this->moves->returnToSender(strtolower($moveId), $request->request->all(), $context));
     }
 
+    /** 1.53.7 (5.34.15): „Zurückgeben“ – der Server wählt das Ziel (offene Verschiebung bzw. letzter erledigter Schritt); Antwort wie `POST /move` */
+    #[Route(path: self::PREFIX . '/position/{positionId}/return', name: 'api.action.ld-ordo.position.return', requirements: ['positionId' => '[0-9a-fA-F]{32}'], methods: ['POST'])]
+    public function returnPosition(string $positionId, Request $request, Context $context): Response
+    {
+        return $this->run(fn () => $this->moves->returnPosition(strtolower($positionId), $request->request->all(), $context));
+    }
+
     #[Route(path: self::PREFIX . '/move/reasons', name: 'api.action.ld-ordo.move.reasons', defaults: ['_acl' => ['ld_ordo_position:read']], methods: ['GET'])]
     public function reasons(Request $request, Context $context): Response
     {

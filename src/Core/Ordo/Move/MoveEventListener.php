@@ -108,6 +108,8 @@ class MoveEventListener implements EventSubscriberInterface
             }
             $positionIds = [...$read['positionIds'], ...$this->state->positionsOfLineItems($read['lineItemIds'])];
             $this->state->markStarted($positionIds, $read);
+            // 1.53.7 (5.34.15): für die Warnung „Daran wird gerade gearbeitet“ beim Holen
+            $this->state->recordWork($positionIds, $eventName, $this->start[$eventName] ?? '', $read['actor']);
         } catch (\Throwable $e) {
             $this->logger->warning('Ordo: Ereignis „begonnen“ nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
         }

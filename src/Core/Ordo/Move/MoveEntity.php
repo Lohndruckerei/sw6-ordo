@@ -16,6 +16,9 @@ class MoveEntity extends Entity
 
     protected string $level = 'position';
 
+    /** ab 1.53.7: `move` bzw. `fetch` */
+    protected ?string $kind = null;
+
     protected string $ordoOrderId;
 
     protected ?string $orderId = null;
@@ -62,6 +65,7 @@ class MoveEntity extends Entity
 
     public function getBatchId(): string { return $this->batchId; }
     public function getLevel(): string { return $this->level; }
+    public function getKind(): string { return $this->kind ?? 'move'; }
     public function getOrdoOrderId(): string { return $this->ordoOrderId; }
     public function getOrderId(): ?string { return $this->orderId; }
     public function getPositionId(): ?string { return $this->positionId; }

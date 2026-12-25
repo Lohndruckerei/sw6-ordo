@@ -73,6 +73,9 @@ class OrdoTaskDefinition extends EntityDefinition
             new IdField('offer_id', 'offerId'),
             // ab 1.52 (5.34.4): Kennzeichen „verschoben“ an den Aufgaben `moved` und `returned` (nur lesen, gesetzt beim Laden)
             (new JsonField('move_in', 'moveIn'))->addFlags(new Runtime()),
+            // ab 1.53.7 (5.34.15): Werkzeugkasten an Aufgaben mit Position, nur beim Lesen über die Admin-API gesetzt (ToolboxSubscriber)
+            (new JsonField('move_button', 'moveButton'))->addFlags(new Runtime()),
+            (new JsonField('return_button', 'returnButton'))->addFlags(new Runtime()),
             new ManyToOneAssociationField('ordoOrder', 'ordo_order_id', OrdoOrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('position', 'position_id', OrdoPositionDefinition::class, 'id', false),
         ]);

@@ -38,6 +38,8 @@ class MoveSetupService
         }
         $workspaces = array_map(static fn (array $workspace): array => [
             'id' => $workspace['id'], 'name' => $workspace['name'], 'moveToAll' => $workspace['moveToAll'], 'moveDefaultTarget' => $workspace['moveDefaultTarget'],
+            // 1.53.7 (5.34.15): „Zu mir holen“ none|visited|any
+            'fetchScope' => $workspace['fetchScope'] ?? MoveDefaults::FETCH_VISITED,
             'stations' => array_values(array_map(static fn (string $id): array => ['id' => $id, 'name' => $names[$id]],
                 array_filter($workspace['stationIds'], static fn (string $id): bool => isset($names[$id])))),
         ], $this->stations->activeWorkspaces());
@@ -62,7 +64,8 @@ class MoveSetupService
     }
 
     /**
-     * `POST /move/rules`: ersetzt alle Regeln (Raster speichert als Ganzes) und setzt die Schalter der Arbeitsplätze.
+     * `POST /move/rules`: ersetzt alle Regeln (Raster speichert als Ganzes) und setzt die Schalter der Arbeitsplätze
+     * (`moveToAll`, `moveDefaultTarget`, ab 1.53.7 `fetchScope`).
      *
      * @param array<string, mixed> $input `rules[]`, `workspaces[]`
      */
@@ -82,6 +85,13 @@ class MoveSetupService
                 if (\array_key_exists($key, $workspace)) {
                     $flags[] = [$column, (int) (bool) $workspace[$key], $id];
                 }
+            }
+            // 1.53.7 (5.34.15): „Zu mir holen“
+            if (\array_key_exists('fetchScope', $workspace)) {
+                if (!\in_array($workspace['fetchScope'], MoveDefaults::FETCH_SCOPES, true)) {
+                    throw new \DomainException('Bitte bei „Zu mir holen“ „nein“, „nur, was schon bei uns war“ oder „von jeder Station“ wählen.');
+                }
+                $flags[] = ['fetch_scope', (string) $workspace['fetchScope'], $id];
             }
         }
         $by = $this->orderFileService->userName($context);

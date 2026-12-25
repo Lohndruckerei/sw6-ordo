@@ -908,6 +908,13 @@
             <argument type="service" id="logger"/>
             <tag name="kernel.event_subscriber"/>
         </service>
+        <!-- ab 1.53.7 (5.34.15): Werkzeugkasten an Positionen und Aufgaben aus der DAL-Suche der Admin-Oberfläche -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\ToolboxSubscriber">
+            <argument type="service_closure" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService"/>
+            <argument type="service" id="request_stack"/>
+            <argument type="service" id="logger"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
         <!-- Lesedienst `ordo.move_info` (5.34.9), lose wie die anderen Lesedienste -->
         <service id="ordo.move_info" alias="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService" public="true"/>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\StationRelocateService">

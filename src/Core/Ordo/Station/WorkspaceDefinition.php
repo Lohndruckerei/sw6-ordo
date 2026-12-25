@@ -60,6 +60,8 @@ class WorkspaceDefinition extends EntityDefinition
             // ab 1.52 (5.34.2): Verschieben zu allen Arbeitsplätzen / Vorgabe-Ziel neuer Arbeitsplätze; nur lesen (POST /move/rules)
             (new BoolField('move_to_all', 'moveToAll'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             (new BoolField('move_default_target', 'moveDefaultTarget'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
+            // ab 1.53.7 (5.34.15): „Zu mir holen“ none|visited|any; nur lesen (POST /move/rules)
+            (new StringField('fetch_scope', 'fetchScope', 16))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             (new OneToManyAssociationField('stations', WorkspaceStationDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('roles', WorkspaceRoleDefinition::class, 'workspace_id'))->addFlags(new CascadeDelete()),
         ]);

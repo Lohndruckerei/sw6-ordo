@@ -147,9 +147,13 @@ class MoveFastTest extends TestCase
         static::assertSame(true, $result[self::P1]['canMove']);
         static::assertSame(false, $result[self::P2]['canMove'], 'fehlt in canMoveFor → false');
         static::assertSame([[self::P1, self::P2]], $fake->asked, 'ein Aufruf für alle bekannten Positionen');
-        static::assertSame(['moveIn', 'frozen', 'canMove'], array_keys($result[self::P1]));
+        static::assertSame(['moveIn', 'frozen', 'canMove', 'moveButton', 'returnButton', 'moveOut'], array_keys($result[self::P1]));
+        static::assertSame('move', $result[self::P1]['moveButton']['mode']);
+        static::assertSame('none', $result[self::P2]['moveButton']['mode'], 'fehlt im Werkzeugkasten → grau');
+        static::assertSame(false, $result[self::P2]['returnButton']['enabled']);
         $lines = $info->forLineItems(['ffffffffffffffffffffffffffff0001'], $context);
-        static::assertSame(['positionId' => self::P1, 'moveIn' => null, 'frozen' => false, 'canMove' => true], $lines['ffffffffffffffffffffffffffff0001']);
+        static::assertSame(['positionId' => self::P1, 'moveIn' => null, 'frozen' => false, 'canMove' => true], array_intersect_key($lines['ffffffffffffffffffffffffffff0001'],
+            array_flip(['positionId', 'moveIn', 'frozen', 'canMove'])));
         // ohne Kontext (fremde Listen): false, MoveService wird nicht gefragt
         $fake->asked = [];
         static::assertSame(false, $info->forPositions([self::P1])[self::P1]['canMove']);
@@ -250,6 +254,16 @@ if (class_exists(Connection::class)) {
             $this->asked[] = $positionIds;
 
             return ['dddddddddddddddddddddddddddd0001' => true];
+        }
+
+        /** 1.53.7: canMove, moveButton, returnButton in einem Aufruf */
+        public function toolboxFor(array $positionIds, Context $context): array
+        {
+            $this->asked[] = $positionIds;
+
+            return ['dddddddddddddddddddddddddddd0001' => ['canMove' => true,
+                'moveButton' => ['mode' => 'move', 'text' => 'Verschieben', 'reason' => null],
+                'returnButton' => ['enabled' => false, 'text' => 'Zurückgeben', 'reason' => 'Kam nicht von einer anderen Station.', 'target' => null]]];
         }
     }
 }

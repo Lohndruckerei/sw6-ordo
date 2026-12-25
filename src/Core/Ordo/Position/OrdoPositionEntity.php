@@ -45,6 +45,12 @@ class OrdoPositionEntity extends Entity
 
     protected ?string $holdByMoveId = null;
 
+    /** @var array<string, mixed>|null ab 1.53.7, Runtime */
+    protected ?array $moveButton = null;
+
+    /** @var array<string, mixed>|null ab 1.53.7, Runtime */
+    protected ?array $returnButton = null;
+
     /** @var array<string, mixed>|null */
     protected ?array $customerFreeze = null;
     protected ?string $supplierReference = null;
@@ -117,6 +123,14 @@ class OrdoPositionEntity extends Entity
     public function setStockCheck(?array $stockCheck): void { $this->stockCheck = $stockCheck; }
 
     public function getHoldByMoveId(): ?string { return $this->holdByMoveId; }
+    /** @return array<string, mixed>|null */
+    public function getMoveButton(): ?array { return $this->moveButton; }
+    /** @param array<string, mixed>|null $moveButton */
+    public function setMoveButton(?array $moveButton): void { $this->moveButton = $moveButton; }
+    /** @return array<string, mixed>|null */
+    public function getReturnButton(): ?array { return $this->returnButton; }
+    /** @param array<string, mixed>|null $returnButton */
+    public function setReturnButton(?array $returnButton): void { $this->returnButton = $returnButton; }
     /** @return array<string, mixed>|null */
     public function getCustomerFreeze(): ?array { return $this->customerFreeze; }
 }

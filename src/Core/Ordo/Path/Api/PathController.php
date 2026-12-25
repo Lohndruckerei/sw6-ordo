@@ -65,10 +65,11 @@ class PathController extends AbstractController
             return $this->found(null);
         }
         $result = $this->paths->actionsFor($loaded, $context);
-        // 1.53.5: „Verschieben“ nur anbieten, wenn move-targets eine Quelle fände (Befund 25.12.: sonst nur „geht nicht“)
-        foreach ($this->moveService->canMoveOf($loaded, $context) as $positionId => $canMove) {
+        // 1.53.5: „Verschieben“ nur anbieten, wenn move-targets eine Quelle fände (Befund 25.12.: sonst nur „geht nicht“);
+        // 1.53.7 (5.34.15): Werkzeugkasten `moveButton`, `returnButton`, eine Berechnung für alle Positionen
+        foreach ($this->moveService->toolboxOf($loaded, $context) as $positionId => $box) {
             if (isset($result['positions'][$positionId])) {
-                $result['positions'][$positionId]['canMove'] = $canMove;
+                $result['positions'][$positionId] += $box;
             }
         }
 
@@ -191,6 +192,16 @@ class PathController extends AbstractController
             $moveIn = $this->moveInfo->moveIn(array_column($result['positions'], 'positionId'), $context);
             foreach ($result['positions'] as &$row) {
                 $row['moveIn'] = $moveIn[$row['positionId']] ?? null;
+            }
+            unset($row);
+        }
+        if (\is_array($result) && $this->moveService !== null && ($result['positions'] ?? []) !== []) {
+            // 1.53.7 (5.34.15): Werkzeugkasten je Zeile, eine Berechnung für alle Zeilen (je Bestellung ein Weg)
+            $boxes = $this->moveService->toolboxFor(array_column($result['positions'], 'positionId'), $context);
+            foreach ($result['positions'] as &$row) {
+                $box = $boxes[strtolower((string) $row['positionId'])] ?? MoveInfoService::noToolbox();
+                $row['moveButton'] = $box['moveButton'];
+                $row['returnButton'] = $box['returnButton'];
             }
             unset($row);
         }

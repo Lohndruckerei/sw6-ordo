@@ -66,7 +66,7 @@ class MoveService
     /**
      * Nur während reading() (Ziele rechnen, 1.53.6): geladene Akten je ordoOrderId, Akte je Position, Gründe. Sonst null = immer frisch.
      *
-     * @var array{loads: array<string, ?array<string, mixed>>, orderOf: array<string, ?string>, reasons: ?list<array<string, mixed>>}|null
+     * @var array{loads: array<string, ?array<string, mixed>>, orderOf: array<string, ?string>, reasons: ?list<array<string, mixed>>, history?: array<string, list<array<string, mixed>>>}|null
      */
     private ?array $reading = null;
 
@@ -149,6 +149,7 @@ class MoveService
         }
         $results = [];
         $sources = [];
+        $modes = [];
         $positionIds = self::positionIds($input);
         $this->prefetchOrders($positionIds);
         foreach ($positionIds as $positionId) {
@@ -159,11 +160,14 @@ class MoveService
                 $computed = ['targets' => ['movable' => false, 'reason' => ['code' => 'not_found', 'text' => 'Position nicht gefunden.'], 'groups' => []], 'sources' => []];
             }
             $results[] = $computed['targets'];
+            $modes[] = $computed['mode'] ?? MoveRules::MODE_NONE;
             array_push($sources, ...$computed['sources']);
         }
         $combined = MoveRules::combine($results);
 
-        return $this->answer(['targets' => $combined, 'sources' => $sources, 'source' => null], $context);
+        // 1.53.7: `fetch` nur, wenn alle Positionen geholt würden
+        return $this->answer(['targets' => $combined, 'sources' => $sources, 'source' => null,
+            'mode' => array_unique($modes) === [MoveRules::MODE_FETCH] ? MoveRules::MODE_FETCH : MoveRules::MODE_MOVE], $context);
     }
 
     /**
@@ -221,10 +225,17 @@ class MoveService
                 if (isset($target['warning'])) {
                     $warnings[] = $target['warning']['text'];
                 }
-                $plans[$positionId] = ['target' => $target, 'sources' => $computed['sources'], 'source' => $computed['source']];
+                // 1.53.7 (5.34.15): Holen, während an der Quelle gearbeitet wird → vorher bestätigen
+                if ($computed['mode'] === MoveRules::MODE_FETCH) {
+                    $warning = $this->fetchWarning($positionId, $computed['source'], $context);
+                    if ($warning !== null) {
+                        $warnings[] = $warning;
+                    }
+                }
+                $plans[$positionId] = ['target' => $target, 'sources' => $computed['sources'], 'source' => $computed['source'], 'mode' => $computed['mode']];
             }
         });
-        if ($warnings !== [] && empty($input['confirmWarnings'])) {
+        if ($warnings !== [] && empty($input['confirmWarnings']) && empty($input['confirm'])) {
             throw new MoveWarningException('Bitte bestätigen: ' . implode(' ', array_unique($warnings)));
         }
         if (\count($positionIds) === 1 && isset($plans[$positionIds[0]]['error'])) {
@@ -240,7 +251,8 @@ class MoveService
             }
             $reason = MoveRules::reasonFor($reasonId, $this->reasons(), array_column($plan['sources'], 'id'));
             try {
-                $moveId = $this->perform($positionId, $station, $plan['target'], $plan['source'], $reason, $text, $batchId, null, $context);
+                $moveId = $this->perform($positionId, $station, $plan['target'], $plan['source'], $reason, $text, $batchId, null, $context,
+                    $plan['mode'] === MoveRules::MODE_FETCH ? MoveRules::MOVE_KIND_FETCH : MoveRules::MOVE_KIND_MOVE);
                 $results[] = ['positionId' => $positionId, 'ok' => true, 'moveId' => $moveId, 'path' => $this->paths->pathOf($positionId, $context)];
             } catch (\DomainException|MissingPrivilegeException $e) {
                 if (\count($positionIds) === 1) {
@@ -543,7 +555,7 @@ class MoveService
      * @param array<string, string>|null $allowedOverride Station-ID => Arbeitsplatz (Zurück an Absender: ohne Regelprüfung)
      * @param list<array<string, mixed>>|null $sourcesOverride
      *
-     * @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>}
+     * @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>, mode: string}
      */
     private function compute(string $positionId, array $loaded, ?string $workspaceId, Context $context, ?array $allowedOverride = null, ?array $sourcesOverride = null): array
     {
@@ -553,10 +565,31 @@ class MoveService
         $path = $entry['path'];
         $currentStationIds = self::currentStations($path, $this->heldAtStations([$positionId => $position])[$positionId] ?? null);
         $sources = $sourcesOverride ?? MoveRules::sources($currentStationIds, $base['editWorkspaces'], $workspaceId, $base['chef'], $base['workspaces']);
+        $mode = MoveRules::MODE_MOVE;
+        $allowed = $allowedOverride;
         if ($sources === [] && !$base['chef'] && $allowedOverride === null) {
-            return ['targets' => ['movable' => false, 'reason' => MoveRules::reason('no_source'), 'groups' => []], 'sources' => [], 'source' => null];
+            // 1.53.7 (5.34.15): „Zu mir holen“ – Ziele nur die eigenen Stationen des holenden Arbeitsplatzes, Quelle bleibt die aktuelle Station
+            $fetch = MoveRules::fetchWorkspaces($base['editWorkspaces'], $currentStationIds,
+                MoveRules::visitedStations($path, $this->history([$positionId])[$positionId] ?? []), $workspaceId);
+            if ($fetch === []) {
+                return ['targets' => ['movable' => false, 'reason' => MoveRules::reason('no_source'), 'groups' => []], 'sources' => [], 'source' => null, 'mode' => MoveRules::MODE_NONE];
+            }
+            $stop = MoveRules::notMovable($position)
+                ?? (($block = MoveRules::fetchBlocked($position, PathRules::currentStep($path), $this->stationsOf($currentStationIds, $base))) !== null
+                    ? ['code' => $block, 'text' => (string) MoveRules::toolboxText($block, $this->locale($context))] : null);
+            if ($stop !== null) {
+                return ['targets' => ['movable' => false, 'reason' => $stop, 'groups' => []], 'sources' => [], 'source' => null, 'mode' => MoveRules::MODE_NONE];
+            }
+            $mode = MoveRules::MODE_FETCH;
+            $sources = $fetch;
+            $allowed = [];
+            foreach ($fetch as $workspace) {
+                foreach ($workspace['stationIds'] as $stationId) {
+                    $allowed[$stationId] ??= $workspace['id'];
+                }
+            }
         }
-        $allowed = $allowedOverride ?? MoveRules::allowed($sources, $base['workspaces'], $base['rules'], MoveRules::nextStepStations($path), $base['chef']);
+        $allowed ??= MoveRules::allowed($sources, $base['workspaces'], $base['rules'], MoveRules::nextStepStations($path), $base['chef']);
         $move = $loaded['move'] ?? [];
         $targets = MoveRules::targets($position, $path, $base['stations'], $allowed, $base['workspacesById'], [
             'editor' => $base['editor'],
@@ -569,7 +602,12 @@ class MoveService
             'currentStationIds' => $currentStationIds,
         ]);
 
-        return ['targets' => $targets, 'sources' => $sources, 'source' => $this->sourceInfo($sources, $currentStationIds)];
+        // beim Holen ist der Absender die Station, an der die Position liegt, mit deren Arbeitsplatz (nicht der holende)
+        $sourceInfo = $mode === MoveRules::MODE_FETCH
+            ? $this->sourceInfo(array_values(array_filter($base['workspaces'], static fn (array $workspace): bool => array_intersect($currentStationIds, $workspace['stationIds']) !== [])), $currentStationIds)
+            : $this->sourceInfo($sources, $currentStationIds);
+
+        return ['targets' => $targets, 'sources' => $sources, 'source' => $sourceInfo, 'mode' => $mode];
     }
 
     /**
@@ -641,6 +679,309 @@ class MoveService
 
             return $result;
         });
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------------------
+    // Werkzeugkasten (1.53.7, 5.34.15)
+
+    /**
+     * `moveButton` und `returnButton` je Position einer schon geladenen Akte (PathService::load()), für `GET /order/{id}/actions`. Eine
+     * Berechnung für alle Positionen: Arbeitsplätze und Regeln aus base() (je Anfrage frisch, kein Cache über Anfragen), angehaltene Positionen
+     * und Verschiebungen je eine Abfrage. Rechte und Sperren kommen nie aus einem Zwischenspeicher; nur `waiting` in move-targets darf 20 s alt sein.
+     *
+     * @param array{positions?: array<string, array{position: array<string, mixed>, path: array<string, mixed>}>} $loaded
+     *
+     * @return array<string, array{canMove: bool, moveButton: array<string, mixed>, returnButton: array<string, mixed>}>
+     */
+    public function toolboxOf(array $loaded, Context $context): array
+    {
+        $positions = $loaded['positions'] ?? [];
+        if ($positions === []) {
+            return [];
+        }
+        $locale = $this->locale($context);
+        $source = $context->getSource();
+        $user = $source instanceof AdminApiSource && ($source->getUserId() !== null || $source->isAdmin());
+        $mayMove = $user && self::mayMove($context);
+        if (!$mayMove) {
+            $none = MoveRules::moveButton([], $user, false, false, false, false, null);
+
+            return array_map(fn (): array => ['canMove' => false] + $this->toolboxAnswer($none, null, null, [], $locale), $positions);
+        }
+        $base = $this->base($context);
+        $held = $this->heldAtStations(array_map(static fn (array $entry): array => $entry['position'], $positions));
+        $history = $this->history(array_map('strval', array_keys($positions)));
+        $result = [];
+        foreach ($positions as $positionId => $entry) {
+            $position = $entry['position'];
+            $path = $entry['path'];
+            $moves = $history[$positionId] ?? [];
+            $current = self::currentStations($path, $held[$positionId] ?? null);
+            $sources = MoveRules::sources($current, $base['editWorkspaces'], null, $base['chef'], $base['workspaces']);
+            $fetch = $base['chef'] || $sources !== [] ? [] : MoveRules::fetchWorkspaces($base['editWorkspaces'], $current, MoveRules::visitedStations($path, $moves));
+            $block = $fetch !== [] ? MoveRules::fetchBlocked($position, PathRules::currentStep($path), $this->stationsOf($current, $base)) : null;
+            $button = MoveRules::moveButton($position, true, true, $base['chef'], $sources !== [], $fetch !== [], $block, $current !== []);
+            $open = null;
+            foreach ($moves as $move) {
+                $open = \in_array($move['state'], ['open', 'started'], true) ? $move : $open;
+            }
+            $target = MoveRules::returnTarget($open, $path, $current, $moves);
+            // `canMove` unverändert (1.53.5/1.53.6, wie canMoveOf())
+            $canMove = MoveRules::canMove($current, $base['editWorkspaces'], $base['chef'], true);
+            $result[(string) $positionId] = ['canMove' => $canMove] + $this->toolboxAnswer($button, $target, $this->location($current, $base), $base, $locale);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Wie toolboxOf() für beliebige Positionen (Lesedienst `ordo.move_info`, Ordos Listen): je Bestellung ein Weg, Akten in einer Abfrage.
+     * Ohne Admin-Benutzer bzw. ohne Recht ohne Weg (`mode none`). Unbekannte Positionen fehlen.
+     *
+     * @param list<string> $positionIds
+     *
+     * @return array<string, array{canMove: bool, moveButton: array<string, mixed>, returnButton: array<string, mixed>}>
+     */
+    public function toolboxFor(array $positionIds, Context $context): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map([self::class, 'id'], $positionIds))));
+        if ($ids === []) {
+            return [];
+        }
+        $source = $context->getSource();
+        $user = $source instanceof AdminApiSource && ($source->getUserId() !== null || $source->isAdmin());
+        if (!$user || !self::mayMove($context)) {
+            $none = MoveRules::moveButton([], $user, false, false, false, false, null);
+
+            return array_fill_keys($ids, ['canMove' => false] + $this->toolboxAnswer($none, null, null, [], $this->locale($context)));
+        }
+
+        return $this->reading(function () use ($ids, $context): array {
+            $this->prefetchOrders($ids);
+            $byOrder = [];
+            foreach ($ids as $id) {
+                $ordoOrderId = $this->reading['orderOf'][$id] ?? null;
+                if ($ordoOrderId !== null) {
+                    $byOrder[$ordoOrderId][] = $id;
+                }
+            }
+            $result = [];
+            foreach ($byOrder as $ordoOrderId => $orderPositionIds) {
+                $loaded = $this->load($ordoOrderId, $context);
+                $result += $this->toolboxOf(['positions' => array_intersect_key($loaded['positions'] ?? [], array_flip($orderPositionIds))], $context);
+            }
+
+            return $result;
+        });
+    }
+
+    /**
+     * `POST /position/{positionId}/return` (5.34.15): Ziel wählt der Server (returnTarget()). Mit offener Verschiebung wie
+     * `/move/{moveId}/return`, sonst Verschieben an die Station des letzten erledigten Schritts (ohne Regelprüfung, Sicherungen gelten).
+     * Antwort wie `POST /move`.
+     *
+     * @param array<string, mixed> $input `reasonId?`, `text?`, `confirm?`
+     *
+     * @return array{batchId: string, results: list<array<string, mixed>>}
+     */
+    public function returnPosition(string $positionId, array $input, Context $context): array
+    {
+        self::requireMove($context);
+        $positionId = strtolower($positionId);
+        [, $loaded] = $this->loaded($positionId, $context);
+        $entry = $loaded['positions'][$positionId];
+        $toolbox = $this->toolboxOf(['positions' => [$positionId => $entry]], $context)[$positionId];
+        $button = $toolbox['returnButton'];
+        if ($toolbox['moveButton']['mode'] !== MoveRules::MODE_MOVE) {
+            if (MoveRules::notMovable($entry['position']) !== null) {
+                throw new \DomainException((string) $button['reason']);
+            }
+            throw new MissingPrivilegeException([OrdoAcl::MOVE]);
+        }
+        $target = $button['target'];
+        if (!$button['enabled'] || $target === null) {
+            throw new \DomainException((string) ($button['reason'] ?? MoveRules::toolboxText('no_origin', $this->locale($context))));
+        }
+        if ($target['via'] === MoveRules::VIA_MOVE) {
+            $open = $this->info->openOf([$positionId])[$positionId] ?? null;
+            if ($open === null) {
+                throw new \DomainException('Diese Verschiebung ist schon erledigt.');
+            }
+            $done = $this->returnToSender((string) $open['id'], $input, $context);
+
+            return ['batchId' => $done['moveId'], 'results' => [['positionId' => $positionId, 'ok' => true, 'moveId' => $done['moveId'], 'path' => $done['path']]]];
+        }
+
+        $station = $this->station($target['stationId']) ?? throw new \DomainException('Diese Station gibt es nicht mehr. Bitte ein Ziel über „Verschieben“ wählen.');
+        $base = $this->base($context);
+        $workspaceId = null;
+        foreach ($base['workspaces'] as $workspace) {
+            $workspaceId ??= \in_array($station['id'], $workspace['stationIds'], true) ? $workspace['id'] : null;
+        }
+        $sources = MoveRules::sources(self::currentStations($entry['path'], $this->heldAtStations([$positionId => $entry['position']])[$positionId] ?? null),
+            $base['editWorkspaces'], self::id($input['workspaceId'] ?? null), $base['chef'], $base['workspaces']);
+        $computed = $this->compute($positionId, $loaded, null, $context, [$station['id'] => (string) $workspaceId], $sources);
+        if (!$computed['targets']['movable']) {
+            throw new \DomainException($computed['targets']['reason']['text']);
+        }
+        $found = MoveRules::find($computed['targets'], $station['id']);
+        if ($found === null) {
+            self::rejectRerouted($computed['targets'], $station['id']);
+            throw new \DomainException('Die Position liegt schon an dieser Station.');
+        }
+        if (!$found['enabled']) {
+            throw new \DomainException($found['blocked']['text'] ?? MoveRules::TEXTS['not_accepted']);
+        }
+        if (isset($found['warning']) && empty($input['confirm']) && empty($input['confirmWarnings'])) {
+            throw new MoveWarningException('Bitte bestätigen: ' . $found['warning']['text']);
+        }
+        $reasonId = self::id($input['reasonId'] ?? null);
+        if (($input['reasonId'] ?? null) !== null && ($input['reasonId'] ?? '') !== '' && $reasonId === null) {
+            throw new \DomainException('Diesen Grund gibt es nicht mehr. Bitte die Seite neu laden.');
+        }
+        $reason = MoveRules::reasonFor($reasonId, $this->reasons(), array_column($sources, 'id'));
+        $batchId = Uuid::randomHex();
+        $moveId = $this->perform($positionId, $station, $found, $computed['source'], $reason, PathService::text($input['text'] ?? null, self::MAX_TEXT), $batchId, null, $context);
+
+        return ['batchId' => $batchId, 'results' => [['positionId' => $positionId, 'ok' => true, 'moveId' => $moveId, 'path' => $this->paths->pathOf($positionId, $context)]]];
+    }
+
+    /**
+     * Antwort des Werkzeugkastens mit Texten (de/en).
+     *
+     * @param array{mode: string, reason: ?string} $button
+     * @param array<string, mixed>|null $target returnTarget()
+     * @param array{0: ?string, 1: ?string}|null $location Arbeitsplatz und Station, an der die Position liegt
+     * @param array<string, mixed> $base
+     *
+     * @return array{moveButton: array<string, mixed>, returnButton: array<string, mixed>}
+     */
+    private function toolboxAnswer(array $button, ?array $target, ?array $location, array $base, string $locale): array
+    {
+        [$workspaceName, $stationName] = $location ?? [null, null];
+        $return = MoveRules::returnButton($button, $target);
+        if ($target !== null && $target['via'] === MoveRules::VIA_PATH) {
+            $target['stationName'] = $base['stationsById'][$target['stationId']]['name'] ?? null;
+            foreach ($base['workspaces'] ?? [] as $workspace) {
+                $target['workspaceName'] ??= \in_array($target['stationId'], $workspace['stationIds'], true) ? $workspace['name'] : null;
+            }
+        }
+
+        return [
+            'moveButton' => [
+                'mode' => $button['mode'],
+                'text' => MoveRules::toolboxText($button['mode'] === MoveRules::MODE_FETCH ? 'fetch' : 'move', $locale),
+                'reason' => MoveRules::toolboxText($button['reason'], $locale, $workspaceName, $stationName),
+            ],
+            'returnButton' => [
+                'enabled' => $return['enabled'],
+                'text' => MoveRules::toolboxText('return', $locale),
+                'reason' => MoveRules::toolboxText($return['reason'], $locale, $workspaceName, $stationName),
+                'target' => $target !== null ? ['stationId' => $target['stationId'], 'stationName' => $target['stationName'], 'workspaceName' => $target['workspaceName'],
+                    'via' => $target['via']] : null,
+            ],
+        ];
+    }
+
+    /**
+     * Arbeitsplatz und Station, an der die Position liegt (für „Liegt gerade bei …“).
+     *
+     * @param list<string> $currentStationIds
+     * @param array<string, mixed> $base
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function location(array $currentStationIds, array $base): array
+    {
+        foreach ($currentStationIds as $stationId) {
+            $station = $base['stationsById'][$stationId] ?? null;
+            if ($station === null) {
+                continue;
+            }
+            foreach ($base['workspaces'] as $workspace) {
+                if (\in_array($stationId, $workspace['stationIds'], true)) {
+                    return [(string) $workspace['name'], (string) $station['name']];
+                }
+            }
+
+            return [null, (string) $station['name']];
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * @param list<string> $stationIds
+     * @param array<string, mixed> $base
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function stationsOf(array $stationIds, array $base): array
+    {
+        return array_values(array_filter(array_map(static fn (string $id): ?array => $base['stationsById'][$id] ?? null, $stationIds)));
+    }
+
+    /**
+     * Verschiebungen je Position (Ebene Position), älteste zuerst; eine Abfrage für alle, während reading() je Position nur einmal.
+     *
+     * @param list<string> $positionIds
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function history(array $positionIds): array
+    {
+        $ids = array_values(array_filter(array_map('strtolower', $positionIds), [Uuid::class, 'isValid']));
+        $known = $this->reading['history'] ?? [];
+        $missing = array_values(array_diff($ids, array_keys($known)));
+        if ($missing !== []) {
+            foreach ($missing as $id) {
+                $known[$id] = [];
+            }
+            foreach ($this->connection->fetchAllAssociative(
+                MoveInfoService::SELECT . " WHERE m.`position_id` IN (:ids) AND m.`level` = 'position' ORDER BY m.`created_at`",
+                ['ids' => Uuid::fromHexToBytesList($missing)],
+                ['ids' => ArrayParameterType::BINARY],
+            ) as $row) {
+                $known[(string) $row['positionId']][] = MoveInfoService::row($row);
+            }
+            if ($this->reading !== null) {
+                $this->reading['history'] = $known;
+            }
+        }
+
+        return array_intersect_key($known, array_flip($ids));
+    }
+
+    /**
+     * Warnung beim Holen (5.34.15): Wird an der Quelle gerade gearbeitet (MoveRules::workInProgress, zuletzt gemeldetes Ereignis „begonnen“),
+     * „Daran wird gerade gearbeitet: <Station>, <Person>. Trotzdem zu dir holen?“; Person nur, wenn das Ereignis sie nennt.
+     *
+     * @param array<string, mixed>|null $source sourceInfo()
+     */
+    private function fetchWarning(string $positionId, ?array $source, Context $context): ?string
+    {
+        try {
+            $json = $this->connection->fetchOne('SELECT `work_started` FROM `ld_ordo_position` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($positionId)]);
+        } catch (\Throwable) {
+            return null; // Spalte fehlt vor der Migration 1795004870
+        }
+        $work = \is_string($json) ? json_decode($json, true) : null;
+        if (!\is_array($work) || !MoveRules::workInProgress($work)) {
+            return null;
+        }
+
+        return MoveRules::fetchWarning((string) ($source['stationName'] ?? $source['workspaceName'] ?? '?'), \is_string($work['by'] ?? null) ? $work['by'] : null, $this->locale($context));
+    }
+
+    /** Merker „wird gerade bearbeitet“ nach einer Verschiebung löschen (in der Transaktion der Verschiebung). */
+    private function clearWork(string $positionId): void
+    {
+        try {
+            $this->connection->executeStatement('UPDATE `ld_ordo_position` SET `work_started` = NULL WHERE `id` = :id AND `work_started` IS NOT NULL',
+                ['id' => Uuid::fromHexToBytes($positionId)]);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Ordo: Merker „in Arbeit“ nicht gelöscht', ['positionId' => $positionId, 'exception' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -735,6 +1076,8 @@ class MoveService
         unset($group);
 
         return $targets + [
+            // 1.53.7 (5.34.15): `fetch` = „Zu mir holen“ (Ziele nur die eigenen Stationen), sonst `move`
+            'mode' => ($computed['mode'] ?? null) === MoveRules::MODE_FETCH ? MoveRules::MODE_FETCH : MoveRules::MODE_MOVE,
             'source' => $computed['source'] ?? null,
             'reasons' => $targets['movable'] ? $this->reasonAnswer(MoveRules::reasonsFor($this->reasons(), array_values(array_unique(array_column($computed['sources'], 'id')))), $context) : [],
         ];
@@ -770,7 +1113,7 @@ class MoveService
         }
 
         return ['workspaceId' => $workspace['id'] ?? null, 'workspaceName' => $workspace['name'] ?? null, 'stationId' => $stationId,
-            'stationName' => $stationId !== null ? ($this->station($stationId)['name'] ?? null) : null];
+            'stationName' => $stationId !== null ? ($this->base['stationsById'][$stationId]['name'] ?? $this->station($stationId)['name'] ?? null) : null];
     }
 
     // ----------------------------------------------------------------------------------------------------------------------------
@@ -784,7 +1127,8 @@ class MoveService
      * @param array<string, mixed>|null $source Quelle `{workspaceId, workspaceName, stationId, stationName}`
      * @param array<string, mixed>|null $reason
      */
-    private function perform(string $positionId, array $station, array $target, ?array $source, ?array $reason, ?string $text, string $batchId, ?string $returnOf, Context $context): string
+    private function perform(string $positionId, array $station, array $target, ?array $source, ?array $reason, ?string $text, string $batchId, ?string $returnOf, Context $context,
+        string $moveKind = MoveRules::MOVE_KIND_MOVE): string
     {
         $kind = (string) $target['execution'];
         if ($kind === MoveRules::KIND_REROUTE) {
@@ -794,12 +1138,12 @@ class MoveService
         $locale = $this->locale($context);
         $reasonLabel = $reason !== null ? MoveRules::label($reason['label'], $locale) : null;
         $actor = $this->orderFileService->actor($context);
-        $note = 'Verschoben an ' . $station['name'] . ($actor['name'] !== null ? ' von ' . $actor['name'] : '')
+        $note = ($moveKind === MoveRules::MOVE_KIND_FETCH ? 'Zu sich geholt an ' : 'Verschoben an ') . $station['name'] . ($actor['name'] !== null ? ' von ' . $actor['name'] : '')
             . (($reasonLabel ?? $text) !== null ? ': ' . implode(' – ', array_filter([$reasonLabel, $text])) : '');
         $workspace = $this->base($context)['workspacesById'][$target['workspaceId'] ?? ''] ?? null;
 
         // alles, was diese Verschiebung auslöst, zählt nie als „begonnen“ (5.34.4) und geht ohne Flow hinaus (5.34.14)
-        return $this->running($moveId, function () use ($positionId, $station, $target, $source, $reason, $reasonLabel, $text, $batchId, $returnOf, $context, $moveId, $kind, $note, $workspace): string {
+        return $this->running($moveId, function () use ($positionId, $station, $target, $source, $reason, $reasonLabel, $text, $batchId, $returnOf, $context, $moveId, $kind, $note, $workspace, $moveKind): string {
             $this->connection->beginTransaction();
             try {
                 [$ordoOrderId, $entry] = $this->paths->entry($positionId, $context);
@@ -823,14 +1167,17 @@ class MoveService
                     'batchId' => $batchId, 'level' => 'position', 'ordoOrderId' => $ordoOrderId, 'orderId' => $this->orderIdOf($ordoOrderId), 'positionId' => $positionId,
                     'from' => $source ?? [], 'to' => ['workspaceId' => $workspace['id'] ?? null, 'workspaceName' => $workspace['name'] ?? null, 'stationId' => $station['id'], 'stationName' => $station['name']],
                     'reason' => $reason !== null ? ['id' => $reason['id'], 'label' => $reasonLabel] : null, 'text' => $text, 'state' => 'open', 'execution' => $execution,
-                    'undoOfMoveId' => null, 'returnOfMoveId' => $returnOf,
+                    'undoOfMoveId' => null, 'returnOfMoveId' => $returnOf, 'kind' => $moveKind,
                 ], $context);
+                // 1.53.7: wer vorher daran gearbeitet hat, arbeitet hier nicht mehr (Warnung beim Holen, MoveRules::workInProgress)
+                $this->clearWork($positionId);
                 if ($returnOf !== null) {
                     $this->setState($returnOf, 'returned');
                 }
                 $this->paths->log($ordoOrderId, $returnOf !== null ? 'move_returned' : 'path_moved', $note, $current, [
                     'action' => 'move', 'moveId' => $moveId, 'returnOfMoveId' => $returnOf, 'target' => 'station:' . $station['id'], 'toStationId' => $station['id'],
                     'toWorkspaceId' => $workspace['id'] ?? null, 'execution' => $kind, 'eventId' => $moveId, 'reasonId' => $reason['id'] ?? null, 'text' => $text,
+                    'kind' => $moveKind,
                 ], $context, $positionId);
                 $this->connection->commit();
             } catch (\Throwable $e) {
@@ -1519,6 +1866,8 @@ class MoveService
             'id' => Uuid::fromHexToBytes($moveId),
             'batch_id' => Uuid::fromHexToBytes($data['batchId']),
             'level' => $data['level'],
+            // 1.53.7: Art der Verschiebung (`fetch` = „Zu mir holen“); Rückgängig und Rückgaben sind `move`
+            'kind' => ($data['kind'] ?? null) === MoveRules::MOVE_KIND_FETCH ? MoveRules::MOVE_KIND_FETCH : MoveRules::MOVE_KIND_MOVE,
             'ordo_order_id' => Uuid::fromHexToBytes($data['ordoOrderId']),
             'order_id' => $bytes($data['orderId']),
             'position_id' => $bytes($data['positionId']),
@@ -1558,7 +1907,8 @@ class MoveService
             $toStation = $move['toStationId'] !== null ? $this->stations->stationById($move['toStationId']) : null;
             $this->paths->dispatch(new PositionMovedEvent([
                 'moveId' => $move['id'], 'batchId' => $move['batchId'],
-                'kind' => $move['undoOfMoveId'] !== null ? 'undo' : ($move['returnOfMoveId'] !== null ? 'return' : 'move'),
+                'kind' => $move['undoOfMoveId'] !== null ? 'undo' : ($move['returnOfMoveId'] !== null ? 'return'
+                    : (($move['kind'] ?? null) === MoveRules::MOVE_KIND_FETCH ? MoveRules::MOVE_KIND_FETCH : 'move')),
                 'undoOfMoveId' => $move['undoOfMoveId'], 'returnOfMoveId' => $move['returnOfMoveId'], 'level' => $move['level'],
                 'positionId' => $move['positionId'], 'lineItemId' => \is_string($lineItemId) ? $lineItemId : null, 'orderId' => $move['orderId'],
                 'fromWorkspaceId' => $move['fromWorkspaceId'], 'fromStationId' => $move['fromStationId'],
@@ -1566,6 +1916,8 @@ class MoveService
                 'toSection' => $toStation !== null ? ($this->types->type((string) $toStation['typeKey'])['section'] ?? null) : null,
                 'toPlugin' => $toStation['plugin'] ?? null,
                 'reason' => $move['reasonLabel'], 'text' => $move['text'], 'actor' => $this->orderFileService->userName($context) ?? 'system', 'eventId' => $move['id'],
+                // 1.53.7 (5.34.15): wer verschoben bzw. geholt hat, für die Station, an der die Position vorher lag
+                'byUserName' => $move['userName'],
             ], $context));
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: Ereignis ordo.position.moved fehlgeschlagen', ['moveId' => $moveId, 'exception' => $e->getMessage()]);
