@@ -57,7 +57,7 @@ final class MoveRules
     public const HINTS = [
         self::KIND_ARTWORK => 'Kommt direkt in den Eingang. Die Produktion wartet so lange.',
         self::KIND_SERVICE => 'Die Position wird angehalten; der Kundenservice bekommt eine Aufgabe.',
-        self::KIND_REROUTE => 'Umleiten bitte über den Dialog „Umleiten“.',
+        self::KIND_REROUTE => 'Lieferant wechseln bitte über „Lieferant wechseln“ im Menü „⋯“.',
         self::KIND_TASK => 'Die Bestellung geht als Aufgabe an diesen Arbeitsplatz.',
     ];
 
@@ -546,7 +546,9 @@ final class MoveRules
      */
     public static function reasonsFor(array $reasons, array $sourceWorkspaceIds): array
     {
+        // „Station abgeschaltet“ nur beim Abschalten einer Station (5.34.11), nicht in der normalen Auswahl (Shop-Test 25.12.)
         $list = array_values(array_filter($reasons, static fn (array $reason): bool => !empty($reason['active'])
+            && (\is_array($reason['label']) ? ($reason['label']['de-DE'] ?? null) : $reason['label']) !== MoveDefaults::REASON_STATION_OFF
             && ($reason['workspaceIds'] === null || $sourceWorkspaceIds === [] || array_intersect($reason['workspaceIds'], $sourceWorkspaceIds) !== [])));
         usort($list, static fn (array $a, array $b): int => [(int) $a['position'], self::label($a['label'], 'de-DE')] <=> [(int) $b['position'], self::label($b['label'], 'de-DE')]);
 
@@ -567,6 +569,47 @@ final class MoveRules
         }
 
         return !\in_array($toStationId, \is_array($currentStep['stationIds'] ?? null) ? $currentStep['stationIds'] : [], true);
+    }
+
+    /**
+     * Quelle einer Verschiebung auf Bestellebene (1.53.1): `fromStationId` nur, wenn sie zum Quell-Arbeitsplatz gehört und aktiv ist.
+     *
+     * @param list<string> $workspaceStationIds
+     * @param array<string, array<string, mixed>> $stationsById
+     *
+     * @return array{stationId: ?string, stationName: ?string}
+     */
+    public static function orderSourceStation(?string $fromStationId, array $workspaceStationIds, array $stationsById): array
+    {
+        if ($fromStationId === null || !\in_array($fromStationId, $workspaceStationIds, true) || !isset($stationsById[$fromStationId])) {
+            return ['stationId' => null, 'stationName' => null];
+        }
+
+        return ['stationId' => $fromStationId, 'stationName' => (string) $stationsById[$fromStationId]['name']];
+    }
+
+    /**
+     * Erste Station eines Arbeitsplatzes in seiner Reihenfolge, die es (aktiv, nicht ausgeblendet) gibt; Ausweichziel für
+     * „Zurück an Absender“ ohne alte Station (1.53.1).
+     *
+     * @param list<string> $workspaceStationIds
+     * @param array<string, array<string, mixed>> $stationsById
+     */
+    public static function firstStationOf(array $workspaceStationIds, array $stationsById): ?string
+    {
+        foreach ($workspaceStationIds as $stationId) {
+            if (isset($stationsById[$stationId])) {
+                return $stationId;
+            }
+        }
+
+        return null;
+    }
+
+    /** `getReason()` an den Eigentümer (1.52.1): nur Grund und Freitext („Grund – Text“), leer ohne beides. */
+    public static function ownerReason(?string $reasonLabel, ?string $text): string
+    {
+        return implode(' – ', array_filter([$reasonLabel, $text], static fn (?string $part): bool => $part !== null && trim($part) !== ''));
     }
 
     /** Text in der Sprache des Benutzers (`de-DE`/`en-GB`), Rückfall Deutsch. */

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Controller\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveService;
 use Lohndruckerei\Ordo\Service\AssignmentService;
 use Lohndruckerei\Ordo\Service\OrderFileService;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PositionState;
 use Lohndruckerei\Ordo\Service\SupplierOrderManager;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Exception\IllegalTransitionException;
@@ -31,7 +33,26 @@ class OrdoController extends AbstractController
         private readonly OrderFileService $orderFileService,
         private readonly AssignmentService $assignmentService,
         private readonly SupplierOrderManager $supplierOrderManager,
+        // MoveService als Closure (1.52.1: Halt aus einer Verschiebung beim Lieferantenwechsel lösen)
+        private readonly ?\Closure $moves = null,
     ) {
+    }
+
+    /** „Lieferant wechseln“ nur Kundenservice und Chef (1.52.1); Logistik hat `ld_ordo.editor`, aber nicht `ld_ordo.service`. */
+    private function requireReroute(Context $context): void
+    {
+        if (!OrdoAcl::mayReroute($context)) {
+            throw new MissingPrivilegeException([OrdoAcl::SERVICE]);
+        }
+    }
+
+    /** @param list<string>|null $changeable */
+    private function releaseMoveHold(string $positionId, ?array $changeable, ?string $reason): void
+    {
+        $moves = $this->moves !== null ? ($this->moves)() : null;
+        if ($moves instanceof MoveService) {
+            $moves->releaseHoldForReroute($positionId, $changeable, 'Lieferant gewechselt' . ($reason !== null && trim($reason) !== '' ? ': ' . $reason : ''));
+        }
     }
 
     #[Route(
@@ -113,9 +134,13 @@ class OrdoController extends AbstractController
         if (!Uuid::isValid($positionId)) {
             return new JsonResponse(null, Response::HTTP_NOT_FOUND);
         }
+        $this->requireReroute($context);
         $reason = $request->request->get('reason');
         $reason = \is_string($reason) ? mb_substr($reason, 0, self::MAX_REASON) : null;
         try {
+            if ($mode === 'send') {
+                $this->releaseMoveHold($positionId, null, $reason);
+            }
             if ($mode === 'preview') {
                 return new JsonResponse($this->supplierOrderManager->cancelPreview($positionId, $reason, $context));
             }
@@ -145,10 +170,12 @@ class OrdoController extends AbstractController
         if (!Uuid::isValid($positionId)) {
             return new JsonResponse(null, Response::HTTP_NOT_FOUND);
         }
+        $this->requireReroute($context);
         $target = $request->request->get('target');
         $supplierId = $request->request->get('supplierId');
         $reason = $request->request->get('reason');
         try {
+            $this->releaseMoveHold($positionId, AssignmentService::CHANGEABLE, \is_string($reason) ? $reason : null);
             $this->orderFileService->setAssignment(
                 $positionId,
                 \is_string($target) && $target !== '' ? $target : null,

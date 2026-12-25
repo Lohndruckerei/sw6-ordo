@@ -660,7 +660,7 @@ class PathService
         $actions = PathRules::actions($position, $path, [
             'canEdit' => $canEdit,
             'chef' => $chef,
-            'editor' => $chef || $context->isAllowed(OrdoAcl::EDITOR),
+            'editor' => OrdoAcl::mayReroute($context),
             'allowed' => $allowed,
             'workspaces' => $this->stationService->workspaceList(),
             'stations' => $stations,
@@ -797,13 +797,19 @@ class PathService
         $this->resumeTo($positionId, $held, $reason, $context);
     }
 
-    public function resumeTo(string $positionId, string $to, ?string $reason, Context $context): void
+    /** @param array<string, mixed>|null $extra z. B. `['moveId' => …]`: Wechsel gehört zu einer Verschiebung (kein Flow, beendet kein Einfrieren) */
+    public function resumeTo(string $positionId, string $to, ?string $reason, Context $context, ?array $extra = null): void
     {
         $matching = array_values(array_filter($this->orderFileService->availableTransitions($positionId, Context::createDefaultContext()),
             static fn (array $transition): bool => $transition['to'] === $to && $transition['action'] !== 'cancel'));
         usort($matching, static fn (array $a, array $b): int => (int) str_starts_with($a['action'], PositionState::MOVE_PREFIX) <=> (int) str_starts_with($b['action'], PositionState::MOVE_PREFIX));
         if ($matching === []) {
             throw new \DomainException('Fortsetzen ist gerade nicht möglich. Bitte über „Weiterleiten“ in der Akte fortsetzen.');
+        }
+        if ($extra !== null) {
+            $this->orderFileService->transitionWithValues($positionId, $matching[0]['action'], $reason, $context, $extra);
+
+            return;
         }
         $this->orderFileService->transition($positionId, $matching[0]['action'], $reason, $context);
     }

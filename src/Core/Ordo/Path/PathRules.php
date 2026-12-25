@@ -330,8 +330,11 @@ final class PathRules
      */
     public static function actions(array $position, array $path, array $ctx): array
     {
+        // „Lieferant wechseln“ (1.52.1): Kundenservice und Chef, auch ohne Bearbeiten am aktuellen Schritt; Sicherungen prüft die Route
+        $reroute = !empty($ctx['editor']) && !self::isFinished($position) && empty($position['openArtworkRequest'])
+            ? [['key' => 'reroute', 'kind' => self::EXCEPTION, 'reasonRequired' => true]] : [];
         if (empty($ctx['canEdit'])) {
-            return [];
+            return ($position['state'] ?? null) !== PositionState::ON_HOLD || !empty($position['holdByMoveId']) ? $reroute : [];
         }
         $allowed = $ctx['allowed'] ?? static fn (): bool => true;
         $chef = !empty($ctx['chef']);
@@ -348,7 +351,9 @@ final class PathRules
             return [$problem, ...$return];
         }
         if (($position['state'] ?? null) === PositionState::ON_HOLD) {
-            return [['key' => 'resume', 'kind' => self::RULE, 'reasonRequired' => true], $problem, ...$return];
+            // Halt aus einer Verschiebung (z. B. „Material fehlt“ an den Kundenservice): Wechsel anbieten, er löst den Halt
+            return [['key' => 'resume', 'kind' => self::RULE, 'reasonRequired' => true], $problem,
+                ...(!empty($position['holdByMoveId']) ? $reroute : []), ...$return];
         }
 
         $result = [];
@@ -417,9 +422,7 @@ final class PathRules
             $result[] = ['key' => 'skip', 'kind' => self::EXCEPTION, 'reasonRequired' => true];
         }
 
-        if (!empty($ctx['editor'])) {
-            $result[] = ['key' => 'reroute', 'kind' => self::EXCEPTION, 'reasonRequired' => true];
-        }
+        array_push($result, ...$reroute);
         array_push($result, ...$return);
 
         foreach ($current['actions'] ?? [] as $action) {

@@ -137,6 +137,20 @@ final class OrdoAcl
      * Darf der Benutzer eine Position im Status $state weiterschalten? Automatik und Konsole immer;
      * Leitstand-Bearbeiter (Chef, Kundenservice) immer; sonst nur der Bereich, in dem die Position liegt.
      */
+    /**
+     * „Lieferant wechseln“ (intern ↔ Lieferant, 1.52.1, Benutzer: Kundenservice und Chef): Chef, Shop-Admin, System oder
+     * `ld_ordo.editor` zusammen mit `ld_ordo.service`. Logistik hat `ld_ordo.editor`, aber kein `ld_ordo.service`.
+     */
+    public static function mayReroute(Context $context): bool
+    {
+        $source = $context->getSource();
+        if (!$source instanceof AdminApiSource || $source->isAdmin() || $source->isAllowed(self::CHEF)) {
+            return true;
+        }
+
+        return $source->isAllowed(self::EDITOR) && $source->isAllowed(self::SERVICE);
+    }
+
     public static function mayHandle(?string $state, Context $context): bool
     {
         $source = $context->getSource();

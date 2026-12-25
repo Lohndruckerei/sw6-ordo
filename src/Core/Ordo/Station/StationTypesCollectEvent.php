@@ -68,6 +68,9 @@ final class StationTypesCollectEvent extends Event
     /** @var array<string, list<string>> Plugin => Ereignisse „Kunde“ (ab 1.52) */
     private array $customerEvents = [];
 
+    /** @var array<string, string> typeKey `list:<route>/<eintrag>` → Plugin (1.53.1) */
+    private array $moveLists = [];
+
     /** @param array<string, mixed> $type */
     public function addType(array $type): void
     {
@@ -101,6 +104,29 @@ final class StationTypesCollectEvent extends Event
         if ($typeKey !== '') {
             $this->relocators[$typeKey] = true;
         }
+    }
+
+    /**
+     * 1.53.1 (5.34.10): Listen eines Plugins, die verschobene Positionen annehmen, z. B.
+     * `addMoveLists(['plugin' => 'proba', 'typeKeys' => ['list:ld.proba.workspace/eingang']])`. Fremde Listen ohne Meldung nehmen nichts an.
+     */
+    public function addMoveLists(array $lists): void
+    {
+        $plugin = trim((string) ($lists['plugin'] ?? ''));
+        if ($plugin === '' || !\is_array($lists['typeKeys'] ?? null)) {
+            return;
+        }
+        foreach ($lists['typeKeys'] as $typeKey) {
+            if (\is_string($typeKey) && str_starts_with($typeKey, 'list:')) {
+                $this->moveLists[$typeKey] = $plugin;
+            }
+        }
+    }
+
+    /** Plugin, das diese Liste als Ziel angemeldet hat, sonst null. */
+    public function getMoveListPlugin(string $typeKey): ?string
+    {
+        return $this->moveLists[$typeKey] ?? null;
     }
 
     public function hasRelocator(string $typeKey): bool
