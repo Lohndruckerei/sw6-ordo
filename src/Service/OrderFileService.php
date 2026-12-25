@@ -174,7 +174,7 @@ class OrderFileService
     {
         $position = $this->position($positionId, $context);
         if (!\in_array($position->getStateMachineState()?->getTechnicalName(), AssignmentService::CHANGEABLE, true)) {
-            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über „Stornieren und umleiten“.');
+            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Lieferant wechseln geht jetzt nur noch über „Stornieren und Lieferant wechseln“.');
         }
         [$target, $supplierId] = $this->normalizeAssignment($target, $supplierId);
         $this->applyAssignment($position, $target, $supplierId, self::requireReason($reason), $context);
@@ -186,7 +186,7 @@ class OrderFileService
     public static function requireReason(?string $reason): string
     {
         if ($reason === null || trim($reason) === '') {
-            throw new \DomainException('Bitte einen Grund für die Umleitung angeben, z. B. „Comdatek hat Lieferengpass bis KW 49“.');
+            throw new \DomainException('Bitte einen Grund für den Lieferantenwechsel angeben, z. B. „Comdatek hat Lieferengpass bis KW 49“.');
         }
 
         return trim($reason);

@@ -223,7 +223,7 @@
             "notFound": "Diese Station gibt es nicht mehr oder sie gehört nicht zu Ordo.",
             "error": "Die Liste konnte nicht geladen werden.",
             "hintTitle": "So geht’s an der Station",
-            "hint": "Position öffnen (Klick auf die Zeile), prüfen bzw. bearbeiten und mit „Weiterleiten“ quittieren. Stimmt etwas nicht: „Problem melden“ oder „Zurück“, immer mit Grund.",
+            "hint": "Position öffnen (Klick auf die Zeile), prüfen bzw. bearbeiten und mit „Weiter an …“ quittieren. Stimmt etwas nicht: „Problem melden“ oder „Zurückgeben“, immer mit Grund.",
             "colDue": "Termin",
             "noDue": "–",
             "sortDue": "Nach Termin sortieren",
@@ -407,7 +407,7 @@
         },
         "moveSetup": {
             "infoTitle": "Wer darf wohin verschieben?",
-            "infoText": "An jeder Position gibt es „Weiter an …“ und „Verschieben“. Hier legst du fest, welche Arbeitsplätze an welche Stationen verschieben dürfen, und welche Gründe zur Auswahl stehen.",
+            "infoText": "An jeder Position gibt es den Werkzeugkasten: „Weiter an …“, „Verschieben“ bzw. „Zu mir holen“ und „Zurückgeben“. Hier legst du fest, welche Arbeitsplätze an welche Stationen verschieben dürfen, und welche Gründe zur Auswahl stehen.",
             "infoRules": "Neue Stationen eines Arbeitsplatzes sind sofort Ziel, ohne weitere Pflege. Sperren (z. B. „Erst nach der Datenfreigabe“) prüft Ordo bei jedem Verschieben selbst.",
             "loadError": "Die Einstellungen zum Verschieben konnten nicht geladen werden.",
             "gridTitle": "Raster „Von × Nach“",
@@ -426,6 +426,19 @@
             "defaultTarget": "Vorgabe für neue Arbeitsplätze",
             "defaultTargetHelp": "Ein neuer Arbeitsplatz darf sofort an diese Arbeitsplätze verschieben. Beispiel: Kundenservice, damit jeder Probleme abgeben kann.",
             "defaultTargetFor": "Vorgabe für neue Arbeitsplätze: {name}",
+            "fetchScope": "Zu mir holen",
+            "fetchScopeHelp": "Darf dieser Arbeitsplatz Positionen von anderen Stationen an seine eigenen holen? Ziel sind immer nur die eigenen Stationen; wer vorher daran war, sieht es. Beispiel: Kundenservice „von jeder Station“, Datenprüfung „nur, was schon bei uns war“.",
+            "fetchScopeFor": "Zu mir holen: {name}",
+            "fetchScopes": {
+                "none": "nein",
+                "visited": "nur, was schon bei uns war",
+                "any": "von jeder Station"
+            },
+            "fetchScopeHints": {
+                "none": "holt nichts; nur Verschieben, was an den eigenen Stationen liegt",
+                "visited": "nur Positionen, die schon einmal an einer eigenen Station lagen (erledigter Schritt oder von hier verschoben), z. B. die Datenprüfung holt eine Position aus der Produktion zurück",
+                "any": "jede Position von jeder Station, z. B. der Kundenservice holt einen Auftrag, den ein Kunde dringend ändern will"
+            },
             "scopes": {
                 "none": "–",
                 "all": "alle Stationen",
@@ -476,19 +489,19 @@
             "title": "„{name}“ abschalten",
             "text": "In „{name}“ liegt noch {count} Vorgang. Wohin soll er? Danach wird die Station abgeschaltet. | In „{name}“ liegen noch {count} Vorgänge. Wohin sollen sie? Danach wird die Station abgeschaltet.",
             "more": "… und {count} weitere",
-            "where": "Verlegen an",
+            "where": "Verschieben an",
             "noTargets": "Keine passende Station. Lege erst eine an oder blende die Station nur aus.",
             "reason": "Grund (freiwillig)",
             "reasonHelp": "Steht beim Empfänger, z. B. „Mimaki A wird gewartet“. Ohne Text: „Station abgeschaltet“.",
             "suggestion": "Vorschlag",
             "sameType": "gleiche Art",
-            "consequence": "Alles geht an „{target}“, danach wird „{name}“ abgeschaltet. Was nicht verlegt werden kann, bleibt liegen und die Station bleibt an.",
+            "consequence": "Alles geht an „{target}“, danach wird „{name}“ abgeschaltet. Was nicht verschoben werden kann, bleibt liegen und die Station bleibt an.",
             "pick": "Bitte eine Station wählen.",
-            "confirm": "Verlegen und abschalten",
+            "confirm": "Aufträge verschieben und abschalten",
             "close": "Schließen",
-            "done": "{count} Vorgang verlegt. | {count} Vorgänge verlegt.",
-            "doneOff": "{count} Vorgang verlegt, „{name}“ ist abgeschaltet. | {count} Vorgänge verlegt, „{name}“ ist abgeschaltet.",
-            "partial": "{moved} verlegt, {failed} nicht – „{name}“ bleibt eingeschaltet."
+            "done": "{count} Vorgang verschoben. | {count} Vorgänge verschoben.",
+            "doneOff": "{count} Vorgang verschoben, „{name}“ ist abgeschaltet. | {count} Vorgänge verschoben, „{name}“ ist abgeschaltet.",
+            "partial": "{moved} verschoben, {failed} nicht – „{name}“ bleibt eingeschaltet."
         }
     }
 }

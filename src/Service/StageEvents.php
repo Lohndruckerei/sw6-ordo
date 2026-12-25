@@ -242,10 +242,10 @@ final class StageEvents
         ];
     }
 
-    /** „Umgeleitet von <stationName> nach <toStationName>: <reason>“; fehlende Teile entfallen. */
+    /** „Verschoben von <stationName> nach <toStationName>: <reason>“ (1.53.7 feste Wörter, vorher „Umgeleitet“); fehlende Teile entfallen. */
     public static function reroutedMessage(?string $from, ?string $to, ?string $reason): string
     {
-        return 'Umgeleitet' . ($from !== null ? ' von ' . $from : '') . ($to !== null ? ' nach ' . $to : '') . ($reason !== null ? ': ' . $reason : '');
+        return 'Verschoben' . ($from !== null ? ' von ' . $from : '') . ($to !== null ? ' nach ' . $to : '') . ($reason !== null ? ': ' . $reason : '');
     }
 
     /** Schlüssel des Ereignisses (Tabelle im Vertrag). */

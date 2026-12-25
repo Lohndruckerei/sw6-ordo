@@ -143,7 +143,7 @@ class MoveController extends AbstractController
 
     private function relocateService(): StationRelocateService
     {
-        return $this->relocate ?? throw new \DomainException('Verlegen ist gerade nicht verfügbar. Bitte den Cache leeren.');
+        return $this->relocate ?? throw new \DomainException('Aufträge verschieben ist gerade nicht verfügbar. Bitte den Cache leeren.');
     }
 
     /** @param callable(): ?array $callback */

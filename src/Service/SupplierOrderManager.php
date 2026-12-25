@@ -578,7 +578,7 @@ class SupplierOrderManager
             throw new \DomainException(\sprintf('Die Position ist schon bei %s bestellt. Bitte einen anderen Lieferanten wählen.', $supplierOrder->getSupplierName() ?? 'diesem Lieferanten'));
         }
         if (!$this->isCancelAvailable()) {
-            throw new \DomainException('Storno nicht verfügbar: Der LieferLotse (ab 0.18.0) fehlt oder kann noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ zurückholen.');
+            throw new \DomainException('Storno nicht verfügbar: Der LieferLotse (ab 0.18.0) fehlt oder kann noch nicht stornieren. Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiter an …“ zurückholen.');
         }
 
         $outcome = self::cancelOutcome($supplierOrder->getLineItemIds(), $supplierOrder->getCancelledLineItemIds(), [$position->getOrderLineItemId()]);
@@ -643,7 +643,7 @@ class SupplierOrderManager
                 'step' => 'transition',
             ], $context, $position->getId());
 
-            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
+            return ['success' => true, 'message' => $message . ' – Position bitte über „Status ändern → Weiter an …“ auf „Für Produktion frei“ setzen: ' . $e->getMessage(), 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
         }
 
         return ['success' => true, 'message' => $message, 'number' => $supplierOrder->getNumber(), 'complete' => $outcome['complete'], ...$extra];
@@ -665,7 +665,7 @@ class SupplierOrderManager
             $position->getOrderLineItemId(),
             $supplierOrder->getCancelledLineItemIds(),
         )) {
-            throw new \DomainException('Stornieren und umleiten geht nur bei Positionen „Beim Lieferanten bestellt“ mit gesendeter Lieferantenbestellung.');
+            throw new \DomainException('Stornieren und Lieferant wechseln geht nur bei Positionen „Beim Lieferanten bestellt“ mit gesendeter Lieferantenbestellung.');
         }
 
         return [$position, $supplierOrder];

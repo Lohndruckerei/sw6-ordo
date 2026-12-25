@@ -127,7 +127,7 @@
             "vectura_shipment_failed": "Sendung zu {number} nicht an Vectura übergeben",
             "vectura_shipment_warnings": "Hinweise von Vectura zu {number}",
             "reorder_marked": "Nachbestellung vermerkt",
-            "opus_rerouted": "Umgeleitet von {stationName} nach {toStationName}",
+            "opus_rerouted": "Verschoben von {stationName} nach {toStationName}",
             "payment_released": "Zahlung von Hand freigegeben",
             "payment_release_withdrawn": "Freigabe der Zahlung zurückgenommen",
             "payment_marked_paid": "Zahlung als bezahlt markiert",
@@ -165,7 +165,7 @@
             "invoice_unblocked": "Rechnungskauf freigegeben",
             "mail_sent": "Mail gesendet",
             "move_undone": "Verschieben rückgängig gemacht",
-            "move_returned": "Zurück an Absender",
+            "move_returned": "Zurückgegeben",
             "customer_freeze_started": "Kundenstand eingefroren (Kunde sieht den Stand vor dem Verschieben)",
             "customer_freeze_ended": "Kundenstand wieder aktuell",
             "deviation_reported": "Abweichung von der Bestellung gemeldet",
@@ -173,13 +173,13 @@
             "deviation_decided": "Abweichung von der Bestellung entschieden"
         },
         "transition": {
-            "forward": "Weiterleiten",
-            "forwardButton": "Weiterleiten",
+            "forward": "Weiter an …",
+            "forwardButton": "Weiter an …",
             "forwardText": "„{position}“ an eine andere Station geben – auch überspringen oder zurückschieben.",
             "target": "Ziel-Station",
             "targetHelp": "Status, in den die Position wechselt. Beispiel: „Versandbereit“, wenn die Weiterverarbeitung entfällt.",
             "reasonPlaceholder": "z. B. Kaschierung entfällt, direkt in den Versand",
-            "reroute": "Umleiten"
+            "reroute": "Lieferant wechseln"
         },
         "workspace": {
             "title": "Ordo-Arbeitsplatz",
@@ -236,17 +236,17 @@
                 "service": {
                     "title": "Kundenservice",
                     "tab": "Kundenservice",
-                    "info": "Neue Bestellungen, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Die Akte zeigt die ganze Bestellung; „Umleiten“ schickt eine Position an jede Station, z. B. zurück in die Datenprüfung."
+                    "info": "Neue Bestellungen, Rückfragen, Zahlung und Positionen, die für die Produktion frei sind. Die Akte zeigt die ganze Bestellung; „Verschieben“ gibt eine Position an jede Station, z. B. zurück in die Datenprüfung."
                 },
                 "artwork": {
                     "title": "Datenprüfung",
                     "tab": "Datenprüfung",
-                    "info": "Positionen, deren Druckdaten fehlen, geprüft werden oder auf die Freigabe des Kunden warten. „Für Produktion freigeben“ schließt die Prüfung ab; muss der Kunde neue Daten liefern: „Weiterleiten“ → „Neue Daten nötig“ mit Grund."
+                    "info": "Positionen, deren Druckdaten fehlen, geprüft werden oder auf die Freigabe des Kunden warten. „Für Produktion freigeben“ schließt die Prüfung ab; muss der Kunde neue Daten liefern: „Weiter an …“ → „Neue Daten nötig“ mit Grund."
                 },
                 "production": {
                     "title": "Produktion",
                     "tab": "Produktion",
-                    "info": "Positionen, die für die Produktion frei sind, und laufende Arbeit, dringendste zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab; mit den Häkchen geht das für mehrere Positionen auf einmal. Eine Station überspringen oder zurückgeben: „Weiterleiten“."
+                    "info": "Positionen, die für die Produktion frei sind, und laufende Arbeit, dringendste zuerst. „In Produktion geben“ startet, „Versandbereit“ schließt ab; mit den Häkchen geht das für mehrere Positionen auf einmal. Eine Station überspringen: „Weiter an …“; an eine andere Station: „Verschieben“; an die vorige: „Zurückgeben“."
                 },
                 "shipping": {
                     "title": "Versand",
@@ -309,17 +309,17 @@
                 "manual": "von Hand"
             },
             "targetHelpMaterial": "Zur Wahl stehen die Lieferanten, die im LieferLotse für das Material hinterlegt sind, der Standard zuerst; „Interne Produktion“ ist immer möglich. Beispiel: Alu-Verbund 3 mm – Comdatek (Standard) oder Druckerei B.",
-            "explain": "Standard ist der Lieferant aus der Mensura-Kalkulation, sonst der Standard des Materials im LieferLotse, sonst der LieferLotse-Lieferant mit der höchsten Priorität. Wählst du etwas anderes, gilt die Position als „umgeleitet“. Umleiten geht nur bis zur Bestellung beim Lieferanten.",
+            "explain": "Standard ist der Lieferant aus der Mensura-Kalkulation, sonst der Standard des Materials im LieferLotse, sonst der LieferLotse-Lieferant mit der höchsten Priorität. Wählst du etwas anderes, gilt die Position als „Lieferant gewechselt“. Lieferant wechseln geht nur bis zur Bestellung beim Lieferanten.",
             "standardIs": "Standard für diese Position: {supplier}",
-            "redirectWarning": "Du weichst vom Standard ab. Die Position wird als „umgeleitet“ gekennzeichnet; Proba und Opus übernehmen das neue Ziel.",
-            "reasonLabel": "Grund der Umleitung",
+            "redirectWarning": "Du weichst vom Standard ab. Die Position wird als „Lieferant gewechselt“ gekennzeichnet; Proba und Opus übernehmen das neue Ziel.",
+            "reasonLabel": "Grund für den Lieferantenwechsel",
             "reasonHelp": "Pflicht: Warum geht die Position woanders hin? Steht im Protokoll und im Ereignis an Proba/Opus. Beispiel: Comdatek hat Lieferengpass bis KW 49.",
             "standard": "Standard",
             "materialDefault": "Standard des Materials",
-            "redirected": "umgeleitet",
+            "redirected": "Lieferant gewechselt",
             "redirectedHelp": "Von Hand vom Standard ({supplier}) abweichend gewählt.",
             "noStandard": "kein Standard",
-            "locked": "In Produktion bzw. schon unterwegs – Umleiten ist nicht mehr möglich."
+            "locked": "In Produktion bzw. schon unterwegs – Lieferant wechseln ist nicht mehr möglich."
         },
         "supplierOrders": {
             "title": "Lieferantenbestellungen",
@@ -411,22 +411,22 @@
             "cancelled": "Storniert"
         },
         "cancel": {
-            "title": "Stornieren und umleiten",
+            "title": "Stornieren und Lieferant wechseln",
             "text": "„{position}“ ist schon beim Lieferanten bestellt. Sie wird dort storniert und geht an das neue Ziel.",
             "warningTitle": "Achtung: Mail an den Lieferanten",
             "warning": "Beim Absenden geht sofort eine Storno-Mail an {supplier} zur Bestellung {number}.",
             "partial": "Nur diese Position wird storniert; die übrigen {count} bleiben bestellt.",
             "complete": "Es ist die letzte offene Position – damit ist die ganze Bestellung storniert.",
-            "unavailable": "Storno nicht verfügbar: Der LieferLotse fehlt oder kann noch nicht stornieren (ab 0.18.0). Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ zurückholen; danach „Ändern“.",
+            "unavailable": "Storno nicht verfügbar: Der LieferLotse fehlt oder kann noch nicht stornieren (ab 0.18.0). Bitte beim Lieferanten selbst stornieren und die Position über „Status ändern → Weiter an …“ wieder auf „Für Produktion frei“ setzen; danach „Ändern“.",
             "preview": "Vorschau der Storno-Mail",
             "recipient": "Empfänger",
             "subject": "Betreff",
-            "submit": "Stornieren und umleiten",
-            "button": "Stornieren und umleiten",
+            "submit": "Stornieren und Lieferant wechseln",
+            "button": "Stornieren und Lieferant wechseln",
             "buttonHelp": "Storniert die Position in Bestellung {number} beim Lieferanten und leitet sie um.",
-            "done": "Storno zu {number} gesendet, Position umgeleitet. {message}",
+            "done": "Storno zu {number} gesendet, Lieferant gewechselt. {message}",
             "failed": "Storno zu {number} fehlgeschlagen, Position unverändert: {message}",
-            "error": "Stornieren und umleiten ging nicht.",
+            "error": "Stornieren und Lieferant wechseln ging nicht.",
             "noAttachments": "Die Storno-Mail geht ohne Anhänge raus.",
             "manualTitle": "Storno nicht über Ordo möglich",
             "manualPortalTitle": "Im Lieferantenportal stornieren",
@@ -434,9 +434,9 @@
             "phoneLabel": "Telefon:",
             "phoneMissing": "Beim Lieferanten ist keine Telefonnummer hinterlegt – bitte im LieferLotse unter Lieferanten ergänzen.",
             "portalLink": "Lieferantenportal öffnen",
-            "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiterleiten“ auf „Für Produktion frei“ zurückholen und über „Ändern“ neu zuteilen.",
+            "manualSteps": "Ordo sendet nichts und lässt die Position unverändert. Nach dem Storno beim Lieferanten die Position über „Status ändern → Weiter an …“ wieder auf „Für Produktion frei“ setzen und über „Ändern“ neu zuteilen.",
             "orderInfo": "Bestellung {number} bei {supplier}.",
-            "reasonHelp": "Pflicht: Warum wird storniert und umgeleitet? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
+            "reasonHelp": "Pflicht: Warum wird storniert und der Lieferant gewechselt? Steht in der Storno-Mail an den Lieferanten (bzw. im Portal-Hinweis) und im Protokoll. Beispiel: Kunde braucht die Ware früher, Comdatek schafft KW 49 nicht.",
             "reasonPlaceholder": "z. B. Liefertermin nicht haltbar, geht an Druckerei Nord",
             "portalTextWithReason": "Storno-Text mit Grund erzeugen"
         },
@@ -446,7 +446,7 @@
                 "artwork_customer_action": "Kunde reagiert nicht auf Fehlermeldung",
                 "approval_missing": "Kunden wegen Druckfreigabe kontaktieren",
                 "target_open": "Ziel festlegen (kein Lieferant gefunden)",
-                "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder umleiten",
+                "supplier_order_failed": "Lieferantenbestellung fehlgeschlagen – erneut senden oder Lieferant wechseln",
                 "shipment_handover_failed": "Versandmeldung nicht an Vectura übergeben – Sendung prüfen bzw. von Hand anlegen",
                 "payment_open": "Zahlung klären – letzte Zahlungserinnerung gesendet, Zahlung noch offen",
                 "number_range_full": "Nummernkreis fast voll – Bestellnummern des Jahres gehen zu Ende, Nummernkreis prüfen",
@@ -546,12 +546,12 @@
         },
         "reroute": {
             "title": "Verlässt den geplanten Weg",
-            "help": "Die Produktion (Opus) hat die Position mindestens einmal umgeleitet, z. B. zurück zum Druck, weil das Laminat wellt. Das Kennzeichen bleibt bis zum Ende stehen.",
-            "count": "{count}× umgeleitet",
+            "help": "Die Produktion (Opus) hat die Position mindestens einmal verschoben, z. B. zurück zum Druck, weil das Laminat wellt. Das Kennzeichen bleibt bis zum Ende stehen.",
+            "count": "{count}× verschoben",
             "reasonCodes": {
                 "reprint": "Neu drucken",
                 "data_error": "Daten fehlerhaft",
-                "other_machine": "Andere Maschine",
+                "other_machine": "Verschoben an eine andere Maschine",
                 "packing_error": "Fehler beim Verpacken",
                 "other": "Sonstiges"
             },
@@ -1214,7 +1214,7 @@
             "return": "Zurück auf den Weg",
             "target": "Ziel",
             "backHelp": "Wohin die Position zurückgeht, z. B. „Zur Datenprüfung“, wenn die Druckdaten neu geprüft werden müssen.",
-            "moveHelp": "Andere Station im selben Abschnitt, z. B. eine andere Maschine. Die Datenprüfung lässt nur Zurück zu.",
+            "moveHelp": "Verschieben an eine andere Station im selben Abschnitt, z. B. eine andere Maschine. Die Datenprüfung lässt nur „Zurückgeben“ zu.",
             "reasonPlaceholder": "z. B. Kunde hat neue Daten geschickt",
             "reasonHelp": "Pflicht; steht im Protokoll der Akte und bei der nächsten Station, z. B. „Farbe passt nicht, bitte neu prüfen“.",
             "problemText": "Was ist das Problem?",
@@ -1265,7 +1265,7 @@
                 "other": "Eintrag ({type})",
                 "stage_changed": "Stand geändert",
                 "move_undone": "Verschieben rückgängig gemacht",
-                "move_returned": "Zurück an Absender",
+                "move_returned": "Zurückgegeben",
                 "customer_freeze_started": "Kundenstand eingefroren",
                 "customer_freeze_ended": "Kundenstand wieder aktuell",
                 "deviation_reported": "Abweichung gemeldet",
@@ -1675,8 +1675,8 @@
         "triggers": {
             "ordo": "Ordo (Bestellungen und Stationen)",
             "position": "Position",
-            "target_changed": "Ziel der Position geändert (Zuteilung oder Umleitung)",
-            "targetChanged": "Ziel der Position geändert (Zuteilung oder Umleitung)",
+            "target_changed": "Ziel der Position geändert (Zuteilung oder Lieferantenwechsel)",
+            "targetChanged": "Ziel der Position geändert (Zuteilung oder Lieferantenwechsel)",
             "archive": "Archiv",
             "stored": "Datei ins Archiv eingeliefert",
             "deleted": "Archivdatei nach Aufbewahrungsregel gelöscht",
@@ -1817,7 +1817,7 @@
                 "move": "Verschoben",
                 "skip": "Übersprungen",
                 "back": "Zurück",
-                "reroute": "Umgeleitet"
+                "reroute": "Lieferant gewechselt"
             },
             "complaintsPeriod": "Reklamationen im Zeitraum",
             "complaintsOpen": "Jetzt offen",

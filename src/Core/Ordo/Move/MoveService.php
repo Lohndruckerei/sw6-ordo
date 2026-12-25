@@ -400,7 +400,7 @@ class MoveService
         $positionId = (string) $move['positionId'];
         $reasonLabel = $reason !== null ? MoveRules::label($reason['label'], $this->locale($context)) : null;
         $actor = $this->orderFileService->actor($context);
-        $note = 'Zurück an ' . $station['name'] . ($actor['name'] !== null ? ' von ' . $actor['name'] : '')
+        $note = 'Zurückgegeben an ' . $station['name'] . ($actor['name'] !== null ? ' von ' . $actor['name'] : '')
             . (($reasonLabel ?? $text) !== null ? ': ' . implode(' – ', array_filter([$reasonLabel, $text])) : '');
 
         return $this->running($newId, function () use ($move, $execution, $newId, $positionId, $station, $sourceInfo, $reason, $reasonLabel, $text, $note, $context): string {
@@ -1397,7 +1397,7 @@ class MoveService
         }
         $held = $this->paths->heldFrom($ordoOrderId)[$positionId] ?? null;
         if ($changeable !== null && ($held === null || !\in_array($held, $changeable, true))) {
-            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Umleiten geht jetzt nur noch über „Stornieren und umleiten“.');
+            throw new \DomainException('Die Position ist schon beim Lieferanten bestellt bzw. in Produktion. Lieferant wechseln geht jetzt nur noch über „Stornieren und Lieferant wechseln“.');
         }
         $this->releaseMoveHold($positionId, $holdMoveId, $reason);
 

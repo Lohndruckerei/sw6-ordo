@@ -196,7 +196,7 @@ class PathService
                 ], $context));
                 break;
             case 'reroute':
-                throw new \DomainException('Umleiten bitte über den Dialog „Umleiten“ (Lieferant bzw. intern wählen).');
+                throw new \DomainException('Lieferant wechseln bitte über den Dialog „Lieferant wechseln“ (Lieferant bzw. intern wählen).');
             case 'return':
                 $this->returnToPath($ordoOrderId, $positionId, 'manual', $reason, $eventId, $context);
                 break;
@@ -802,7 +802,7 @@ class PathService
     {
         $held = $this->heldFrom($this->ordoOrderIdOf($positionId))[$positionId] ?? null;
         if ($held === null) {
-            throw new \DomainException('Der Status vor dem Anhalten ist unbekannt. Bitte über „Weiterleiten“ in der Akte fortsetzen.');
+            throw new \DomainException('Der Status vor dem Anhalten ist unbekannt. Bitte über „Weiter an …“ in der Akte fortsetzen.');
         }
         $this->resumeTo($positionId, $held, $reason, $context);
     }
@@ -814,7 +814,7 @@ class PathService
             static fn (array $transition): bool => $transition['to'] === $to && $transition['action'] !== 'cancel'));
         usort($matching, static fn (array $a, array $b): int => (int) str_starts_with($a['action'], PositionState::MOVE_PREFIX) <=> (int) str_starts_with($b['action'], PositionState::MOVE_PREFIX));
         if ($matching === []) {
-            throw new \DomainException('Fortsetzen ist gerade nicht möglich. Bitte über „Weiterleiten“ in der Akte fortsetzen.');
+            throw new \DomainException('Fortsetzen ist gerade nicht möglich. Bitte über „Weiter an …“ in der Akte fortsetzen.');
         }
         if ($extra !== null) {
             $this->orderFileService->transitionWithValues($positionId, $matching[0]['action'], $reason, $context, $extra);

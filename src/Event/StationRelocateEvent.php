@@ -78,7 +78,7 @@ class StationRelocateEvent extends Event
                 $this->failed[] = [
                     'positionId' => \is_string($entry['positionId'] ?? null) ? strtolower($entry['positionId']) : null,
                     'lineItemId' => \is_string($entry['lineItemId'] ?? null) ? strtolower($entry['lineItemId']) : null,
-                    'error' => mb_substr(trim((string) ($entry['error'] ?? 'Nicht verlegt.')), 0, 500) ?: 'Nicht verlegt.',
+                    'error' => mb_substr(trim((string) ($entry['error'] ?? 'Nicht verschoben.')), 0, 500) ?: 'Nicht verschoben.',
                 ];
             }
         }
