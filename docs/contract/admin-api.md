@@ -3511,7 +3511,7 @@ Fehler wie 1.: 400 `LD_ORDO__INVALID` mit Text (Ziel gesperrt mit dem Text aus 5
       "targets": [
         { "stationId": "…", "name": "RIP", "workspaceId": "…", "workspaceName": "Produktion", "waiting": 4, "enabled": true },
         { "stationId": "…", "name": "Prüfen", "workspaceId": "…", "workspaceName": "Datenprüfung", "waiting": 2, "enabled": true,
-          "hint": "Ohne Annahme direkt in den Eingang; der Job wird angehalten." } ] },
+          "hint": "Kommt direkt in den Eingang. Die Produktion wartet so lange." } ] },
     { "key": "same", "label": "Gleiche Arbeit, andere Maschine",
       "targets": [
         { "stationId": "…", "name": "Mimaki B", "workspaceId": "…", "workspaceName": "Produktion", "waiting": 1, "enabled": true },
