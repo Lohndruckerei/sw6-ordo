@@ -734,8 +734,23 @@ Schritts) bzw. neu `relocate` (Eigentümer der **Zielstation**, auch Datenprüfu
 
 **Umsetzung in Ordo, Etappe 1 (Branch `kern/verschieben`):** `src/Core/Ordo/Move/` (`MoveRules` rein und getestet, `MoveDefaults` für die
 Vorgaben der Migration, `MoveService`, `MoveSetupService`, `MoveInfoService` für `moveIn`, Routen in `Api/MoveController`), Migration
-1795004790, Flow-Ereignis `PositionMovedEvent`, Aufgabentyp `moved`. Etappe 2: `started`/`closed` aus Ereignissen, Kundenstand einfrieren,
-automatische Rechte, Station abschalten mit Verlegen, Lesedienst `ordo.move_info`.
+1795004790, Flow-Ereignis `PositionMovedEvent`, Aufgabentyp `moved`.
+
+**Etappe 2:**
+- `started`/`closed` (`MoveStateService`): Aktionen am Weg und Statuswechsel durch einen Menschen (`MoveSubscriber`), Ereignisse aus
+  `addStartEvents` (`MoveEventListener` meldet die Namen zur Laufzeit beim Dispatcher an, Namen eine Stunde in `cache.object`); `forward`,
+  erledigte Aufgabe `moved` und `opus.step.ready` an einer anderen Station (Prüfung über den Weg) schließen. Was während einer Verschiebung
+  geschieht (`MoveExecution`), zählt nie.
+- Kundenstand einfrieren (5.34.14, `FreezeRules`, `CustomerFreezeService`): `customerFreeze` an der Position; Store-API (`CustomerProgressLoader`),
+  Kundensicht von `PositionStageProvider`, Kundenstand (`StageService`) und Shopware-Bestellstatus rechnen damit. `ordo.position.state_changed`
+  kommt dann als `PositionStateInternalEvent` (gleicher Name, gleiche Werte plus `moveId`, `customerFrozen`, **ohne** `FlowEventAware`).
+  Ende: Regelweg erreicht den eingefrorenen Status, Ereignis aus `addCustomerEvents`, Storno/Versand, Rückgängig; Protokoll `customer_freeze_ended`.
+- Rechte (5.34.9): `ld_ordo.move` für jede verwaltete Rolle mit Bearbeiten, `ld_opus.route` mit `ld_opus.worker`, `ld_opus.route_all` mit
+  `ld_ordo.chef` (nur mit Opus); nach Install/Update/Aktivieren eines Plugins nachgetragen (`RoleRightsService::grantDerivedKeys`).
+- Station abschalten mit Verlegen (5.34.11, `StationRelocateService`): Typ mit Relocator → `ordo.station.relocate` (`StationRelocateEvent`),
+  sonst je Position verschieben (Grund „Station abgeschaltet“, Migration 1795004800).
+- Lesedienst `ordo.move_info` (`MoveInfoService`): `forPositions()`, `forLineItems()`, `forStation()`, optional mit Kontext (sonst ohne Knöpfe).
+- `moveIn` an den Aufgaben `moved`/`returned` (Runtime-Feld, `TaskMoveInSubscriber`), `customerFreeze` je Position in `GET /order/{id}/path`.
 
 ## Belegte Namen
 
