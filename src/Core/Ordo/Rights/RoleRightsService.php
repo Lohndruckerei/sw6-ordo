@@ -35,6 +35,7 @@ class RoleRightsService
     public const SOURCE_SETUP = 'setup';
     public const SOURCE_EXPIRY = 'expiry';
     public const SOURCE_SETUP_VIEW = 'setup_view';
+    public const SOURCE_DERIVED = 'derived';
     /** F3-Nachtrag (1.46.1, 5.29.3): zuletzt aus der Administration gemeldete `*.setup_view`-Schlüssel der installierten Plugins */
     public const CONFIG_SETUP_VIEW = 'LdOrdo.setupViewKeys';
 
@@ -236,7 +237,9 @@ class RoleRightsService
                 array_push($allKeys, ...$assignment['keys']);
             }
         }
-        $unresolved = RightsRules::unresolvedKeys($allKeys, $expansion, OrdoAcl::PRIVILEGES + RightsRules::SHOPWARE_FALLBACK);
+        // ab 1.52: die Opus-Schlüssel aus der Ableitung (5.34.9) gelten auch ohne Auflösung (nur der Schlüssel; kennt Opus ihn nicht, wirkt er nicht)
+        $unresolved = RightsRules::unresolvedKeys($allKeys, $expansion, OrdoAcl::PRIVILEGES + RightsRules::SHOPWARE_FALLBACK
+            + array_fill_keys([RightsRules::OPUS_ROUTE, RightsRules::OPUS_ROUTE_ALL], []));
         if ($unresolved !== []) {
             throw new \UnexpectedValueException(\sprintf(
                 'Die Auflösung der Rechte fehlt für: %s. Bitte „Rechte jetzt übernehmen“ in der Einrichtung benutzen; ohne Auflösung würden Rechte aus den Rollen entfernt.',
@@ -334,6 +337,56 @@ class RoleRightsService
             return $changed;
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: setup_view-Schlüssel konnten nicht nachgezogen werden: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+
+    /**
+     * Ab 1.52 (5.34.9): Nachlauf nach Installation, Update oder Aktivierung eines Plugins (wie grantSetupView). Verwaltete Rollen bekommen
+     * die neu abgeleiteten Schlüssel (`ld_ordo.move`, `ld_opus.route`, `ld_opus.route_all`) mit ihren Entity-Rechten, damit die Abnahme
+     * ohne Klick läuft. Nur hinzufügen; die gespeicherten Rechte der Zuweisungen werden mit ergänzt (sonst nähme die Aufgabe nach einer
+     * abgelaufenen Vertretung sie wieder weg). Von Hand gepflegte Rollen bleiben unberührt. Wirft nie.
+     *
+     * @return int Anzahl geänderter Rollen
+     */
+    public function grantDerivedKeys(Context $context): int
+    {
+        try {
+            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $assignments = $this->assignments();
+            $expand = static fn (string $key): array => OrdoAcl::PRIVILEGES[$key] ?? [];
+            $changed = 0;
+            foreach ($this->managedRoles(null) as $role) {
+                $keys = [];
+                foreach ($assignments[$role['id']] ?? [] as $assignment) {
+                    if (RightsRules::isValid($assignment['validUntil'], $now)) {
+                        array_push($keys, ...$assignment['keys']);
+                    }
+                }
+                $missing = RightsRules::missingDerived(RightsRules::allowed($keys), $role['autoPrivileges'], $expand);
+                if ($missing === []) {
+                    continue;
+                }
+                try {
+                    $rows = [];
+                    foreach ($assignments[$role['id']] ?? [] as $assignment) {
+                        $add = RightsRules::missingDerived($assignment['keys'], $assignment['privileges'] ?? [], $expand);
+                        if ($assignment['privileges'] !== null && $add !== []) {
+                            $rows[] = ['id' => $assignment['id'], 'privileges' => RightsRules::allowed([...$assignment['privileges'], ...$add])];
+                        }
+                    }
+                    $this->storeAssignmentPrivileges($rows);
+                    $result = $this->write($role, RightsRules::allowed([...$role['autoPrivileges'], ...$missing]), RightsRules::allowed($keys), self::SOURCE_DERIVED, $context);
+                    $changed += $result['added'] !== [] ? 1 : 0;
+                } catch (\Throwable $e) {
+                    $this->logger->error('Ordo: abgeleitete Rechte für eine Rolle nicht nachgezogen: ' . $e->getMessage(), ['roleId' => $role['id']]);
+                }
+            }
+
+            return $changed;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: abgeleitete Rechte konnten nicht nachgezogen werden: ' . $e->getMessage());
 
             return 0;
         }
@@ -451,9 +504,11 @@ class RoleRightsService
                 'privileges' => $row['privileges'] ? array_values(array_map('strval', (array) json_decode((string) $row['privileges'], true))) : null,
             ];
         }
-        // ab 1.33: Chef sieht Opus-Stationen nur an, auch wenn er sie über einen anderen Arbeitsplatz bearbeiten dürfte
+        // ab 1.33: Chef sieht Opus-Stationen nur an, auch wenn er sie über einen anderen Arbeitsplatz bearbeiten dürfte;
+        // ab 1.52: Chef bekommt `ld_opus.route_all`, wenn Opus aktiv ist (ein Opus-Stationstyp ist angemeldet)
+        $opus = array_filter($this->types->types(), static fn (array $type): bool => ($type['plugin'] ?? null) === 'opus') !== [];
         foreach ($result as $roleId => $list) {
-            $keys = RightsRules::forRole(array_column($list, 'keys'));
+            $keys = RightsRules::forRole(array_column($list, 'keys'), $opus);
             foreach ($list as $i => $assignment) {
                 $result[$roleId][$i]['keys'] = $keys[$i];
             }

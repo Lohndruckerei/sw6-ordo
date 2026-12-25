@@ -17,10 +17,54 @@ use Shopware\Core\Framework\Context;
  */
 class RightsRulesTest extends TestCase
 {
-    /** F3 (Vertrag 1.46, 5.29): „Einrichtung ansehen“ steckt in jeder Zuweisung; die übrigen Prüfungen sehen ohne diese Schlüssel. */
+    /**
+     * F3 (Vertrag 1.46, 5.29): „Einrichtung ansehen“ steckt in jeder Zuweisung; die übrigen Prüfungen sehen ohne diese Schlüssel.
+     * Ab 1.52 ebenso ohne die abgeleiteten Schlüssel (`ld_ordo.move`, `ld_opus.route`, `ld_opus.route_all`): eigene Prüfungen unten.
+     */
     private static function strip(array $keys): array
     {
-        return array_values(array_diff($keys, RightsRules::SETUP_VIEW_KEYS));
+        return array_values(array_diff($keys, RightsRules::SETUP_VIEW_KEYS, RightsRules::DERIVED_KEYS));
+    }
+
+    public function testMoveForEveryEditRole(): void
+    {
+        // 5.34.9: jede verwaltete Rolle mit einem Arbeitsplatz zum Bearbeiten bekommt `ld_ordo.move`, Ansehen nie
+        self::assertSame(true, \in_array('ld_ordo.move', RightsRules::keys([self::PROBA], 'edit'), true));
+        self::assertSame(false, \in_array('ld_ordo.move', RightsRules::keys([self::PROBA], 'view'), true));
+        self::assertSame([], RightsRules::keys([], 'edit'), 'ohne Station nichts, auch kein Verschieben');
+        self::assertSame(false, RightsRules::isNeverAuto('ld_ordo.move'));
+    }
+
+    public function testOpusRouteFromWorker(): void
+    {
+        // 5.34.9 (Opus 0.31 Punkt A): wer automatisch ld_opus.worker bekommt, bekommt ld_opus.route; nie aus Ansehen
+        self::assertSame(true, \in_array('ld_opus.route', RightsRules::keys([self::OPUS], 'edit'), true));
+        self::assertSame(false, \in_array('ld_opus.route', RightsRules::keys([self::OPUS], 'view'), true));
+        self::assertSame(false, \in_array('ld_opus.route', RightsRules::keys([self::PROBA], 'edit'), true), 'ohne Opus-Station kein route');
+    }
+
+    public function testChefGetsRouteAllOnlyWithOpus(): void
+    {
+        $chef = ['view' => ['ld_ordo.viewer'], 'edit' => ['ld_ordo.chef', 'ld_ordo.editor']];
+        $role = ['c' => RightsRules::keys([$chef], 'edit'), 'l' => RightsRules::keys([self::OPUS], 'edit')];
+        $withOpus = RightsRules::forRole($role, true);
+        self::assertSame(true, \in_array('ld_opus.route_all', $withOpus['c'], true));
+        self::assertSame(false, \in_array('ld_opus.route', $withOpus['l'], true), 'Chef: kein route (worker wird viewer)');
+        self::assertSame(false, \in_array('ld_opus.route_all', $withOpus['l'], true), 'route_all nur an der Chef-Zuweisung');
+        self::assertSame(false, \in_array('ld_opus.route_all', RightsRules::forRole($role)['c'], true), 'ohne Opus kein route_all');
+        $noChef = RightsRules::forRole(['l' => RightsRules::keys([self::OPUS], 'edit')], true);
+        self::assertSame(true, \in_array('ld_opus.route', $noChef['l'], true), 'Produktion behält route');
+        self::assertSame(false, \in_array('ld_opus.route_all', $noChef['l'], true));
+    }
+
+    public function testMissingDerivedOnlyAdds(): void
+    {
+        $expand = static fn (string $key): array => $key === 'ld_ordo.move' ? ['ld_ordo_move:read', 'ld_ordo_move:create'] : [];
+        // Rolle mit Bearbeiten, Rechte noch ohne Verschieben: Schlüssel plus Entity-Rechte, nichts Vorhandenes doppelt
+        self::assertSame(['ld_opus.route', 'ld_ordo.move', 'ld_ordo_move:create'],
+            RightsRules::missingDerived(['ld_opus.route', 'ld_opus.worker', 'ld_ordo.move'], ['ld_opus.worker', 'ld_ordo_move:read'], $expand));
+        self::assertSame([], RightsRules::missingDerived(['ld_ordo.move'], ['ld_ordo.move'], $expand), 'schon da: nichts');
+        self::assertSame([], RightsRules::missingDerived(['ld_ordo.viewer'], [], $expand), 'Ansehen: nichts');
     }
 
     private static function k(mixed ...$args): array

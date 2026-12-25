@@ -40,6 +40,10 @@ class SetupViewRefreshSubscriber implements EventSubscriberInterface
     public function onLifecycle(PluginLifecycleEvent $event): void
     {
         $this->rights->grantSetupView(Context::createDefaultContext());
+        // ab 1.52 (5.34.9): neu abgeleitete Rechte (`ld_ordo.move`, Opus `route`/`route_all`) einmal in die verwalteten Rollen übernehmen
+        if (method_exists($this->rights, 'grantDerivedKeys')) {
+            $this->rights->grantDerivedKeys(Context::createDefaultContext());
+        }
         // Befund 22.12.: Ordos Leserechte (5.29.2 Punkt 6) zusätzlich direkt für alle Rollen ergänzen, ohne sich auf die Kette der
         // acl_role.written-Subscriber zu verlassen (bricht ein fremder Subscriber ab, läuft unserer evtl. nicht)
         if ($this->connection !== null) {
