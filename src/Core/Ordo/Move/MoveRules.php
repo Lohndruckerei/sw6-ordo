@@ -571,6 +571,41 @@ final class MoveRules
         return !\in_array($toStationId, \is_array($currentStep['stationIds'] ?? null) ? $currentStep['stationIds'] : [], true);
     }
 
+    /**
+     * Quelle einer Verschiebung auf Bestellebene (1.53.1): `fromStationId` nur, wenn sie zum Quell-Arbeitsplatz gehört und aktiv ist.
+     *
+     * @param list<string> $workspaceStationIds
+     * @param array<string, array<string, mixed>> $stationsById
+     *
+     * @return array{stationId: ?string, stationName: ?string}
+     */
+    public static function orderSourceStation(?string $fromStationId, array $workspaceStationIds, array $stationsById): array
+    {
+        if ($fromStationId === null || !\in_array($fromStationId, $workspaceStationIds, true) || !isset($stationsById[$fromStationId])) {
+            return ['stationId' => null, 'stationName' => null];
+        }
+
+        return ['stationId' => $fromStationId, 'stationName' => (string) $stationsById[$fromStationId]['name']];
+    }
+
+    /**
+     * Erste Station eines Arbeitsplatzes in seiner Reihenfolge, die es (aktiv, nicht ausgeblendet) gibt; Ausweichziel für
+     * „Zurück an Absender“ ohne alte Station (1.53.1).
+     *
+     * @param list<string> $workspaceStationIds
+     * @param array<string, array<string, mixed>> $stationsById
+     */
+    public static function firstStationOf(array $workspaceStationIds, array $stationsById): ?string
+    {
+        foreach ($workspaceStationIds as $stationId) {
+            if (isset($stationsById[$stationId])) {
+                return $stationId;
+            }
+        }
+
+        return null;
+    }
+
     /** `getReason()` an den Eigentümer (1.52.1): nur Grund und Freitext („Grund – Text“), leer ohne beides. */
     public static function ownerReason(?string $reasonLabel, ?string $text): string
     {

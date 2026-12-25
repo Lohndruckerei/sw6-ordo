@@ -281,4 +281,18 @@ class MoveStage2Test extends TestCase
         $events = MoveSubscriber::getSubscribedEvents();
         $this->assertSame(true, isset($events[\Lohndruckerei\Ordo\Event\PositionStateChangedEvent::class]));
     }
+
+    /**
+     * Bedingung Umgebung 25.12. (1.53.1): „Lieferant wechseln“ löst den Halt aus einer Verschiebung, beendet das Einfrieren aber nicht
+     * pauschal. Kunde sieht „In Produktion“, Rückgabe „Material fehlt“, Wechsel an Comdatek → zurück auf `released` → weiter eingefroren.
+     */
+    public function testRerouteDoesNotEndFreezeBeforeFrozenStateIsReached(): void
+    {
+        $freeze = FreezeRules::snapshot(['state' => PositionState::IN_PRODUCTION, 'customerStageId' => 'prod', 'customerStageSetAt' => null,
+            'changedAt' => null], null, 'm1', '2026-12-25T10:00:00+00:00');
+        self::assertSame(null, FreezeRules::endsWith($freeze, PositionState::RELEASED), 'Halt gelöst, zurück auf freigegeben: Kunde sieht weiter „In Produktion“');
+        self::assertSame(null, FreezeRules::endsWith($freeze, PositionState::SUPPLIER_ORDERED), 'beim Lieferanten bestellt: noch vor dem eingefrorenen Stand');
+        self::assertSame(FreezeRules::END_REACHED, FreezeRules::endsWith($freeze, PositionState::IN_PRODUCTION), 'erst wieder in Produktion');
+        self::assertSame(FreezeRules::END_FINISHED, FreezeRules::endsWith($freeze, PositionState::CANCELLED));
+    }
 }

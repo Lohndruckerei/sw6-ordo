@@ -542,4 +542,15 @@ class MoveRulesTest extends TestCase
         $this->assertSame(null, $event->getMoveListPlugin('list:ld.proba.workspace/archiv'));
         $this->assertSame(null, $event->getMoveListPlugin('proba.check'));
     }
+
+    /** 1.53.1 (Pecunia): Quelle auf Bestellebene mit `fromStationId`, Ausweichziel für „Zurück an Absender“. */
+    public function testOrderSourceStationAndFirstStation(): void
+    {
+        $stations = ['p1' => ['id' => 'p1', 'name' => 'Überfällig'], 'p2' => ['id' => 'p2', 'name' => 'Übergabekorb']];
+        $this->assertSame(['stationId' => 'p1', 'stationName' => 'Überfällig'], MoveRules::orderSourceStation('p1', ['p2', 'p1'], $stations));
+        $this->assertSame(['stationId' => null, 'stationName' => null], MoveRules::orderSourceStation('x9', ['p2', 'p1'], $stations), 'fremde Station');
+        $this->assertSame(['stationId' => null, 'stationName' => null], MoveRules::orderSourceStation(null, ['p1'], $stations));
+        $this->assertSame('p2', MoveRules::firstStationOf(['gone', 'p2', 'p1'], $stations), 'abgeschaltete/ausgeblendete übersprungen');
+        $this->assertSame(null, MoveRules::firstStationOf(['gone'], $stations));
+    }
 }
