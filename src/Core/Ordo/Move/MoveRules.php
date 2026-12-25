@@ -55,7 +55,7 @@ final class MoveRules
     ];
 
     public const HINTS = [
-        self::KIND_ARTWORK => 'Ohne Annahme direkt in den Eingang; der Job wird angehalten.',
+        self::KIND_ARTWORK => 'Kommt direkt in den Eingang. Die Produktion wartet so lange.',
         self::KIND_SERVICE => 'Die Position wird angehalten; der Kundenservice bekommt eine Aufgabe.',
         self::KIND_REROUTE => 'Umleiten bitte über den Dialog „Umleiten“.',
         self::KIND_TASK => 'Die Bestellung geht als Aufgabe an diesen Arbeitsplatz.',
