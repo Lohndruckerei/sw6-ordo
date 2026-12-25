@@ -68,7 +68,7 @@ export default {
                     <mt-icon name="regular-long-arrow-right" size="12px" />
                     {{ $tc('ld-ordo.taskList.startReplacement') }}
                 </mt-button>
-                <!-- 1.52 (7.51): Verschobenes weitergeben, ganze Bestellung (Buchhaltung → Kundenservice) als `level: order` -->
+                <!-- 1.52 (7.51): Verschobenes weitergeben, ganze Bestellung (Buchhaltung → Kundenservice) als level: order -->
                 <ldd-move
                     v-if="moveOf(task)"
                     :level="moveOf(task).level"
