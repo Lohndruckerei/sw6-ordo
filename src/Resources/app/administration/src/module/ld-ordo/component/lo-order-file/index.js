@@ -3,6 +3,7 @@ import { dueDay } from '../../page/lo-workspace/queue';
 import { ON_HOLD, resumeTransition, stateBeforeHold } from '../lo-order-panel/panel';
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
+import { mayReroute } from '../lo-order-path/path';
 import { eventMethods } from './events';
 import { withMethodEvents } from './vectura-method';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
@@ -138,7 +139,7 @@ export default {
                                     </template>
                                 </div>
                                 <mt-button
-                                    v-if="canAssign && assignments[position.id].changeable"
+                                    v-if="canReroute && assignments[position.id].changeable"
                                     size="x-small"
                                     variant="secondary"
                                     @click="assigningCancel = false; assigning = position"
@@ -146,7 +147,7 @@ export default {
                                     {{ $tc('ld-ordo.assignment.change') }}
                                 </mt-button>
                                 <mt-button
-                                    v-else-if="canAssign && assignments[position.id].cancelable"
+                                    v-else-if="canReroute && assignments[position.id].cancelable"
                                     size="x-small"
                                     variant="secondary"
                                     :title="$tc('ld-ordo.cancel.buttonHelp', { number: assignments[position.id].supplierOrderNumber || '' })"
@@ -423,6 +424,10 @@ export default {
         },
         canAssign() {
             return this.loCanEdit && this.acl.can('ld_ordo.editor');
+        },
+        /** Lieferant wechseln bzw. stornieren und umleiten: nur Kundenservice und Chef (1.52.1, wie der Server). */
+        canReroute() {
+            return this.loCanEdit && mayReroute(this.acl);
         },
         /** „Best.-Nr. - Pos.“ je Bestellposition, für das Archiv (Dateien kennen nur die orderLineItemId). */
         lineItemNumbers() {

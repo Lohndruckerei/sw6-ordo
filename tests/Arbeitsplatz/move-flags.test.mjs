@@ -55,7 +55,8 @@ test('Ab 1.52 kein Zurück, Verschieben (alt), Überspringen; Umleiten nur als �
     assert.deepEqual(withSupplier.map((button) => button.key), ['forward', 'switch_supplier', 'problem']);
     assert.deepEqual(withSupplier[1], { key: 'switch_supplier', reason: false, variant: 'secondary', label: 'Lieferant wechseln', icon: 'regular-exchange-s' });
     const acl = (keys) => ({ can: (key) => keys.includes(key) });
-    assert.equal(mayReroute(acl(['ld_ordo.editor'])), true);
+    assert.equal(mayReroute(acl(['ld_ordo.editor', 'ld_ordo.service'])), true);
+    assert.equal(mayReroute(acl(['ld_ordo.editor'])), false, 'Logistik: editor ohne Kundenservice');
     assert.equal(mayReroute(acl(['ld_ordo.chef'])), true);
     assert.equal(mayReroute(acl(['ld_ordo.production', 'ld_ordo.move'])), false);
     assert.equal(mayReroute(null), false);
