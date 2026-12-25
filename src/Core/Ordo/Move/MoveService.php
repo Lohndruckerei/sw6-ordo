@@ -590,7 +590,13 @@ class MoveService
                 $position = $entry['position'];
                 $current = PathRules::currentStep($entry['path']);
                 $fromStation = $source !== null && $source['stationId'] !== null ? $this->station($source['stationId']) : null;
-                $execution = $this->executeTarget($kind, $moveId, $position, $entry['path'], $current, $station, $target, $fromStation, $workspace, $note, $context);
+                // an den Eigentümer (5.34.8a, 1.52.1): Absender und Ziel mit Arbeitsplatz, Grund nur „Grund – Text“ (ohne „Verschoben an …“)
+                if ($fromStation !== null) {
+                    $fromStation['workspaceName'] = $source['workspaceName'] ?? null;
+                }
+                $ownerReason = MoveRules::ownerReason($reasonLabel, $text);
+                $execution = $this->executeTarget($kind, $moveId, $position, $entry['path'], $current, $station + ['workspaceName' => $workspace['name'] ?? null],
+                    $target, $fromStation, $workspace, $note, $context, $ownerReason);
                 $this->closeOpen($positionId);
                 $this->insert($moveId, [
                     'batchId' => $batchId, 'level' => 'position', 'ordoOrderId' => $ordoOrderId, 'orderId' => $this->orderIdOf($ordoOrderId), 'positionId' => $positionId,
@@ -634,7 +640,7 @@ class MoveService
      *
      * @return array<string, mixed> `execution` des Datensatzes
      */
-    private function executeTarget(string $kind, string $moveId, array $position, array $path, ?array $current, array $station, array $target, ?array $fromStation, ?array $workspace, string $note, Context $context): array
+    private function executeTarget(string $kind, string $moveId, array $position, array $path, ?array $current, array $station, array $target, ?array $fromStation, ?array $workspace, string $note, Context $context, ?string $ownerReason = null): array
     {
         $positionId = $position['positionId'];
         $previousState = PathRules::effectiveState($position);
@@ -657,7 +663,7 @@ class MoveService
                 if ($owner === 'ordo') {
                     $this->ordoStep($positionId, $station['id'], $path, $previousState, $note, $moveId);
                 } else {
-                    $this->paths->executeAtOwner($this->executeEvent($kind, $owner, (string) $current['key'], $targetKey, $note, $position, $moveId, $station, $fromStation, null, $context));
+                    $this->paths->executeAtOwner($this->executeEvent($kind, $owner, (string) $current['key'], $targetKey, $ownerReason ?? '', $position, $moveId, $station, $fromStation, null, $context));
                 }
                 // „Weg verlassen“ wie `move` (5.13.9), außer dieselbe Arbeit an einer anderen Maschine; `back` (früherer Schritt) wie bisher ohne
                 $execution['previousOffPath'] = !empty($position['offPath']);
@@ -667,7 +673,7 @@ class MoveService
                 }
                 break;
             case MoveRules::KIND_ARTWORK:
-                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $note, $position, $moveId, $fromStation, null, $context);
+                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $ownerReason ?? '', $position, $moveId, $fromStation, null, $context);
                 $request = $this->tasks->openOfPosition(TaskRules::ARTWORK_REQUEST, $positionId);
                 if ($request !== null) {
                     $this->tasks->closeRow(['id' => $request['id'], 'type' => TaskRules::ARTWORK_REQUEST, 'ordoOrderId' => $request['ordoOrderId'], 'positionId' => $positionId],
@@ -679,7 +685,7 @@ class MoveService
                 }
                 break;
             case MoveRules::KIND_SERVICE:
-                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $note, $position, $moveId, $fromStation, null, $context);
+                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $ownerReason ?? '', $position, $moveId, $fromStation, null, $context);
                 if ($position['state'] !== PositionState::ON_HOLD) {
                     $this->orderFileService->transitionWithValues($positionId, 'hold', $note, $system, ['moveId' => $moveId]);
                     $this->paths->setHoldByMove($positionId, $moveId);
@@ -691,7 +697,7 @@ class MoveService
                     ], $note, $context);
                 break;
             case MoveRules::KIND_RELOCATE:
-                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $note, $position, $moveId, $fromStation, null, $context);
+                $execution['plugin'] = $this->relocateAtOwner($station, $current, $targetKey, $ownerReason ?? '', $position, $moveId, $fromStation, null, $context);
                 $to = MoveRules::SECTION_STATE[$section] ?? null;
                 if ($to !== null && $position['state'] !== $to) {
                     $this->orderFileService->transitionWithValues($positionId, PositionState::MOVE_PREFIX . $to, $note, $system, ['moveId' => $moveId]);

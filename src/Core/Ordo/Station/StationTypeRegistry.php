@@ -67,7 +67,8 @@ class StationTypeRegistry
                 'workspace' => $match[1],
                 'entry' => $match[2],
                 'section' => self::LIST_SECTIONS[$match[1]][$match[2]] ?? self::LIST_SECTIONS[$match[1]]['*'] ?? null,
-                'acceptsMove' => true,
+                // 1.52.1: Listen fremder Plugins nehmen keine Verschiebung an (die Liste zeigt nur einen Stand); Ordos eigene schon
+                'acceptsMove' => $plugin === 'ordo',
             ];
         }
 

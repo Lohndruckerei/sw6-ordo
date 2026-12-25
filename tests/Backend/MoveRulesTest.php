@@ -511,4 +511,25 @@ class MoveRulesTest extends TestCase
         $targets = MoveRules::targets($position, $intake, [$stock], [$stock['id'] => self::W_SERVICE], [self::W_SERVICE => $ws], $this->ctx());
         $this->assertSame('not_accepted', self::flat($targets)[$stock['id']]['blocked']['code'] ?? null);
     }
+
+    /** 1.52.1 (Shop-Test 25.12.): Grund „Station abgeschaltet“ nicht in der Auswahl, Grund an den Eigentümer ohne Satz, fremde Listen nehmen nichts an. */
+    public function testStationOffReasonHiddenAndOwnerReason(): void
+    {
+        $reasons = [
+            ['id' => 'a', 'label' => ['de-DE' => 'Material fehlt'], 'active' => true, 'position' => 10, 'workspaceIds' => null],
+            ['id' => 'b', 'label' => ['de-DE' => \Lohndruckerei\Ordo\Core\Ordo\Move\MoveDefaults::REASON_STATION_OFF], 'active' => true, 'position' => 20, 'workspaceIds' => null],
+        ];
+        $this->assertSame(['a'], array_column(MoveRules::reasonsFor($reasons, []), 'id'));
+        try {
+            MoveRules::reasonFor('b', $reasons, []);
+            $hidden = false;
+        } catch (\DomainException) {
+            $hidden = true;
+        }
+        $this->assertSame(true, $hidden);
+        $this->assertSame('Material fehlt – Bitte anrufen', MoveRules::ownerReason('Material fehlt', 'Bitte anrufen'));
+        $this->assertSame('Bitte anrufen', MoveRules::ownerReason(null, 'Bitte anrufen'));
+        $this->assertSame('', MoveRules::ownerReason(null, '  '));
+        $this->assertSame(false, str_contains(MoveRules::HINTS[MoveRules::KIND_REROUTE], 'Umleiten'));
+    }
 }
