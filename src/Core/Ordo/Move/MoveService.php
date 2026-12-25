@@ -96,7 +96,7 @@ class MoveService
         $workspaceId = self::id($input['workspaceId'] ?? null);
         if (($input['level'] ?? null) === 'order') {
             $orders = $this->orderIds($input);
-            $computed = $this->computeOrder($workspaceId, $context);
+            $computed = $this->computeOrder($workspaceId, $context, self::id($input['fromStationId'] ?? null));
             $answer = $this->answer($computed, $context);
             foreach ($answer['groups'] as &$group) {
                 foreach ($group['targets'] as &$target) {
@@ -146,7 +146,8 @@ class MoveService
         $workspaceId = self::id($input['workspaceId'] ?? null);
         $batchId = Uuid::randomHex();
         if (($input['level'] ?? null) === 'order') {
-            return ['batchId' => $batchId, 'results' => $this->moveOrders($this->orderIds($input), $station, $reasonId, $text, $workspaceId, $batchId, $context)];
+            return ['batchId' => $batchId, 'results' => $this->moveOrders($this->orderIds($input), $station, $reasonId, $text, $workspaceId, $batchId, $context,
+                self::id($input['fromStationId'] ?? null))];
         }
 
         // Vorab für alle: Ziel erlaubt (sonst 403), Warnungen bestätigt (sonst 400 LD_ORDO__MOVE_WARNING)
@@ -388,8 +389,14 @@ class MoveService
     {
         $old = $move['fromStationId'] !== null ? $this->stations->stationById($move['fromStationId']) : null;
         $workspace = $this->base($context)['workspacesById'][$move['fromWorkspaceId'] ?? ''] ?? null;
-        if ($old === null || $workspace === null) {
+        if ($workspace === null) {
             return null;
+        }
+        if ($old === null) {
+            // ohne alte Station (z. B. `level = order` ohne `fromStationId`, 1.53.1): erste aktive Station des Absender-Arbeitsplatzes
+            $first = MoveRules::firstStationOf($workspace['stationIds'], $this->base($context)['stationsById']);
+
+            return $first !== null ? $this->station($first) : null;
         }
         $suggestion = RelocateRules::suggest(['id' => $old['id'], 'typeKey' => (string) $old['typeKey']], $this->base($context)['stations'], [],
             $workspace['stationIds'], true);
@@ -483,7 +490,8 @@ class MoveService
     }
 
     /** @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>} */
-    private function computeOrder(?string $workspaceId, Context $context): array
+    /** `$fromStationId` (1.53.1, Pecunia): Station, auf der der Benutzer steht; zählt nur, wenn sie zum einzigen Quell-Arbeitsplatz gehört. */
+    private function computeOrder(?string $workspaceId, Context $context, ?string $fromStationId = null): array
     {
         $base = $this->base($context);
         $sources = $base['chef'] && $workspaceId === null ? $base['workspaces'] : MoveRules::orderSources($base['chef'] ? $base['workspaces'] : $base['editWorkspaces'], $workspaceId);
@@ -494,7 +502,8 @@ class MoveService
         $own = \count($sources) === 1 ? $sources[0]['stationIds'] : [];
 
         return ['targets' => MoveRules::orderTargets($base['stations'], $allowed, $base['workspacesById'], $this->waiting(array_keys($allowed), $context), $own),
-            'sources' => $sources, 'source' => \count($sources) === 1 ? ['workspaceId' => $sources[0]['id'], 'workspaceName' => $sources[0]['name'], 'stationId' => null, 'stationName' => null] : null];
+            'sources' => $sources, 'source' => \count($sources) === 1 ? ['workspaceId' => $sources[0]['id'], 'workspaceName' => $sources[0]['name']]
+                + MoveRules::orderSourceStation($fromStationId, $sources[0]['stationIds'], $base['stationsById']) : null];
     }
 
     /**
@@ -843,7 +852,9 @@ class MoveService
         $held = $this->paths->heldFrom($this->paths->ordoOrderIdOf($positionId))[$positionId] ?? null;
         $state = $this->orderFileService->position($positionId, $system)->getStateMachineState()?->getTechnicalName();
         if ($state === PositionState::ON_HOLD && $held !== null) {
-            $this->paths->resumeTo($positionId, $held, $reason, $system);
+            // gehört zur Verschiebung (5.34.14, Bedingung Umgebung 25.12.): kein Flow, beendet das Einfrieren nicht – auch nicht, wenn der
+            // Stand davor schon der eingefrorene war; das Einfrieren endet erst auf dem Regelweg
+            $this->paths->resumeTo($positionId, $held, $reason, $system, ['moveId' => $holdMoveId]);
         }
         $this->paths->setHoldByMove($positionId, null);
         $old = $this->info->find($holdMoveId);
@@ -858,9 +869,9 @@ class MoveService
      *
      * @return list<array<string, mixed>>
      */
-    private function moveOrders(array $orders, array $station, ?string $reasonId, ?string $text, ?string $workspaceId, string $batchId, Context $context): array
+    private function moveOrders(array $orders, array $station, ?string $reasonId, ?string $text, ?string $workspaceId, string $batchId, Context $context, ?string $fromStationId = null): array
     {
-        $computed = $this->computeOrder($workspaceId, $context);
+        $computed = $this->computeOrder($workspaceId, $context, $fromStationId);
         $target = MoveRules::find($computed['targets'], $station['id']);
         if ($target === null) {
             throw new MissingPrivilegeException([OrdoAcl::MOVE]);
