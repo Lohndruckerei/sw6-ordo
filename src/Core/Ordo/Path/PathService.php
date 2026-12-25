@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Path;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationService;
 use Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry;
 use Lohndruckerei\Ordo\Event\ArtworkRequestEvent;
@@ -49,6 +50,8 @@ class PathService
         private readonly StationTypeRegistry $types,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        // ab 1.52 (5.34.4): Kennzeichen `moveIn` je Position im Weg
+        private readonly ?MoveInfoService $moveInfo = null,
     ) {
     }
 
@@ -64,7 +67,11 @@ class PathService
             return null;
         }
 
-        return ['positions' => array_map(static fn (array $entry): array => $entry['path'], $loaded['positions'])];
+        $moveIn = $this->moveInfo?->moveIn(array_keys($loaded['positions']), $context) ?? [];
+
+        // ab 1.52 (5.34.4): `moveIn` je Position (null ohne offene Verschiebung)
+        return ['positions' => array_map(static fn (array $entry): array => $entry['path'] + ['moveIn' => $moveIn[$entry['position']['positionId']] ?? null],
+            $loaded['positions'])];
     }
 
     /**
@@ -513,7 +520,8 @@ class PathService
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(p.`id`)) AS `positionId`, LOWER(HEX(p.`order_line_item_id`)) AS `lineItemId`, s.`technical_name` AS `state`,
                     p.`target`, LOWER(HEX(p.`supplier_id`)) AS `supplierId`, p.`hold_reason` AS `holdReason`, p.`goods_in` AS `goodsIn`,
-                    p.`stock_check` AS `stockCheck`, p.`off_path` AS `offPath`, p.`off_path_info` AS `offPathInfo`, li.`payload`, li.`type` AS `lineItemType`
+                    p.`stock_check` AS `stockCheck`, p.`off_path` AS `offPath`, p.`off_path_info` AS `offPathInfo`, li.`payload`, li.`type` AS `lineItemType`,
+                    LOWER(HEX(p.`hold_by_move_id`)) AS `holdByMoveId`
              FROM `ld_ordo_position` p
              LEFT JOIN `state_machine_state` s ON s.`id` = p.`state_id`
              LEFT JOIN `order_line_item` li ON li.`id` = p.`order_line_item_id` AND li.`version_id` = :live
@@ -547,6 +555,8 @@ class PathService
                 'offPathInfo' => \is_string($row['offPathInfo']) ? json_decode($row['offPathInfo'], true) : null,
                 'onHold' => $row['state'] === PositionState::ON_HOLD,
                 'openArtworkRequest' => isset($requests[$id]),
+                // ab 1.52 (5.34.6): Halt aus einer Verschiebung
+                'holdByMoveId' => $row['holdByMoveId'] ?: null,
             ];
         }
         unset($ids);
@@ -555,11 +565,12 @@ class PathService
     }
 
     /**
-     * Akte laden: Positionen, Sammeln bei den Plugins (einmal je Akte), Weg je Position.
+     * Akte laden: Positionen, Sammeln bei den Plugins (einmal je Akte), Weg je Position. Ab 1.52 auch `move` mit den Meldungen für
+     * „Verschieben“ (`blocks`, `warnings`, `sections`, 5.34.10).
      *
-     * @return array{orderId: string, positions: array<string, array{position: array<string, mixed>, path: array<string, mixed>}>}|null
+     * @return array{orderId: string, positions: array<string, array{position: array<string, mixed>, path: array<string, mixed>}>, move: array<string, array<string, mixed>>}|null
      */
-    private function load(string $ordoOrderId, Context $context): ?array
+    public function load(string $ordoOrderId, Context $context): ?array
     {
         if (!Uuid::isValid($ordoOrderId)) {
             return null;
@@ -574,8 +585,10 @@ class PathService
         $event = new PositionPathCollectEvent((string) $orderId, array_values(array_map(static fn (array $position): array => array_intersect_key($position,
             array_flip(['positionId', 'lineItemId', 'state', 'target', 'supplierId', 'goodsIn', 'onHold', 'openArtworkRequest'])), $positions)),
             function (string $typeKey) use (&$stations): array {
+                $section = $this->types->type($typeKey)['section'] ?? null;
+
                 return $stations[$typeKey] ??= array_map(static fn (array $station): array => [
-                    'id' => $station['id'], 'name' => $station['name'], 'config' => $station['config'],
+                    'id' => $station['id'], 'name' => $station['name'], 'config' => $station['config'], 'section' => $section,
                 ], $this->stationService->stations($typeKey));
             }, $context);
         try {
@@ -595,13 +608,14 @@ class PathService
             $result[$positionId] = ['position' => $position, 'path' => $path];
         }
 
-        return ['orderId' => (string) $orderId, 'positions' => $result];
+        return ['orderId' => (string) $orderId, 'positions' => $result,
+            'move' => ['blocks' => $event->getBlocks(), 'warnings' => $event->getWarnings(), 'sections' => $event->getStationSections()]];
     }
 
     /**
      * @return array{0: string, 1: array{position: array<string, mixed>, path: array<string, mixed>}}
      */
-    private function entry(string $positionId, Context $context): array
+    public function entry(string $positionId, Context $context): array
     {
         $positionId = strtolower($positionId);
         $ordoOrderId = Uuid::isValid($positionId) ? $this->ordoOrderIdOf($positionId) : null;
@@ -648,7 +662,7 @@ class PathService
     }
 
     /** Darf der Benutzer am Schritt handeln? Ordo-Schritte: Bereichsrechte; fremde: Bearbeiten-Recht des Stationstyps + `privileges`. */
-    private function mayStep(array $step, string $action, array $position, Context $context): bool
+    public function mayStep(array $step, string $action, array $position, Context $context): bool
     {
         foreach ($step['privileges'][$action] ?? [] as $privilege) {
             if (!$context->isAllowed($privilege)) {
@@ -759,7 +773,7 @@ class PathService
         ], $context));
     }
 
-    private function hold(string $positionId, ?string $reason, Context $context): void
+    public function hold(string $positionId, ?string $reason, Context $context): void
     {
         $this->orderFileService->transition($positionId, 'hold', $reason, $context);
     }
@@ -774,7 +788,7 @@ class PathService
         $this->resumeTo($positionId, $held, $reason, $context);
     }
 
-    private function resumeTo(string $positionId, string $to, ?string $reason, Context $context): void
+    public function resumeTo(string $positionId, string $to, ?string $reason, Context $context): void
     {
         $matching = array_values(array_filter($this->orderFileService->availableTransitions($positionId, Context::createDefaultContext()),
             static fn (array $transition): bool => $transition['to'] === $to && $transition['action'] !== 'cancel'));
@@ -785,7 +799,7 @@ class PathService
         $this->orderFileService->transition($positionId, $matching[0]['action'], $reason, $context);
     }
 
-    private function leavePath(string $ordoOrderId, string $positionId, string $action, ?string $reason, ?string $fromStep, ?string $toStep, string $eventId, Context $context): void
+    public function leavePath(string $ordoOrderId, string $positionId, string $action, ?string $reason, ?string $fromStep, ?string $toStep, string $eventId, Context $context): void
     {
         $actor = $this->orderFileService->actor($context);
         $info = ['action' => $action, 'reason' => $reason, 'fromStep' => $fromStep, 'toStep' => $toStep,
@@ -852,7 +866,7 @@ class PathService
     }
 
     /** @return array<string, string> positionId => Status vor dem letzten Anhalten (aus dem Protokoll, wie panel.js) */
-    private function heldFrom(?string $ordoOrderId): array
+    public function heldFrom(?string $ordoOrderId): array
     {
         if ($ordoOrderId === null) {
             return [];
@@ -880,7 +894,7 @@ class PathService
      * @param array<string, mixed>|null $step
      * @param array<string, mixed> $payload
      */
-    private function log(?string $ordoOrderId, string $type, ?string $message, ?array $step, array $payload, Context $context, string $positionId): void
+    public function log(?string $ordoOrderId, string $type, ?string $message, ?array $step, array $payload, Context $context, string $positionId): void
     {
         if ($ordoOrderId === null) {
             return;
@@ -893,7 +907,7 @@ class PathService
     }
 
     /** @return array<string, mixed> gemeinsame Werte der Ereignisse (5.13.6) */
-    private function values(string $positionId, ?string $reason, string $eventId, Context $context): array
+    public function values(string $positionId, ?string $reason, string $eventId, Context $context): array
     {
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(p.`order_line_item_id`)) AS `lineItemId`, LOWER(HEX(o.`order_id`)) AS `orderId`
@@ -911,7 +925,7 @@ class PathService
         ];
     }
 
-    private function dispatch(OrdoPathFlowEvent $event): void
+    public function dispatch(OrdoPathFlowEvent $event): void
     {
         try {
             if ($event->getOrderId() !== '') {
@@ -923,6 +937,36 @@ class PathService
         }
     }
 
+    /**
+     * Ab 1.52 (5.34): `ordo.position_path.execute` an einen Eigentümer schicken; `fail` bzw. niemand `handled` → \DomainException.
+     *
+     * @return array<string, mixed> Ergebnis des Eigentümers
+     */
+    public function executeAtOwner(PositionPathExecuteEvent $event): array
+    {
+        $this->dispatcher->dispatch($event, PositionPathExecuteEvent::NAME);
+        if ($event->getError() !== null) {
+            throw new \DomainException($event->getError());
+        }
+        if (!$event->isHandled()) {
+            throw new \DomainException('Die Zielstation hat die Position nicht angenommen.');
+        }
+
+        return $event->getResult();
+    }
+
+    /** Ab 1.52 (5.34.6): Halt aus einer Verschiebung merken bzw. lösen (`hold_by_move_id`). */
+    public function setHoldByMove(string $positionId, ?string $moveId): void
+    {
+        $this->update($positionId, ['hold_by_move_id' => $moveId !== null ? Uuid::fromHexToBytes($moveId) : null]);
+    }
+
+    /** Felder der Position für Ereignisse an Eigentümer (wie in `ordo.position_path.collect`). */
+    public static function eventPosition(array $position): array
+    {
+        return array_intersect_key($position, array_flip(['positionId', 'lineItemId', 'state', 'target', 'supplierId', 'goodsIn', 'onHold', 'openArtworkRequest']));
+    }
+
     /** @param array<string, mixed> $fields Spalten */
     private function update(string $positionId, array $fields): void
     {
@@ -931,7 +975,7 @@ class PathService
             $fields + ['id' => Uuid::fromHexToBytes($positionId), 'now' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT)]);
     }
 
-    private function ordoOrderIdOf(string $positionId): ?string
+    public function ordoOrderIdOf(string $positionId): ?string
     {
         if (!Uuid::isValid($positionId)) {
             return null;

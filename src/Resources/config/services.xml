@@ -756,6 +756,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
             <argument type="service" id="event_dispatcher"/>
             <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
@@ -813,6 +814,48 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
+        <!-- „Verschieben“ (Vertrag 1.52, admin-api.md 5.34) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveRuleDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_move_rule"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveReasonDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_move_reason"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveDefinition">
+            <tag name="shopware.entity.definition" entity="ld_ordo_move"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationTypeRegistry"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\TaskService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\PaymentClearance"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveSetupService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
+            <argument type="service" id="logger"/>
+        </service>
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\Api\MoveController" public="true">
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveSetupService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

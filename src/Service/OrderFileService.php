@@ -259,8 +259,29 @@ class OrderFileService
      * `PositionStateChangedEvent` (Ordos eigene Folgen: Stand, Aufgaben, Senden an den Lieferanten, Abschluss) und zuletzt
      * das Flow-Ereignis `ordo.position.state_changed` für andere Plugins, Flows und Mails – beide abgesichert.
      */
+    /**
+     * Ab 1.52 (5.34.6/5.34.9): wie transition(), mit Zusatzwerten für `ordo.position.state_changed` (z. B. `moveId`,
+     * `afterArtworkRequest`). Eigene Methode, damit die Signatur von transition() unverändert bleibt.
+     *
+     * @param array<string, mixed> $extra
+     */
+    public function transitionWithValues(string $positionId, string $action, ?string $reason, Context $context, array $extra): OrdoPositionEntity
+    {
+        $this->pendingValues = $extra;
+        try {
+            return $this->transition($positionId, $action, $reason, $context);
+        } finally {
+            $this->pendingValues = [];
+        }
+    }
+
+    /** @var array<string, mixed> Zusatzwerte des laufenden transitionWithValues() */
+    private array $pendingValues = [];
+
     public function transition(string $positionId, string $action, ?string $reason, Context $context): OrdoPositionEntity
     {
+        $extra = $this->pendingValues;
+        $this->pendingValues = [];
         $before = $this->position($positionId, $context);
         $from = $before->getStateMachineState()?->getTechnicalName();
         if (!OrdoAcl::mayHandle($from, $context)) {
@@ -294,7 +315,7 @@ class OrderFileService
             $this->positionRepository->update([[
                 'id' => $positionId,
                 'holdReason' => $to === PositionState::ON_HOLD ? ($reason ?: null) : null,
-            ]], $context);
+            ] + ($to !== PositionState::ON_HOLD ? ['holdByMoveId' => null] : [])], $context);
         });
 
         $this->log($after->getOrdoOrderId(), 'state_changed', $reason ?: null, [
@@ -331,6 +352,10 @@ class OrderFileService
                     'afterArtworkRequest' => $to === PositionState::RELEASED ? $this->acceptedArtworkRequest($positionId, $context) : null,
                     // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
                 ] + ($this->positionNumber?->values($positionId) ?? ['positionNumber' => null, 'positionIndex' => null]), $context);
+                // ab 1.52 (5.34.6/5.34.9): Zusatzwerte aus einer Verschiebung (`moveId`, `afterArtworkRequest`) überschreiben die Vorgabe
+                if ($extra !== []) {
+                    $event = new PositionStateFlowEvent(array_merge($event->getPosition(), $extra), $context);
+                }
                 $this->dispatcher->dispatch($event, $event->getName());
             }
         } catch (\Throwable $e) {

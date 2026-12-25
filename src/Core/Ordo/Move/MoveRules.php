@@ -1,0 +1,635 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Ordo\Core\Ordo\Move;
+
+use Lohndruckerei\Ordo\Core\Ordo\Path\PathRules;
+use Lohndruckerei\Ordo\Service\PaymentGateService;
+use Lohndruckerei\Ordo\Service\PositionState;
+
+/**
+ * Reine Regeln von „Verschieben“ (Vertrag 1.52, admin-api.md 5.34), ohne Shopware testbar: Quelle, erlaubte Ziele aus den Regeln
+ * „Von × Nach“, Abschnitt einer Station, Gruppen (`back`, `same`, `handover`), Sicherungen (5.34.5), Warnungen und die
+ * Ausführungsart je Ziel (5.34.6). Der Server rechnet alles; die Oberfläche zeigt nur, was hier herauskommt.
+ *
+ * Eine Station (`$station`) ist `{id, name, typeKey, plugin, kind, position, available, acceptsMove, typeSection}`, ein Arbeitsplatz
+ * `{id, name, position, stationIds, moveToAll}`, eine Regel `{fromWorkspaceId, toWorkspaceId, scope, stationIds}`.
+ */
+final class MoveRules
+{
+    public const SCOPES = ['all', 'stations', 'path'];
+
+    public const GROUP_BACK = 'back';
+    public const GROUP_SAME = 'same';
+    public const GROUP_HANDOVER = 'handover';
+    public const GROUPS = [self::GROUP_BACK, self::GROUP_SAME, self::GROUP_HANDOVER];
+
+    /** Ausführungsarten (5.34.6, `execution.kind`) */
+    public const KIND_MOVE = 'move';
+    public const KIND_BACK = 'back';
+    public const KIND_ARTWORK = 'artwork_direct';
+    public const KIND_SERVICE = 'service';
+    public const KIND_RELOCATE = 'relocate';
+    public const KIND_TASK = 'task';
+    /** Ziel ist eine Lieferanten-Station: nicht über `POST /move`, sondern über die vorhandene Umleiten-Route (`assign`, 5.13.3). */
+    public const KIND_REROUTE = 'reroute';
+
+    public const STATES = ['open', 'started', 'closed', 'undone', 'returned'];
+
+    /** Status, den Ordo nach einem `relocate` in einen anderen Abschnitt setzt (5.34.6). */
+    public const SECTION_STATE = [
+        'production' => PositionState::IN_PRODUCTION,
+        'shipping' => PositionState::READY_TO_SHIP,
+    ];
+
+    public const TEXTS = [
+        'shipped' => 'Schon versendet – nichts mehr zu verschieben.',
+        'no_source' => 'Die Position liegt an keiner Station, die du bearbeiten darfst.',
+        'artwork_not_released' => 'Erst nach der Datenfreigabe.',
+        'payment_open' => 'Erst wenn die Zahlung geklärt ist.',
+        'reroute_privilege' => 'Umleiten nur mit Recht „Aufträge bearbeiten“.',
+        'artwork_request_open' => 'Anfrage an die Datenprüfung läuft.',
+        'on_hold' => 'Angehalten',
+        'not_accepted' => 'Diese Station nimmt nichts an.',
+    ];
+
+    public const HINTS = [
+        self::KIND_ARTWORK => 'Ohne Annahme direkt in den Eingang; der Job wird angehalten.',
+        self::KIND_SERVICE => 'Die Position wird angehalten; der Kundenservice bekommt eine Aufgabe.',
+        self::KIND_REROUTE => 'Umleiten bitte über den Dialog „Umleiten“.',
+        self::KIND_TASK => 'Die Bestellung geht als Aufgabe an diesen Arbeitsplatz.',
+    ];
+
+    /** Datenfreigabe erteilt: ab `awaiting_payment` (Daten geprüft, nur die Zahlung fehlt → Sicherung `payment_open`). */
+    private const RELEASED = [
+        PositionState::AWAITING_PAYMENT, PositionState::RELEASED, PositionState::SUPPLIER_ORDERED, PositionState::IN_PRODUCTION,
+        PositionState::READY_TO_SHIP, PositionState::SHIPPED, PositionState::DELIVERED,
+    ];
+
+    /**
+     * Abschnitt einer Station: Schritt im Weg, der sie in `stationIds` trägt → `setStationSection` des Eigentümers → `section` des
+     * Typs; sonst null (5.34.6).
+     *
+     * @param array<string, mixed>|null $path
+     * @param array<string, string> $stationSections
+     */
+    public static function section(string $stationId, ?array $path, array $stationSections, ?string $typeSection): ?string
+    {
+        foreach ($path['steps'] ?? [] as $step) {
+            if (\in_array($stationId, $step['stationIds'] ?? [], true)) {
+                return $step['section'];
+            }
+        }
+        $section = $stationSections[$stationId] ?? $typeSection;
+
+        return \in_array($section, PathRules::SECTIONS, true) ? $section : null;
+    }
+
+    /**
+     * Quelle einer Verschiebung (5.34.2): Arbeitsplätze, die die aktuelle Station enthalten und die der Benutzer bearbeiten darf; ist
+     * `$requested` darunter, nur er. Chef/Admin: der angefragte bzw. alle mit der aktuellen Station (darf ohnehin überall hin).
+     *
+     * @param list<string> $currentStationIds
+     * @param list<array<string, mixed>> $editWorkspaces Arbeitsplätze, die der Benutzer bearbeiten darf
+     * @param list<array<string, mixed>> $workspaces alle aktiven
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function sources(array $currentStationIds, array $editWorkspaces, ?string $requested, bool $chef, array $workspaces): array
+    {
+        $pool = $chef ? $workspaces : $editWorkspaces;
+        if ($chef && $requested !== null) {
+            foreach ($pool as $workspace) {
+                if ($workspace['id'] === $requested) {
+                    return [$workspace];
+                }
+            }
+        }
+        $sources = array_values(array_filter($pool, static fn (array $workspace): bool => array_intersect($currentStationIds, $workspace['stationIds']) !== []));
+        foreach ($sources as $workspace) {
+            if ($workspace['id'] === $requested) {
+                return [$workspace];
+            }
+        }
+
+        return $sources;
+    }
+
+    /**
+     * Quelle bei `level = order` (5.34.7): ohne aktuelle Station der angefragte Arbeitsplatz bzw. alle, die der Benutzer bearbeiten darf.
+     *
+     * @param list<array<string, mixed>> $editWorkspaces
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function orderSources(array $editWorkspaces, ?string $requested): array
+    {
+        foreach ($editWorkspaces as $workspace) {
+            if ($workspace['id'] === $requested) {
+                return [$workspace];
+            }
+        }
+
+        return $editWorkspaces;
+    }
+
+    /**
+     * Erlaubte Ziele (5.34.2): eigene Stationen jeder Quelle, `moveToAll`, Regeln mit `scope` all/stations/path; Chef/Admin alle.
+     * Ergebnis Station-ID => Arbeitsplatz-ID (der erste, über den das Ziel erlaubt ist, für die Anzeige).
+     *
+     * @param list<array<string, mixed>> $sources
+     * @param list<array<string, mixed>> $workspaces alle aktiven, in Reihenfolge
+     * @param list<array<string, mixed>> $rules
+     * @param list<string> $pathStationIds Stationen des nächsten offenen Schritts im Weg (für `scope = path`)
+     *
+     * @return array<string, string>
+     */
+    public static function allowed(array $sources, array $workspaces, array $rules, array $pathStationIds, bool $chef): array
+    {
+        $byId = [];
+        foreach ($workspaces as $workspace) {
+            $byId[$workspace['id']] = $workspace;
+        }
+        $result = [];
+        $add = static function (array $workspace, array $stationIds) use (&$result): void {
+            foreach ($stationIds as $stationId) {
+                if (\in_array($stationId, $workspace['stationIds'], true)) {
+                    $result[$stationId] ??= $workspace['id'];
+                }
+            }
+        };
+        if ($chef) {
+            foreach ($workspaces as $workspace) {
+                $add($workspace, $workspace['stationIds']);
+            }
+
+            return $result;
+        }
+        foreach ($sources as $source) {
+            $add($source, $source['stationIds']);
+        }
+        foreach ($sources as $source) {
+            if (!empty($source['moveToAll'])) {
+                foreach ($workspaces as $workspace) {
+                    $add($workspace, $workspace['stationIds']);
+                }
+                continue;
+            }
+            foreach ($rules as $rule) {
+                $to = $byId[$rule['toWorkspaceId']] ?? null;
+                if ($rule['fromWorkspaceId'] !== $source['id'] || $to === null) {
+                    continue;
+                }
+                $add($to, match ($rule['scope']) {
+                    'stations' => array_values((array) ($rule['stationIds'] ?? [])),
+                    'path' => $pathStationIds,
+                    default => $to['stationIds'],
+                });
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Stationen des nächsten offenen Schritts nach dem aktuellen (`scope = path`); ohne aktuellen Schritt der erste offene.
+     *
+     * @param array<string, mixed> $path
+     *
+     * @return list<string>
+     */
+    public static function nextStepStations(array $path): array
+    {
+        $after = $path['current'] === null;
+        foreach ($path['steps'] as $step) {
+            if ($step['key'] === $path['current']) {
+                $after = true;
+                continue;
+            }
+            if ($after && !\in_array($step['state'], ['done', 'skipped'], true) && $step['stationIds'] !== []) {
+                return $step['stationIds'];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Ausführungsart je Ziel (5.34.6).
+     *
+     * @param array<string, mixed> $station
+     * @param array<string, mixed> $path
+     */
+    public static function kind(array $station, ?string $section, array $path): string
+    {
+        $current = PathRules::currentStep($path);
+        $currentSection = $current['section'] ?? null;
+        if ($station['typeKey'] === 'ordo.supplier' || ($section === 'sourcing' && $currentSection !== 'sourcing')) {
+            return self::KIND_REROUTE;
+        }
+        if ($current !== null && $section !== null && $section === $currentSection) {
+            return self::isEarlier($station['id'], $path) ? self::KIND_BACK : self::KIND_MOVE;
+        }
+
+        return match ($section) {
+            'artwork' => self::KIND_ARTWORK,
+            'service' => self::KIND_SERVICE,
+            default => self::KIND_RELOCATE,
+        };
+    }
+
+    /** Liegt die Station in einem Schritt vor dem aktuellen? */
+    public static function isEarlier(string $stationId, array $path): bool
+    {
+        foreach ($path['steps'] as $step) {
+            if ($step['key'] === $path['current']) {
+                return false;
+            }
+            if (\in_array($stationId, $step['stationIds'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Gruppe eines Ziels (5.34.8a): `same` = `alternatives` des aktuellen Schritts, `back` = frühere Schritte bzw. Abschnitte,
+     * sonst `handover`.
+     */
+    public static function group(string $stationId, ?string $section, array $path): string
+    {
+        $current = PathRules::currentStep($path);
+        if ($current !== null && \in_array($stationId, $current['alternatives'] ?? [], true)) {
+            return self::GROUP_SAME;
+        }
+        if (self::isEarlier($stationId, $path)) {
+            return self::GROUP_BACK;
+        }
+        $from = array_search($current['section'] ?? null, PathRules::SECTIONS, true);
+        $to = array_search($section, PathRules::SECTIONS, true);
+
+        return $from !== false && $to !== false && $to < $from ? self::GROUP_BACK : self::GROUP_HANDOVER;
+    }
+
+    /**
+     * Gar nicht verschiebbar (5.34.5 `shipped`): versendet, zugestellt, storniert oder abgeschlossen.
+     *
+     * @return array{code: string, text: string}|null
+     */
+    public static function notMovable(array $position): ?array
+    {
+        return \in_array($position['state'] ?? null, PositionState::FINISHED, true) ? self::reason('shipped') : null;
+    }
+
+    /**
+     * Sicherung für ein Ziel (5.34.5), in dieser Reihenfolge; null = frei. Stationen derselben Arbeit (`alternatives`) sperrt Ordo nie.
+     *
+     * `$ctx`: `editor` (bool, Umleiten), `paymentCleared` (bool, Zahlungstor frei), `openApproval` (bool, offene Kundenfreigabe in
+     * Proba), `blocks` (Station-ID => {code, text} des Eigentümers).
+     *
+     * @param array<string, mixed> $position
+     * @param array<string, mixed> $station
+     * @param array<string, mixed> $ctx
+     *
+     * @return array{code: string, text: string}|null
+     */
+    public static function blocked(array $position, array $station, ?string $section, string $kind, bool $alternative, array $ctx): ?array
+    {
+        if ($alternative) {
+            return null;
+        }
+        if (empty($station['available']) || empty($station['acceptsMove'])) {
+            return self::reason('not_accepted');
+        }
+        if ($kind === self::KIND_REROUTE && empty($ctx['editor'])) {
+            return self::reason('reroute_privilege');
+        }
+        $early = \in_array($section, ['service', 'artwork'], true);
+        if (!empty($position['openArtworkRequest']) && !$early) {
+            return self::reason('artwork_request_open');
+        }
+        if (($position['state'] ?? null) === PositionState::ON_HOLD && empty($position['holdByMoveId']) && empty($position['openArtworkRequest']) && !$early) {
+            $reason = trim((string) ($position['holdReason'] ?? ''));
+
+            return ['code' => 'on_hold', 'text' => self::TEXTS['on_hold'] . ($reason !== '' ? ': ' . mb_substr($reason, 0, 160) : '') . '.'];
+        }
+        $late = \in_array($section, ['production', 'shipping'], true);
+        $state = PathRules::effectiveState($position);
+        if ($late && (!\in_array($state, self::RELEASED, true) || !empty($ctx['openApproval']))) {
+            return self::reason('artwork_not_released');
+        }
+        // dieselbe Prüfung wie die Freigabe nach der Auftragsannahme (5.28); eine Position hinter dem Tor hat es schon passiert
+        if ($late && empty($ctx['paymentCleared']) && !PaymentGateService::behindGate((string) $state)) {
+            return self::reason('payment_open');
+        }
+        $owner = $ctx['blocks'][$station['id']] ?? null;
+
+        return \is_array($owner) ? ['code' => (string) $owner['code'], 'text' => (string) $owner['text']] : null;
+    }
+
+    /**
+     * Ziele einer Position, gruppiert (Antwort 5.34.8a ohne `source`, `reasons`, `moveIn`).
+     *
+     * @param array<string, mixed> $position
+     * @param array<string, mixed> $path
+     * @param list<array<string, mixed>> $stations aktive Stationen (Reihenfolge der Einrichtung)
+     * @param array<string, string> $allowed Station-ID => Arbeitsplatz-ID (allowed())
+     * @param array<string, array<string, mixed>> $workspaces Arbeitsplatz-ID => Arbeitsplatz
+     * @param array<string, mixed> $ctx wie blocked(), dazu `sections` (setStationSection), `warnings` (Station-ID => {code, text}),
+     *                                   `waiting` (Station-ID => int|null), `currentStationIds`
+     *
+     * @return array{movable: bool, reason?: array{code: string, text: string}, groups: list<array<string, mixed>>}
+     */
+    public static function targets(array $position, array $path, array $stations, array $allowed, array $workspaces, array $ctx): array
+    {
+        $stop = self::notMovable($position);
+        if ($stop !== null) {
+            return ['movable' => false, 'reason' => $stop, 'groups' => []];
+        }
+        $current = PathRules::currentStep($path);
+        $exclude = (array) ($ctx['currentStationIds'] ?? ($current['stationIds'] ?? []));
+        $groups = array_fill_keys(self::GROUPS, []);
+        foreach ($stations as $station) {
+            $id = $station['id'];
+            if (!isset($allowed[$id]) || \in_array($id, $exclude, true) || ($station['kind'] ?? 'flow') === 'overview') {
+                continue;
+            }
+            $workspace = $workspaces[$allowed[$id]] ?? null;
+            $section = self::section($id, $path, (array) ($ctx['sections'] ?? []), $station['typeSection'] ?? null);
+            $kind = self::kind($station, $section, $path);
+            $alternative = $current !== null && \in_array($id, $current['alternatives'] ?? [], true);
+            $blocked = self::blocked($position, $station, $section, $kind, $alternative, $ctx);
+            $target = [
+                'stationId' => $id,
+                'name' => $station['name'],
+                'workspaceId' => $workspace['id'] ?? null,
+                'workspaceName' => $workspace['name'] ?? null,
+                'waiting' => $ctx['waiting'][$id] ?? null,
+                'enabled' => $blocked === null,
+                'section' => $section,
+                'execution' => $kind,
+            ];
+            if ($blocked !== null) {
+                $target['blocked'] = $blocked;
+            } elseif (isset($ctx['warnings'][$id])) {
+                $target['warning'] = ['code' => (string) $ctx['warnings'][$id]['code'], 'text' => (string) $ctx['warnings'][$id]['text']];
+            }
+            if (isset(self::HINTS[$kind])) {
+                $target['hint'] = self::HINTS[$kind];
+            }
+            $groups[self::group($id, $section, $path)][] = $target + ['_order' => [(int) ($workspace['position'] ?? 0), (int) ($station['position'] ?? 0)]];
+        }
+        usort($groups[self::GROUP_HANDOVER], static fn (array $a, array $b): int => $a['_order'] <=> $b['_order']);
+
+        return ['movable' => true, 'groups' => self::groups($groups)];
+    }
+
+    /**
+     * Ziele bei `level = order` (5.34.7): nur erlaubte, annehmende Stationen, alle als `handover`, Ausführung `task`.
+     *
+     * @param list<array<string, mixed>> $stations
+     * @param array<string, string> $allowed
+     * @param array<string, array<string, mixed>> $workspaces
+     * @param array<string, int|null> $waiting
+     *
+     * @return array{movable: bool, groups: list<array<string, mixed>>}
+     */
+    public static function orderTargets(array $stations, array $allowed, array $workspaces, array $waiting, array $sourceStationIds = []): array
+    {
+        $list = [];
+        foreach ($stations as $station) {
+            $id = $station['id'];
+            if (!isset($allowed[$id]) || ($station['kind'] ?? 'flow') === 'overview' || \in_array($id, $sourceStationIds, true)) {
+                continue;
+            }
+            $workspace = $workspaces[$allowed[$id]] ?? null;
+            $blocked = empty($station['available']) || empty($station['acceptsMove']) ? self::reason('not_accepted') : null;
+            $list[] = ['stationId' => $id, 'name' => $station['name'], 'workspaceId' => $workspace['id'] ?? null, 'workspaceName' => $workspace['name'] ?? null,
+                'waiting' => $waiting[$id] ?? null, 'enabled' => $blocked === null, 'section' => $station['typeSection'] ?? null, 'execution' => self::KIND_TASK,
+                'hint' => self::HINTS[self::KIND_TASK], '_order' => [(int) ($workspace['position'] ?? 0), (int) ($station['position'] ?? 0)]]
+                + ($blocked !== null ? ['blocked' => $blocked] : []);
+        }
+        usort($list, static fn (array $a, array $b): int => $a['_order'] <=> $b['_order']);
+
+        return ['movable' => true, 'groups' => self::groups([self::GROUP_HANDOVER => $list])];
+    }
+
+    /**
+     * Mehrere Positionen zusammen (`POST /move-targets`): ein Ziel ist `enabled` nur, wenn es für alle gilt; `blockedFor` = Anzahl der
+     * Positionen, für die es gesperrt ist oder fehlt. Ziele, die bei keiner Position vorkommen, fehlen.
+     *
+     * @param list<array<string, mixed>> $results je Position das Ergebnis von targets()
+     *
+     * @return array<string, mixed>
+     */
+    public static function combine(array $results): array
+    {
+        $count = \count($results);
+        $merged = [];
+        $groupOf = [];
+        $seen = [];
+        $movable = false;
+        foreach ($results as $result) {
+            if (!$result['movable']) {
+                continue;
+            }
+            $movable = true;
+            foreach ($result['groups'] as $group) {
+                foreach ($group['targets'] as $target) {
+                    $id = $target['stationId'];
+                    $groupOf[$id] ??= $group['key'];
+                    $merged[$id] ??= $target;
+                    $seen[$id] = ($seen[$id] ?? 0) + ($target['enabled'] ? 1 : 0);
+                    if (!$target['enabled'] && !isset($merged[$id]['blocked'])) {
+                        $merged[$id]['blocked'] = $target['blocked'] ?? null;
+                    }
+                    if (isset($target['warning']) && !isset($merged[$id]['warning'])) {
+                        $merged[$id]['warning'] = $target['warning'];
+                    }
+                }
+            }
+        }
+        $groups = array_fill_keys(self::GROUPS, []);
+        foreach ($merged as $id => $target) {
+            $target['blockedFor'] = $count - $seen[$id];
+            $target['enabled'] = $target['blockedFor'] === 0;
+            if ($target['enabled']) {
+                unset($target['blocked']);
+            }
+            $groups[$groupOf[$id]][] = $target;
+        }
+        if (!$movable) {
+            $first = $results[0]['reason'] ?? self::reason('shipped');
+
+            return ['movable' => false, 'reason' => $first, 'groups' => []];
+        }
+
+        return ['movable' => true, 'groups' => self::groups($groups)];
+    }
+
+    /** @return array{code: string, text: string} */
+    public static function reason(string $code): array
+    {
+        return ['code' => $code, 'text' => self::TEXTS[$code] ?? $code];
+    }
+
+    /**
+     * Ziel aus der berechneten Liste (für `POST /move`): null = keine Regel erlaubt es (403).
+     *
+     * @param array<string, mixed> $targets Ergebnis von targets()
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function find(array $targets, string $stationId): ?array
+    {
+        foreach ($targets['groups'] ?? [] as $group) {
+            foreach ($group['targets'] as $target) {
+                if ($target['stationId'] === $stationId) {
+                    return $target + ['group' => $group['key']];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Grund prüfen (5.34.3): nie Pflicht; ein angegebener Grund muss aktiv sein und für die Quelle gelten.
+     *
+     * @param list<array<string, mixed>> $reasons alle Gründe `{id, label, active, workspaceIds}`
+     * @param list<string> $sourceWorkspaceIds
+     *
+     * @return array<string, mixed>|null der Grund oder null ohne Angabe
+     */
+    public static function reasonFor(?string $reasonId, array $reasons, array $sourceWorkspaceIds): ?array
+    {
+        if ($reasonId === null) {
+            return null;
+        }
+        foreach (self::reasonsFor($reasons, $sourceWorkspaceIds) as $reason) {
+            if ($reason['id'] === $reasonId) {
+                return $reason;
+            }
+        }
+        throw new \DomainException('Diesen Grund gibt es nicht mehr. Bitte die Seite neu laden.');
+    }
+
+    /**
+     * Aktive Gründe für die Quelle, nach `position` (`workspaceIds` null = überall).
+     *
+     * @param list<array<string, mixed>> $reasons
+     * @param list<string> $sourceWorkspaceIds leer = keine Einschränkung bekannt (Chef ohne Quelle)
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function reasonsFor(array $reasons, array $sourceWorkspaceIds): array
+    {
+        $list = array_values(array_filter($reasons, static fn (array $reason): bool => !empty($reason['active'])
+            && ($reason['workspaceIds'] === null || $sourceWorkspaceIds === [] || array_intersect($reason['workspaceIds'], $sourceWorkspaceIds) !== [])));
+        usort($list, static fn (array $a, array $b): int => [(int) $a['position'], self::label($a['label'], 'de-DE')] <=> [(int) $b['position'], self::label($b['label'], 'de-DE')]);
+
+        return $list;
+    }
+
+    /** Text in der Sprache des Benutzers (`de-DE`/`en-GB`), Rückfall Deutsch. */
+    public static function label(mixed $label, string $locale): string
+    {
+        if (!\is_array($label)) {
+            return (string) $label;
+        }
+
+        return (string) ($label[$locale] ?? $label['de-DE'] ?? reset($label) ?: '');
+    }
+
+    /**
+     * Regeln aus `POST /move/rules` prüfen: bekannte Arbeitsplätze, kein Paar doppelt, nicht auf sich selbst, `scope` bekannt,
+     * `stationIds` nur bei `stations` und nur Stationen des Ziel-Arbeitsplatzes.
+     *
+     * @param mixed $rules
+     * @param array<string, list<string>> $workspaceStations Arbeitsplatz-ID => Stations-IDs (alle, auch inaktive)
+     *
+     * @return list<array{fromWorkspaceId: string, toWorkspaceId: string, scope: string, stationIds: list<string>|null}>
+     */
+    public static function normalizeRules(mixed $rules, array $workspaceStations): array
+    {
+        if (!\is_array($rules)) {
+            throw new \DomainException('Bitte die Regeln als Liste senden.');
+        }
+        $result = [];
+        foreach ($rules as $rule) {
+            $from = \is_array($rule) ? strtolower((string) ($rule['fromWorkspaceId'] ?? '')) : '';
+            $to = \is_array($rule) ? strtolower((string) ($rule['toWorkspaceId'] ?? '')) : '';
+            $scope = \is_array($rule) ? (string) ($rule['scope'] ?? '') : '';
+            if (!isset($workspaceStations[$from], $workspaceStations[$to])) {
+                throw new \DomainException('Einen Arbeitsplatz aus den Regeln gibt es nicht mehr. Bitte die Seite neu laden.');
+            }
+            if ($from === $to) {
+                continue; // eigene Stationen gelten immer, ohne Zeile
+            }
+            if (!\in_array($scope, self::SCOPES, true)) {
+                throw new \DomainException('Bitte je Regel „alle Stationen“, „nur erste Station des Wegs“ oder „ausgewählte Stationen“ wählen.');
+            }
+            $stationIds = null;
+            if ($scope === 'stations') {
+                $stationIds = array_values(array_unique(array_map(static fn (mixed $id): string => strtolower((string) $id), (array) ($rule['stationIds'] ?? []))));
+                if ($stationIds === [] || array_diff($stationIds, $workspaceStations[$to]) !== []) {
+                    throw new \DomainException('Bitte bei „ausgewählte Stationen“ mindestens eine Station des Ziel-Arbeitsplatzes wählen.');
+                }
+            }
+            $result[$from . '>' . $to] = ['fromWorkspaceId' => $from, 'toWorkspaceId' => $to, 'scope' => $scope, 'stationIds' => $stationIds];
+        }
+
+        return array_values($result);
+    }
+
+    /**
+     * Kennzeichen beim Empfänger (5.34.4 `moveIn`) aus einem Datensatz `ld_ordo_move` (Felder wie die Entity), solange `open`/`started`.
+     *
+     * @param array<string, mixed>|null $move
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function moveIn(?array $move, bool $canUndo, bool $canReturn): ?array
+    {
+        if ($move === null || !\in_array($move['state'] ?? null, ['open', 'started'], true)) {
+            return null;
+        }
+
+        return [
+            'moveId' => $move['id'],
+            'fromWorkspaceName' => $move['fromWorkspaceName'] ?? null,
+            'fromStationName' => $move['fromStationName'] ?? null,
+            'userName' => $move['userName'] ?? null,
+            'reason' => $move['reasonLabel'] ?? null,
+            'text' => $move['text'] ?? null,
+            'at' => $move['createdAt'] ?? null,
+            'canUndo' => $canUndo && $move['state'] === 'open',
+            'canReturn' => $canReturn,
+        ];
+    }
+
+    /** @param array<string, list<array<string, mixed>>> $groups */
+    private static function groups(array $groups): array
+    {
+        $labels = [
+            self::GROUP_BACK => ['de-DE' => 'Zurück an', 'en-GB' => 'Back to'],
+            self::GROUP_SAME => ['de-DE' => 'Gleiche Arbeit, andere Maschine', 'en-GB' => 'Same work, other machine'],
+            self::GROUP_HANDOVER => ['de-DE' => 'Abgeben an', 'en-GB' => 'Hand over to'],
+        ];
+        $result = [];
+        foreach (self::GROUPS as $key) {
+            if (($groups[$key] ?? []) === []) {
+                continue;
+            }
+            $result[] = ['key' => $key, 'label' => $labels[$key], 'targets' => array_map(static function (array $target): array {
+                unset($target['_order']);
+
+                return $target;
+            }, $groups[$key])];
+        }
+
+        return $result;
+    }
+}

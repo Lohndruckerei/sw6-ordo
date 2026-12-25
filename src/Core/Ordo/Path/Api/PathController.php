@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Ordo\Core\Ordo\Path\Api;
 
 use Lohndruckerei\Ordo\Core\Ordo\Deadline\DeadlineService;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveInfoService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\PathService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationCountService;
 use Lohndruckerei\Ordo\Core\Ordo\Path\StationQueueService;
@@ -36,6 +37,8 @@ class PathController extends AbstractController
         private readonly TaskService $tasks,
         private readonly ?DeadlineService $deadlines = null,
         private readonly ?StationCountService $stationCounts = null,
+        // ab 1.52 (5.34.4): Kennzeichen `moveIn` je Zeile der Stationsliste
+        private readonly ?MoveInfoService $moveInfo = null,
     ) {
     }
 
@@ -160,6 +163,13 @@ class PathController extends AbstractController
             $deadlines = $this->deadlines->forPositions(array_column($result['positions'], 'positionId'), $context);
             foreach ($result['positions'] as &$row) {
                 $row['deadline'] = $deadlines[$row['positionId']] ?? null;
+            }
+            unset($row);
+        }
+        if (\is_array($result) && $this->moveInfo !== null && ($result['positions'] ?? []) !== []) {
+            $moveIn = $this->moveInfo->moveIn(array_column($result['positions'], 'positionId'), $context);
+            foreach ($result['positions'] as &$row) {
+                $row['moveIn'] = $moveIn[$row['positionId']] ?? null;
             }
             unset($row);
         }

@@ -723,6 +723,20 @@ Ordo ist Eigentümer des einen Kalenders; alle anderen lesen über den Dienst `o
 
 Umstellung je Plugin mit Datei und Zeile: `fragenkatalog/UEBERGABE-KALENDER.md`. Uhrzeiten (Datenschluss, Versandschluss) bleiben bei Mensura und Vectura.
 
+## „Verschieben“ (Vertrag 1.52, Entwurf 2026-12-25, `contract/admin-api.md` 5.34)
+Ein Knopf „Verschieben“ an der Position, auch ohne `ld_ordo_position:update` (Recht `ld_ordo.move`, Quelle muss bearbeitbar sein). Ziele je
+Arbeitsplatz stehen als Daten in `ld_ordo_move_rule` (Raster „Von × Nach“), Gründe in `ld_ordo_move_reason`, jede Verschiebung in `ld_ordo_move`.
+Ordo führt über die vorhandenen Ereignisse aus: `ordo.position_path.execute` mit `move`/`back` (selber Abschnitt, Eigentümer des aktuellen
+Schritts) bzw. neu `relocate` (Eigentümer der **Zielstation**, auch Datenprüfung und Rückgängig mit `getUndoOfMoveId()`); danach
+`ordo.position.moved` nur zur Information. Partner melden zusätzlich: Schritt-Feld `alternatives`, `blockTarget`/`warnTarget`/
+`setStationSection` in `ordo.position_path.collect`; `section`, `acceptsMove`, `addRelocator`, `addStartEvents`, `addCustomerEvents` in
+`ordo.station_types.collect`. `ordo.station_access` hat `stationsWithWorkspace()`.
+
+**Umsetzung in Ordo, Etappe 1 (Branch `kern/verschieben`):** `src/Core/Ordo/Move/` (`MoveRules` rein und getestet, `MoveDefaults` für die
+Vorgaben der Migration, `MoveService`, `MoveSetupService`, `MoveInfoService` für `moveIn`, Routen in `Api/MoveController`), Migration
+1795004790, Flow-Ereignis `PositionMovedEvent`, Aufgabentyp `moved`. Etappe 2: `started`/`closed` aus Ereignissen, Kundenstand einfrieren,
+automatische Rechte, Station abschalten mit Verlegen, Lesedienst `ordo.move_info`.
+
 ## Belegte Namen
 
 | Plugin | Admin-Präfix | Tabellen | ACL | Migrationen ab |
