@@ -3623,13 +3623,14 @@ Verschiebungen im selben Abschnitt (andere Maschine) und nach vorn ändern den K
 | Ereignis `ordo.position.state_changed` (Flow Builder, Grundlage kundenseitiger Mails; Opus und Proba hören auf den Namen) | Für Statuswechsel aus einer Verschiebung, dem Aufheben ihres Halts und alle Wechsel, solange eingefroren, verschickt Ordo es unter **demselben Namen mit denselben `getValues()`**, aber als einfaches Ereignis **ohne** Flow-Builder-Schnittstelle (`FlowEventAware`): Shopware startet keinen Flow, also keine Mail; Opus und Proba bekommen es wie immer, zusätzlich mit `moveId` und `customerFrozen: true`. **Pflicht für Hörer:** nur den Namen und `getValues()` nutzen, nicht auf `FlowEventAware` prüfen |
 | Shopware-Bestellstatus (5.13.11) | Ordo rechnet ihn mit dem eingefrorenen Status; er geht ohnehin nie rückwärts. Kein Wechsel, keine Shopware-Mail |
 | Lieferstatus, Zahlung, Belege | unberührt (Verschieben ändert sie nicht) |
-| Kundenmails der Fach-Plugins | **Proba** schickt für eine eingefrorene Position keine automatische Kundenmail und keine neue Freigabe-Aufforderung, solange ein Mitarbeiter das nicht ausdrücklich auslöst (dann endet das Einfrieren, s. u.); Proba liest das über `ordo.move_info` (`frozen`) bzw. `customerFrozen` im Ereignis. Opus und Vectura schicken in diesem Ablauf keine Kundenmails |
+| Kundenmails der Fach-Plugins | **Proba** schickt für eine eingefrorene Position keine automatische Kundenmail und keine neue Freigabe-Aufforderung, solange ein Mitarbeiter das nicht ausdrücklich auslöst (neue Daten oder neue Freigabe nötig: dann endet das Einfrieren, s. u.); Proba liest das über `ordo.move_info` (`frozen`) bzw. `customerFrozen` im Ereignis. Opus und Vectura schicken in diesem Ablauf keine Kundenmails |
 
 **Ende des Einfrierens** (Ordo setzt `customerFreeze = null`, danach gilt wieder der echte Stand):
 - die Position erreicht auf dem Regelweg wieder den eingefrorenen Status oder einen späteren (z. B. nach erneuter Freigabe wieder `released` bzw.
   `in_production`); der Kundenstand springt damit nie rückwärts. Ein Kundenstand, der in der Zwischenzeit regulär weiter wäre, wird erst dann gezeigt;
-- ein Mitarbeiter bezieht den Kunden bewusst ein: Proba fordert neue Daten oder eine neue Freigabe an (Proba meldet das mit seinen bisherigen
-  Ereignissen, Ordo hebt das Einfrieren dabei auf), oder der Kundenservice schickt eine Nachricht aus der Akte;
+- der Kunde muss wirklich etwas tun: Proba fordert neue Daten oder eine neue Freigabe an (Proba meldet das mit seinen bisherigen Ereignissen,
+  Ordo hebt das Einfrieren dabei auf). **Eine Nachricht des Kundenservice an den Kunden beendet das Einfrieren nicht** (Benutzer 25.12.): Der
+  Stand bleibt gleich, der Service schreibt gezielt;
 - Storno, Versand oder Abschluss der Position.
 Das Ende protokolliert Ordo (`customer_freeze_ended`, Grund). Im Arbeitsplatz zeigt die Akte bei eingefrorenen Positionen „Kunde sieht: <Stand>“.
 
