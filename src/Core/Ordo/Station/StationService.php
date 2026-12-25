@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Station;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Core\Ordo\Insight\CostingRules;
+use Lohndruckerei\Ordo\Core\Ordo\Move\ListOrphanService;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PositionState;
@@ -297,9 +298,11 @@ class StationService
      * Ausblenden/Einblenden (`hide`/`show`) geht immer. Abschalten (`deactivate`) nur, wenn die Station leer ist (A3):
      * Für Ordo-Bereiche zählt der Server selbst, für fremde Typen meldet die Einrichtung den Zähler des Plugins (`count`).
      * Stationen vom Typ „Liste“ (`list:…`) zeigen Positionen nur nach ihrem Stand und sind nie leer: Sie gehen immer aus, die Aufträge
-     * bleiben, wo sie sind (Shop-Test 25.12.). Einschalten (`activate`) geht immer.
+     * bleiben, wo sie sind (Shop-Test 25.12.). Ausnahme ab 1.53.2: Ist die Liste der aktuelle Schritt offener Positionen, die sonst keine
+     * aktive Station mit Arbeitsplatz zeigt, bleibt sie an (400, nie verwaiste Positionen; prüft `$orphans`, der Controller gibt ihn mit).
+     * Einschalten (`activate`) geht immer.
      */
-    public function setStationState(string $id, string $action, mixed $count, Context $context): void
+    public function setStationState(string $id, string $action, mixed $count, Context $context, ?ListOrphanService $orphans = null): void
     {
         $station = $this->station($id) ?? throw new \OutOfBoundsException();
         $payload = ['id' => $id];
@@ -315,6 +318,7 @@ class StationService
                 break;
             case 'deactivate':
                 if (!self::deactivateNeedsEmpty((string) $station['typeKey'])) {
+                    $orphans?->assertNoOrphans($station);
                     $payload['active'] = false;
                     break;
                 }
@@ -344,7 +348,7 @@ class StationService
 
     /**
      * Ab 1.52 (5.34.11): nach dem Verlegen abschalten. Ob nichts mehr liegt, hat StationRelocateService geprüft (für Ordo-Listen desselben
-     * Typs liegt die Arbeit danach sichtbar an der Zielstation).
+     * Typs liegt die Arbeit danach sichtbar an der Zielstation; für Listen auch, dass nichts verwaist, ListOrphanService).
      */
     public function deactivateRelocated(string $id, Context $context): void
     {

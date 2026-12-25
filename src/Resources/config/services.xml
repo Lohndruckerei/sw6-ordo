@@ -752,6 +752,7 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\ListOrphanService"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -910,6 +911,14 @@
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\PositionNumber"/>
             <argument type="service" id="event_dispatcher"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\ListOrphanService"/>
+        </service>
+        <!-- ab 1.53.2: Listen nie so abschalten, dass Positionen verwaisen (5.12.3, 5.34.11) -->
+        <service id="Lohndruckerei\Ordo\Core\Ordo\Move\ListOrphanService">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Station\StationService"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Path\PathService"/>
             <argument type="service" id="logger"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveSetupService">

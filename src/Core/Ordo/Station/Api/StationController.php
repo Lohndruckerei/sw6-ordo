@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Ordo\Core\Ordo\Station\Api;
 
+use Lohndruckerei\Ordo\Core\Ordo\Move\ListOrphanService;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsMatrixService;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RoleRightsService;
@@ -29,6 +30,8 @@ class StationController extends AbstractController
         private readonly StationService $stations,
         private readonly RoleRightsService $rights,
         private readonly ?RightsMatrixService $matrix = null,
+        // ab 1.53.2: Listen nur abschalten, wenn keine Positionen verwaisen (5.12.3)
+        private readonly ?ListOrphanService $orphans = null,
     ) {
     }
 
@@ -67,7 +70,7 @@ class StationController extends AbstractController
     #[Route(path: '/api/_action/ld-ordo/station/{stationId}/{action}', name: 'api.action.ld-ordo.station.state', requirements: ['action' => 'hide|show|activate|deactivate'], methods: ['POST'])]
     public function stationState(string $stationId, string $action, Request $request, Context $context): Response
     {
-        return $this->run(fn () => $this->stations->setStationState($stationId, $action, $request->request->get('count'), $context), $context);
+        return $this->run(fn () => $this->stations->setStationState($stationId, $action, $request->request->get('count'), $context, $this->orphans), $context);
     }
 
     #[Route(path: '/api/_action/ld-ordo/station/{stationId}', name: 'api.action.ld-ordo.station.delete', methods: ['DELETE'])]

@@ -55,6 +55,8 @@ class StationRelocateService
         private readonly PositionNumber $positionNumber,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        // ab 1.53.2: Listen gehen nach dem Verlegen nur aus, wenn nichts verwaist (5.34.11)
+        private readonly ?ListOrphanService $orphans = null,
     ) {
     }
 
@@ -149,10 +151,17 @@ class StationRelocateService
 
         $deactivated = false;
         if (!empty($input['deactivate']) && $failed === []) {
-            $remaining = $sameOrdoList ? 0 : $this->remaining($station, $context);
+            // Listen gehen ohne Leer-Prüfung aus (ab 1.53.2, 5.12.3); für sie gilt nur, dass nichts verwaist
+            $remaining = $sameOrdoList || !StationService::deactivateNeedsEmpty($typeKey) ? 0 : $this->remaining($station, $context);
             if (RelocateRules::mayDeactivate(true, $failed, $remaining)) {
-                $this->stations->deactivateRelocated($station['id'], $context);
-                $deactivated = true;
+                // ab 1.53.2: eine Liste bleibt an, wenn sonst Positionen verwaisen
+                $orphaned = $this->orphanError($station);
+                if ($orphaned === null) {
+                    $this->stations->deactivateRelocated($station['id'], $context);
+                    $deactivated = true;
+                } else {
+                    $failed[] = ['positionId' => null, 'error' => $orphaned];
+                }
             } else {
                 $failed[] = ['positionId' => null, 'error' => $remaining === null
                     ? 'Der Zähler der Station fehlt; sie bleibt aktiv. Bitte die Seite neu laden und erneut versuchen.'
@@ -161,6 +170,26 @@ class StationRelocateService
         }
 
         return ['moved' => $moved, 'failed' => $failed, 'deactivated' => $deactivated];
+    }
+
+    /**
+     * Ab 1.53.2: Text, wenn eine Liste nach dem Verlegen nicht ausgehen darf, weil sonst Positionen verwaisen; null, wenn sie darf
+     * (oder die Station keine Liste ist).
+     *
+     * @param array<string, mixed> $station
+     */
+    private function orphanError(array $station): ?string
+    {
+        if ($this->orphans === null) {
+            return null;
+        }
+        try {
+            $this->orphans->assertNoOrphans($station);
+        } catch (\DomainException $e) {
+            return $e->getMessage();
+        }
+
+        return null;
     }
 
     /**
