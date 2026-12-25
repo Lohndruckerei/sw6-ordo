@@ -1,7 +1,7 @@
 import { workspaces } from '../../../../ld-admin-design/workspace';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { refreshWorkspaces } from '../../page/lo-workspace/nav';
-import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, mayReroute, moveButtons, pathSteps, targetOptions } from './path';
+import { ORDO_SPECIFIC, actionButtons, findAction, formReady, goodsInPossible, goodsInReady, labelOf, latest, mayMove, mayReroute, moveButtons, pathSteps, targetOptions } from './path';
 import './lo-order-path.scss';
 import { authHeaders } from '../../../../ld-admin-design/api';
 import * as fmt from '../../../../ld-admin-design/format';
@@ -250,6 +250,10 @@ export default {
         /** 1.52 (DESIGN.md 7.51): Props für `ldd-move`; ohne Recht `ld_ordo.move` kein Knopf (die Komponente prüft es auch). */
         move() {
             if (!this.acl.can('ld_ordo.move')) {
+                return null;
+            }
+            // 1.53.5: kein Knopf, der nur „liegt an keiner Station, die du bearbeiten darfst“ sagt
+            if (!mayMove(this.entry?.actions, this.acl)) {
                 return null;
             }
             const label = this.positionLabel || this.position?.orderLineItem?.label || '';
