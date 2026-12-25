@@ -532,4 +532,14 @@ class MoveRulesTest extends TestCase
         $this->assertSame('', MoveRules::ownerReason(null, '  '));
         $this->assertSame(false, str_contains(MoveRules::HINTS[MoveRules::KIND_REROUTE], 'Umleiten'));
     }
+
+    /** 1.53.1: fremde Listen nur mit `addMoveLists` des eigenen Plugins als Ziel. */
+    public function testMoveListsAnnouncedByPlugin(): void
+    {
+        $event = new \Lohndruckerei\Ordo\Core\Ordo\Station\StationTypesCollectEvent();
+        $event->addMoveLists(['plugin' => 'proba', 'typeKeys' => ['list:ld.proba.workspace/eingang', 'proba.check', 42]]);
+        $this->assertSame('proba', $event->getMoveListPlugin('list:ld.proba.workspace/eingang'));
+        $this->assertSame(null, $event->getMoveListPlugin('list:ld.proba.workspace/archiv'));
+        $this->assertSame(null, $event->getMoveListPlugin('proba.check'));
+    }
 }
