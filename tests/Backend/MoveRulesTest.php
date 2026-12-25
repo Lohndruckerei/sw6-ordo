@@ -257,14 +257,115 @@ class MoveRulesTest extends TestCase
         static::assertSame('artwork_not_released', MoveRules::blocked($this->position(['state' => 'artwork_check']), $laminator, 'production', MoveRules::KIND_RELOCATE, false, $ctx)['code']);
     }
 
-    public function testRerouteNeedsEditor(): void
+    /** 1.53.3: Lieferanten-Stationen sind für keine Rolle mehr Ziel; `_rerouted` merkt sie für die Ablehnung in `POST /move`. */
+    public function testRerouteMissingForEveryRole(): void
     {
-        $flat = self::flat($this->targetsFor(self::W_PROD, null, [], true));
-        static::assertSame(MoveRules::KIND_REROUTE, $flat[self::S_SUPPLIER]['execution']);
-        static::assertSame('reroute_privilege', $flat[self::S_SUPPLIER]['blocked']['code']);
-        $editor = self::flat($this->targetsFor(self::W_PROD, null, ['editor' => true], true));
-        static::assertSame(true, $editor[self::S_SUPPLIER]['enabled']);
-        static::assertSame(MoveRules::HINTS[MoveRules::KIND_REROUTE], $editor[self::S_SUPPLIER]['hint']);
+        $chef = $this->targetsFor(self::W_PROD, null, [], true);
+        static::assertSame(false, isset(self::flat($chef)[self::S_SUPPLIER]));
+        static::assertSame([self::S_SUPPLIER], $chef['_rerouted']);
+        $editor = $this->targetsFor(self::W_PROD, null, ['editor' => true], true);
+        static::assertSame(false, isset(self::flat($editor)[self::S_SUPPLIER]), 'auch mit „Aufträge bearbeiten“');
+        static::assertSame(null, MoveRules::find($editor, self::S_SUPPLIER));
+        static::assertSame([self::S_SUPPLIER], MoveRules::combine([$chef, $editor])['_rerouted']);
+        // die Sicherung selbst bleibt (Regel für andere Aufrufer)
+        static::assertSame('reroute_privilege', MoveRules::blocked($this->position(), $this->stations()[8], 'sourcing', MoveRules::KIND_REROUTE, false, $this->ctx())['code']);
+    }
+
+    /**
+     * 1.53.3 `more`: Weg und Alternativen direkt, je anderem Arbeitsplatz genau ein Einstieg, der Rest eingeklappt (auch gesperrt).
+     * Zusätzlich zum Grundbestand: Schneidplotter (Produktion, nicht im Weg), zwei weitere Kundenservice-Stationen (eine nimmt nichts
+     * an, steht aber vorn) und eine zweite Logistik-Station.
+     */
+    public function testMoreDirectPathAlternativesAndOneEntryPerWorkspace(): void
+    {
+        $plot = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0011';
+        $refuse = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0012';
+        $service2 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0013';
+        $ship2 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb0014';
+        $extra = static fn (string $id, string $name, string $type, string $plugin, ?string $section, bool $accepts): array => [
+            'id' => $id, 'name' => $name, 'typeKey' => $type, 'plugin' => $plugin, 'kind' => 'flow', 'position' => 20,
+            'available' => true, 'acceptsMove' => $accepts, 'typeSection' => $section,
+        ];
+        $stations = array_merge($this->stations(), [
+            $extra($plot, 'Schneidplotter', 'opus.station', 'opus', 'production', true),
+            $extra($refuse, 'Angebote', 'list:x', 'ordo', 'service', false),
+            $extra($service2, 'Reklamationen', 'list:y', 'ordo', 'service', true),
+            $extra($ship2, 'Abholung', 'opus.station', 'opus', 'shipping', true),
+        ]);
+        $workspaces = $this->workspaces();
+        $workspaces[0]['stationIds'] = [$refuse, self::S_SUPPLIER, self::S_SERVICE, $service2];
+        $workspaces[2]['stationIds'][] = $plot;
+        $workspaces[3]['stationIds'] = [$ship2, self::S_PACK];
+        $byId = array_column($workspaces, null, 'id');
+        $path = $this->path();
+        $allowed = MoveRules::allowed([$byId[self::W_PROD]], $workspaces, $this->rules(), MoveRules::nextStepStations($path), false);
+        $result = MoveRules::targets($this->position(), $path, $stations, $allowed, $byId, $this->ctx([
+            'blocks' => [self::S_LAMINATE => ['code' => 'owner:material', 'text' => 'Material passt nicht.']],
+        ]));
+        $flat = self::flat($result);
+
+        static::assertSame(false, isset($flat[self::S_SUPPLIER]), 'reroute fehlt');
+        // Weg (frühere und kommende Schritte), auch gesperrt
+        static::assertSame(false, $flat[self::S_RIP]['more']);
+        static::assertSame(false, $flat[self::S_CHECK]['more']);
+        static::assertSame(false, $flat[self::S_LAMINATE]['more'], 'gesperrt, aber im Weg');
+        static::assertSame(false, $flat[self::S_PACK]['more'], 'Logistik: Wegstation ist der Einstieg');
+        // Alternative
+        static::assertSame(false, $flat[self::S_MIMAKI_B]['more']);
+        // je Arbeitsplatz genau ein Einstieg: Kundenservice ohne Wegstation → erste freie in der Reihenfolge des Arbeitsplatzes
+        static::assertSame(false, $flat[self::S_SERVICE]['more']);
+        static::assertSame(true, $flat[$refuse]['more'], 'nimmt nichts an, auch wenn sie vorn steht');
+        static::assertSame(true, $flat[$service2]['more']);
+        $perWorkspace = [];
+        foreach ($flat as $target) {
+            if ($target['workspaceId'] !== self::W_PROD && !$target['more']) {
+                $perWorkspace[$target['workspaceId']] = ($perWorkspace[$target['workspaceId']] ?? 0) + 1;
+            }
+        }
+        static::assertSame([self::W_SERVICE => 1, self::W_ARTWORK => 1, self::W_SHIP => 1], $perWorkspace);
+        // Rest: eigener Arbeitsplatz ohne Weg, zweite Logistik-Station
+        static::assertSame(true, $flat[$plot]['more'], 'Schneidplotter braucht der Auftrag nicht');
+        static::assertSame(true, $flat[$ship2]['more']);
+        // jedes Ziel hat das Feld
+        static::assertSame([], array_values(array_filter($flat, static fn (array $target): bool => !\is_bool($target['more'] ?? null))));
+    }
+
+    /** markMore: ohne freie Station wird die erste annehmende (gesperrt aus Gründen der Position) Einstieg; Bestellebene nimmt Wege. */
+    public function testMoreEntryFallbackAndCombineAndOrderLevel(): void
+    {
+        $workspaces = [self::W_SERVICE => ['id' => self::W_SERVICE, 'stationIds' => ['s1', 's2', 's3']]];
+        $target = static fn (string $id, bool $enabled, ?string $code = null): array => ['stationId' => $id, 'workspaceId' => self::W_SERVICE,
+            'enabled' => $enabled] + ($code !== null ? ['blocked' => ['code' => $code, 'text' => '']] : []);
+        $result = ['movable' => true, 'groups' => [['key' => 'handover', 'targets' => [
+            $target('s1', false, 'owner:not_accepted'), $target('s2', false, 'payment_open'), $target('s3', false, 'payment_open')]]]];
+        $more = array_column(MoveRules::markMore($result, [], $workspaces)['groups'][0]['targets'], 'more', 'stationId');
+        static::assertSame(['s1' => true, 's2' => false, 's3' => true], $more);
+        static::assertSame(['s1' => true, 's2' => true, 's3' => true],
+            array_column(MoveRules::markMore($result, [], $workspaces, [self::W_SERVICE])['groups'][0]['targets'], 'more', 'stationId'), 'Quelle: kein Einstieg');
+        static::assertSame(['s1' => true, 's2' => true, 's3' => false],
+            array_column(MoveRules::markMore($result, ['s3'], $workspaces)['groups'][0]['targets'], 'more', 'stationId'), 'Weg statt Einstieg');
+        static::assertSame(['s1' => true, 's2' => false, 's3' => true],
+            array_column(MoveRules::markMore($result, ['s1'], $workspaces)['groups'][0]['targets'], 'more', 'stationId'), 'Wegstation, die nichts annimmt: eingeklappt, Einstieg bleibt');
+        // Alternativen des aktuellen und der kommenden Schritte, nicht früherer
+        $path = ['current' => 'b', 'steps' => [['key' => 'a', 'alternatives' => ['x']], ['key' => 'b', 'alternatives' => ['y']], ['key' => 'c', 'alternatives' => ['z', 'y']]]];
+        static::assertSame(['y', 'z'], MoveRules::comingAlternatives($path));
+
+        // mehrere Positionen: direkt, sobald für eine direkt
+        $a = MoveRules::markMore($result, ['s3'], $workspaces);
+        $b = MoveRules::markMore($result, ['s2'], $workspaces);
+        static::assertSame(['s1' => true, 's2' => false, 's3' => false], array_column(MoveRules::combine([$a, $b])['groups'][0]['targets'], 'more', 'stationId'));
+
+        // Bestellebene: Vereinigung der Wege, sonst ein Einstieg je Arbeitsplatz
+        $byId = array_column($this->workspaces(), null, 'id');
+        $allowed = MoveRules::allowed([$byId[self::W_ACC]], $this->workspaces(), [['fromWorkspaceId' => self::W_ACC, 'toWorkspaceId' => self::W_SERVICE, 'scope' => 'all', 'stationIds' => null],
+            ['fromWorkspaceId' => self::W_ACC, 'toWorkspaceId' => self::W_PROD, 'scope' => 'all', 'stationIds' => null]], [], false);
+        $order = MoveRules::orderTargets($this->stations(), $allowed, $byId, [], $byId[self::W_ACC]['stationIds'], [self::S_MIMAKI_A, self::S_LAMINATE]);
+        $flat = self::flat($order);
+        static::assertSame([self::S_SUPPLIER], $order['_rerouted']);
+        static::assertSame(false, $flat[self::S_SERVICE]['more']);
+        static::assertSame(false, $flat[self::S_MIMAKI_A]['more']);
+        static::assertSame(false, $flat[self::S_LAMINATE]['more']);
+        static::assertSame(true, $flat[self::S_RIP]['more'], 'Produktion hat Wegstationen, also kein zusätzlicher Einstieg');
     }
 
     public function testArtworkRequestOpen(): void
@@ -332,8 +433,9 @@ class MoveRulesTest extends TestCase
         $byId = array_column($this->workspaces(), null, 'id');
         $allowed = MoveRules::allowed([$byId[self::W_ACC]], $this->workspaces(), [['fromWorkspaceId' => self::W_ACC, 'toWorkspaceId' => self::W_SERVICE, 'scope' => 'all', 'stationIds' => null]], [], false);
         $flat = self::flat(MoveRules::orderTargets($this->stations(), $allowed, $byId, [], $byId[self::W_ACC]['stationIds']));
-        static::assertSame([self::S_SERVICE, self::S_SUPPLIER], array_keys($flat));
+        static::assertSame([self::S_SERVICE], array_keys($flat), '1.53.3: Lieferanten-Station fehlt auch bei level = order');
         static::assertSame(MoveRules::KIND_TASK, $flat[self::S_SERVICE]['execution']);
+        static::assertSame(false, $flat[self::S_SERVICE]['more'], 'einziger Einstieg des Kundenservice');
     }
 
     public function testReasons(): void
