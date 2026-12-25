@@ -874,6 +874,8 @@
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\CustomerFreezeService"/>
             <!-- ab 1.53.6: Zähler der Ziele 20 s je Benutzer -->
             <argument type="service" id="cache.object"/>
+            <!-- ab 1.53.7: Opus currentWork für die Warnung vor „Zu mir holen“ (lose) -->
+            <argument type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
         </service>
         <!-- Etappe 2: Merker, Einfrieren, Zustand der Verschiebungen, Hörer, Lesedienst, Verlegen beim Abschalten -->
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution"/>

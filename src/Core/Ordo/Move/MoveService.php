@@ -89,6 +89,8 @@ class MoveService
         private readonly ?CustomerFreezeService $freeze = null,
         // ab 1.53.6: Zähler der Ziele (`waiting`) je Benutzer kurz zwischenspeichern (`cache.object`); nicht readonly, damit Messungen ihn setzen können
         private ?TagAwareAdapterInterface $cache = null,
+        // ab 1.53.7: Opus `JobStatusProvider` (lose, nur `forLineItems` → `currentWork` {startedAt, byName}, Opus 0.32); ohne Opus null
+        private readonly ?object $opusJobs = null,
     ) {
     }
 
@@ -966,11 +968,44 @@ class MoveService
             return null; // Spalte fehlt vor der Migration 1795004870
         }
         $work = \is_string($json) ? json_decode($json, true) : null;
+        $station = (string) ($source['stationName'] ?? $source['workspaceName'] ?? '?');
+        // Opus 0.32: `currentWork` aus dem Lesedienst ist verlässlicher als der Merker aus Ereignissen (gilt auch für vor 1.53.7 begonnene Schritte)
+        $opus = $this->opusCurrentWork($positionId, $context);
+        if ($opus !== null) {
+            return MoveRules::fetchWarning($station, \is_string($opus['byName'] ?? null) && $opus['byName'] !== '' ? $opus['byName'] : null, $this->locale($context));
+        }
         if (!\is_array($work) || !MoveRules::workInProgress($work)) {
             return null;
         }
 
-        return MoveRules::fetchWarning((string) ($source['stationName'] ?? $source['workspaceName'] ?? '?'), \is_string($work['by'] ?? null) ? $work['by'] : null, $this->locale($context));
+        return MoveRules::fetchWarning($station, \is_string($work['by'] ?? null) ? $work['by'] : null, $this->locale($context));
+    }
+
+    /**
+     * Opus `JobStatusProvider::forLineItems` → `currentWork` der Position (Opus 0.32), sonst null (kein Opus, kein Job, Schritt wartet).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function opusCurrentWork(string $positionId, Context $context): ?array
+    {
+        if (!isset($this->opusJobs) || !method_exists($this->opusJobs, 'forLineItems')) {
+            return null;
+        }
+        try {
+            $lineItemId = $this->connection->fetchOne('SELECT LOWER(HEX(`order_line_item_id`)) FROM `ld_ordo_position` WHERE `id` = :id',
+                ['id' => Uuid::fromHexToBytes($positionId)]);
+            if (!\is_string($lineItemId) || $lineItemId === '') {
+                return null;
+            }
+            $entry = $this->opusJobs->forLineItems([$lineItemId], $context)[$lineItemId] ?? null;
+            $work = \is_array($entry) ? ($entry['currentWork'] ?? null) : null;
+
+            return \is_array($work) ? $work : null;
+        } catch (\Throwable $e) {
+            $this->logger->info('Ordo: Opus currentWork nicht lesbar', ['positionId' => $positionId, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /** Merker „wird gerade bearbeitet“ nach einer Verschiebung löschen (in der Transaktion der Verschiebung). */
