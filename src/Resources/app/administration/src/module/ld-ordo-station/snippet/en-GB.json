@@ -92,6 +92,8 @@
             "delete": "Delete",
             "deleteTitle": "Delete station",
             "deleteText": "“{name}” will be deleted. The data in the plugin (e.g. the Opus machine) stays unchanged.",
+            "listOffTitle": "Switch off “{name}”?",
+            "listOffText": "“{name}” only shows orders by their status. The orders stay where they are; only this view disappears.",
             "notEmptyTitle": "Station is not empty",
             "notEmptyText": "“{name}” still holds {n} item. You can only switch it off once it is empty. Until then you can hide it. | “{name}” still holds {n} items. You can only switch it off once it is empty. Until then you can hide it.",
             "unknownCountText": "There is no counter for “{name}” right now, e.g. because the plugin is not active or you lack the permission. Whether the station is empty cannot be checked, but you can hide it.",

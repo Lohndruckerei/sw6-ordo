@@ -296,7 +296,8 @@ class StationService
     /**
      * Ausblenden/Einblenden (`hide`/`show`) geht immer. Abschalten (`deactivate`) nur, wenn die Station leer ist (A3):
      * Für Ordo-Bereiche zählt der Server selbst, für fremde Typen meldet die Einrichtung den Zähler des Plugins (`count`).
-     * Einschalten (`activate`) geht immer.
+     * Stationen vom Typ „Liste“ (`list:…`) zeigen Positionen nur nach ihrem Stand und sind nie leer: Sie gehen immer aus, die Aufträge
+     * bleiben, wo sie sind (Shop-Test 25.12.). Einschalten (`activate`) geht immer.
      */
     public function setStationState(string $id, string $action, mixed $count, Context $context): void
     {
@@ -313,6 +314,10 @@ class StationService
                 $payload['active'] = true;
                 break;
             case 'deactivate':
+                if (!self::deactivateNeedsEmpty((string) $station['typeKey'])) {
+                    $payload['active'] = false;
+                    break;
+                }
                 $open = $this->openCount($station, $count);
                 if ($open === null) {
                     throw new \DomainException('Für diese Station fehlt der Zähler. Bitte die Seite neu laden und erneut versuchen.');
@@ -326,6 +331,15 @@ class StationService
                 throw new \DomainException('Unbekannte Aktion.');
         }
         $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->update([$payload], $system));
+    }
+
+    /**
+     * Muss die Station leer sein, bevor sie ausgeht? Nein für Stationen vom Typ „Liste“ (`list:<route>/<eintrag>`): Sie sind nur eine
+     * Ansicht auf Positionen nach Stand, nie leer und ohne eigene Arbeit; alle übrigen Typen ja (sonst verlegen, nie verwaist).
+     */
+    public static function deactivateNeedsEmpty(string $typeKey): bool
+    {
+        return !str_starts_with($typeKey, StationTypeRegistry::LIST_PREFIX);
     }
 
     /**
