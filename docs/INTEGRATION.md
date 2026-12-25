@@ -475,6 +475,19 @@ sendungen.md §6; KONZEPT E33, Admin-API 1.3, Branch kern/versendet-intern):**
   summiert je Position über alle `supplier_order_shipped` derselben Lieferantenbestellung (`lineItemQuantities`, je `messageId`
   einmal; LieferLotse-Doppelmeldungen fängt schon `ld_ordo_supplier_reply.message_id` ab). Summe ≥ Menge → `ship`, darunter
   „Teilweise versendet“. Die Übergabe an Vectura bleibt je Meldung (Menge dieser Meldung).
+- **Paketschein storniert (`ld_vectura.shipment.cancelled`, Befund Vectura 25.12., Bestellung 2610111, Branch
+  `kern/paketschein-storno`):** `InternalShipmentSubscriber` gibt das Ereignis an `InternalShipmentService::onCancelled`. Die Menge der
+  stornierten Sendung (`shipmentId`) zählt bei jeder Position, die sie im Protokoll `shipment_reported` hatte, nicht mehr mit; steckt
+  in den übrigen gültigen Sendungen nicht mehr die ganze Menge, geht eine „Komplett versendete“ Position zurück auf „Versandbereit“
+  (`move_ready_to_ship`, auch Lieferanten-Positionen), Stand „Teilweise versendet“ (Rest > 0) bzw. „Übergabe an Versand“, andere
+  Positionen verlieren „Abgeschlossen“ (wieder „Komplett versendet“). Statuswechsel und Stand gehen **ohne Flow** hinaus
+  (`ordo.position.state_changed`/`stage_changed` mit gleichem Namen und Werten, aber ohne `FlowEventAware`, wie 5.34.14): keine
+  Kundenmail. Protokoll `shipment_cancelled` je Position (Sendungsnummer, wer storniert hat bzw. „Automatik“, stornierte und übrige
+  Menge, `cancelledShipmentId`). Je Position und Sendung nur einmal (doppelte Ereignisse ohne Wirkung). Unverändert: Rechnung
+  (bleibt; beim erneuten Versand keine zweite, `order_fully_shipped` nur einmal je Akte, vorhandene Rechnung wird erkannt),
+  Bestellstatus (Ordo setzt ihn nur vorwärts) und Lieferstatus (`order_delivery` zieht Vectura beim Storno selbst zurück).
+  Eigene Übergaben (`ordo:…`) und Ersatzsendungen bleiben ausgenommen. Alte Fälle: `bin/console ordo:shipment:resync
+  [--order=<Nr.>] [--dry-run]` liest die stornierten Sendungen aus `ShipmentStatusProvider::forOrder` und holt sie wiederholbar nach.
 
 ## Statuskatalog: Stand je Position (KONZEPT E25, im Kern umgesetzt 2026-12-03, Branch kern/statuskatalog)
 
