@@ -68,10 +68,13 @@ class PathService
         }
 
         $moveIn = $this->moveInfo?->moveIn(array_keys($loaded['positions']), $context) ?? [];
+        $frozen = $this->moveInfo?->frozen(array_keys($loaded['positions']), $context) ?? [];
 
-        // ab 1.52 (5.34.4): `moveIn` je Position (null ohne offene Verschiebung)
-        return ['positions' => array_map(static fn (array $entry): array => $entry['path'] + ['moveIn' => $moveIn[$entry['position']['positionId']] ?? null],
-            $loaded['positions'])];
+        // ab 1.52 (5.34.4): `moveIn` je Position (null ohne offene Verschiebung); 5.34.14: `customerFreeze` („Kunde sieht: <label>“)
+        return ['positions' => array_map(static fn (array $entry): array => $entry['path'] + [
+            'moveIn' => $moveIn[$entry['position']['positionId']] ?? null,
+            'customerFreeze' => $frozen[$entry['position']['positionId']] ?? null,
+        ], $loaded['positions'])];
     }
 
     /**

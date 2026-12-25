@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveStateService;
 use Lohndruckerei\Ordo\Core\Ordo\Task\OrdoTaskCollection;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -377,6 +378,18 @@ class TaskService
     {
         $row = $this->openForUser($taskId, $context);
         $this->close($row, TaskRules::reason($reason), $context, false);
+        // ab 1.52 (5.34.7): Bestellung als Aufgabe erledigt → ihre Verschiebung ist `closed`
+        if ($row['type'] === TaskRules::MOVED && $this->moveState !== null) {
+            $this->moveState->closeByMoveId(\is_string($row['data']['moveId'] ?? null) ? $row['data']['moveId'] : null);
+        }
+    }
+
+    private ?MoveStateService $moveState = null;
+
+    /** Ab 1.52: Zustand der Verschiebungen nachführen (Setter, weil MoveService seinerseits TaskService nutzt). */
+    public function setMoveState(?MoveStateService $moveState): void
+    {
+        $this->moveState = $moveState;
     }
 
     /** `POST /task/{taskId}/snooze`: bis `until` zurückstellen, Grund Pflicht. */

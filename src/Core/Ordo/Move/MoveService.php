@@ -35,9 +35,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * Automatik (Kontext ohne Benutzer): Wer verschiebt, braucht kein Bereichsrecht für den Status (5.34.8). Wer es war, steht im
  * Datensatz `ld_ordo_move` und im Protokoll `path_moved`.
  *
- * Etappe 2 dockt an: `started` (markStarted über Ereignisse aus `addStartEvents`, Aktionen und Statuswechsel), `closed` durch den
- * Eigentümer (`opus.step.ready` an anderer Station) und Abschluss der Aufgabe `moved`, Einfrieren des Kundenstands (in
- * executeTarget() vor den Fällen artwork/service/relocate früherer Abschnitt), Station abschalten mit Verlegen (5.34.11).
+ * Etappe 2: Alles, was eine Verschiebung bzw. ein Rückgängig auslöst, läuft in MoveExecution (zählt nie als „begonnen“, beendet kein
+ * Einfrieren, Statuswechsel ohne Flow). Vor den Fällen artwork/service/relocate in einen früheren Abschnitt friert Ordo den Kundenstand
+ * ein (5.34.14, CustomerFreezeService). `started`/`closed` führt MoveStateService über Hörer nach (MoveSubscriber, MoveEventListener).
+ * Verlegen beim Abschalten einer Station: relocateOne() für StationRelocateService (5.34.11).
  */
 class MoveService
 {
@@ -61,6 +62,9 @@ class MoveService
         private readonly MoveInfoService $info,
         private readonly StationCountService $counts,
         private readonly LoggerInterface $logger,
+        // ab Etappe 2 (5.34.4/5.34.14)
+        private readonly ?MoveExecution $execution = null,
+        private readonly ?CustomerFreezeService $freeze = null,
     ) {
     }
 
@@ -223,33 +227,39 @@ class MoveService
         $undoId = Uuid::randomHex();
         $positionId = $move['positionId'];
 
-        $this->connection->beginTransaction();
-        try {
-            if ($move['level'] === 'order' || $positionId === null) {
-                $this->closeTask($execution['taskId'] ?? null, 'Rückgängig gemacht');
-            } else {
-                $this->undoPosition($move, $execution, $undoId, $context);
+        return $this->running($undoId, function () use ($move, $execution, $undoId, $positionId, $context): array {
+            $this->connection->beginTransaction();
+            try {
+                if ($move['level'] === 'order' || $positionId === null) {
+                    $this->closeTask($execution['taskId'] ?? null, 'Rückgängig gemacht');
+                } else {
+                    $this->undoPosition($move, $execution, $undoId, $context);
+                }
+                $this->setState($move['id'], 'undone');
+                $this->insert($undoId, [
+                    'batchId' => $undoId, 'level' => $move['level'], 'ordoOrderId' => $move['ordoOrderId'], 'orderId' => $move['orderId'], 'positionId' => $positionId,
+                    'from' => ['workspaceId' => $move['toWorkspaceId'], 'workspaceName' => $move['toWorkspaceName'], 'stationId' => $move['toStationId'], 'stationName' => $move['toStationName']],
+                    'to' => ['workspaceId' => $move['fromWorkspaceId'], 'workspaceName' => $move['fromWorkspaceName'], 'stationId' => $move['fromStationId'], 'stationName' => $move['fromStationName']],
+                    'reason' => null, 'text' => null, 'state' => 'closed', 'execution' => ['kind' => 'undo', 'plugin' => $execution['plugin'] ?? null],
+                    'undoOfMoveId' => $move['id'], 'returnOfMoveId' => null,
+                ], $context);
+                $this->orderFileService->log($move['ordoOrderId'], 'move_undone', 'Verschiebung rückgängig gemacht', [
+                    'moveId' => $undoId, 'undoOfMoveId' => $move['id'], 'toStationId' => $move['fromStationId'], 'fromStationId' => $move['toStationId'],
+                    'kind' => $execution['kind'] ?? null,
+                ], $context, $positionId);
+                // 5.34.14: Rückgängig der Verschiebung, die eingefroren hat → der Status ist wieder der von davor, Einfrieren endet
+                if ($positionId !== null && $this->freeze !== null && ($this->freeze->get($positionId)['moveId'] ?? null) === $move['id']) {
+                    $this->freeze->end($positionId, FreezeRules::END_UNDONE, ['undoOfMoveId' => $move['id']]);
+                }
+                $this->connection->commit();
+            } catch (\Throwable $e) {
+                $this->connection->rollBack();
+                throw $e;
             }
-            $this->setState($move['id'], 'undone');
-            $this->insert($undoId, [
-                'batchId' => $undoId, 'level' => $move['level'], 'ordoOrderId' => $move['ordoOrderId'], 'orderId' => $move['orderId'], 'positionId' => $positionId,
-                'from' => ['workspaceId' => $move['toWorkspaceId'], 'workspaceName' => $move['toWorkspaceName'], 'stationId' => $move['toStationId'], 'stationName' => $move['toStationName']],
-                'to' => ['workspaceId' => $move['fromWorkspaceId'], 'workspaceName' => $move['fromWorkspaceName'], 'stationId' => $move['fromStationId'], 'stationName' => $move['fromStationName']],
-                'reason' => null, 'text' => null, 'state' => 'closed', 'execution' => ['kind' => 'undo', 'plugin' => $execution['plugin'] ?? null],
-                'undoOfMoveId' => $move['id'], 'returnOfMoveId' => null,
-            ], $context);
-            $this->orderFileService->log($move['ordoOrderId'], 'move_undone', 'Verschiebung rückgängig gemacht', [
-                'moveId' => $undoId, 'undoOfMoveId' => $move['id'], 'toStationId' => $move['fromStationId'], 'fromStationId' => $move['toStationId'],
-                'kind' => $execution['kind'] ?? null,
-            ], $context, $positionId);
-            $this->connection->commit();
-        } catch (\Throwable $e) {
-            $this->connection->rollBack();
-            throw $e;
-        }
-        $this->event($undoId, $context);
+            $this->event($undoId, $context);
 
-        return ['moveId' => $undoId, 'path' => $positionId !== null ? $this->paths->pathOf($positionId, $context) : null];
+            return ['moveId' => $undoId, 'path' => $positionId !== null ? $this->paths->pathOf($positionId, $context) : null];
+        });
     }
 
     /**
@@ -269,8 +279,9 @@ class MoveService
         if (!\in_array($move['state'], ['open', 'started'], true)) {
             throw new \DomainException('Diese Verschiebung ist schon erledigt.');
         }
-        // 5.34.11 (Etappe 2): Vorschlag der nächsten passenden Station, wenn der Absender abgeschaltet ist
+        // 5.34.6/5.34.11: Ist die Absender-Station abgeschaltet, geht es an die nächste passende Station desselben Arbeitsplatzes
         $station = $move['fromStationId'] !== null ? $this->station($move['fromStationId']) : null;
+        $station ??= $this->returnSuggestion($move, $context);
         if ($station === null) {
             throw new \DomainException('Die Absender-Station gibt es nicht mehr. Bitte ein anderes Ziel über „Verschieben“ wählen.');
         }
@@ -304,7 +315,86 @@ class MoveService
         }
         $newId = $this->perform($positionId, $station, $target, $sourceInfo, $reason, $text, Uuid::randomHex(), $move['id'], $context);
 
-        return ['moveId' => $newId, 'path' => $this->paths->pathOf($positionId, $context)];
+        return ['moveId' => $newId, 'path' => $this->paths->pathOf($positionId, $context)]
+            + ($station['id'] !== $move['fromStationId'] ? ['station' => ['id' => $station['id'], 'name' => $station['name']]] : []);
+    }
+
+    /**
+     * Station abschalten mit Verlegen (5.34.11), Typ ohne Relocator: eine Position an die Zielstation verschieben, ohne Regelprüfung
+     * (der Einrichter entscheidet, Recht `ld_ordo.setup`), mit den Sicherungen 5.34.5. Gibt die moveId zurück; Fehler als \DomainException.
+     *
+     * @param array<string, mixed> $from abzuschaltende Station `{id, name}` (Absender im Datensatz)
+     * @param array<string, mixed>|null $reason Grund `{id, label}`
+     */
+    public function relocateOne(string $positionId, array $from, string $toStationId, ?array $reason, ?string $text, string $batchId, Context $context): string
+    {
+        $station = $this->station($toStationId) ?? throw new \DomainException('Die Zielstation gibt es nicht mehr. Bitte die Seite neu laden.');
+        $base = $this->base($context);
+        $toWorkspace = null;
+        $fromWorkspace = null;
+        foreach ($base['workspaces'] as $workspace) {
+            $toWorkspace ??= \in_array($station['id'], $workspace['stationIds'], true) ? $workspace : null;
+            $fromWorkspace ??= \in_array($from['id'], $workspace['stationIds'], true) ? $workspace : null;
+        }
+        [, $loaded] = $this->loaded($positionId, $context);
+        $computed = $this->compute($positionId, $loaded, null, $context, [$station['id'] => $toWorkspace['id'] ?? ''], []);
+        if (!$computed['targets']['movable']) {
+            throw new \DomainException($computed['targets']['reason']['text']);
+        }
+        $target = MoveRules::find($computed['targets'], $station['id']);
+        if ($target === null) {
+            throw new \DomainException('Die Position liegt schon an der Zielstation.');
+        }
+        if (!$target['enabled']) {
+            throw new \DomainException($target['blocked']['text'] ?? MoveRules::TEXTS['not_accepted']);
+        }
+        $source = ['workspaceId' => $fromWorkspace['id'] ?? null, 'workspaceName' => $fromWorkspace['name'] ?? null, 'stationId' => $from['id'], 'stationName' => $from['name'] ?? null];
+
+        return $this->perform(strtolower($positionId), $station, $target, $source, $reason, $text, $batchId, null, $context);
+    }
+
+    /**
+     * Gründe für das Verlegen (5.34.11): angegebener aktiver Grund, sonst die Vorgabe „Station abgeschaltet“ (Migration 1795004800).
+     *
+     * @return array<string, mixed>|null `{id, label}` mit Text in der Sprache des Benutzers
+     */
+    public function relocateReason(?string $reasonId, Context $context): ?array
+    {
+        $reasons = array_values(array_filter($this->reasons(), static fn (array $reason): bool => $reason['active']));
+        $chosen = null;
+        foreach ($reasons as $reason) {
+            if ($reasonId !== null && $reason['id'] === strtolower($reasonId)) {
+                $chosen = $reason;
+            }
+        }
+        if ($reasonId !== null && $chosen === null) {
+            throw new \DomainException('Diesen Grund gibt es nicht mehr. Bitte die Seite neu laden.');
+        }
+        foreach ($reasons as $reason) {
+            $chosen ??= (($reason['label']['de-DE'] ?? null) === MoveDefaults::REASON_STATION_OFF ? $reason : null);
+        }
+
+        return $chosen !== null ? ['id' => $chosen['id'], 'label' => $chosen['label']] : null;
+    }
+
+    /**
+     * Abgeschaltete Absender-Station (5.34.6): nächste passende Station desselben Arbeitsplatzes (gleicher Typ, sonst die erste aktive).
+     *
+     * @param array<string, mixed> $move
+     *
+     * @return array<string, mixed>|null station()
+     */
+    private function returnSuggestion(array $move, Context $context): ?array
+    {
+        $old = $move['fromStationId'] !== null ? $this->stations->stationById($move['fromStationId']) : null;
+        $workspace = $this->base($context)['workspacesById'][$move['fromWorkspaceId'] ?? ''] ?? null;
+        if ($old === null || $workspace === null) {
+            return null;
+        }
+        $suggestion = RelocateRules::suggest(['id' => $old['id'], 'typeKey' => (string) $old['typeKey']], $this->base($context)['stations'], [],
+            $workspace['stationIds'], true);
+
+        return $suggestion !== null ? $this->station($suggestion['stationId']) : null;
     }
 
     /**
@@ -466,40 +556,55 @@ class MoveService
             . (($reasonLabel ?? $text) !== null ? ': ' . implode(' – ', array_filter([$reasonLabel, $text])) : '');
         $workspace = $this->base($context)['workspacesById'][$target['workspaceId'] ?? ''] ?? null;
 
-        $this->connection->beginTransaction();
-        try {
-            [$ordoOrderId, $entry] = $this->paths->entry($positionId, $context);
-            // Halt aus einer früheren Verschiebung zuerst lösen (5.34.6), Aufgabe `returned` erledigen
-            if (!empty($entry['position']['holdByMoveId'])) {
-                $this->releaseMoveHold($positionId, (string) $entry['position']['holdByMoveId'], 'Weiter verschoben an ' . $station['name']);
+        // alles, was diese Verschiebung auslöst, zählt nie als „begonnen“ (5.34.4) und geht ohne Flow hinaus (5.34.14)
+        return $this->running($moveId, function () use ($positionId, $station, $target, $source, $reason, $reasonLabel, $text, $batchId, $returnOf, $context, $moveId, $kind, $note, $workspace): string {
+            $this->connection->beginTransaction();
+            try {
                 [$ordoOrderId, $entry] = $this->paths->entry($positionId, $context);
+                // Halt aus einer früheren Verschiebung zuerst lösen (5.34.6), Aufgabe `returned` erledigen
+                if (!empty($entry['position']['holdByMoveId'])) {
+                    $this->releaseMoveHold($positionId, (string) $entry['position']['holdByMoveId'], 'Weiter verschoben an ' . $station['name']);
+                    [$ordoOrderId, $entry] = $this->paths->entry($positionId, $context);
+                }
+                $position = $entry['position'];
+                $current = PathRules::currentStep($entry['path']);
+                $fromStation = $source !== null && $source['stationId'] !== null ? $this->station($source['stationId']) : null;
+                $execution = $this->executeTarget($kind, $moveId, $position, $entry['path'], $current, $station, $target, $fromStation, $workspace, $note, $context);
+                $this->closeOpen($positionId);
+                $this->insert($moveId, [
+                    'batchId' => $batchId, 'level' => 'position', 'ordoOrderId' => $ordoOrderId, 'orderId' => $this->orderIdOf($ordoOrderId), 'positionId' => $positionId,
+                    'from' => $source ?? [], 'to' => ['workspaceId' => $workspace['id'] ?? null, 'workspaceName' => $workspace['name'] ?? null, 'stationId' => $station['id'], 'stationName' => $station['name']],
+                    'reason' => $reason !== null ? ['id' => $reason['id'], 'label' => $reasonLabel] : null, 'text' => $text, 'state' => 'open', 'execution' => $execution,
+                    'undoOfMoveId' => null, 'returnOfMoveId' => $returnOf,
+                ], $context);
+                if ($returnOf !== null) {
+                    $this->setState($returnOf, 'returned');
+                }
+                $this->paths->log($ordoOrderId, $returnOf !== null ? 'move_returned' : 'path_moved', $note, $current, [
+                    'action' => 'move', 'moveId' => $moveId, 'returnOfMoveId' => $returnOf, 'target' => 'station:' . $station['id'], 'toStationId' => $station['id'],
+                    'toWorkspaceId' => $workspace['id'] ?? null, 'execution' => $kind, 'eventId' => $moveId, 'reasonId' => $reason['id'] ?? null, 'text' => $text,
+                ], $context, $positionId);
+                $this->connection->commit();
+            } catch (\Throwable $e) {
+                $this->connection->rollBack();
+                throw $e;
             }
-            $position = $entry['position'];
-            $current = PathRules::currentStep($entry['path']);
-            $fromStation = $source !== null && $source['stationId'] !== null ? $this->station($source['stationId']) : null;
-            $execution = $this->executeTarget($kind, $moveId, $position, $entry['path'], $current, $station, $target, $fromStation, $workspace, $note, $context);
-            $this->closeOpen($positionId);
-            $this->insert($moveId, [
-                'batchId' => $batchId, 'level' => 'position', 'ordoOrderId' => $ordoOrderId, 'orderId' => $this->orderIdOf($ordoOrderId), 'positionId' => $positionId,
-                'from' => $source ?? [], 'to' => ['workspaceId' => $workspace['id'] ?? null, 'workspaceName' => $workspace['name'] ?? null, 'stationId' => $station['id'], 'stationName' => $station['name']],
-                'reason' => $reason !== null ? ['id' => $reason['id'], 'label' => $reasonLabel] : null, 'text' => $text, 'state' => 'open', 'execution' => $execution,
-                'undoOfMoveId' => null, 'returnOfMoveId' => $returnOf,
-            ], $context);
-            if ($returnOf !== null) {
-                $this->setState($returnOf, 'returned');
-            }
-            $this->paths->log($ordoOrderId, $returnOf !== null ? 'move_returned' : 'path_moved', $note, $current, [
-                'action' => 'move', 'moveId' => $moveId, 'returnOfMoveId' => $returnOf, 'target' => 'station:' . $station['id'], 'toStationId' => $station['id'],
-                'toWorkspaceId' => $workspace['id'] ?? null, 'execution' => $kind, 'eventId' => $moveId, 'reasonId' => $reason['id'] ?? null, 'text' => $text,
-            ], $context, $positionId);
-            $this->connection->commit();
-        } catch (\Throwable $e) {
-            $this->connection->rollBack();
-            throw $e;
-        }
-        $this->event($moveId, $context);
+            $this->event($moveId, $context);
 
-        return $moveId;
+            return $moveId;
+        });
+    }
+
+    /**
+     * @template T
+     *
+     * @param callable(): T $callback
+     *
+     * @return T
+     */
+    private function running(?string $moveId, callable $callback): mixed
+    {
+        return $this->execution !== null ? $this->execution->run($moveId, $callback) : $callback();
     }
 
     /**
@@ -517,6 +622,11 @@ class MoveService
         $section = $target['section'] ?? null;
         $execution = ['kind' => $kind, 'target' => $targetKey, 'stepKey' => $current['key'] ?? null, 'previousState' => $previousState, 'previousHold' => $previousHold];
         $system = Context::createDefaultContext();
+        // 5.34.14: vor den Fällen artwork, service und relocate in einen früheren Abschnitt den Kundenstand einfrieren (nur die erste
+        // solche Verschiebung; die Transaktion nimmt es bei einem Fehler zurück)
+        if ($this->freeze !== null && FreezeRules::freezes($kind, $target['group'] ?? null, $position['state'] ?? null, $this->freeze->get($positionId) !== null)) {
+            $execution['froze'] = $this->freeze->freeze($positionId, $moveId, $previousState);
+        }
 
         switch ($kind) {
             case MoveRules::KIND_MOVE:

@@ -67,8 +67,10 @@ class OrderStateSubscriber implements EventSubscriberInterface
         if ($row === false) {
             return;
         }
+        // ab 1.52 (5.34.14): eingefrorene Positionen zählen mit dem eingefrorenen Status (kein Wechsel, keine Shopware-Mail)
         $states = $this->connection->fetchFirstColumn(
-            'SELECT s.`technical_name` FROM `ld_ordo_position` p JOIN `state_machine_state` s ON s.`id` = p.`state_id` WHERE p.`ordo_order_id` = :id',
+            'SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.`customer_freeze`, \'$.state\')), s.`technical_name`)
+             FROM `ld_ordo_position` p JOIN `state_machine_state` s ON s.`id` = p.`state_id` WHERE p.`ordo_order_id` = :id',
             ['id' => Uuid::fromHexToBytes($ordoOrderId)],
         );
         $target = OrderStateRules::target(array_map('strval', $states));

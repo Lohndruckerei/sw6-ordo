@@ -10,6 +10,7 @@ use Lohndruckerei\Ordo\Core\Ordo\Insight\CostingRules;
 use Lohndruckerei\Ordo\Core\Ordo\Rights\RightsRules;
 use Lohndruckerei\Ordo\Service\OrdoAcl;
 use Lohndruckerei\Ordo\Service\PositionState;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -327,6 +328,16 @@ class StationService
         $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->update([$payload], $system));
     }
 
+    /**
+     * Ab 1.52 (5.34.11): nach dem Verlegen abschalten. Ob nichts mehr liegt, hat StationRelocateService geprüft (für Ordo-Listen desselben
+     * Typs liegt die Arbeit danach sichtbar an der Zielstation).
+     */
+    public function deactivateRelocated(string $id, Context $context): void
+    {
+        $this->station($id) ?? throw new \OutOfBoundsException();
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $system) => $this->stationRepository->update([['id' => $id, 'active' => false]], $system));
+    }
+
     /** Löschen nur, wenn die Station abgeschaltet ist und in keinem Arbeitsplatz steht. */
     public function deleteStation(string $id, Context $context): void
     {
@@ -378,7 +389,8 @@ class StationService
         $stations = \array_key_exists('stationIds', $data) ? $this->stationLinks($id, (array) $data['stationIds']) : null;
         $roles = \array_key_exists('roles', $data) ? $this->roleLinks($id, (array) $data['roles']) : null;
 
-        $this->connection->transactional(function () use ($context, $payload, $stations, $roles, $id): void {
+        $isNew = $existing === null || $existing === false;
+        $this->connection->transactional(function () use ($context, $payload, $stations, $roles, $id, $isNew): void {
             $context->scope(Context::SYSTEM_SCOPE, function (Context $system) use ($payload, $stations, $roles, $id): void {
                 $this->workspaceRepository->upsert([$payload], $system);
                 if ($stations !== null) {
@@ -388,9 +400,36 @@ class StationService
                     $this->replace($this->workspaceRoleRepository, 'ld_ordo_workspace_role', $id, $roles, $system);
                 }
             });
+            if ($isNew) {
+                $this->defaultMoveRules($id);
+            }
         });
 
         return $id;
+    }
+
+    /**
+     * Ab 1.52 (5.34.1): Ein neuer Arbeitsplatz bekommt beim Anlegen die Regel „→ jeder Arbeitsplatz mit `moveDefaultTarget`“ (`all`);
+     * „eigene Stationen“ gilt ohne Zeile, `moveToAll` wirkt ohnehin für jeden Arbeitsplatz. Ohne Tabelle (älterer Stand) nichts.
+     */
+    private function defaultMoveRules(string $workspaceId): void
+    {
+        try {
+            $targets = $this->connection->fetchFirstColumn(
+                'SELECT `id` FROM `ld_ordo_workspace` WHERE `move_default_target` = 1 AND `id` <> :id',
+                ['id' => Uuid::fromHexToBytes($workspaceId)],
+            );
+        } catch (\Throwable) {
+            return;
+        }
+        $now = (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        foreach ($targets as $target) {
+            $this->connection->executeStatement(
+                'INSERT IGNORE INTO `ld_ordo_move_rule` (`id`, `from_workspace_id`, `to_workspace_id`, `scope`, `station_ids`, `updated_by`, `created_at`)
+                 VALUES (:id, :from, :to, \'all\', NULL, :by, :now)',
+                ['id' => Uuid::randomBytes(), 'from' => Uuid::fromHexToBytes($workspaceId), 'to' => $target, 'by' => 'Vorgabe (neuer Arbeitsplatz)', 'now' => $now],
+            );
+        }
     }
 
     public function deleteWorkspace(string $id, Context $context): void

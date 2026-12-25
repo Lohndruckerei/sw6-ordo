@@ -6,6 +6,7 @@ namespace Lohndruckerei\Ordo\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Ordo\Core\Ordo\Move\FreezeRules;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -124,7 +125,8 @@ class PositionStageProvider
             if (!\is_array($payload) || !\is_string($payload['stageId'] ?? null)) {
                 continue;
             }
-            if ($visibility === self::VISIBILITY_CUSTOMER && ($payload['visibility'] ?? null) !== StageCatalog::CUSTOMER) {
+            if ($visibility === self::VISIBILITY_CUSTOMER && (($payload['visibility'] ?? null) !== StageCatalog::CUSTOMER || !empty($payload['customerFrozen']))) {
+                // ab 1.52 (5.34.14): Stände, die während des Einfrierens nur intern gesetzt wurden, sieht der Kunde nicht
                 continue;
             }
             $entries[] = [$row['lineItemId'], $payload, (string) $row['created_at']];
@@ -398,7 +400,8 @@ class PositionStageProvider
             'SELECT LOWER(HEX(o.order_id)) AS orderId, LOWER(HEX(p.order_line_item_id)) AS lineItemId, st.technical_name AS state,
                     LOWER(HEX(' . ($customer ? 'p.customer_stage_id' : 'p.stage_id') . ')) AS stageId,
                     ' . ($customer ? 'p.customer_stage_set_at' : 'p.stage_set_at') . ' AS setAt,
-                    ' . ($customer ? 'p.customer_stage_source' : 'p.stage_source') . ' AS source
+                    ' . ($customer ? 'p.customer_stage_source' : 'p.stage_source') . ' AS source,
+                    ' . ($customer ? 'p.customer_freeze' : 'NULL') . ' AS customerFreeze
              FROM ld_ordo_position p
              JOIN ld_ordo_order o ON o.id = p.ordo_order_id
              LEFT JOIN state_machine_state st ON st.id = p.state_id
@@ -406,6 +409,18 @@ class PositionStageProvider
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY]
         );
+        // ab 1.52 (5.34.14): Kundensicht eingefrorener Positionen aus `customerFreeze` (Stand vor der Verschiebung)
+        foreach ($rows as &$row) {
+            $freeze = FreezeRules::decode($row['customerFreeze'] ?? null);
+            if ($freeze !== null) {
+                $view = FreezeRules::customerView(['state' => (string) $row['state'], 'changedAt' => null, 'customerStageId' => $row['stageId'] ?: null,
+                    'customerStageSetAt' => $row['setAt']], $freeze);
+                $row['state'] = $view['state'];
+                $row['stageId'] = $view['customerStageId'];
+                $row['setAt'] = $view['customerStageSetAt'];
+            }
+        }
+        unset($row);
         $stages = $this->stages(array_values(array_filter(array_column($rows, 'stageId'))), $languageChain);
         $shipping = [];
         foreach ($rows as $row) {

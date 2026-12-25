@@ -7,6 +7,10 @@ namespace Lohndruckerei\Ordo\Core\Ordo\Move\Api;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveService;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveSetupService;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveWarningException;
+use Lohndruckerei\Ordo\Core\Ordo\Move\StationRelocateService;
+use Lohndruckerei\Ordo\Core\Ordo\Station\Api\StationController;
+use Lohndruckerei\Ordo\Service\OrdoAcl;
+use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\System\StateMachine\Exception\IllegalTransitionException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -28,6 +32,8 @@ class MoveController extends AbstractController
     public function __construct(
         private readonly MoveService $moves,
         private readonly MoveSetupService $setup,
+        // ab Etappe 2 (5.34.11): Station abschalten mit Verlegen
+        private readonly ?StationRelocateService $relocate = null,
     ) {
     }
 
@@ -99,6 +105,38 @@ class MoveController extends AbstractController
     public function saveReason(Request $request, Context $context): Response
     {
         return $this->run(fn () => ['id' => $this->setup->saveReason($request->request->all(), $context)]);
+    }
+
+    #[Route(path: self::PREFIX . '/station/{stationId}/relocate-preview', name: 'api.action.ld-ordo.station.relocate-preview', requirements: ['stationId' => '[0-9a-fA-F]{32}'], methods: ['GET'])]
+    public function relocatePreview(string $stationId, Context $context): Response
+    {
+        return $this->run(function () use ($stationId, $context): array {
+            $this->requireSetup($context);
+
+            return $this->relocateService()->preview($stationId, $context);
+        });
+    }
+
+    #[Route(path: self::PREFIX . '/station/{stationId}/relocate', name: 'api.action.ld-ordo.station.relocate', requirements: ['stationId' => '[0-9a-fA-F]{32}'], methods: ['POST'])]
+    public function relocate(string $stationId, Request $request, Context $context): Response
+    {
+        return $this->run(function () use ($stationId, $request, $context): array {
+            $this->requireSetup($context);
+
+            return $this->relocateService()->relocate($stationId, $request->request->all(), $context);
+        });
+    }
+
+    private function requireSetup(Context $context): void
+    {
+        if (!StationController::maySetup($context)) {
+            throw new MissingPrivilegeException([OrdoAcl::SETUP]);
+        }
+    }
+
+    private function relocateService(): StationRelocateService
+    {
+        return $this->relocate ?? throw new \DomainException('Verlegen ist gerade nicht verfügbar. Bitte den Cache leeren.');
     }
 
     /** @param callable(): ?array $callback */

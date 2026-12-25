@@ -37,6 +37,10 @@ final class MoveDefaults
         ['Besseres Druckergebnis', 'Better print result'],
     ];
 
+    /** Vorgabe-Grund beim Verlegen einer Station, die abgeschaltet wird (5.34.11, Migration 1795004800) */
+    public const REASON_STATION_OFF = 'Station abgeschaltet';
+    public const REASON_STATION_OFF_EN = 'Station switched off';
+
     /**
      * Woran ein Arbeitsplatz erkannt wird: an je einer seiner Stationen (`typeKey`, `plugin`).
      *
