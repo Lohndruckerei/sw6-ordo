@@ -55,6 +55,22 @@ class ComplaintNotifyTest extends TestCase
         static::assertSame('service', T::area(T::COMPLAINT_REVIEW));
     }
 
+    /** rekla-grund (Shop-Test Opus 25.12.): Text und Grund stehen an der Aufgabe, nicht nur im Verlauf der Bestellung. */
+    public function testTaskDataCarriesMessage(): void
+    {
+        $data = N::taskData(self::ID, 'RK-2610110-1', 'Problem am Ersatz-Job REKLA_2610110 - 1: Sonstiges: Ersatz REKLA_2610110 - 1 zurück an Kundenservice: Folie falsch',
+            ['jobId' => 'abc', 'step' => 'replacement_opus_problem', 'text' => 'Sonstiges: Ersatz REKLA_2610110 - 1 zurück an Kundenservice: Folie falsch']);
+        static::assertSame(self::ID, $data['complaintId']);
+        static::assertSame('RK-2610110-1', $data['complaintNumber']);
+        static::assertSame('replacement_opus_problem', $data['step']);
+        static::assertSame('Sonstiges: Ersatz REKLA_2610110 - 1 zurück an Kundenservice: Folie falsch', $data['text']);
+        static::assertSame('Problem am Ersatz-Job REKLA_2610110 - 1: Sonstiges: Ersatz REKLA_2610110 - 1 zurück an Kundenservice: Folie falsch', $data['message']);
+        // eigene Felder gehen vor, der Bezug lässt sich nicht überschreiben
+        static::assertSame('eigen', N::taskData(self::ID, 'RK-1', 'Text', ['message' => 'eigen'])['message']);
+        static::assertSame(self::ID, N::taskData(self::ID, 'RK-1', 'Text', ['complaintId' => 'fremd'])['complaintId']);
+        static::assertSame(500, mb_strlen(N::taskData(self::ID, 'RK-1', str_repeat('ä', 600))['message']));
+    }
+
     public function testPayloadFromRow(): void
     {
         if (!class_exists(Context::class)) {

@@ -113,5 +113,7 @@ class NoDeadEndsTest extends TestCase
         static::assertSame('Folie zerkratzt', ComplaintProgressService::problemText(['opus' => ['text' => ' Folie zerkratzt ']]));
         static::assertSame('Maschine steht', ComplaintProgressService::problemText(['blockReason' => 'Maschine steht']));
         static::assertSame(null, ComplaintProgressService::problemText(['complaintId' => 'x']));
+        // rekla-grund: Abbruchgrund eines Ersatz-Jobs (opus.job.cancelled)
+        static::assertSame('Kunde storniert', ComplaintProgressService::problemText(['opus' => ['cancelReason' => 'Kunde storniert', 'text' => null]]));
     }
 }

@@ -184,10 +184,21 @@ class ComplaintNotifier
     public function raiseTask(array $row, string $type, string $message, array $data = []): void
     {
         $complaintId = Uuid::fromBytesToHex((string) $row['id']);
-        $this->taskService->raise($type, Uuid::fromBytesToHex((string) $row['ordo_order_id']), null, 'ordo', $complaintId, [
-            'complaintId' => $complaintId,
-            'complaintNumber' => $row['number'],
-        ] + $data, null, \sprintf('%s: %s', $row['number'], $message), TaskRules::complaintKey($complaintId));
+        $this->taskService->raise($type, Uuid::fromBytesToHex((string) $row['ordo_order_id']), null, 'ordo', $complaintId,
+            self::taskData($complaintId, (string) $row['number'], $message, $data), null, \sprintf('%s: %s', $row['number'], $message), TaskRules::complaintKey($complaintId));
+    }
+
+    /**
+     * `data` einer einzelnen Reklamations-Aufgabe: Bezug, eigene Felder und der Text als `message` (rekla-grund, Shop-Test Opus 25.12.:
+     * vorher stand der Text, z. B. der Grund einer Rückgabe aus Opus, nur im Verlauf der Bestellung, nicht an der Aufgabe).
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    public static function taskData(string $complaintId, string $number, string $message, array $data = []): array
+    {
+        return ['complaintId' => $complaintId, 'complaintNumber' => $number] + $data + ['message' => mb_substr($message, 0, 500)];
     }
 
     /**

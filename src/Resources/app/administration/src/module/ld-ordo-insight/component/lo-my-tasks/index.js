@@ -186,7 +186,7 @@ export default {
             const customer = order?.orderCustomer ? [order.orderCustomer.company, [order.orderCustomer.firstName, order.orderCustomer.lastName].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '';
             const key = `ld-ordo.tasks.types.${taskTypeKey(task.type, task.data)}`;
             const type = this.$te(key) ? this.$tc(key) : task.type;
-            const text = task.data?.supplier || task.data?.message || task.data?.errorText || '';
+            const text = task.data?.supplier || task.data?.message || task.data?.text || task.data?.errorText || '';
             return {
                 positionId: `task-${task.id}`,
                 isTask: true,
