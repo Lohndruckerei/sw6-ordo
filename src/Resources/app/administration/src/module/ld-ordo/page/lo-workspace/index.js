@@ -908,9 +908,9 @@ export default {
                 status: state ? { state: designState(state), label: this.stateNames[state] || state } : null,
                 flags,
                 nextStep: this.nextStep(position),
-                // 1.53.7 (7.53): Werkzeugkasten aus den Laufzeitfeldern der DAL (`moveButton`, `returnButton`); nur beim Bearbeiten,
-                // ohne die Felder (älterer Server) „Verschieben“ nach Recht wie 1.52
-                ...boxProps(this.canWork ? position : null, { positionId: position.id, label: this.title(position), fallback: this.canMove }),
+                // 1.53.7 (7.53): Werkzeugkasten aus den Laufzeitfeldern der DAL (`moveButton`, `returnButton`), auch beim Ansehen (Benutzer 25.12.:
+                // „für jeden Mitarbeiter an gleicher Stelle“; der Server sagt move/fetch/none); ohne die Felder „Verschieben“ nach Recht wie 1.52
+                ...boxProps(position, { positionId: position.id, label: this.title(position), fallback: this.canWork && this.canMove }),
                 moveIn: this.moveIns[position.id] || null,
             };
         },
