@@ -316,7 +316,7 @@
             "reasonHelp": "Required: why does the position go elsewhere? Shown in the log and in the event to Proba/Opus. Example: Comdatek has a supply shortage until week 49.",
             "standard": "Default",
             "materialDefault": "Material default",
-            "supplier changed": "supplier changed",
+            "redirected": "supplier changed",
             "redirectedHelp": "Chosen manually instead of the default ({supplier}).",
             "noStandard": "no default",
             "locked": "In production or already on its way – changing the supplier is no longer possible."
