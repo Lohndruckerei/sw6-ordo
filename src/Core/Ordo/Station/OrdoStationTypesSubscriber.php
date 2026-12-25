@@ -57,6 +57,12 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
         'ordo.complaints' => ['Reklamationen', 'Complaints', 'regular-exclamation-triangle', StationDefinition::KIND_FLOW, ['ld_ordo.complaint']],
     ];
 
+    /** Ab 1.52 (5.34.6): Abschnitt der Ordo-Typen auf dem Auftragsweg (Ziel von „Verschieben“). */
+    public const SECTIONS = [
+        'ordo.tasks' => 'service', 'ordo.stock_check' => 'service',
+        'ordo.supplier' => 'sourcing', 'ordo.order_supplier' => 'sourcing', 'ordo.goods_in' => 'sourcing',
+    ];
+
     /** Ansehen-Rechte der Stufe-4-Typen (sonst ld_ordo.viewer); Statistik ab 1.33 nur ld_ordo.viewer (Ansehen macht nicht zum Chef);
      *  sichtbar ab 1.50.2 nur mit ld_ordo.chef (RightsRules::VISIBLE_ONLY_WITH). */
     public const VIEW = ['ordo.payment_proof' => ['ld_pecunia.viewer'], 'ordo.handover' => ['ld_pecunia.viewer'], 'ordo.statistics' => ['ld_ordo.viewer'],
@@ -140,6 +146,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                     default => [],
                 },
                 'privileges' => ['view' => self::VIEW[$key] ?? ['ld_ordo.viewer'], 'edit' => $edit],
+                'section' => self::SECTIONS[$key] ?? null,
             ]);
         }
         $event->addOffer(['key' => 'ordo.supplier.internal', 'typeKey' => 'ordo.supplier', 'name' => 'INTERN', 'config' => ['internal' => true]]);
@@ -164,6 +171,7 @@ class OrdoStationTypesSubscriber implements EventSubscriberInterface
                 'icon' => 'regular-cog',
                 'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
                 'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
+                'section' => 'production',
             ]);
         }
     }

@@ -91,6 +91,38 @@ class StationAccess
     }
 
     /**
+     * Ab 1.52 (5.34.9, 5.21): alle aktiven, nicht ausgeblendeten Stationen eines Plugins, die in mindestens einem aktiven Arbeitsplatz
+     * liegen (Opus: Warnung `station_without_workspace` über `config.opusStationIds`). Fehler → leere Liste.
+     *
+     * @return list<array{id: string, typeKey: string, config: array<string, mixed>}>
+     */
+    public function stationsWithWorkspace(string $plugin): array
+    {
+        try {
+            $plugin = strtolower(trim($plugin));
+            $inWorkspace = [];
+            foreach ($this->stations->activeWorkspaces() as $workspace) {
+                foreach ($workspace['stationIds'] as $stationId) {
+                    $inWorkspace[$stationId] = true;
+                }
+            }
+            $result = [];
+            foreach ($this->stations->stations() as $station) {
+                if (($station['plugin'] ?? null) === $plugin && empty($station['hidden']) && isset($inWorkspace[$station['id']])) {
+                    $result[] = ['id' => (string) $station['id'], 'typeKey' => (string) $station['typeKey'],
+                        'config' => StationService::withoutCostRate($station, false)['config'] ?? []];
+                }
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: station_access stationsWithWorkspace', ['exception' => $e->getMessage()]);
+
+            return [];
+        }
+    }
+
+    /**
      * Arbeitsplätze aus `stations/mine` → je Station einmal; `edit`, wenn ein Arbeitsplatz zum Bearbeiten sie enthält.
      *
      * @param list<array<string, mixed>> $workspaces

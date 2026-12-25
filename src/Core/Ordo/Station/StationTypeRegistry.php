@@ -32,6 +32,17 @@ class StationTypeRegistry
     }
 
     public const LIST_PREFIX = 'list:';
+
+    /**
+     * Ab 1.52 (5.34.6): Abschnitt der Stationen „Liste“. Ordos Bereiche nach Eintrag, die Arbeitsplätze der Fach-Plugins nach Route
+     * (dieselben Routen wie OrdoStationTypesSubscriber::LIST_WORKSPACES; Pecunia hat keinen Abschnitt auf dem Auftragsweg).
+     */
+    public const LIST_SECTIONS = [
+        'ld.ordo.workspace' => ['service' => 'service', 'artwork' => 'artwork', 'production' => 'production', 'shipping' => 'shipping'],
+        'ld.proba.workspace' => ['*' => 'artwork'],
+        'ld.opus.workspace' => ['*' => 'production'],
+        'ld.vectura.dispatch' => ['*' => 'shipping'],
+    ];
     private const LIST_KEY = '/^list:([a-z0-9_.]+)\/([A-Za-z0-9_-]{1,64})$/';
 
     /**
@@ -55,6 +66,8 @@ class StationTypeRegistry
                 'orderStates' => [],
                 'workspace' => $match[1],
                 'entry' => $match[2],
+                'section' => self::LIST_SECTIONS[$match[1]][$match[2]] ?? self::LIST_SECTIONS[$match[1]]['*'] ?? null,
+                'acceptsMove' => true,
             ];
         }
 

@@ -25,6 +25,10 @@ class WorkspaceEntity extends Entity
 
     protected bool $active = true;
 
+    protected bool $moveToAll = false;
+
+    protected bool $moveDefaultTarget = false;
+
     protected ?WorkspaceStationCollection $stations = null;
 
     protected ?WorkspaceRoleCollection $roles = null;
@@ -37,6 +41,8 @@ class WorkspaceEntity extends Entity
     /** @return array<int, mixed>|null */
     public function getHomeWidgets(): ?array { return $this->homeWidgets; }
     public function isActive(): bool { return $this->active; }
+    public function isMoveToAll(): bool { return $this->moveToAll; }
+    public function isMoveDefaultTarget(): bool { return $this->moveDefaultTarget; }
     public function getStations(): ?WorkspaceStationCollection { return $this->stations; }
     public function getRoles(): ?WorkspaceRoleCollection { return $this->roles; }
 }

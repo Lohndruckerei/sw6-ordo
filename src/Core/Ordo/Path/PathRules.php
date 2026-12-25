@@ -156,6 +156,9 @@ final class PathRules
             // Prüfung und Freigabe werden nie übersprungen (P1 c)
             'skippable' => $section !== 'artwork' && (bool) ($raw['skippable'] ?? false),
             'problemHandler' => isset($raw['problemHandler']) ? (string) $raw['problemHandler'] : null,
+            // ab 1.52 (5.34.10): Ordo-Stationen derselben Arbeit (Gruppe `same`, kein „Weg verlassen“, nie gesperrt)
+            'alternatives' => array_values(array_unique(array_filter(array_map(static fn (mixed $id): string => strtolower(trim((string) $id)),
+                \is_array($raw['alternatives'] ?? null) ? $raw['alternatives'] : []), static fn (string $id): bool => (bool) preg_match('/^[0-9a-f]{32}$/', $id)))),
         ];
     }
 
