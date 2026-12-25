@@ -12,10 +12,13 @@ const STATES = { booked: 'ok', manual: 'warn', failed: 'err' };
  * Nur von Hand mit Recht ld_ordo.charge, nur nach Absprache mit dem Kunden (Pflicht), Grund Pflicht. Gebucht wird über
  * Pecunia; ohne Pecunia oder bei Fehler entsteht die Aufgabe „Position von Hand ergänzen“. Ist die Rechnung schon da,
  * bietet der Dialog die Übergabe an die Buchhaltung an (Ereignis `handover` mit vorbefülltem Text).
+ * Ab 1.53 (5.35.3) auch nur als Dialog, vorbelegt aus einer Abweichung von der Bestellung:
+ *   <lo-order-charges dialog-only :ordo-order-id="id" :preset="{ kind: 'deviation', label, lineItemId, deviationId }" @changed="reload" @close="…" />
  */
 export default {
     template: `
 <div class="lo-order-charges">
+    <template v-if="!dialogOnly">
     <h4>
         {{ $tc('ld-ordo.charges.title') }}
         <sw-help-text :text="$tc('ld-ordo.charges.help')" />
@@ -41,13 +44,15 @@ export default {
             </mt-button>
         </span>
     </div>
+    </template>
 
     <sw-modal v-if="form" :title="$tc('ld-ordo.charges.button')" @modal-close="close">
         <mt-banner variant="info">{{ $tc('ld-ordo.charges.only') }}</mt-banner>
         <mt-banner v-if="invoiceError" variant="attention" :title="$tc('ld-ordo.charges.invoiceTitle')">
             {{ invoiceError }}
-            <mt-button size="small" variant="secondary" @click="handover">{{ $tc('ld-ordo.charges.handover') }}</mt-button>
+            <mt-button v-if="!dialogOnly" size="small" variant="secondary" @click="handover">{{ $tc('ld-ordo.charges.handover') }}</mt-button>
         </mt-banner>
+        <p v-if="preset && preset.deviationId" class="ldd-muted">{{ $tc('ld-ordo.deviation.chargeHint') }}</p>
         <mt-select v-model="form.kind" required :label="$tc('ld-ordo.charges.kind')" :help-text="$tc('ld-ordo.charges.kindHelp')" :options="kindOptions" />
         <mt-text-field v-model="form.label" required :label="$tc('ld-ordo.charges.label')" :help-text="$tc('ld-ordo.charges.labelHelp')" />
         <div class="lo-order-charges__row">
@@ -84,10 +89,14 @@ export default {
 
     mixins: [Mixin.getByName('notification')],
 
-    emits: ['changed', 'handover'],
+    emits: ['changed', 'handover', 'close'],
 
     props: {
         ordoOrderId: { type: String, required: true },
+        /** 1.53: nur der Dialog, sofort offen; `close` nach Abbrechen bzw. Speichern */
+        dialogOnly: { type: Boolean, required: false, default: false },
+        /** 1.53: Vorbelegung { kind, label, lineItemId, deviationId } (Abweichung von der Bestellung) */
+        preset: { type: Object, required: false, default: null },
     },
 
     data() {
@@ -106,7 +115,9 @@ export default {
             return this.invoiceExists ? this.$tc('ld-ordo.charges.invoiceExists') : null;
         },
         kindOptions() {
-            return ['data_service', 'other'].map((value) => ({ value, label: this.$tc(`ld-ordo.charges.kinds.${value}`) }));
+            const kinds = this.preset?.kind === 'deviation' ? ['deviation', 'data_service', 'other'] : ['data_service', 'other'];
+
+            return kinds.map((value) => ({ value, label: this.$tc(`ld-ordo.charges.kinds.${value}`) }));
         },
         channelOptions() {
             return ['phone', 'mail', 'in_person'].map((value) => ({ value, label: this.$tc(`ld-ordo.charges.channels.${value}`) }));
@@ -133,6 +144,9 @@ export default {
 
     created() {
         this.load();
+        if (this.dialogOnly) {
+            this.open();
+        }
     },
 
     methods: {
@@ -147,13 +161,16 @@ export default {
         open() {
             this.invoiceError = null;
             this.form = {
-                kind: 'data_service', label: this.$tc('ld-ordo.charges.labelDefault'), minutes: null, amountNet: null,
+                kind: this.preset?.kind || 'data_service', label: this.preset?.label || this.$tc('ld-ordo.charges.labelDefault'), minutes: null, amountNet: null,
                 agreementChannel: null, agreementNote: '', reason: '',
             };
         },
         close() {
             if (!this.saving) {
                 this.form = null;
+                if (this.dialogOnly) {
+                    this.$emit('close');
+                }
             }
         },
         onMinutes(value) {
@@ -170,11 +187,17 @@ export default {
                 await this.http.post(`/_action/ld-ordo/order/${this.ordoOrderId}/charge`, {
                     kind: f.kind, label: f.label.trim(), minutes: f.minutes || null, amountNet: f.amountNet, reason: f.reason.trim(),
                     agreement: { channel: f.agreementChannel, note: f.agreementNote || null },
+                    // 1.53 (5.35.3): Position und Abweichung, damit Ordo die Abweichung nach dem Buchen auf „Nachberechnet“ setzt
+                    ...(this.preset?.lineItemId ? { lineItemId: this.preset.lineItemId } : {}),
+                    ...(this.preset?.deviationId ? { deviationId: this.preset.deviationId } : {}),
                 }, { headers: this.headers });
                 this.createNotificationSuccess({ message: this.$tc('ld-ordo.charges.saved') });
                 this.form = null;
                 this.load();
                 this.$emit('changed');
+                if (this.dialogOnly) {
+                    this.$emit('close');
+                }
             } catch (error) {
                 const code = error?.response?.data?.errors?.[0]?.code;
                 if (['LD_ORDO__INVOICE_EXISTS', 'LD_ORDO__ALREADY_PAID'].includes(code)) {

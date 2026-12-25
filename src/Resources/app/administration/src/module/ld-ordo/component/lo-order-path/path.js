@@ -67,6 +67,30 @@ export function actionButtons(actions, locale = 'de-DE', own = {}) {
     });
 }
 
+/** Ab 1.52 (5.34, DESIGN.md 7.51) ersetzt „Verschieben“ diese Knöpfe; der Server liefert sie weiter für ältere Aufrufer. */
+export const MOVE_REPLACED = ['back', 'move', 'skip'];
+
+/**
+ * Knöpfe ab 1.52: ohne „Zurück“, „Verschieben“ (alt) und „Überspringen“. „Umleiten“ (Wechsel intern ↔ Lieferant, `reroute`) bleibt nur,
+ * wenn `reroute` Beschriftung und Icon mitgibt (Kundenservice, Chef), als Fachaktion `switch_supplier` im Menü „⋯“.
+ */
+export function moveButtons(buttons, { reroute = null } = {}) {
+    return (buttons || [])
+        .filter((button) => !MOVE_REPLACED.includes(button.key))
+        .flatMap((button) => {
+            if (button.key !== 'reroute') {
+                return [button];
+            }
+
+            return reroute ? [{ ...button, key: 'switch_supplier', variant: 'secondary', reason: false, ...reroute }] : [];
+        });
+}
+
+/** „Lieferant wechseln“ (bisher „Umleiten“) nur für Kundenservice und Chef: `ld_ordo.editor` bzw. `ld_ordo.chef`. */
+export function mayReroute(acl) {
+    return !!acl && (acl.can('ld_ordo.editor') || acl.can('ld_ordo.chef'));
+}
+
 /** Aktion nach Schlüssel. */
 export function findAction(actions, key) {
     return (actions || []).find((action) => action.key === key) || null;

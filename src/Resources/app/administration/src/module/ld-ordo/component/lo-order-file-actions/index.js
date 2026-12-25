@@ -21,6 +21,7 @@ export default {
         :position="position"
         :station-id="stationId"
         :order-id="orderId"
+        :position-label="number"
         compact
         @changed="$emit('changed', $event)"
     />
