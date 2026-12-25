@@ -8,6 +8,7 @@ use Lohndruckerei\Ordo\Core\Ordo\Move\FreezeRules;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveEventRules;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveExecution;
 use Lohndruckerei\Ordo\Core\Ordo\Move\MoveRules;
+use Lohndruckerei\Ordo\Core\Ordo\Move\MoveSubscriber;
 use Lohndruckerei\Ordo\Core\Ordo\Move\RelocateRules;
 use Lohndruckerei\Ordo\Event\PositionStateFlowEvent;
 use Lohndruckerei\Ordo\Event\PositionStateInternalEvent;
@@ -241,5 +242,19 @@ class MoveStage2Test extends TestCase
         self::assertSame(['position' => $values], $internal->getValues());
         self::assertSame(false, $internal instanceof FlowEventAware, 'Shopware startet keinen Flow, also keine Mail');
         self::assertSame(true, (new PositionStateFlowEvent($values, Context::createDefaultContext())) instanceof FlowEventAware);
+    }
+
+    /** Befund Proba-Test 25.12.: Freigabe in Proba (Statuswechsel) bzw. Weitergabe in einem Fach-Plugin schließt die Verschiebung. */
+    public function testLeftTargetClosesOnAnyLeave(): void
+    {
+        $eingang = '01a27a97bf7b7ff3b140e9dc166c9fcb';
+        $this->assertSame(false, MoveRules::leftTarget($eingang, ['key' => 'proba:check', 'stationIds' => [$eingang, 'aa']]));
+        $this->assertSame(true, MoveRules::leftTarget($eingang, ['key' => 'ordo:handover', 'stationIds' => ['bb']]));
+        $this->assertSame(true, MoveRules::leftTarget($eingang, ['key' => 'opus:step:x', 'stationIds' => []]));
+        $this->assertSame(false, MoveRules::leftTarget($eingang, null));
+        $this->assertSame(false, MoveRules::leftTarget(null, ['stationIds' => ['bb']]));
+        $this->assertSame(true, \in_array('proba.artwork.status_changed', MoveSubscriber::LEFT_CHECK_EVENTS, true));
+        $events = MoveSubscriber::getSubscribedEvents();
+        $this->assertSame(true, isset($events[\Lohndruckerei\Ordo\Event\PositionStateChangedEvent::class]));
     }
 }
