@@ -93,6 +93,7 @@ export default {
                     :position="position"
                     :station-id="stationId"
                     :position-label="number(position)"
+                    :hide-move="hideMove"
                     :compact="compact"
                     @loaded="onPathLoaded"
                     @changed="onPathChanged"
@@ -217,6 +218,8 @@ export default {
         // ab 1.22 (5.13.10): geöffnete Station (Hervorhebung, Vorauswahl) und Kurzform „nur Weg und Knöpfe“
         stationId: { type: String, default: null },
         compact: { type: Boolean, default: false },
+        // Opus-Akte: „Verschieben“ steht dort schon selbst (Ersatz-Aufträge ND/REKLA); hier ausblenden, „von …“ bleibt
+        hideMove: { type: Boolean, default: false },
     },
 
     data() {
