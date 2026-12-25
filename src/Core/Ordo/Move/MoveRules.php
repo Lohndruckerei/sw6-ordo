@@ -984,6 +984,10 @@ final class MoveRules
             }
         }
         foreach ($moves as $move) {
+            // Rückgängig zählt nicht: Die Position lag nur kurz an der Station der aufgehobenen Verschiebung (Test 2610110, Lisa)
+            if (!empty($move['undoOfMoveId'])) {
+                continue;
+            }
             if (\is_string($move['fromStationId'] ?? null) && $move['fromStationId'] !== '') {
                 $ids[] = $move['fromStationId'];
             }

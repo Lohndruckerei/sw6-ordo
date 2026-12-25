@@ -95,6 +95,8 @@ class MoveToolboxTest extends TestCase
             ['key' => 'opus:2', 'state' => 'planned', 'stationIds' => [self::P2]],
         ]];
         static::assertSame([self::A1, self::S1], MoveRules::visitedStations($path, [['fromStationId' => self::S1], ['fromStationId' => null]]));
+        // Rückgängig (undoOfMoveId) zählt nicht als „war schon bei uns“
+        static::assertSame([self::A1], MoveRules::visitedStations($path, [['fromStationId' => self::S1, 'undoOfMoveId' => 'x']]));
     }
 
     public function testFetchBlocked(): void
