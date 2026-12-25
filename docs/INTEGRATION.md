@@ -739,7 +739,7 @@ Vorgaben der Migration, `MoveService`, `MoveSetupService`, `MoveInfoService` fü
 **Etappe 2:**
 - `started`/`closed` (`MoveStateService`): Aktionen am Weg und Statuswechsel durch einen Menschen (`MoveSubscriber`), Ereignisse aus
   `addStartEvents` (`MoveEventListener` meldet die Namen zur Laufzeit beim Dispatcher an, Namen eine Stunde in `cache.object`); `forward`,
-  erledigte Aufgabe `moved` und `opus.step.ready` an einer anderen Station (Prüfung über den Weg) schließen. Was während einer Verschiebung
+  erledigte Aufgabe `moved`, jeder Statuswechsel der Position (auch Freigabe durch Proba), `opus.step.ready` und `proba.artwork.status_changed` an einer anderen Station (Prüfung über den Weg) schließen. Was während einer Verschiebung
   geschieht (`MoveExecution`), zählt nie.
 - Kundenstand einfrieren (5.34.14, `FreezeRules`, `CustomerFreezeService`): `customerFreeze` an der Position; Store-API (`CustomerProgressLoader`),
   Kundensicht von `PositionStageProvider`, Kundenstand (`StageService`) und Shopware-Bestellstatus rechnen damit. `ordo.position.state_changed`
