@@ -51,6 +51,8 @@ Shopware.Component.register('lo-order-complaints', () => import('./component/lo-
 Shopware.Component.register('lo-order-panel', () => import('./component/lo-order-panel'));
 Shopware.Component.register('lo-order-dispatch', () => import('./component/lo-order-dispatch'));
 Shopware.Component.register('lo-order-charges', () => import('./component/lo-order-charges'));
+// Abweichung von der Bestellung je Position (Vertrag 1.53, 5.35): Hinweis, Nachberechnen, stillschweigend
+Shopware.Component.register('lo-position-deviations', () => import('./component/lo-position-deviations'));
 Shopware.Component.register('lo-order-returns', () => import('./component/lo-order-returns'));
 // B2 (1.40): Mail-Übersicht in der Akte
 Shopware.Component.register('lo-order-mails', () => import('./component/lo-order-mails'));

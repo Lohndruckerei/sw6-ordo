@@ -3,6 +3,7 @@ import { dueDay } from '../../page/lo-workspace/queue';
 import { ON_HOLD, resumeTransition, stateBeforeHold } from '../lo-order-panel/panel';
 import { languageContext } from '../../service/admin-language';
 import { activeBlock, blockLink } from './invoice-blocked';
+import { mayReroute } from '../lo-order-path/path';
 import { eventMethods } from './events';
 import { withMethodEvents } from './vectura-method';
 import { apiErrorText, authHeaders } from '../../../../ld-admin-design/api';
@@ -106,6 +107,8 @@ export default {
                             <div class="lo-posnr">{{ number(position) }}</div>
                             <strong>{{ position.orderLineItem?.label }}</strong>
                             <div v-if="position.orderLineItem?.payload?.productNumber" class="ldd-muted">{{ position.orderLineItem.payload.productNumber }}</div>
+                            <!-- 1.53 (5.35.3): Abweichungen von der Bestellung mit Hinweis / Nachberechnen / Stillschweigend -->
+                            <lo-position-deviations :ordo-order-id="ordoOrderId" :position-id="position.id" @changed="load" />
                         </td>
                         <td class="lo-num">{{ position.orderLineItem?.quantity }}</td>
                         <td>
@@ -136,7 +139,7 @@ export default {
                                     </template>
                                 </div>
                                 <mt-button
-                                    v-if="canAssign && assignments[position.id].changeable"
+                                    v-if="canReroute && assignments[position.id].changeable"
                                     size="x-small"
                                     variant="secondary"
                                     @click="assigningCancel = false; assigning = position"
@@ -144,7 +147,7 @@ export default {
                                     {{ $tc('ld-ordo.assignment.change') }}
                                 </mt-button>
                                 <mt-button
-                                    v-else-if="canAssign && assignments[position.id].cancelable"
+                                    v-else-if="canReroute && assignments[position.id].cancelable"
                                     size="x-small"
                                     variant="secondary"
                                     :title="$tc('ld-ordo.cancel.buttonHelp', { number: assignments[position.id].supplierOrderNumber || '' })"
@@ -179,7 +182,8 @@ export default {
                         </td>
                         <td class="lo-order-detail__action">
                             <!-- Welle 5: ohne Recht oder ohne möglichen Wechsel kein Knopf (statt grau) -->
-                            <sw-context-button v-if="canEdit && (transitions[position.id] || []).length">
+                            <!-- 1.52: „Weiterleiten…“ (Sprung an jede Station) entfällt, dafür „Verschieben“ in der Aktionsleiste (7.51) -->
+                            <sw-context-button v-if="canEdit && (menuTransitions(position).length || resumeOf(position))">
                                 <template #button>
                                     <mt-button size="small" variant="secondary">
                                         {{ $tc('ld-ordo.detail.changeState') }}
@@ -197,9 +201,6 @@ export default {
                                     @click="openTransition(position, transition)"
                                 >
                                     {{ $tc('ld-ordo.actions.' + transition.action) }}
-                                </sw-context-menu-item>
-                                <sw-context-menu-item v-if="canForward(position)" @click="openForward(position)">
-                                    {{ $tc('ld-ordo.transition.forward') }}…
                                 </sw-context-menu-item>
                             </sw-context-button>
                         </td>
@@ -423,6 +424,10 @@ export default {
         },
         canAssign() {
             return this.loCanEdit && this.acl.can('ld_ordo.editor');
+        },
+        /** Lieferant wechseln bzw. stornieren und umleiten: nur Kundenservice und Chef (1.52.1, wie der Server). */
+        canReroute() {
+            return this.loCanEdit && mayReroute(this.acl);
         },
         /** „Best.-Nr. - Pos.“ je Bestellposition, für das Archiv (Dateien kennen nur die orderLineItemId). */
         lineItemNumbers() {
@@ -720,16 +725,8 @@ export default {
             return resumeTransition(stateBeforeHold(this.file?.events || [], position.id), this.transitions[position.id]);
         },
 
-        canForward(position) {
-            return (this.transitions[position.id] || []).some((transition) => transition.action.startsWith(MOVE_PREFIX));
-        },
-
         openTransition(position, transition) {
             this.pending = { position, action: transition.action };
-        },
-
-        openForward(position) {
-            this.pending = { position, action: null };
         },
 
         /** „Auf Teilweise versendet zurücksetzen“ (F25 a): nur bei Status `shipped` oder Stand „Komplett versendet“. */

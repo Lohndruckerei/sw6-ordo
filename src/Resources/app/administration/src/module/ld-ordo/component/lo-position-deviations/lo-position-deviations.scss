@@ -1,0 +1,44 @@
+// Abweichung von der Bestellung je Position (Vertrag 1.53, 5.35): ohne Rahmen in Rahmen, Einträge durch Linien getrennt (DESIGN.md 7.52).
+.lo-position-deviations {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+
+    &__item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px solid var(--color-border-primary-default);
+    }
+
+    &__head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    &__what {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    &__meta,
+    &__lock {
+        margin: 0;
+        font-size: 12px;
+    }
+
+    &__buttons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    &.is--compact &__reason {
+        display: none;
+    }
+}
