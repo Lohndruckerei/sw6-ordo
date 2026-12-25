@@ -87,6 +87,43 @@ class MoveStateService
         }
     }
 
+    /**
+     * Halt aufgehoben (Shop-Test 25.12.): Stammte er aus einer Verschiebung an den Kundenservice (`execution.kind = service`) und
+     * geschah das nicht durch eine Verschiebung selbst, hat die Position die Zielstation verlassen → `closed`. Gibt `{moveId, taskId}`
+     * der geschlossenen Verschiebung zurück, damit der Aufrufer ihre Aufgabe `returned` erledigt.
+     *
+     * @return array{moveId: string, taskId: ?string}|null
+     */
+    public function closeHeld(string $positionId): ?array
+    {
+        if ($this->execution->isRunning() || !Uuid::isValid($positionId)) {
+            return null;
+        }
+        try {
+            $row = $this->connection->fetchAssociative(
+                "SELECT LOWER(HEX(`id`)) AS `id`, JSON_UNQUOTE(JSON_EXTRACT(`execution`, '$.taskId')) AS `taskId` FROM `ld_ordo_move`
+                 WHERE `position_id` = :position AND `state` IN ('open', 'started') AND JSON_UNQUOTE(JSON_EXTRACT(`execution`, '$.kind')) = 'service'
+                 ORDER BY `created_at` DESC LIMIT 1",
+                ['position' => Uuid::fromHexToBytes(strtolower($positionId))],
+            );
+            if ($row === false) {
+                return null;
+            }
+            $this->closeByMoveId((string) $row['id']);
+            $taskId = \is_string($row['taskId']) && Uuid::isValid($row['taskId']) ? strtolower($row['taskId']) : null;
+            // nur eine noch offene Aufgabe zurückgeben (sonst schriebe das Erledigen ein zweites Protokoll)
+            if ($taskId !== null && $this->connection->fetchOne("SELECT 1 FROM `ld_ordo_task` WHERE `id` = :id AND `status` = 'open'", ['id' => Uuid::fromHexToBytes($taskId)]) === false) {
+                $taskId = null;
+            }
+
+            return ['moveId' => (string) $row['id'], 'taskId' => $taskId];
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Verschiebung nach aufgehobenem Halt nicht geschlossen', ['positionId' => $positionId, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
     /** Aufgabe `moved` erledigt (`level = order`, 5.34.7): ihre Verschiebung schließen. */
     public function closeByMoveId(?string $moveId): void
     {

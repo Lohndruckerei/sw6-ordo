@@ -871,6 +871,7 @@
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveStateService"/>
             <argument type="service" id="logger"/>
+            <argument type="service_closure" id="Lohndruckerei\Ordo\Service\TaskService"/>
             <tag name="kernel.event_subscriber"/>
         </service>
         <service id="Lohndruckerei\Ordo\Core\Ordo\Move\MoveEventListener">

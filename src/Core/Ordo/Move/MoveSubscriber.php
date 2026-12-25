@@ -8,6 +8,9 @@ use Lohndruckerei\Ordo\Event\OrdoPathFlowEvent;
 use Lohndruckerei\Ordo\Event\PathActionEvent;
 use Lohndruckerei\Ordo\Event\PositionStateChangedEvent;
 use Lohndruckerei\Ordo\Event\ProblemReportedEvent;
+use Lohndruckerei\Ordo\Service\PositionState;
+use Lohndruckerei\Ordo\Service\TaskRules;
+use Lohndruckerei\Ordo\Service\TaskService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -29,6 +32,8 @@ class MoveSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly MoveStateService $state,
         private readonly LoggerInterface $logger,
+        // TaskService als Closure (TaskService kennt MoveStateService über einen Setter)
+        private readonly ?\Closure $tasks = null,
     ) {
     }
 
@@ -66,6 +71,18 @@ class MoveSubscriber implements EventSubscriberInterface
 
     public function onStateChanged(PositionStateChangedEvent $event): void
     {
+        // Halt aus einer Verschiebung aufgehoben (z. B. „Fortsetzen“): Verschiebung schließen, Aufgabe `returned` erledigen
+        if ($event->from === PositionState::ON_HOLD && $event->to !== PositionState::ON_HOLD) {
+            $closed = $this->state->closeHeld($event->positionId);
+            $tasks = $this->tasks !== null ? ($this->tasks)() : null;
+            if ($closed !== null && $closed['taskId'] !== null && $tasks instanceof TaskService) {
+                try {
+                    $this->closeTaskById($closed['taskId'], $event->positionId, (string) $event->ordoOrderId, $tasks);
+                } catch (\Throwable $e) {
+                    $this->logger->error('Ordo: Aufgabe zur Verschiebung nicht erledigt', ['positionId' => $event->positionId, 'exception' => $e->getMessage()]);
+                }
+            }
+        }
         $source = $event->context->getSource();
         if (!$source instanceof AdminApiSource || $source->getUserId() === null) {
             // Automatik setzt nie `started`
@@ -89,5 +106,10 @@ class MoveSubscriber implements EventSubscriberInterface
         } catch (\Throwable $e) {
             $this->logger->warning('Ordo: Meldung des Eigentümers für „Verschieben“ nicht auswertbar', ['event' => $eventName, 'exception' => $e->getMessage()]);
         }
+    }
+
+    private function closeTaskById(string $taskId, string $positionId, string $ordoOrderId, TaskService $tasks): void
+    {
+        $tasks->closeRow(['id' => $taskId, 'type' => TaskRules::RETURNED, 'ordoOrderId' => $ordoOrderId, 'positionId' => $positionId], 'Halt aufgehoben, Position fortgesetzt');
     }
 }
