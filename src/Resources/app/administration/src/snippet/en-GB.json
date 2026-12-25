@@ -137,6 +137,7 @@
             "payment_info_sent": "Payment information sent",
             "payment_request_created": "Payment request created",
             "shipment_reported": "Shipment reported (Vectura)",
+            "shipment_cancelled": "Shipping label cancelled (Vectura)",
             "shipping_reset": "Reset to partially shipped",
             "supplier_reference_set": "Supplier order number changed",
             "complaint_created": "Complaint created",

@@ -331,17 +331,20 @@ class OrderFileService
             'to' => $to,
         ] + (isset($extra['moveId']) ? ['moveId' => $extra['moveId']] : []), $context, $positionId);
 
+        // Paketschein storniert (InternalShipmentService::onCancelled): Rückschritt ohne Flow (keine Kundenmail), Zusatzwert `silent`
+        $silent = ($extra['silent'] ?? false) === true;
+        unset($extra['silent']);
         // ab 1.52 (5.34.14): Wechsel aus einer Verschiebung bzw. solange eingefroren gehen ohne Flow-Builder-Schnittstelle hinaus; ein
         // Wechsel auf dem Regelweg, der den eingefrorenen (oder einen späteren) Status erreicht, beendet das Einfrieren – vor den Folgen
         // (Stand), damit der echte Kundenstand wieder gesetzt wird
         $fromMove = isset($extra['moveId']) || ($this->moveExecution?->isRunning() ?? false);
         $moveId = \is_string($extra['moveId'] ?? null) ? $extra['moveId'] : $this->moveExecution?->currentMoveId();
         $freeze = $this->customerFreeze?->get($positionId);
-        $internal = $fromMove || $freeze !== null;
+        $internal = $fromMove || $freeze !== null || $silent;
         if ($freeze !== null && !$fromMove) {
             $end = FreezeRules::endsWith($freeze, $to);
             if ($end !== null && $this->customerFreeze?->end($positionId, $end, ['to' => $to, 'from' => $from])) {
-                $internal = !FreezeRules::flowAfterEnd($freeze, $to);
+                $internal = $silent || !FreezeRules::flowAfterEnd($freeze, $to);
                 $freeze = $internal ? $freeze : null;
             }
         }

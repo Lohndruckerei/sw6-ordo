@@ -7,6 +7,7 @@ namespace Lohndruckerei\Ordo\Service;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Ordo\Event\PositionStageChangedEvent;
+use Lohndruckerei\Ordo\Event\PositionStageInternalEvent;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -39,11 +40,12 @@ class StageService
     }
 
     /**
-     * Von Hand setzen.
+     * Von Hand setzen. `$flow = false`: `ordo.position.stage_changed` ohne Flow-Builder-Schnittstelle (keine Mail), z. B. nach einem
+     * stornierten Paketschein.
      *
      * @return array{stageId: string, stageSetAt: string, customerStageId: ?string, customerStageSetAt: ?string}
      */
-    public function set(string $positionId, string $stageId, ?string $reason, Context $context): array
+    public function set(string $positionId, string $stageId, ?string $reason, Context $context, bool $flow = true): array
     {
         if (!Uuid::isValid($positionId)) {
             throw new \OutOfBoundsException('Unbekannte Position.');
@@ -68,7 +70,7 @@ class StageService
                 'actor' => null,
             ], $context);
         });
-        $this->dispatch($changed, $context);
+        $this->dispatch($changed, $context, $flow);
 
         return [
             'stageId' => $changed['stageId'],
@@ -469,7 +471,7 @@ class StageService
     /**
      * @param array<string, mixed> $changed
      */
-    private function dispatch(array $changed, Context $context): void
+    private function dispatch(array $changed, Context $context, bool $flow = true): void
     {
         $values = array_intersect_key($changed, array_flip([
             'positionId', 'lineItemId', 'orderId', 'stageId', 'key', 'technicalName', 'area', 'visibility', 'customerText', 'previousStageId',
@@ -478,7 +480,7 @@ class StageService
         // ab 1.9 (F27 a): „Best.-Nr. - Pos.“ für Mails
         $values += $this->positionNumber?->values(\is_string($changed['positionId'] ?? null) ? $changed['positionId'] : null) ?? ['positionNumber' => null, 'positionIndex' => null];
         try {
-            $event = new PositionStageChangedEvent($values, $context);
+            $event = $flow ? new PositionStageChangedEvent($values, $context) : new PositionStageInternalEvent($values, $context);
             $this->dispatcher->dispatch($event, $event->getName());
         } catch (\Throwable $e) {
             $this->logger->error('Ordo: ordo.position.stage_changed fehlgeschlagen', ['positionId' => $changed['positionId'], 'exception' => $e->getMessage()]);

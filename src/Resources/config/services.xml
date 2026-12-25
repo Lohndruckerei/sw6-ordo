@@ -226,7 +226,7 @@
             <argument type="service" id="logger"/>
         </service>
 
-        <!-- Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped) -->
+        <!-- Interne Positionen automatisch auf „Komplett versendet“ (KONZEPT E33, Vectura ld_vectura.shipment.shipped), Storno zurück (cancelled) -->
         <service id="Lohndruckerei\Ordo\Service\InternalShipmentService">
             <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument type="service" id="Lohndruckerei\Ordo\Service\OrderFileService"/>
@@ -273,6 +273,13 @@
         <service id="Lohndruckerei\Ordo\Subscriber\ArtworkSubscriber">
             <argument type="service" id="Lohndruckerei\Ordo\Service\ArtworkSync"/>
             <argument type="service" id="logger"/>
+        </service>
+
+        <!-- Stornierte Vectura-Sendungen nachholen (Befund Vectura 25.12.), wiederholbar -->
+        <service id="Lohndruckerei\Ordo\Command\ShipmentResyncCommand">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Lohndruckerei\Ordo\Service\InternalShipmentService"/>
+            <argument type="service" id="Lohndruckerei\Vectura\Service\ShipmentStatusProvider" on-invalid="null"/>
         </service>
 
         <service id="Lohndruckerei\Ordo\Command\OrderSyncCommand">

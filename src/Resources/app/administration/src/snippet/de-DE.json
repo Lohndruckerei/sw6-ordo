@@ -137,6 +137,7 @@
             "payment_info_sent": "Zahlungsinformation gesendet",
             "payment_request_created": "Zahlungsaufforderung erzeugt",
             "shipment_reported": "Versand gemeldet (Vectura)",
+            "shipment_cancelled": "Paketschein storniert (Vectura)",
             "shipping_reset": "Auf Teilweise versendet zurückgesetzt",
             "supplier_reference_set": "Auftragsnummer des Lieferanten geändert",
             "complaint_created": "Reklamation angelegt",
