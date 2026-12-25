@@ -365,6 +365,7 @@ final class MoveRules
         $current = PathRules::currentStep($path);
         $exclude = (array) ($ctx['currentStationIds'] ?? ($current['stationIds'] ?? []));
         $groups = array_fill_keys(self::GROUPS, []);
+        $rerouted = [];
         foreach ($stations as $station) {
             $id = $station['id'];
             if (!isset($allowed[$id]) || \in_array($id, $exclude, true) || ($station['kind'] ?? 'flow') === 'overview') {
@@ -373,6 +374,12 @@ final class MoveRules
             $workspace = $workspaces[$allowed[$id]] ?? null;
             $section = self::section($id, $path, (array) ($ctx['sections'] ?? []), $station['typeSection'] ?? null);
             $kind = self::kind($station, $section, $path);
+            // 1.53.3: Lieferanten-Stationen (Umleiten) sind kein Ziel mehr, für alle Rollen; Lieferant wechseln läuft über „⋯“.
+            // `_rerouted` merkt sie nur für die Ablehnung in `POST /move` (Text wie bisher), nie in der Antwort.
+            if ($kind === self::KIND_REROUTE) {
+                $rerouted[] = $id;
+                continue;
+            }
             $alternative = $current !== null && \in_array($id, $current['alternatives'] ?? [], true);
             $blocked = self::blocked($position, $station, $section, $kind, $alternative, $ctx);
             // Shop-Test 25.12.: Ordo-Stationen zeigen Positionen nach ihrem Stand; im selben Abschnitt erreicht Ordo nur Stationen eines
@@ -402,13 +409,128 @@ final class MoveRules
             $groups[self::group($id, $section, $path)][] = $target + ['_order' => [(int) ($workspace['position'] ?? 0), (int) ($station['position'] ?? 0)]];
         }
         usort($groups[self::GROUP_HANDOVER], static fn (array $a, array $b): int => $a['_order'] <=> $b['_order']);
+        $direct = array_merge(self::pathStationIds($path), self::comingAlternatives($path));
+        $sourceWorkspaceIds = array_values(array_unique(array_values(array_intersect_key($allowed, array_flip($exclude)))));
 
-        return ['movable' => true, 'groups' => self::groups($groups)];
+        return self::markMore(['movable' => true, 'groups' => self::groups($groups)], $direct, $workspaces, $sourceWorkspaceIds)
+            + ['_rerouted' => $rerouted];
+    }
+
+    /**
+     * Alle Stationen des Wegs, frühere, aktuelle und kommende Schritte (1.53.3, Grundlage für `more: false`).
+     *
+     * @param array<string, mixed> $path
+     *
+     * @return list<string>
+     */
+    public static function pathStationIds(array $path): array
+    {
+        $ids = [];
+        foreach ($path['steps'] ?? [] as $step) {
+            array_push($ids, ...array_map('strval', (array) ($step['stationIds'] ?? [])));
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * `alternatives` des aktuellen und der kommenden Schritte (1.53.3): dieselbe Arbeit an einer anderen Maschine, auch für den
+     * nächsten Schritt (z. B. an RIP: Druck an Mimaki C statt A+B). Ohne aktuellen Schritt alle.
+     *
+     * @param array<string, mixed> $path
+     *
+     * @return list<string>
+     */
+    public static function comingAlternatives(array $path): array
+    {
+        $ids = [];
+        $from = ($path['current'] ?? null) === null;
+        foreach ($path['steps'] ?? [] as $step) {
+            $from = $from || $step['key'] === $path['current'];
+            if ($from) {
+                array_push($ids, ...array_map('strval', (array) ($step['alternatives'] ?? [])));
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Feld `more` je Ziel (1.53.3): `false` = direkt im Fenster, `true` = eingeklappt unter „Weitere Ziele“. Direkt sind
+     * - jede Station aus `$direct` (Weg der Position bzw. Vereinigung der Wege, dazu comingAlternatives()),
+     * - je anderem Arbeitsplatz genau ein Einstieg, wenn dort keine Station aus `$direct` als Ziel vorkommt: die erste freie Station
+     *   in der Reihenfolge des Arbeitsplatzes, sonst die erste, die Verschiebungen grundsätzlich annimmt (gesperrt nur aus einem
+     *   Grund der Position, z. B. Zahlung offen). Die Quell-Arbeitsplätze bekommen keinen Einstieg.
+     * Eine Station aus `$direct`, die grundsätzlich nichts annimmt (`not_accepted`), bleibt eingeklappt und zählt nicht als Einstieg.
+     * Alles andere ist `true`, gesperrt oder frei. Nur aus Daten (Weg, Reihenfolge, Sperrcode), nie aus Namen.
+     *
+     * @param array<string, mixed> $result Ergebnis mit `groups`
+     * @param list<string> $direct
+     * @param array<string, array<string, mixed>> $workspaces Arbeitsplatz-ID => Arbeitsplatz (`stationIds` in Reihenfolge)
+     * @param list<string> $sourceWorkspaceIds
+     *
+     * @return array<string, mixed>
+     */
+    public static function markMore(array $result, array $direct, array $workspaces, array $sourceWorkspaceIds = []): array
+    {
+        $direct = array_flip($direct);
+        $flat = [];
+        $covered = [];
+        foreach ($result['groups'] ?? [] as $group) {
+            foreach ($group['targets'] as $target) {
+                $id = $target['stationId'];
+                $flat[$id] = $target;
+                if (isset($direct[$id]) && self::refuses($target)) {
+                    unset($direct[$id]);
+                } elseif (isset($direct[$id]) && ($target['workspaceId'] ?? null) !== null) {
+                    $covered[$target['workspaceId']] = true;
+                }
+            }
+        }
+        foreach ($workspaces as $workspaceId => $workspace) {
+            $workspaceId = (string) ($workspace['id'] ?? $workspaceId);
+            if (isset($covered[$workspaceId]) || \in_array($workspaceId, $sourceWorkspaceIds, true)) {
+                continue;
+            }
+            $entry = null;
+            foreach ((array) ($workspace['stationIds'] ?? []) as $stationId) {
+                $target = $flat[$stationId] ?? null;
+                if ($target === null || ($target['workspaceId'] ?? null) !== $workspaceId) {
+                    continue;
+                }
+                if (!empty($target['enabled'])) {
+                    $entry = $stationId;
+                    break;
+                }
+                $entry ??= self::refuses($target) ? null : $stationId;
+            }
+            if ($entry !== null) {
+                $direct[$entry] = true;
+            }
+        }
+        foreach ($result['groups'] ?? [] as $g => $group) {
+            foreach ($group['targets'] as $t => $target) {
+                $result['groups'][$g]['targets'][$t]['more'] = !isset($direct[$target['stationId']]);
+            }
+        }
+
+        return $result;
+    }
+
+    /** Nimmt die Station grundsätzlich nichts an (`not_accepted`, auch vom Eigentümer `owner:not_accepted`)? */
+    private static function refuses(array $target): bool
+    {
+        $code = (string) ($target['blocked']['code'] ?? '');
+
+        return $code === 'not_accepted' || str_ends_with($code, ':not_accepted');
     }
 
     /**
      * Ziele bei `level = order` (5.34.7): nur erlaubte, annehmende Stationen, alle als `handover`, Ausführung `task`.
+     * Ab 1.53.3 ohne Lieferanten-Stationen (`ordo.supplier` bzw. Abschnitt `sourcing`, wie kind() ohne Weg) und mit `more`:
+     * direkt sind die Stationen aus `$pathStationIds` (Vereinigung der Wege aller Positionen) und je Arbeitsplatz ein Einstieg.
      *
+     * @param list<string> $pathStationIds
      * @param list<array<string, mixed>> $stations
      * @param array<string, string> $allowed
      * @param array<string, array<string, mixed>> $workspaces
@@ -416,12 +538,17 @@ final class MoveRules
      *
      * @return array{movable: bool, groups: list<array<string, mixed>>}
      */
-    public static function orderTargets(array $stations, array $allowed, array $workspaces, array $waiting, array $sourceStationIds = []): array
+    public static function orderTargets(array $stations, array $allowed, array $workspaces, array $waiting, array $sourceStationIds = [], array $pathStationIds = []): array
     {
         $list = [];
+        $rerouted = [];
         foreach ($stations as $station) {
             $id = $station['id'];
             if (!isset($allowed[$id]) || ($station['kind'] ?? 'flow') === 'overview' || \in_array($id, $sourceStationIds, true)) {
+                continue;
+            }
+            if (self::kind($station, $station['typeSection'] ?? null, ['current' => null, 'steps' => []]) === self::KIND_REROUTE) {
+                $rerouted[] = $id;
                 continue;
             }
             $workspace = $workspaces[$allowed[$id]] ?? null;
@@ -432,8 +559,10 @@ final class MoveRules
                 + ($blocked !== null ? ['blocked' => $blocked] : []);
         }
         usort($list, static fn (array $a, array $b): int => $a['_order'] <=> $b['_order']);
+        $sourceWorkspaceIds = array_values(array_unique(array_values(array_intersect_key($allowed, array_flip($sourceStationIds)))));
 
-        return ['movable' => true, 'groups' => self::groups([self::GROUP_HANDOVER => $list])];
+        return self::markMore(['movable' => true, 'groups' => self::groups([self::GROUP_HANDOVER => $list])], $pathStationIds, $workspaces, $sourceWorkspaceIds)
+            + ['_rerouted' => $rerouted];
     }
 
     /**
@@ -448,6 +577,7 @@ final class MoveRules
     {
         $count = \count($results);
         $merged = [];
+        $rerouted = [];
         $groupOf = [];
         $seen = [];
         $movable = false;
@@ -456,6 +586,7 @@ final class MoveRules
                 continue;
             }
             $movable = true;
+            array_push($rerouted, ...($result['_rerouted'] ?? []));
             foreach ($result['groups'] as $group) {
                 foreach ($group['targets'] as $target) {
                     $id = $target['stationId'];
@@ -468,6 +599,8 @@ final class MoveRules
                     if (isset($target['warning']) && !isset($merged[$id]['warning'])) {
                         $merged[$id]['warning'] = $target['warning'];
                     }
+                    // 1.53.3: direkt, sobald es für eine der Positionen direkt ist
+                    $merged[$id]['more'] = ($merged[$id]['more'] ?? true) && ($target['more'] ?? true);
                 }
             }
         }
@@ -486,7 +619,7 @@ final class MoveRules
             return ['movable' => false, 'reason' => $first, 'groups' => []];
         }
 
-        return ['movable' => true, 'groups' => self::groups($groups)];
+        return ['movable' => true, 'groups' => self::groups($groups), '_rerouted' => array_values(array_unique($rerouted))];
     }
 
     /** @return array{code: string, text: string} */

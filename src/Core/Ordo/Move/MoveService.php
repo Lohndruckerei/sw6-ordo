@@ -96,7 +96,7 @@ class MoveService
         $workspaceId = self::id($input['workspaceId'] ?? null);
         if (($input['level'] ?? null) === 'order') {
             $orders = $this->orderIds($input);
-            $computed = $this->computeOrder($workspaceId, $context, self::id($input['fromStationId'] ?? null));
+            $computed = $this->computeOrder($workspaceId, $context, self::id($input['fromStationId'] ?? null), $this->orderPathStations($orders, $context));
             $answer = $this->answer($computed, $context);
             foreach ($answer['groups'] as &$group) {
                 foreach ($group['targets'] as &$target) {
@@ -168,6 +168,7 @@ class MoveService
             }
             $target = MoveRules::find($computed['targets'], $toStationId);
             if ($target === null) {
+                self::rejectRerouted($computed['targets'], $toStationId);
                 throw new MissingPrivilegeException([OrdoAcl::MOVE]);
             }
             if (!$target['enabled']) {
@@ -309,6 +310,7 @@ class MoveService
             throw new \DomainException($computed['targets']['reason']['text']);
         }
         if ($target === null) {
+            self::rejectRerouted($computed['targets'], $station['id']);
             throw new \DomainException('Die Position liegt schon an der Absender-Station.');
         }
         if (!$target['enabled']) {
@@ -344,6 +346,7 @@ class MoveService
         }
         $target = MoveRules::find($computed['targets'], $station['id']);
         if ($target === null) {
+            self::rejectRerouted($computed['targets'], $station['id']);
             throw new \DomainException('Die Position liegt schon an der Zielstation.');
         }
         if (!$target['enabled']) {
@@ -491,7 +494,7 @@ class MoveService
 
     /** @return array{targets: array<string, mixed>, sources: list<array<string, mixed>>, source: ?array<string, mixed>} */
     /** `$fromStationId` (1.53.1, Pecunia): Station, auf der der Benutzer steht; zählt nur, wenn sie zum einzigen Quell-Arbeitsplatz gehört. */
-    private function computeOrder(?string $workspaceId, Context $context, ?string $fromStationId = null): array
+    private function computeOrder(?string $workspaceId, Context $context, ?string $fromStationId = null, array $pathStationIds = []): array
     {
         $base = $this->base($context);
         $sources = $base['chef'] && $workspaceId === null ? $base['workspaces'] : MoveRules::orderSources($base['chef'] ? $base['workspaces'] : $base['editWorkspaces'], $workspaceId);
@@ -501,7 +504,7 @@ class MoveService
         $allowed = MoveRules::allowed($sources, $base['workspaces'], $base['rules'], [], $base['chef']);
         $own = \count($sources) === 1 ? $sources[0]['stationIds'] : [];
 
-        return ['targets' => MoveRules::orderTargets($base['stations'], $allowed, $base['workspacesById'], $this->waiting(array_keys($allowed), $context), $own),
+        return ['targets' => MoveRules::orderTargets($base['stations'], $allowed, $base['workspacesById'], $this->waiting(array_keys($allowed), $context), $own, $pathStationIds),
             'sources' => $sources, 'source' => \count($sources) === 1 ? ['workspaceId' => $sources[0]['id'], 'workspaceName' => $sources[0]['name']]
                 + MoveRules::orderSourceStation($fromStationId, $sources[0]['stationIds'], $base['stationsById']) : null];
     }
@@ -517,6 +520,7 @@ class MoveService
     {
         $locale = $this->locale($context);
         $targets = $computed['targets'];
+        unset($targets['_rerouted']);
         foreach ($targets['groups'] as &$group) {
             $group['label'] = MoveRules::label($group['label'], $locale);
         }
@@ -874,6 +878,7 @@ class MoveService
         $computed = $this->computeOrder($workspaceId, $context, $fromStationId);
         $target = MoveRules::find($computed['targets'], $station['id']);
         if ($target === null) {
+            self::rejectRerouted($computed['targets'], $station['id']);
             throw new MissingPrivilegeException([OrdoAcl::MOVE]);
         }
         if (!$target['enabled']) {
@@ -996,6 +1001,37 @@ class MoveService
             'stationsById' => array_column($stations, null, 'id'),
             'rules' => $rules,
         ];
+    }
+
+    /**
+     * 1.53.3: Lieferanten-Stationen sind kein Ziel mehr; `POST /move` lehnt sie weiter mit dem Hinweis ab (400 statt 403).
+     *
+     * @param array<string, mixed> $targets
+     */
+    private static function rejectRerouted(array $targets, string $stationId): void
+    {
+        if (\in_array($stationId, (array) ($targets['_rerouted'] ?? []), true)) {
+            throw new \DomainException(MoveRules::HINTS[MoveRules::KIND_REROUTE]);
+        }
+    }
+
+    /**
+     * Vereinigung der Wege aller Positionen der Bestellungen (1.53.3, `more` bei `level = order`).
+     *
+     * @param array<string, ?string> $orders angefragte ID => ordoOrderId
+     *
+     * @return list<string>
+     */
+    private function orderPathStations(array $orders, Context $context): array
+    {
+        $ids = [];
+        foreach (array_unique(array_filter($orders)) as $ordoOrderId) {
+            foreach ($this->paths->load((string) $ordoOrderId, $context)['positions'] ?? [] as $entry) {
+                array_push($ids, ...MoveRules::pathStationIds((array) ($entry['path'] ?? [])));
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return array{0: string, 1: array<string, mixed>} [ordoOrderId, geladene Akte] */
