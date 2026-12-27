@@ -3,7 +3,9 @@
 .lo-search {
     position: relative;
     display: flex;
-    align-items: center;
+    // G1 (Browser 27.12.): mt-text-field hält oben Platz für eine Beschriftung frei (Hülle 56 px, Feld 32 px unten) → an der
+    // Unterkante ausrichten, so sitzen Feld und Knopf auf gleicher Höhe, auch wenn Meteor den Platz ändert
+    align-items: flex-end;
     gap: 6px;
     // G10/G23: Breite des Slots messen; ist er schmal, zeigt der Knopf nur das Symbol und das Feld behält den Platz
     container-type: inline-size;
@@ -16,6 +18,12 @@
     .mt-field,
     .sw-field {
         margin-bottom: 0;
+    }
+
+    // leere Beschriftung nimmt keinen Platz (sonst steht das Feld tiefer als in der Kopfleiste üblich)
+    .mt-field-label:empty,
+    .mt-field__label:empty {
+        display: none;
     }
 
     .mt-button {
