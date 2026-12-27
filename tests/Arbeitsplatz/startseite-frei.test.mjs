@@ -17,11 +17,11 @@ test('Startseite bindet Anordnung und Ziehsignale des Rasters', () => {
     assert.match(home, /saveWidgetTemplate\(this\.workspaceId, layoutOf\(this\.items\), this\.arrangement\)/);
 });
 
-test('Suchfeld lädt seine Styles selbst (G1: eigene Datei, Feld und Knopf mittig)', () => {
+test('Suchfeld lädt seine Styles selbst (G1: eigene Datei, Feld und Knopf an der Unterkante)', () => {
     assert.match(src('module/ld-ordo/component/lo-search/index.js'), /import '\.\/lo-search\.scss';/);
     const scss = src('module/ld-ordo/component/lo-search/lo-search.scss');
     assert.match(scss, /^\.lo-search \{/m);
-    assert.match(scss, /align-items: center;/);
+    assert.match(scss, /align-items: flex-end;/); // G1 nach Browser-Prüfung 27.12.: an der Unterkante (Meteor hält oben Platz frei)
     assert.doesNotMatch(src('module/ld-ordo/component/lo-search-hits/lo-search-hits.scss'), /^\.lo-search \{/m);
 });
 
