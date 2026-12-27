@@ -17,7 +17,7 @@ test('Kennzeichen: Weg verlassen und Abweichung (offen bzw. entschieden)', () =>
 test('moveIn aus ld_ordo_move: nur offen/begonnen, Rückgängig nur für Absender oder Chef und nur solange offen', () => {
     const move = { id: 'm1', state: 'open', userId: 'u1', userName: 'Sepp', fromWorkspaceName: 'Produktion', fromStationName: 'Mimaki A', reasonLabel: 'Material fehlt', text: null, createdAt: '2026-12-25T10:00:00Z' };
     assert.deepEqual(moveInFromEntity(move, { userId: 'u1', canReturn: true }), {
-        moveId: 'm1', fromWorkspaceName: 'Produktion', fromStationName: 'Mimaki A', kind: 'move', userName: 'Sepp', reason: 'Material fehlt', text: null,
+        moveId: 'm1', fromWorkspaceName: 'Produktion', fromStationName: 'Mimaki A', userName: 'Sepp', reason: 'Material fehlt', text: null,
         at: '2026-12-25T10:00:00Z', canUndo: true, canReturn: true,
     });
     assert.equal(moveInFromEntity(move, { userId: 'u2' }).canUndo, false);
@@ -26,9 +26,6 @@ test('moveIn aus ld_ordo_move: nur offen/begonnen, Rückgängig nur für Absende
     assert.equal(moveInFromEntity({ ...move, state: 'closed' }), null);
     assert.equal(moveInFromEntity({ ...move, state: 'undone' }), null);
     assert.equal(moveInFromEntity(null), null);
-    // G19: „Zu mir holen“ trägt kind fetch (Kennzeichen „von Logistik, geholt durch …“)
-    assert.equal(moveInFromEntity({ ...move, kind: 'fetch' }).kind, 'fetch');
-    assert.equal(moveInFromEntity({ ...move, kind: 'irgendwas' }).kind, 'move');
 });
 
 test('Neueste offene Verschiebung je Position', () => {

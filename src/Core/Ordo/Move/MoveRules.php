@@ -954,8 +954,6 @@ final class MoveRules
             'toStationId' => $move['toStationId'] ?? null,
             'toStationName' => $move['toStationName'] ?? null,
             'returnOfMoveId' => $move['returnOfMoveId'] ?? null,
-            // G19 (Gesamttest 25.12.): `fetch` = „Zu mir holen“ (userName hat geholt, from… ist die Station, an der die Position lag), sonst `move`
-            'kind' => ($move['kind'] ?? null) === self::MOVE_KIND_FETCH ? self::MOVE_KIND_FETCH : self::MOVE_KIND_MOVE,
             'userName' => $move['userName'] ?? null,
             'reason' => $move['reasonLabel'] ?? null,
             'text' => $move['text'] ?? null,

@@ -528,10 +528,6 @@ class MoveRulesTest extends TestCase
         static::assertSame([self::S_PACK, 'Verpackung', 'm0'], [$full['toStationId'], $full['toStationName'], $full['returnOfMoveId']]);
         static::assertSame([null, null], [$in['toStationId'], $in['returnOfMoveId']]);
         static::assertSame(false, MoveRules::moveIn(['execution' => ['kind' => MoveRules::KIND_RESTORE]] + $move, true, true)['canUndo']);
-        // G19: Art der Bewegung, damit das Kennzeichen „von Logistik, geholt durch Heiner Service“ sagen kann
-        static::assertSame(MoveRules::MOVE_KIND_MOVE, $in['kind'], 'ohne kind: move');
-        static::assertSame(MoveRules::MOVE_KIND_FETCH, MoveRules::moveIn(['kind' => MoveRules::MOVE_KIND_FETCH] + $move, true, true)['kind']);
-        static::assertSame(MoveRules::MOVE_KIND_MOVE, MoveRules::moveIn(['kind' => 'unbekannt'] + $move, true, true)['kind']);
     }
 
     /** Weg nach der Produktion: alle Produktionsschritte erledigt, Verpacken (Versand) aktuell */
