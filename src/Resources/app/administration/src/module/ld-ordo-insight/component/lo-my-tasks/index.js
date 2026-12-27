@@ -60,21 +60,12 @@ export default {
             <p class="ldd-muted">{{ $tc(otherRows.length ? 'ld-ordo-insight.myTasks.emptyOrdo' : 'ld-ordo-insight.myTasks.empty') }}</p>
         </template>
     </ldd-work-list>
-    <!-- G-5: Arbeit an Stationen anderer Plugins (und „Mir zugewiesen“) wie in „Jetzt zu tun“, mit Sprung dorthin -->
-    <div v-if="otherRows.length" class="lo-my-tasks__others">
-        <p class="ldd-muted">{{ $tc('ld-ordo-insight.myTasks.others') }}</p>
-        <ul>
-            <li v-for="row in otherRows" :key="row.stationId || row.label">
-                <router-link v-if="row.to" :to="row.to">{{ row.label }}</router-link>
-                <span v-else>{{ row.label }}</span>
-                <b class="lo-my-tasks__count" :class="{ 'is--warn': row.warn }">{{ row.value }}</b>
-            </li>
-        </ul>
-    </div>
+    <!-- G4 (Gesamttest 25.12.): Arbeit an anderen Stationen nicht noch einmal auflisten, sie steht mit Sprung oben in „Jetzt zu tun“ -->
+    <p v-if="otherRows.length && items.length" class="ldd-muted lo-my-tasks__others">{{ $tc('ld-ordo-insight.myTasks.others') }}</p>
 </div>`,
 
     props: {
-        /** Zeilen aus „Jetzt zu tun“ mit Arbeit (`otherWork`); gezeigt werden die ohne Positionskarten hier: `[{label, value, warn, to, stationId}]` */
+        /** Zeilen aus „Jetzt zu tun“ mit Arbeit (`otherWork`); die ohne Positionskarten hier ergeben nur einen Hinweis auf „Jetzt zu tun“ (G4) */
         others: { type: Array, required: false, default: () => [] },
         /** Volltest 2 A-7: auf der Startseite eines Arbeitsplatzes nur dessen Stationen */
         workspaceId: { type: String, required: false, default: null },

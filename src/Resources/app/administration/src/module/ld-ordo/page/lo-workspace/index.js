@@ -51,9 +51,16 @@ export default {
                     :placeholder="$tc('ld-ordo.workspace.search.placeholder')"
                     size="small"
                 />
-                <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
+                <mt-button
+                    variant="secondary"
+                    size="small"
+                    type="submit"
+                    :aria-label="$tc('ld-ordo.workspace.search.button')"
+                    :disabled="term.trim().length < 2 || isSearching"
+                    :is-loading="isSearching"
+                >
                     <mt-icon name="regular-search" size="14px" />
-                    {{ $tc('ld-ordo.workspace.search.button') }}
+                    <span class="lo-workspace__search-label">{{ $tc('ld-ordo.workspace.search.button') }}</span>
                 </mt-button>
                 <!-- 1.41 W1: mehrere Treffer als kurze Liste; „In der Liste zeigen“ filtert wie bisher die Warteschlange -->
                 <lo-search-hits
@@ -236,17 +243,22 @@ export default {
                 </template>
             </ldd-work-list>
 
+            <!-- G16 (Gesamttest 25.12.): Ist heute nichts fällig, aber später etwas, genügt diese eine Zeile. Der leere Zustand darunter
+                 sagte dasselbe noch einmal, und bei 900 px Höhe blieb von ihm nur das Häkchen-Symbol unten links sichtbar. -->
             <p v-if="!searchIds && dueFilter === 'today' && hiddenLater > 0" class="lo-workspace__hidden-later">
+                <strong v-if="!isLoading && !positions.length">{{ $tc('ld-ordo.workspace.dueFilter.emptyTitle') }}.</strong>
                 {{ $tc('ld-ordo.workspace.dueFilter.hidden', hiddenLater, { count: hiddenLater }) }}
                 <a href="#" @click.prevent="setDueFilter('all')">{{ $tc('ld-ordo.workspace.dueFilter.showAll') }}</a>
             </p>
 
-            <mt-empty-state
-                v-if="!isLoading && !positions.length && !searchIds && dueFilter === 'today'"
-                :headline="$tc('ld-ordo.workspace.dueFilter.emptyTitle')"
-                :description="$tc('ld-ordo.workspace.dueFilter.emptyText')"
-                icon="regular-checkmark"
-            />
+            <template v-if="!isLoading && !positions.length && !searchIds && dueFilter === 'today'">
+                <mt-empty-state
+                    v-if="!hiddenLater"
+                    :headline="$tc('ld-ordo.workspace.dueFilter.emptyTitle')"
+                    :description="$tc('ld-ordo.workspace.dueFilter.emptyText')"
+                    icon="regular-checkmark"
+                />
+            </template>
             <mt-empty-state
                 v-else-if="!isLoading && !positions.length"
                 :headline="$tc('ld-ordo.workspace.emptyTitle')"

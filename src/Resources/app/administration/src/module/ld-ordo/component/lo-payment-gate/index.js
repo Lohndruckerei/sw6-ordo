@@ -23,7 +23,8 @@ const PAYMENT_DONE = ['paid', 'authorized', 'refunded_partially'];
 export default {
     template: `
 <mt-card :title="$tc('ld-ordo.payment.title')" position-identifier="lo-payment-gate" class="lo-payment-gate">
-    <!-- Welle 5: Erklärung zum Zahlungstor steht eingeklappt im Abschnitt „Hilfe“ der Akte (DESIGN.md 7.31) -->
+    <!-- Welle 5: Erklärung zum Zahlungstor steht eingeklappt im Abschnitt „Hilfe“ der Akte (DESIGN.md 7.31).
+         G9 (Gesamttest 25.12.): Titel „Zahlungstor“, damit der Hinweis auf Pecunias Karte „Zahlung“ nicht auf diese Karte selbst zeigt -->
 
     <p class="ldd-muted lo-payment-gate__hint">{{ $tc('ld-ordo.payment.moreOnCard') }}</p>
 

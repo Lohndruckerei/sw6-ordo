@@ -7,6 +7,21 @@
     min-width: 0;
     font-size: 14px;
 
+    // G2 (Gesamttest 25.12.): sw-skeleton (Variante „detail“) setzt Balken mit fester Breite bis 443 px; in der schmalen rechten Spalte
+    // ragten sie beim Laden heraus. Balken auf die Spaltenbreite begrenzen, auch im Weg der Position (lo-order-path).
+    .sw-skeleton {
+        max-width: 100%;
+        overflow: hidden;
+    }
+
+    .sw-skeleton__detail-container {
+        flex-wrap: wrap;
+    }
+
+    .sw-skeleton-bar {
+        max-width: 100%;
+    }
+
     &__head {
         display: flex;
         justify-content: space-between;

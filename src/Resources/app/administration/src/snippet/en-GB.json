@@ -558,7 +558,7 @@
             "toDataCheck": "Back to artwork check"
         },
         "payment": {
-            "title": "Payment",
+            "title": "Payment gate",
             "moreOnCard": "Payments, reminders and dunning are shown on the “Payment” card.",
             "info": {
                 "title": "Payment gate",
@@ -1937,8 +1937,8 @@
         },
         "myTasks": {
             "empty": "Nothing is waiting at your stations right now.",
-            "emptyOrdo": "Nothing waiting at Ordo stations right now – your work is waiting at these stations:",
-            "others": "Also at your stations:",
+            "emptyOrdo": "Nothing is waiting at Ordo stations right now. Your other work is listed above in “To do now”.",
+            "others": "More work at other stations is listed above in “To do now”.",
             "task": "Task"
         }
     },

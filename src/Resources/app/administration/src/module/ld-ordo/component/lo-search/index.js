@@ -1,8 +1,8 @@
 import { AREAS } from '../../constants';
 import { createScanReader, normalizeTerm } from '../../page/lo-workspace/scan';
 import { authHeaders, notifyApiError } from '../../../../ld-admin-design/api';
-// .lo-search steht in lo-search-hits.scss: hier laden, sonst fehlen die Styles bis zum ersten Treffer und „Suchen“ rutscht unter das Feld
-import '../lo-search-hits/lo-search-hits.scss';
+// G1 (Gesamttest 25.12.): eigene Stile mit der Komponente laden, nicht über die Trefferliste
+import './lo-search.scss';
 
 /**
  * Eine Suche für alles in der Leiste (W1, Vertrag 1.41, 5.6.1) für Ordo-Seiten außerhalb von `lo-workspace` (Stationen, Startseite,
@@ -23,9 +23,16 @@ export default {
         :placeholder="$tc('ld-ordo.workspace.search.placeholder')"
         size="small"
     />
-    <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
+    <mt-button
+        variant="secondary"
+        size="small"
+        type="submit"
+        :aria-label="$tc('ld-ordo.workspace.search.button')"
+        :disabled="term.trim().length < 2 || isSearching"
+        :is-loading="isSearching"
+    >
         <mt-icon name="regular-search" size="14px" />
-        {{ $tc('ld-ordo.workspace.search.button') }}
+        <span class="lo-search__label">{{ $tc('ld-ordo.workspace.search.button') }}</span>
     </mt-button>
     <lo-search-hits v-if="hits" :hits="hits.list" :term="hits.term" :more="hits.more" @open="open" @close="hits = null" />
 </form>`,
