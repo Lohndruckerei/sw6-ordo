@@ -17,9 +17,12 @@ test('Startseite bindet Anordnung und Ziehsignale des Rasters', () => {
     assert.match(home, /saveWidgetTemplate\(this\.workspaceId, layoutOf\(this\.items\), this\.arrangement\)/);
 });
 
-test('Suchfeld lädt seine Styles selbst', () => {
-    assert.match(src('module/ld-ordo/component/lo-search/index.js'), /import '\.\.\/lo-search-hits\/lo-search-hits\.scss';/);
-    assert.match(src('module/ld-ordo/component/lo-search-hits/lo-search-hits.scss'), /^\.lo-search \{/m);
+test('Suchfeld lädt seine Styles selbst (G1: eigene Datei, Feld und Knopf mittig)', () => {
+    assert.match(src('module/ld-ordo/component/lo-search/index.js'), /import '\.\/lo-search\.scss';/);
+    const scss = src('module/ld-ordo/component/lo-search/lo-search.scss');
+    assert.match(scss, /^\.lo-search \{/m);
+    assert.match(scss, /align-items: center;/);
+    assert.doesNotMatch(src('module/ld-ordo/component/lo-search-hits/lo-search-hits.scss'), /^\.lo-search \{/m);
 });
 
 test('Meldung bei gescheitertem Speichern in beiden Sprachen', () => {
