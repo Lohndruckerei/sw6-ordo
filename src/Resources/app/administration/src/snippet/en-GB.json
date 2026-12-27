@@ -558,15 +558,15 @@
             "toDataCheck": "Back to artwork check"
         },
         "payment": {
-            "title": "Payment gate",
+            "title": "Payment before production",
             "moreOnCard": "Payments, reminders and dunning are shown on the “Payment” card.",
             "info": {
-                "title": "Payment gate",
+                "title": "Payment before production",
                 "text": "With prepayment, the print data check only starts once the payment is cleared: payment received, a “pays later” payment method (e.g. invoice) or a manual release. Until then the positions are “Waiting for payment”. Payments, reminders and dunning are shown on the “Payment” card. Example: a regular customer sends the transfer receipt – customer service releases “on proof”; once the money is in the account, accounting books the payment."
             },
             "loadError": "The payment status could not be loaded. Reload the page; if that does not help, ask the administrator to check the logs.",
             "error": "The action failed. Please reload the page and try again.",
-            "noPayment": "This order has no payment. The payment gate therefore holds nothing back.",
+            "noPayment": "This order has no payment. Production is therefore not put on hold.",
             "stateUnknown": "No payment",
             "waiting": "Awaiting payment since {since}",
             "cleared": "Payment cleared: {reason} ({at})",

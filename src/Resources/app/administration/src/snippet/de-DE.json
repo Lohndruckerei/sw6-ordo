@@ -558,15 +558,15 @@
             "toDataCheck": "Zurück zur Datenprüfung"
         },
         "payment": {
-            "title": "Zahlungstor",
+            "title": "Zahlung vor Produktion",
             "moreOnCard": "Zahlungseingang, Erinnerungen und Mahnstand stehen in der Karte „Zahlung“.",
             "info": {
-                "title": "Zahlungstor",
+                "title": "Zahlung vor Produktion",
                 "text": "Bei Vorkasse beginnt die Druckdaten-Prüfung erst, wenn die Zahlung geklärt ist: Zahlung eingegangen, Zahlart „zahlt später“ (z. B. Rechnung) oder Freigabe von Hand. Bis dahin stehen die Positionen auf „Wartet auf Zahlung“. Zahlungseingang, Erinnerungen und Mahnstand stehen in der Karte „Zahlung“. Beispiel: Ein Stammkunde schickt den Überweisungsbeleg – der Kundenservice gibt „auf Nachweis“ frei; ist das Geld auf dem Konto, bucht die Buchhaltung den Zahlungseingang."
             },
             "loadError": "Der Zahlungsstand konnte nicht geladen werden. Seite neu laden; hilft das nicht, den Administrator bitten, die Logs zu prüfen.",
             "error": "Die Aktion ist fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.",
-            "noPayment": "Zu dieser Bestellung gibt es keine Zahlung. Das Zahlungstor hält deshalb nichts an.",
+            "noPayment": "Zu dieser Bestellung gibt es keine Zahlung. Die Produktion wird deshalb nicht angehalten.",
             "stateUnknown": "Keine Zahlung",
             "waiting": "Wartet auf Zahlung seit {since}",
             "cleared": "Zahlung geklärt: {reason} ({at})",
