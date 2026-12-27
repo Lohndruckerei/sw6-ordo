@@ -200,8 +200,8 @@ export function homeGroups(nav, generalTitle) {
 }
 
 /**
- * Arbeitsplatz eines Widgets auf „Mein Tag“ (wird nicht gespeichert, das Layout bleibt eine Liste): Pflicht-Widgets („Jetzt zu tun“)
- * ohne Gruppe ganz oben; sonst der Arbeitsplatz aus der Antwort (`workspaceId`), aus dem Ziel (`to.query.ws`) oder der erste eigene
+ * Arbeitsplatz eines Widgets auf „Mein Tag“ (wird nicht gespeichert, das Layout bleibt eine Liste): feste Pflicht-Widgets („Jetzt zu tun“)
+ * ohne Gruppe ganz oben, bewegliche („Meine Aufgaben“) im ersten eigenen Arbeitsplatz; sonst der Arbeitsplatz aus der Antwort (`workspaceId`), aus dem Ziel (`to.query.ws`) oder der erste eigene
  * Arbeitsplatz mit der Station; alles andere unter „Allgemein“.
  */
 export function withGroups(items, groups, nav = null) {
@@ -217,11 +217,14 @@ export function withGroups(items, groups, nav = null) {
     }));
 
     return (items || []).map((item) => {
-        if (item.required) {
+        if (isFixed(item)) {
             return { ...item, group: null };
         }
         const candidates = [item.workspaceId, item.to?.query?.ws, byStation.get(item.stationId || item.settings?.stationId)];
-        const group = candidates.find((id) => id && known.has(id)) || GENERAL_GROUP;
+        // Pflicht, aber beweglich („Meine Aufgaben“, 1.53.8): in eine Gruppe, sonst läge es im festen Kopfblock und jedes Ziehen schaltete
+        // auf „frei“ (Browser-Prüfung 27.12.); ohne eigenen Arbeitsplatz-Treffer in den ersten eigenen Arbeitsplatz, wo es bisher stand
+        const fallback = item.required ? groups[0].id : GENERAL_GROUP;
+        const group = candidates.find((id) => id && known.has(id)) || fallback;
 
         return { ...item, group };
     });
