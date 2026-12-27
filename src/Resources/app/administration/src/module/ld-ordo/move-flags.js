@@ -38,6 +38,8 @@ export function moveInFromEntity(move, { userId = null, chef = false, canReturn 
         moveId: move.id,
         fromWorkspaceName: move.fromWorkspaceName || null,
         fromStationName: move.fromStationName || null,
+        // G19: wie der Server (MoveRules::moveIn), „fetch“ = Zu mir holen
+        kind: move.kind === 'fetch' ? 'fetch' : 'move',
         userName: move.userName || null,
         reason: move.reasonLabel || null,
         text: move.text || null,
