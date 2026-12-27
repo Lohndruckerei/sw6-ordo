@@ -1,0 +1,30 @@
+// Suche in der Kopfleiste (W1) außerhalb von lo-workspace. Eigene Datei, die die Komponente selbst lädt: Die Stile sind mit dem
+// ersten Zeichnen da, nicht erst mit der Trefferliste (G1, Gesamttest 25.12.).
+.lo-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    // G10/G23: Breite des Slots messen; ist er schmal, zeigt der Knopf nur das Symbol und das Feld behält den Platz
+    container-type: inline-size;
+
+    &__field {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .mt-field,
+    .sw-field {
+        margin-bottom: 0;
+    }
+
+    .mt-button {
+        flex: none;
+    }
+}
+
+@container (max-width: 340px) {
+    .lo-search__label {
+        display: none;
+    }
+}

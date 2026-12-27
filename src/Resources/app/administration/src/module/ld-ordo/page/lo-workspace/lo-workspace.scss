@@ -143,6 +143,8 @@
     flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 0;
+    // G10/G23 (Gesamttest 25.12.): Breite des Slots messen; ist er schmal, zeigt „Suchen“ nur das Symbol und das Feld behält den Platz
+    container-type: inline-size;
 
     .mt-field,
     .sw-field {
@@ -151,10 +153,20 @@
         margin-bottom: 0;
     }
 
+    .mt-button {
+        flex: none;
+    }
+
     @media (max-width: 599px) {
         .mt-button {
             display: none;
         }
+    }
+}
+
+@container (max-width: 340px) {
+    .lo-workspace__search-label {
+        display: none;
     }
 }
 

@@ -71,15 +71,6 @@ export default {
                     <mt-icon name="regular-long-arrow-right" size="12px" />
                     {{ $tc('ld-ordo.taskList.startReplacement') }}
                 </mt-button>
-                <!-- 1.52 (7.51): ganze Bestellung (Buchhaltung → Kundenservice) als level: order bzw. älterer Server ohne Werkzeugkasten -->
-                <ldd-move
-                    v-if="!boxOf(task) && moveOf(task)"
-                    :level="moveOf(task).level"
-                    :position-ids="moveOf(task).positionIds"
-                    :order-ids="moveOf(task).orderIds"
-                    :labels="moveOf(task).labels"
-                    :workspace-id="moveOf(task).workspaceId"
-                />
                 <span v-tooltip="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canHandle(task) }">
                     <mt-button size="small" :variant="task.type === 'invoice_failed' || isReplacementStart(task) ? 'secondary' : 'primary'" :disabled="!canHandle(task)" @click="openAction(task, 'done')">
                         {{ $tc('ld-ordo.taskList.done') }}
@@ -90,7 +81,17 @@ export default {
                         {{ $tc('ld-ordo.taskList.snooze') }}
                     </mt-button>
                 </span>
-                <!-- 1.53.7 (7.53): Werkzeugkasten der Position an fester Stelle (Weiter · Verschieben bzw. Zu mir holen · Zurückgeben) -->
+                <!-- 1.53.7 (7.53): Werkzeugkasten der Position an fester Stelle (Weiter · Verschieben bzw. Zu mir holen · Zurückgeben).
+                     G16 (Gesamttest 25.12.): „Verschieben“ der ganzen Bestellung (level: order, bzw. älterer Server ohne Werkzeugkasten) steht an
+                     derselben Stelle, nach „Erledigen“ und „Zurückstellen“ -->
+                <ldd-move
+                    v-if="!boxOf(task) && moveOf(task)"
+                    :level="moveOf(task).level"
+                    :position-ids="moveOf(task).positionIds"
+                    :order-ids="moveOf(task).orderIds"
+                    :labels="moveOf(task).labels"
+                    :workspace-id="moveOf(task).workspaceId"
+                />
                 <ldd-position-tools
                     v-if="boxOf(task)"
                     compact

@@ -51,9 +51,16 @@ export default {
                     :placeholder="$tc('ld-ordo.workspace.search.placeholder')"
                     size="small"
                 />
-                <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isSearching" :is-loading="isSearching">
+                <mt-button
+                    variant="secondary"
+                    size="small"
+                    type="submit"
+                    :aria-label="$tc('ld-ordo.workspace.search.button')"
+                    :disabled="term.trim().length < 2 || isSearching"
+                    :is-loading="isSearching"
+                >
                     <mt-icon name="regular-search" size="14px" />
-                    {{ $tc('ld-ordo.workspace.search.button') }}
+                    <span class="lo-workspace__search-label">{{ $tc('ld-ordo.workspace.search.button') }}</span>
                 </mt-button>
                 <!-- 1.41 W1: mehrere Treffer als kurze Liste; „In der Liste zeigen“ filtert wie bisher die Warteschlange -->
                 <lo-search-hits

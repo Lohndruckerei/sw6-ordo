@@ -65,14 +65,3 @@
         border-top: 1px solid var(--ldd-border, #d1d9e0);
     }
 }
-
-.lo-search {
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-
-    &__field {
-        min-width: 220px;
-    }
-}

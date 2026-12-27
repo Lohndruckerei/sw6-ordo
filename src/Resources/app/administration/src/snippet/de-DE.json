@@ -558,7 +558,7 @@
             "toDataCheck": "Zurück zur Datenprüfung"
         },
         "payment": {
-            "title": "Zahlung",
+            "title": "Zahlungstor",
             "moreOnCard": "Zahlungseingang, Erinnerungen und Mahnstand stehen in der Karte „Zahlung“.",
             "info": {
                 "title": "Zahlungstor",
@@ -1937,8 +1937,8 @@
         },
         "myTasks": {
             "empty": "Gerade liegt an deinen Stationen nichts an.",
-            "emptyOrdo": "An Ordo-Stationen liegt gerade nichts an – deine Arbeit wartet an diesen Stationen:",
-            "others": "Außerdem an deinen Stationen:",
+            "emptyOrdo": "An Ordo-Stationen liegt gerade nichts an. Deine übrige Arbeit steht oben in „Jetzt zu tun“.",
+            "others": "Weitere Arbeit an anderen Stationen steht oben in „Jetzt zu tun“.",
             "task": "Aufgabe"
         }
     },

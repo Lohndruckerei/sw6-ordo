@@ -25,11 +25,13 @@ export default {
     <sw-skeleton v-if="isLoading && !file" />
     <template v-else-if="file">
         <!-- 1.39 (Admin-Design 7.41 Regel 5): Kopf der Akte über ldd-station-head statt handgebautem ldd-header; Termin-Chip = frühester
-             Termin der Positionen, rechts der Sprung in andere Arbeitsplätze (7.15), darunter „Rechnungskauf gesperrt“ (Vertrag 1.17) -->
+             Termin der Positionen, rechts der Sprung in andere Arbeitsplätze (7.15), darunter „Rechnungskauf gesperrt“ (Vertrag 1.17).
+             G8 (Gesamttest 25.12.): Die Bestellnummer steht schon in Pfad und Überschrift; die Kopfkarte (DESIGN.md 7.5) nennt den Kunden
+             als Titel, die Meta-Zeile Betrag und Datum. -->
         <ldd-station-head
             class="lo-order-file__header"
             name="ordo-akte"
-            :title="$tc('ld-ordo.detail.title', { number: order?.orderNumber || '…' })"
+            :title="headTitle"
             :info="$tc('ld-ordo.detail.info.text')"
         >
             <template #title-extra>
@@ -45,9 +47,8 @@ export default {
                 />
             </template>
             <template #meta>
-                <span>{{ $tc('ld-ordo.list.columnCustomer') }}: <b>{{ customerName }}</b></span>
-                <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
                 <span>{{ $tc('ld-ordo.list.columnAmount') }}: <b>{{ currency(order?.amountNet) }}</b></span>
+                <span>{{ $tc('ld-ordo.list.columnDate') }}: <b>{{ formatDate(order?.orderDateTime) }}</b></span>
             </template>
             <template v-if="invoiceBlocked" #notice>
                 <ldd-status state="warn" :label="$tc('ld-ordo.detail.invoiceBlocked.label')" />
@@ -546,6 +547,11 @@ export default {
         customerName() {
             const customer = this.order?.orderCustomer;
             return customer ? (customer.company || `${customer.firstName || ''} ${customer.lastName || ''}`.trim()) : '–';
+        },
+        /** G8: Titel der Kopfkarte = Kunde; ohne Kunden die Bestellnummer wie bisher. */
+        headTitle() {
+            const name = this.customerName;
+            return name && name !== '–' ? name : this.$tc('ld-ordo.detail.title', { number: this.order?.orderNumber || '…' });
         },
         httpClient() {
             return Shopware.Application.getContainer('init').httpClient;
