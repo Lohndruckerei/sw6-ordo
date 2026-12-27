@@ -243,17 +243,22 @@ export default {
                 </template>
             </ldd-work-list>
 
+            <!-- G16 (Gesamttest 25.12.): Ist heute nichts fällig, aber später etwas, genügt diese eine Zeile. Der leere Zustand darunter
+                 sagte dasselbe noch einmal, und bei 900 px Höhe blieb von ihm nur das Häkchen-Symbol unten links sichtbar. -->
             <p v-if="!searchIds && dueFilter === 'today' && hiddenLater > 0" class="lo-workspace__hidden-later">
+                <strong v-if="!isLoading && !positions.length">{{ $tc('ld-ordo.workspace.dueFilter.emptyTitle') }}.</strong>
                 {{ $tc('ld-ordo.workspace.dueFilter.hidden', hiddenLater, { count: hiddenLater }) }}
                 <a href="#" @click.prevent="setDueFilter('all')">{{ $tc('ld-ordo.workspace.dueFilter.showAll') }}</a>
             </p>
 
-            <mt-empty-state
-                v-if="!isLoading && !positions.length && !searchIds && dueFilter === 'today'"
-                :headline="$tc('ld-ordo.workspace.dueFilter.emptyTitle')"
-                :description="$tc('ld-ordo.workspace.dueFilter.emptyText')"
-                icon="regular-checkmark"
-            />
+            <template v-if="!isLoading && !positions.length && !searchIds && dueFilter === 'today'">
+                <mt-empty-state
+                    v-if="!hiddenLater"
+                    :headline="$tc('ld-ordo.workspace.dueFilter.emptyTitle')"
+                    :description="$tc('ld-ordo.workspace.dueFilter.emptyText')"
+                    icon="regular-checkmark"
+                />
+            </template>
             <mt-empty-state
                 v-else-if="!isLoading && !positions.length"
                 :headline="$tc('ld-ordo.workspace.emptyTitle')"
