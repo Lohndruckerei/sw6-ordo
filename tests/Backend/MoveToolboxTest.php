@@ -46,6 +46,7 @@ class MoveToolboxTest extends TestCase
         static::assertSame(['mode' => 'fetch', 'reason' => null], MoveRules::moveButton($production, true, true, false, false, true, null), 'woanders, holen erlaubt');
         static::assertSame(['mode' => 'none', 'reason' => 'elsewhere'], MoveRules::moveButton($production, true, true, false, false, false, null));
         static::assertSame(['mode' => 'none', 'reason' => 'no_station'], MoveRules::moveButton($production, true, true, false, false, false, null, false));
+        static::assertSame(['mode' => 'none', 'reason' => 'elsewhere_payment'], MoveRules::moveButton(['state' => 'awaiting_payment'], true, true, false, false, false, null), 'vor dem Zahlungstor');
         static::assertSame(['mode' => 'none', 'reason' => 'fetch_customer'], MoveRules::moveButton($production, true, true, false, false, true, 'fetch_customer'));
         static::assertSame(['mode' => 'none', 'reason' => 'shipped'], MoveRules::moveButton(['state' => 'shipped'], true, true, true, true, true, null));
         static::assertSame(['mode' => 'none', 'reason' => 'shipped'], MoveRules::moveButton(['state' => 'delivered'], true, true, false, true, false, null));
@@ -60,6 +61,10 @@ class MoveToolboxTest extends TestCase
             MoveRules::toolboxText('elsewhere', 'de-DE', 'Produktion', 'Druck Mimaki A'), 'Beispiel aus dem Vertrag');
         static::assertSame('Currently at Production, Mimaki A. Only people working there can move it.', MoveRules::toolboxText('elsewhere', 'en-GB', 'Production', 'Mimaki A'));
         static::assertSame('Liegt gerade bei Mimaki A. Verschieben kann nur, wer dort arbeitet.', MoveRules::toolboxText('elsewhere', 'de-DE', null, 'Mimaki A'));
+        static::assertSame('Liegt schon bei Kundenservice, Auftragsannahme, und wartet auf die Zahlung. Verschieben kann nur, wer dort arbeitet.',
+            MoveRules::toolboxText('elsewhere_payment', 'de-DE', 'Kundenservice', 'Auftragsannahme'));
+        static::assertSame('Liegt schon bei Auftragsannahme und wartet auf die Zahlung. Verschieben kann nur, wer dort arbeitet.',
+            MoveRules::toolboxText('elsewhere_payment', 'de-DE', null, 'Auftragsannahme'));
         static::assertSame('Schon versendet. Ändern geht nur über eine Reklamation.', MoveRules::toolboxText('shipped', 'de-DE'));
         static::assertSame('Abgeschlossen.', MoveRules::toolboxText('closed', 'de-DE'));
         static::assertSame('Dir fehlt das Recht zum Verschieben.', MoveRules::toolboxText('no_right', 'de-DE'));

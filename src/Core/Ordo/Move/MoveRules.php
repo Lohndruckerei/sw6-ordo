@@ -90,6 +90,9 @@ final class MoveRules
         'return' => ['Zurückgeben', 'Return'],
         'elsewhere' => ['Liegt gerade bei %1$s, %2$s. Verschieben kann nur, wer dort arbeitet.', 'Currently at %1$s, %2$s. Only people working there can move it.'],
         'elsewhere_station' => ['Liegt gerade bei %2$s. Verschieben kann nur, wer dort arbeitet.', 'Currently at %2$s. Only people working there can move it.'],
+        // vor dem Zahlungstor (E30): die Position liegt schon beim Kundenservice und wartet auf die Zahlung (Proba-Test 2610117)
+        'elsewhere_payment' => ['Liegt schon bei %1$s, %2$s, und wartet auf die Zahlung. Verschieben kann nur, wer dort arbeitet.', 'Already at %1$s, %2$s, waiting for payment. Only people working there can move it.'],
+        'elsewhere_payment_station' => ['Liegt schon bei %2$s und wartet auf die Zahlung. Verschieben kann nur, wer dort arbeitet.', 'Already at %2$s, waiting for payment. Only people working there can move it.'],
         'no_station' => ['Liegt an keiner Station, die du bearbeiten darfst.', 'Not at a station you can work on.'],
         'shipped' => ['Schon versendet. Ändern geht nur über eine Reklamation.', 'Already shipped. Changes only via a complaint.'],
         'closed' => ['Abgeschlossen.', 'Closed.'],
@@ -1082,7 +1085,11 @@ final class MoveRules
             return $fetchBlock === null ? ['mode' => self::MODE_FETCH, 'reason' => null] : $none($fetchBlock);
         }
 
-        return $none($atStation ? 'elsewhere' : 'no_station');
+        if (!$atStation) {
+            return $none('no_station');
+        }
+
+        return $none($state === PositionState::AWAITING_PAYMENT ? 'elsewhere_payment' : 'elsewhere');
     }
 
     /**
@@ -1157,8 +1164,8 @@ final class MoveRules
         if ($code === null) {
             return null;
         }
-        if ($code === 'elsewhere' && ($workspaceName === null || $workspaceName === '')) {
-            $code = ($stationName === null || $stationName === '') ? 'no_station' : 'elsewhere_station';
+        if (\in_array($code, ['elsewhere', 'elsewhere_payment'], true) && ($workspaceName === null || $workspaceName === '')) {
+            $code = ($stationName === null || $stationName === '') ? 'no_station' : $code . '_station';
         }
         $texts = self::TOOLBOX_TEXTS[$code] ?? [$code, $code];
 
