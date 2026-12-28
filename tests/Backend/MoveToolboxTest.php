@@ -138,6 +138,8 @@ class MoveToolboxTest extends TestCase
         static::assertSame(['enabled' => true, 'reason' => null], MoveRules::returnButton(['mode' => 'move', 'reason' => null], $target));
         static::assertSame(['enabled' => false, 'reason' => 'no_origin'], MoveRules::returnButton(['mode' => 'move', 'reason' => null], null));
         static::assertSame(['enabled' => false, 'reason' => 'elsewhere'], MoveRules::returnButton(['mode' => 'fetch', 'reason' => null], $target), 'nur wer bewegen darf');
+        static::assertSame(['enabled' => false, 'reason' => 'elsewhere_payment'],
+            MoveRules::returnButton(['mode' => 'fetch', 'reason' => null], $target, 'awaiting_payment'), 'vor dem Zahlungstor derselbe Text wie Verschieben (N17)');
         static::assertSame(['enabled' => false, 'reason' => 'shipped'], MoveRules::returnButton(['mode' => 'none', 'reason' => 'shipped'], $target));
     }
 

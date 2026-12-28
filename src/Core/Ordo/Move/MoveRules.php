@@ -1141,16 +1141,18 @@ final class MoveRules
      *
      * @param array{mode: string, reason: ?string} $moveButton
      * @param array<string, mixed>|null $target returnTarget()
+     * @param string|null $state Status der Position (wie bei moveButton)
      *
      * @return array{enabled: bool, reason: ?string}
      */
-    public static function returnButton(array $moveButton, ?array $target): array
+    public static function returnButton(array $moveButton, ?array $target, ?string $state = null): array
     {
         if ($moveButton['mode'] === self::MODE_NONE) {
             return ['enabled' => false, 'reason' => $moveButton['reason']];
         }
         if ($moveButton['mode'] === self::MODE_FETCH) {
-            return ['enabled' => false, 'reason' => 'elsewhere'];
+            // derselbe Text wie beim grauen Verschieben-Knopf (N17): vor dem Zahlungstor mit „wartet auf die Zahlung“
+            return ['enabled' => false, 'reason' => $state === PositionState::AWAITING_PAYMENT ? 'elsewhere_payment' : 'elsewhere'];
         }
 
         return $target === null ? ['enabled' => false, 'reason' => 'no_origin'] : ['enabled' => true, 'reason' => null];
