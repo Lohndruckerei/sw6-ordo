@@ -730,7 +730,8 @@ class MoveService
             $target = MoveRules::returnTarget($open, $path, $current, $moves);
             // `canMove` unverändert (1.53.5/1.53.6, wie canMoveOf())
             $canMove = MoveRules::canMove($current, $base['editWorkspaces'], $base['chef'], true);
-            $result[(string) $positionId] = ['canMove' => $canMove] + $this->toolboxAnswer($button, $target, $this->location($current, $base), $base, $locale);
+            $result[(string) $positionId] = ['canMove' => $canMove] + $this->toolboxAnswer($button, $target, $this->location($current, $base), $base, $locale,
+                isset($position['state']) ? (string) $position['state'] : null);
         }
 
         return $result;
@@ -855,13 +856,14 @@ class MoveService
      * @param array<string, mixed>|null $target returnTarget()
      * @param array{0: ?string, 1: ?string}|null $location Arbeitsplatz und Station, an der die Position liegt
      * @param array<string, mixed> $base
+     * @param string|null $state Status der Position (Text von „Zurückgeben“ vor dem Zahlungstor)
      *
      * @return array{moveButton: array<string, mixed>, returnButton: array<string, mixed>}
      */
-    private function toolboxAnswer(array $button, ?array $target, ?array $location, array $base, string $locale): array
+    private function toolboxAnswer(array $button, ?array $target, ?array $location, array $base, string $locale, ?string $state = null): array
     {
         [$workspaceName, $stationName] = $location ?? [null, null];
-        $return = MoveRules::returnButton($button, $target);
+        $return = MoveRules::returnButton($button, $target, $state);
         if ($target !== null && $target['via'] === MoveRules::VIA_PATH) {
             $target['stationName'] = $base['stationsById'][$target['stationId']]['name'] ?? null;
             foreach ($base['workspaces'] ?? [] as $workspace) {
