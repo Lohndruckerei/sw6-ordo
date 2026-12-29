@@ -218,6 +218,53 @@ final class StageRules
             && \in_array($targetTechnicalName, self::HELD_WHILE_UNPAID, true);
     }
 
+    /**
+     * N23 (Umgebung 29.12.): Kundenstände, die zum Positionsstatus gehören und bei denen der Kunde handeln muss. Sie gelten nach dem
+     * Zahlungstor vor einem zurückgehaltenen internen Stand. `''` = kein passender Stand im Katalog: Kundenstand leeren, der Kunde sieht
+     * dann nur die Kundenstufe (z. B. `artwork_missing` mit Aktion „Hochladen“), nicht weiter „Wir warten auf Ihre Zahlung.“
+     */
+    public const AFTER_PAYMENT_ACTION = [
+        PositionState::AWAITING_ARTWORK => '',
+        PositionState::ARTWORK_REJECTED => 'prepress_awaiting_data',
+        PositionState::AWAITING_APPROVAL => 'prepress_approval',
+        PositionState::AWAITING_INFO => 'order_question',
+    ];
+
+    /** N23: Kundenstand nach dem Zahlungstor, wenn kein zurückgehaltener interner Stand passt. */
+    public const AFTER_PAYMENT_STATE = [
+        PositionState::NEW => 'order_review',
+        PositionState::ARTWORK_CHECK => 'prepress_check',
+        PositionState::RELEASED => 'prepress_approved',
+        PositionState::SUPPLIER_ORDERED => 'production',
+        PositionState::IN_PRODUCTION => 'production',
+    ];
+
+    /**
+     * N23: Welchen Kundenstand bekommt eine Position, die das Zahlungstor verlassen hat (Freigabe von Hand, Zahlungseingang ohne
+     * Auslöser, als bezahlt markiert), während der Kunde noch „Wartet auf Zahlung“ sieht? null = nichts ändern (wartet weiter auf die
+     * Zahlung, oder der Kunde sieht schon einen anderen Stand), `''` = Kundenstand leeren, sonst technischer Name.
+     * Reihenfolge: Stand, bei dem der Kunde handeln muss (Status) → der zurückgehaltene interne Stand (bzw. sein Ersatzstand) → Status.
+     */
+    public static function afterPaymentHold(?string $positionState, ?string $customerTechnicalName, ?string $internalTechnicalName, ?string $internalVisibility): ?string
+    {
+        if ($customerTechnicalName !== self::AWAITING_PAYMENT_STAGE || $positionState === null || $positionState === PositionState::AWAITING_PAYMENT
+            || \in_array($positionState, [PositionState::ON_HOLD, PositionState::CANCELLED], true)) {
+            return null;
+        }
+        if (\array_key_exists($positionState, self::AFTER_PAYMENT_ACTION)) {
+            return self::AFTER_PAYMENT_ACTION[$positionState];
+        }
+        if ($internalTechnicalName !== null && $internalTechnicalName !== self::AWAITING_PAYMENT_STAGE) {
+            $visible = $internalVisibility === null || self::customerChanged($internalVisibility)
+                ? $internalTechnicalName : (self::CUSTOMER_STAND_IN[$internalTechnicalName] ?? null);
+            if ($visible !== null) {
+                return $visible;
+            }
+        }
+
+        return self::AFTER_PAYMENT_STATE[$positionState] ?? null;
+    }
+
     /** Technischer Name des Ersatzstands für den Kunden bei einem internen Stand, sonst null (ab 1.19). */
     public static function standInName(string $visibility, ?string $technicalName): ?string
     {

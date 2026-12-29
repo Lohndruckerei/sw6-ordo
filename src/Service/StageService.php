@@ -87,11 +87,97 @@ class StageService
      */
     public function handle(array $read, Context $context): int
     {
-        return $this->apply($read['eventName'], $read['matchKey'], [
+        $count = $this->apply($read['eventName'], $read['matchKey'], [
             'lineItemIds' => $read['lineItemIds'],
             'positionIds' => $read['positionIds'],
             'orderIds' => $read['orderIds'],
         ], $read['meta'], $context);
+        // N23: Position hat das Zahlungstor verlassen (z. B. Freigabe von Hand) → Kundenstand „Wartet auf Zahlung“ ablösen
+        if ($read['eventName'] === StageEvents::ORDO_STATE_CHANGED && $read['matchKey'] !== PositionState::AWAITING_PAYMENT) {
+            foreach ($this->positionIds(['positionIds' => $read['positionIds']]) as $positionId) {
+                $count += $this->afterPaymentHold($positionId, $context) ? 1 : 0;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * N23 (Umgebung 29.12.): Sieht der Kunde noch „Wartet auf Zahlung“, obwohl die Position das Tor verlassen hat, bekommt er den Stand,
+     * der zur Position passt (StageRules::afterPaymentHold). Nur der Kundenstand ändert sich, der interne bleibt; Protokoll ja, keine Mail
+     * (`ordo.position.stage_changed` ohne Flow, wie set() mit `$flow = false`). Wirft nie.
+     */
+    public function afterPaymentHold(string $positionId, Context $context): bool
+    {
+        try {
+            $changed = $this->connection->transactional(function () use ($positionId): ?array {
+                $position = $this->lock($positionId);
+                if ($position === null || !empty($position['frozen'])) {
+                    return null;
+                }
+                $customer = $this->customerStage($positionId);
+                $visibility = $position['stageId'] !== null ? $this->connection->fetchOne('SELECT visibility FROM ld_ordo_stage WHERE id = :id',
+                    ['id' => Uuid::fromHexToBytes($position['stageId'])]) : null;
+                $name = StageRules::afterPaymentHold($position['state'], $customer['customerTechnicalName'], $position['technicalName'],
+                    \is_string($visibility) ? $visibility : null);
+                if ($name === null) {
+                    return null;
+                }
+                $stage = $name !== '' ? $this->standIn($name) : null;
+                if ($name !== '' && ($stage === null || empty($stage['active']) || !StageRules::customerChanged((string) $stage['visibility']))) {
+                    // Stand im Katalog gelöscht, abgeschaltet oder intern → Kundenstand leeren statt „Wartet auf Zahlung“ stehen zu lassen
+                    $stage = null;
+                }
+                $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+                $this->connection->update('ld_ordo_position', [
+                    'customer_stage_id' => $stage !== null ? Uuid::fromHexToBytes($stage['id']) : null,
+                    'customer_stage_set_at' => $stage !== null ? $now->format(Defaults::STORAGE_DATE_TIME_FORMAT) : null,
+                    'customer_stage_source' => $stage !== null ? self::SOURCE_AUTOMATIC : null,
+                ], ['id' => Uuid::fromHexToBytes($positionId)]);
+                $payload = [
+                    'stageId' => $position['stageId'],
+                    'technicalName' => $position['technicalName'],
+                    'area' => $position['area'],
+                    'visibility' => \is_string($visibility) ? $visibility : null,
+                    'setAt' => $now->format(\DATE_ATOM),
+                    'previousStageId' => $position['stageId'],
+                    'previousTechnicalName' => $position['technicalName'],
+                    'customerChanged' => true,
+                    'customerStageTechnicalName' => $stage['technicalName'] ?? null,
+                    'previousCustomerStageTechnicalName' => StageRules::AWAITING_PAYMENT_STAGE,
+                    'source' => self::SOURCE_AUTOMATIC,
+                    'reason' => 'Zahlung geklärt',
+                    'eventName' => StageEvents::ORDO_STATE_CHANGED,
+                    'matchKey' => $position['state'],
+                    'eventId' => null,
+                    'occurredAt' => null,
+                    'actor' => null,
+                ];
+                $text = $stage !== null ? 'Kundenstand nach Zahlung: ' . $stage['name'] : 'Kundenstand nach Zahlung: „Wartet auf Zahlung“ entfernt';
+                $this->orderFileService->log($position['ordoOrderId'], self::EVENT_TYPE, $text, $payload, Context::createDefaultContext(), $positionId);
+
+                return [
+                    'positionId' => $positionId,
+                    'lineItemId' => $position['lineItemId'],
+                    'orderId' => $position['orderId'],
+                    'customerStageId' => $stage['id'] ?? null,
+                    'customerStageSetAt' => $stage !== null ? $now->format(\DATE_ATOM) : null,
+                    ...$payload,
+                    'key' => $position['technicalName'],
+                    'customerText' => $stage['customerText'] ?? null,
+                ];
+            });
+        } catch (\Throwable $e) {
+            $this->logger->error('Ordo: Kundenstand nach Zahlung nicht gesetzt', ['positionId' => $positionId, 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+        if ($changed === null) {
+            return false;
+        }
+        $this->dispatch($changed, $context, false);
+
+        return true;
     }
 
     /**
