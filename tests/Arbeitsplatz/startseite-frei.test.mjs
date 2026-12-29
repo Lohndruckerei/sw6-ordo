@@ -31,3 +31,10 @@ test('Meldung bei gescheitertem Speichern in beiden Sprachen', () => {
         assert.ok(snippets['ld-ordo-insight'].widgets.orderSaveFailed, lang);
     }
 });
+
+test('Suche in der Akten-Kopfleiste: Feld und Knopf an der Unterkante wie lo-search (Build 6, 29.12.)', () => {
+    const scss = src('module/ld-ordo/page/lo-workspace/lo-workspace.scss');
+    const block = scss.slice(scss.indexOf('.ldd-workspace-frame__search .lo-workspace__search {'));
+    assert.match(block.slice(0, 600), /align-items: flex-end;/);
+    assert.match(block, /\.mt-field-label:empty/);
+});

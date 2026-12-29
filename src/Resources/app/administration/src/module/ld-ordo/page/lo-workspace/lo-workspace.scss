@@ -139,7 +139,9 @@
 // Stile aus ordo.scss (Abstand unten) gelten hier nicht.
 .lo-workspace .ldd-workspace-frame__search .lo-workspace__search {
     position: relative;
-    align-items: center;
+    // wie lo-search (G1): mt-text-field hält oben Platz für eine Beschriftung frei → an der Unterkante ausrichten, sonst steht das
+    // Feld in der Akten-Kopfleiste 12 px tiefer als der Knopf (Browser-Prüfung Build 6, 29.12.)
+    align-items: flex-end;
     flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 0;
@@ -151,6 +153,11 @@
         flex: 1 1 auto;
         min-width: 0;
         margin-bottom: 0;
+    }
+
+    .mt-field-label:empty,
+    .mt-field__label:empty {
+        display: none;
     }
 
     .mt-button {
