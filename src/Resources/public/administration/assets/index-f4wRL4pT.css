@@ -1,0 +1,1 @@
+.lo-search{position:relative;display:flex;align-items:flex-end;gap:6px;container-type:inline-size}.lo-search__field{flex:1 1 auto;min-width:0}.lo-search .mt-field,.lo-search .sw-field{margin-bottom:0}.lo-search .mt-field-label:empty,.lo-search .mt-field__label:empty{display:none}.lo-search .mt-button{flex:none}@container (max-width: 340px){.lo-search__label{display:none}}
