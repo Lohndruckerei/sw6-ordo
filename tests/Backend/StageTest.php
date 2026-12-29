@@ -155,6 +155,28 @@ class StageTest extends TestCase
         }
     }
 
+    /** N23 (Umgebung 29.12., 2610117): nach dem Zahlungstor sieht der Kunde den passenden Stand statt „Wartet auf Zahlung“. */
+    public function testAfterPaymentHold(): void
+    {
+        $wait = 'order_awaiting_payment';
+        static::assertSame('', StageRules::afterPaymentHold(PositionState::AWAITING_ARTWORK, $wait, $wait, 'customer'), 'Datei fehlt: Kundenstufe zeigt Hochladen');
+        static::assertSame('', StageRules::afterPaymentHold(PositionState::AWAITING_ARTWORK, $wait, 'prepress_check', 'customer'), 'Handlung vor altem Stand');
+        static::assertSame('prepress_awaiting_data', StageRules::afterPaymentHold(PositionState::ARTWORK_REJECTED, $wait, $wait, 'customer'));
+        static::assertSame('prepress_approval', StageRules::afterPaymentHold(PositionState::AWAITING_APPROVAL, $wait, 'prepress_check', 'customer'));
+        static::assertSame('order_question', StageRules::afterPaymentHold(PositionState::AWAITING_INFO, $wait, null, null));
+        static::assertSame('prepress_check', StageRules::afterPaymentHold(PositionState::ARTWORK_CHECK, $wait, 'prepress_manual_review', 'internal'), 'Ersatzstand');
+        static::assertSame('prepress_approved', StageRules::afterPaymentHold(PositionState::RELEASED, $wait, 'prepress_approved', 'customer'), 'zurückgehaltener Stand');
+        static::assertSame('prepress_approved', StageRules::afterPaymentHold(PositionState::RELEASED, $wait, $wait, 'customer'), 'nach Status');
+        static::assertSame('prepress_check', StageRules::afterPaymentHold(PositionState::ARTWORK_CHECK, $wait, $wait, 'customer'));
+        static::assertSame(null, StageRules::afterPaymentHold(PositionState::AWAITING_PAYMENT, $wait, $wait, 'customer'), 'wartet weiter');
+        static::assertSame(null, StageRules::afterPaymentHold(PositionState::AWAITING_ARTWORK, 'payment_received', $wait, 'customer'), 'Kunde sieht schon anderes');
+        static::assertSame(null, StageRules::afterPaymentHold(PositionState::ON_HOLD, $wait, $wait, 'customer'), 'angehalten');
+        static::assertSame(null, StageRules::afterPaymentHold(PositionState::CANCELLED, $wait, $wait, 'customer'), 'storniert');
+        foreach ([...array_filter(StageRules::AFTER_PAYMENT_ACTION), ...StageRules::AFTER_PAYMENT_STATE] as $name) {
+            static::assertSame(StageCatalog::CUSTOMER, StageCatalog::STAGES[$name][1] ?? null, $name . ' ist ein Kundenstand im Katalog');
+        }
+    }
+
     /** Vertrag 1.19: Ersatzstand für den Kunden bei internen Ständen. */
     public function testCustomerStandIn(): void
     {
